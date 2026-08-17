@@ -1,0 +1,16 @@
+
+.alert .modal-content {
+    background-color: #ede7db; /* Yellow */
+    color: #2e1900; /* Yellow */ 
+    --bs-modal-footer-border-color: #261607;
+    --bs-modal-header-border-color: #261607;
+    --bs-modal-border-radius: 0px;
+}
+
+.alert .btn-primary {
+    background-color: #1f4c45;
+    border-color: #4d766e;
+    border-radius: 0px;
+}
+
+
