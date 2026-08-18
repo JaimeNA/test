@@ -196,31 +196,81 @@ body.paw-page {
 /* ---------- Card de tutor ---------- */
 .paw-tutor-list { display: flex; flex-direction: column; gap: 14px; }
 .paw-tutor-card {
+    display: flex;
+    min-height: 320px;
     color: var(--paw-cream);
-    padding: 26px 30px;
+    cursor: pointer;
+    transition: transform 0.15s ease;
 }
+.paw-tutor-card:hover { transform: translateY(-3px); }
 .paw-tutor-card-teal { background: var(--paw-teal); }
 .paw-tutor-card-orange { background: var(--paw-orange); color: var(--paw-surface); }
 .paw-tutor-card-indigo { background: var(--paw-indigo); }
 .paw-tutor-card-gold { background: var(--paw-gold); color: var(--paw-ink); }
-.paw-tutor-card-body { display: flex; flex-direction: column; gap: 16px; }
+
+.paw-tutor-photo-wrap { width: 340px; flex: none; align-self: stretch; position: relative; }
+.paw-tutor-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.paw-tutor-card-body {
+    flex: 1;
+    min-width: 0;
+    padding: 30px 34px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
 .paw-tutor-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.paw-tutor-card .paw-heading { color: inherit; }
-.paw-tutor-level { font-family: var(--paw-font-mono); font-size: 12px; opacity: 0.75; }
+.paw-tutor-card-heading { display: flex; flex-direction: column; gap: 6px; }
+.paw-tutor-card .paw-heading { color: inherit; font-size: 30px; }
+.paw-tutor-subtitle { font-size: 13px; opacity: 0.8; }
+.paw-tutor-index { font-family: var(--paw-font-mono); font-size: 12px; opacity: 0.6; }
 .paw-tutor-bio { margin: 0; font-size: 14px; line-height: 1.55; opacity: 0.85; }
+
+.paw-tutor-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 20px;
+    border-top: 1px solid rgba(244,241,234,0.25);
+    padding-top: 14px;
+}
+.paw-tutor-card-gold .paw-tutor-metrics { border-top-color: rgba(22,21,15,0.2); }
+.paw-tutor-metric { display: flex; align-items: baseline; gap: 6px; }
+.paw-tutor-metric-value { font-size: 17px; font-weight: 600; }
+.paw-tutor-metric-label { font-size: 12px; opacity: 0.7; }
+.paw-tutor-linkedin {
+    color: inherit;
+    font-size: 13px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    opacity: 0.85;
+}
+.paw-tutor-linkedin:hover { color: inherit; opacity: 1; }
+
+.paw-tutor-slots-block { display: flex; flex-direction: column; gap: 8px; }
+.paw-tutor-slots-label { font-family: var(--paw-font-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.65; }
+.paw-tutor-slots { display: flex; flex-wrap: wrap; gap: 7px; }
+.paw-tutor-slot {
+    border: 1px solid rgba(244,241,234,0.55);
+    padding: 5px 10px;
+    font-size: 12px;
+    font-family: var(--paw-font-mono);
+}
+.paw-tutor-card-gold .paw-tutor-slot { border-color: rgba(22,21,15,0.45); }
+
 .paw-tutor-card-foot {
+    margin-top: auto;
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
     gap: 16px;
     border-top: 1px solid rgba(244,241,234,0.25);
-    padding-top: 14px;
+    padding-top: 16px;
 }
 .paw-tutor-card-gold .paw-tutor-card-foot { border-top-color: rgba(22,21,15,0.2); }
 .paw-tutor-next { display: flex; flex-direction: column; gap: 3px; }
-.paw-tutor-next .paw-label { font-family: var(--paw-font-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.65; }
-.paw-tutor-card .paw-date { color: inherit; }
-.paw-tutor-card .paw-price { color: inherit; }
+.paw-tutor-card .paw-date { color: inherit; font-size: 15px; font-weight: 500; }
+.paw-tutor-card .paw-price { color: inherit; font-size: 26px; }
 
 /* ---------- Alert / Modal ---------- */
 .alert .modal-content {
