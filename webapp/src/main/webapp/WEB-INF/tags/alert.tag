@@ -5,24 +5,32 @@
 <%@ attribute name="cssClass" required="false" %>
 <%@ attribute name="show" required="false" %>
 <%@ attribute name="id" required="true" %>
+<%@ attribute name="type" required="false" %>
+<%@ attribute name="confirmText" required="false" %>
+<%@ attribute name="cancelText" required="false" %>
 
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 
 <c:set var="classes" value="${not empty cssClass ? cssClass : ''}" />
 <c:set var="is_visible" value="${not empty show ? show : false}" />
+<c:set var="alertType" value="${not empty type ? type : 'info'}" />
+<c:set var="confirmLabel" value="${not empty confirmText ? confirmText : 'Cerrar'}" />
 
-<div class="modal fade alert ${classes}" id="${id}" tabindex="-1" aria-labelledby="alertModalLabel">
+<div class="modal fade alert paw-alert-${alertType} ${classes}" id="${id}" tabindex="-1" aria-labelledby="alertModalLabel-${id}">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="alertModalLabel">${title}</h5>
+                <h5 class="modal-title" id="alertModalLabel-${id}">${title}</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 ${text}
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Cerrar</button>
+                <c:if test="${not empty cancelText}">
+                <button type="button" class="btn paw-btn paw-btn-ghost" data-bs-dismiss="modal">${cancelText}</button>
+                </c:if>
+                <button type="button" class="btn paw-btn paw-btn-primary" data-bs-dismiss="modal">${confirmLabel}</button>
             </div>
         </div>
     </div>
