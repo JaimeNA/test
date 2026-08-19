@@ -6,32 +6,32 @@ import javax.validation.constraints.Min;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.Size;
 
-public class ReservaForm {
+public class ReservationForm {
 
     @NotBlank(message = "Ingresá tu nombre y apellido")
     @Size(min = 2, max = 60, message = "Tiene que tener entre 2 y 60 caracteres")
-    private String nombre;
+    private String name;
 
     @NotBlank(message = "Ingresá tu email")
     @Email(message = "Ingresá un email válido")
     private String email;
 
     @NotBlank(message = "Elegí tu nivel")
-    private String nivel;
+    private String level;
 
     @Min(value = 1, message = "Mínimo 1 clase por semana")
     @Max(value = 7, message = "Máximo 7 clases por semana")
-    private int clasesPorSemana = 1;
+    private int weeklyLectures = 1;
 
-    public String getNombre() { return nombre; }
-    public void setNombre(String nombre) { this.nombre = nombre; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
 
-    public String getNivel() { return nivel; }
-    public void setNivel(String nivel) { this.nivel = nivel; }
+    public String getLevel() { return level; }
+    public void setLevel(String level) { this.level = level; }
 
-    public int getClasesPorSemana() { return clasesPorSemana; }
-    public void setClasesPorSemana(int clasesPorSemana) { this.clasesPorSemana = clasesPorSemana; }
+    public int getWeeklyLectures() { return weeklyLectures; }
+    public void setWeeklyLectures(int weeklyLectures) { this.weeklyLectures = weeklyLectures; }
 }

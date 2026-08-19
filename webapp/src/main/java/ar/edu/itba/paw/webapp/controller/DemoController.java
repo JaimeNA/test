@@ -12,7 +12,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import ar.edu.itba.paw.services.TutorService;
-import ar.edu.itba.paw.webapp.form.ReservaForm;
+import ar.edu.itba.paw.webapp.form.ReservationForm;
 
 @Controller
 public class DemoController {
@@ -24,26 +24,26 @@ public class DemoController {
         this.tutorService = tutorService;
     }
 
-    @RequestMapping(value = "/componentes", method = RequestMethod.GET)
+    @RequestMapping(value = "/components", method = RequestMethod.GET)
     public ModelAndView componentes() {
-        final ModelAndView mav = new ModelAndView("componentes");
-        mav.addObject("tutores", tutorService.findAll());
-        mav.addObject("reservaForm", new ReservaForm());
+        final ModelAndView mav = new ModelAndView("components");
+        mav.addObject("tutors", tutorService.findAll());
+        mav.addObject("reservationForm", new ReservationForm());
         return mav;
     }
 
-    @RequestMapping(value = "/componentes/reservar", method = RequestMethod.POST)
-    public ModelAndView reservar(@Valid @ModelAttribute("reservaForm") final ReservaForm reservaForm,
+    @RequestMapping(value = "/components/reservation", method = RequestMethod.POST)
+    public ModelAndView reservation(@Valid @ModelAttribute("reservationForm") final ReservationForm reservationForm,
                                   final BindingResult result,
                                   final RedirectAttributes redirectAttributes) {
         if (result.hasErrors()) {
-            final ModelAndView mav = new ModelAndView("componentes");
-            mav.addObject("tutores", tutorService.findAll());
-            mav.addObject("reservaForm", reservaForm);
+            final ModelAndView mav = new ModelAndView("components");
+            mav.addObject("tutors", tutorService.findAll());
+            mav.addObject("reservationForm", reservationForm);
             return mav;
         }
-        redirectAttributes.addFlashAttribute("reservado", true);
-        redirectAttributes.addFlashAttribute("reservaNombre", reservaForm.getNombre());
-        return new ModelAndView("redirect:/componentes");
+        redirectAttributes.addFlashAttribute("reserved", true);
+        redirectAttributes.addFlashAttribute("reservationName", reservationForm.getName());
+        return new ModelAndView("redirect:/components");
     }
 }

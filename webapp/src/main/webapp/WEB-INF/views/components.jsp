@@ -23,9 +23,9 @@
         <ui:text text="Catálogo de los tags JSP del proyecto: tipografía, botones, cards de tutor, inputs con validación y alertas." />
     </header>
 
-    <c:if test="${reservado}">
+    <c:if test="${reserved}">
         <ui:alert id="alertReserva" type="success" title="Turno solicitado"
-            text="Gracias ${reservaNombre}, te escribimos por email para confirmar el turno."
+            text="Gracias ${reservationName}, te escribimos por email para confirmar el turno."
             show="true" confirmText="Cerrar" />
     </c:if>
 
@@ -70,12 +70,12 @@
     <section class="paw-section">
         <h2 class="paw-section-title">04 · Input</h2>
         <div class="paw-card">
-            <form:form modelAttribute="reservaForm" method="post"
-                action="${pageContext.request.contextPath}/componentes/reservar" cssClass="paw-form">
-                <ui:input path="nombre" label="Nombre y apellido" hint="Requerido · entre 2 y 60 caracteres" required="true" />
+            <form:form modelAttribute="reservationForm" method="post"
+                action="${pageContext.request.contextPath}/components/reservation" cssClass="paw-form">
+                <ui:input path="name" label="Nombre y apellido" hint="Requerido · entre 2 y 60 caracteres" required="true" />
                 <ui:input path="email" label="Email" type="email" hint="Te avisamos ahí cuando el tutor acepte" required="true" />
-                <ui:input path="nivel" label="Nivel (A1-C2)" hint="Ej. B2" required="true" />
-                <ui:input path="clasesPorSemana" label="Clases por semana" type="number" hint="Entre 1 y 7" required="true" />
+                <ui:input path="level" label="Nivel (A1-C2)" hint="Ej. B2" required="true" />
+                <ui:input path="weeklyLectures" label="Clases por semana" type="number" hint="Entre 1 y 7" required="true" />
                 <ui:button text="Reservar turno" type="primary" size="md" htmlType="submit" />
             </form:form>
         </div>

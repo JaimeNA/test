@@ -7,94 +7,84 @@ import java.util.List;
 public class Tutor {
 
     private final long id;
-    private final String indice;
-    private final String nombre;
-    private final String subtitulo;
-    private final String bio;
-    private final double precioHora;
-    private final Date proximoTurno;
+    private final String index;
+    private final String name;
+    private final String subtitle;
+    private final String description;
+    private final double hourlyRate;
+    private final Date nextLecture;
     private final String theme;
     private final double rating;
     private final int reviews;
-    private final int clasesDadas;
+    private final int givenLectures;
     private final String linkedinUrl;
-    private final List<String> turnosDisponibles;
-    private final String fotoUrl;
-    private final String fotoAlt;
+    private final List<String> availableLectures;
 
     private Tutor(Builder b) {
         this.id = b.id;
-        this.indice = b.indice;
-        this.nombre = b.nombre;
-        this.subtitulo = b.subtitulo;
-        this.bio = b.bio;
-        this.precioHora = b.precioHora;
-        this.proximoTurno = b.proximoTurno;
+        this.index = b.index;
+        this.name = b.name;
+        this.subtitle = b.subtitle;
+        this.description = b.description;
+        this.hourlyRate = b.hourlyRate;
+        this.nextLecture = b.nextLecture;
         this.theme = b.theme;
         this.rating = b.rating;
         this.reviews = b.reviews;
-        this.clasesDadas = b.clasesDadas;
+        this.givenLectures = b.givenLectures;
         this.linkedinUrl = b.linkedinUrl;
-        this.turnosDisponibles = Collections.unmodifiableList(b.turnosDisponibles);
-        this.fotoUrl = b.fotoUrl;
-        this.fotoAlt = b.fotoAlt;
+        this.availableLectures = Collections.unmodifiableList(b.availableLectures);
     }
 
     public long getId() { return id; }
-    public String getIndice() { return indice; }
-    public String getNombre() { return nombre; }
-    public String getSubtitulo() { return subtitulo; }
-    public String getBio() { return bio; }
-    public double getPrecioHora() { return precioHora; }
-    public Date getProximoTurno() { return proximoTurno; }
+    public String getIndex() { return index; }
+    public String getName() { return name; }
+    public String getSubtitle() { return subtitle; }
+    public String getDescription() { return description; }
+    public double getHourlyRate() { return hourlyRate; }
+    public Date getProximoTurno() { return nextLecture; }
     public String getTheme() { return theme; }
     public double getRating() { return rating; }
     public int getReviews() { return reviews; }
-    public int getClasesDadas() { return clasesDadas; }
+    public int getGivenLectures() { return givenLectures; }
     public String getLinkedinUrl() { return linkedinUrl; }
-    public List<String> getTurnosDisponibles() { return turnosDisponibles; }
-    public String getFotoUrl() { return fotoUrl; }
-    public String getFotoAlt() { return fotoAlt; }
+    public List<String> getAvailableLectures() { return availableLectures; }
 
-    public static Builder builder(long id, String nombre) {
-        return new Builder(id, nombre);
+    public static Builder builder(long id, String name) {
+        return new Builder(id, name);
     }
 
     public static class Builder {
         private final long id;
-        private final String nombre;
-        private String indice = "";
-        private String subtitulo = "";
-        private String bio = "";
-        private double precioHora;
-        private Date proximoTurno;
+        private final String name;
+        private String index = "";
+        private String subtitle = "";
+        private String description = "";
+        private double hourlyRate;
+        private Date nextLecture;
         private String theme = "teal";
         private double rating;
         private int reviews;
-        private int clasesDadas;
+        private int givenLectures;
         private String linkedinUrl = "";
-        private List<String> turnosDisponibles = Collections.emptyList();
-        private String fotoUrl = "";
-        private String fotoAlt = "";
+        private List<String> availableLectures = Collections.emptyList();
 
-        private Builder(long id, String nombre) {
+        private Builder(long id, String name) {
             this.id = id;
-            this.nombre = nombre;
+            this.name = name;
         }
 
-        public Builder indice(String indice) { this.indice = indice; return this; }
-        public Builder subtitulo(String subtitulo) { this.subtitulo = subtitulo; return this; }
-        public Builder bio(String bio) { this.bio = bio; return this; }
-        public Builder precioHora(double precioHora) { this.precioHora = precioHora; return this; }
-        public Builder proximoTurno(Date proximoTurno) { this.proximoTurno = proximoTurno; return this; }
+        public Builder index(String index) { this.index = index; return this; }
+        public Builder subtitle(String subtitle) { this.subtitle = subtitle; return this; }
+        public Builder description(String description) { this.description = description; return this; }
+        public Builder hourlyRate(double hourlyRate) { this.hourlyRate = hourlyRate; return this; }
+        public Builder nextLecture(Date nextLecture) { this.nextLecture = nextLecture; return this; }
         public Builder theme(String theme) { this.theme = theme; return this; }
         public Builder rating(double rating) { this.rating = rating; return this; }
         public Builder reviews(int reviews) { this.reviews = reviews; return this; }
-        public Builder clasesDadas(int clasesDadas) { this.clasesDadas = clasesDadas; return this; }
+        public Builder givenLectures(int givenLectures) { this.givenLectures = givenLectures; return this; }
         public Builder linkedinUrl(String linkedinUrl) { this.linkedinUrl = linkedinUrl; return this; }
-        public Builder turnosDisponibles(List<String> turnosDisponibles) { this.turnosDisponibles = turnosDisponibles; return this; }
-        public Builder fotoUrl(String fotoUrl) { this.fotoUrl = fotoUrl; return this; }
-        public Builder fotoAlt(String fotoAlt) { this.fotoAlt = fotoAlt; return this; }
+        public Builder availableLectures(List<String> availableLectures) { this.availableLectures = availableLectures; return this; }
 
         public Tutor build() { return new Tutor(this); }
     }
