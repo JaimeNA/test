@@ -8,6 +8,9 @@
 <head>
     <meta charset="utf-8">
     <title>Librería de componentes · Tutores de inglés</title>
+
+    <link rel="icon" type="image/x-icon" href="<c:url value="/assets/images/logo.png"/>">
+    
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">

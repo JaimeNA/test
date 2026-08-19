@@ -5,6 +5,8 @@
 <html>
 
 <head>
+    <link rel="icon" type="image/x-icon" href="<c:url value="/assets/images/logo.png"/>">
+    
     <!-- Bootstrap -->
     <link rel="stylesheet" href="<c:url value='/assets/bootstrap/css/bootstrap.css'/>">
 
