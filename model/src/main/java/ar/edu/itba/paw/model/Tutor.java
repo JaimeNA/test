@@ -42,7 +42,7 @@ public class Tutor {
     public String getSubtitle() { return subtitle; }
     public String getDescription() { return description; }
     public double getHourlyRate() { return hourlyRate; }
-    public Date getProximoTurno() { return nextLecture; }
+    public Date getNextLecture() { return nextLecture; }
     public String getTheme() { return theme; }
     public double getRating() { return rating; }
     public int getReviews() { return reviews; }

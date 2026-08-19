@@ -23,7 +23,7 @@
         <span class="paw-tutor-metric-label">(${tutor.reviews} reseñas)</span>
       </span>
       <span class="paw-tutor-metric">
-        <span class="paw-tutor-metric-value"><fmt:formatNumber value="${tutor.clasesDadas}" pattern="#,##0"/></span>
+        <span class="paw-tutor-metric-value"><fmt:formatNumber value="${tutor.givenLectures}" pattern="#,##0"/></span>
         <span class="paw-tutor-metric-label">clases dadas</span>
       </span>
       <a class="paw-tutor-linkedin" href="${tutor.linkedinUrl}" target="_blank" rel="noopener">LinkedIn ↗</a>

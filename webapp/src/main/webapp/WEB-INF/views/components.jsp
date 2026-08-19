@@ -43,7 +43,7 @@
             <ui:text variant="span" text="Span · nivel B2 · conversación" />
             <div class="paw-inline-demo">
                 <ui:price amount="${8500}" suffix="/ hora" />
-                <ui:date value="${tutores[0].proximoTurno}" />
+                <ui:date value="${tutors[0].nextLecture}" />
             </div>
         </div>
     </section>
@@ -64,7 +64,7 @@
     <section class="paw-section">
         <h2 class="paw-section-title">03 · Card de tutor</h2>
         <div class="paw-tutor-list">
-            <c:forEach var="t" items="${tutores}">
+            <c:forEach var="t" items="${tutors}">
                 <ui:tutorCard tutor="${t}" theme="${t.theme}" />
             </c:forEach>
         </div>
