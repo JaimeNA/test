@@ -1,6 +1,7 @@
 .vscode/
 .idea/
 .m2/
+.claude/
 **/target/
 *.war
 **/application.properties
