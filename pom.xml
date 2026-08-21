@@ -6,10 +6,12 @@
   <packaging>pom</packaging>
   <name>paw2026b02</name>
   <modules>
-    <module>webapp</module>
-    <module>persistence</module>
     <module>model</module>
+    <module>persistence-contracts</module>
+    <module>persistence</module>
+    <module>service-contracts</module>
     <module>services</module>
+    <module>webapp</module>
   </modules>
 
   <properties>
