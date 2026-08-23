@@ -56,9 +56,76 @@ CREATE TABLE IF NOT EXISTS tutor_languages (
     UNIQUE (tutor_id, language_code)
 );
 
-CREATE INDEX IF NOT EXISTS idx_tutor_profiles_published ON tutor_profiles (published);
-CREATE INDEX IF NOT EXISTS idx_tutor_languages_search ON tutor_languages (language_code, hourly_rate);
-CREATE INDEX IF NOT EXISTS idx_tutor_languages_tutor_id ON tutor_languages (tutor_id);
+CREATE TABLE IF NOT EXISTS availability_rules (
+    availability_id BIGSERIAL PRIMARY KEY,
+    tutor_id BIGINT NOT NULL REFERENCES tutor_profiles (tutor_id) ON DELETE CASCADE,
+    weekday SMALLINT NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+    time_start TIME NOT NULL,
+    time_end TIME NOT NULL,
+    valid_from DATE NOT NULL DEFAULT CURRENT_DATE,
+    valid_until DATE,
+    CHECK (time_end > time_start),
+    CHECK (valid_until IS NULL OR valid_until >= valid_from)
+);
+
+CREATE TABLE IF NOT EXISTS exceptions (
+    exception_id BIGSERIAL PRIMARY KEY,
+    tutor_id BIGINT NOT NULL REFERENCES tutor_profiles (tutor_id) ON DELETE CASCADE,
+    exception_date DATE NOT NULL,
+    time_start TIME,
+    time_end TIME,
+    rationale TEXT,
+    CHECK (
+        (time_start IS NULL AND time_end IS NULL)
+        OR
+        (time_start IS NOT NULL AND time_end IS NOT NULL AND time_end > time_start)
+    )
+);
+
+CREATE TABLE IF NOT EXISTS reservations (
+    reservation_id BIGSERIAL PRIMARY KEY,
+    tutor_id BIGINT NOT NULL REFERENCES users (user_id),
+    student_id BIGINT NOT NULL REFERENCES users (user_id),
+    language_code VARCHAR(8) NOT NULL,
+    availability_id BIGINT REFERENCES availability_rules (availability_id) ON DELETE SET NULL,
+    time_start TIMESTAMPTZ NOT NULL,
+    time_end TIMESTAMPTZ NOT NULL,
+    state VARCHAR(20) NOT NULL DEFAULT 'confirmada',
+    price NUMERIC(10,2),
+    currency CHAR(3),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    cancelled_at TIMESTAMPTZ,
+    CHECK (time_end > time_start),
+    CHECK (price IS NULL OR price >= 0)
+);
+
+
+CREATE INDEX IF NOT EXISTS idx_tutor_profiles_published
+    ON tutor_profiles (published);
+
+CREATE INDEX IF NOT EXISTS idx_tutor_languages_search
+    ON tutor_languages (language_code, hourly_rate);
+
+CREATE INDEX IF NOT EXISTS idx_tutor_languages_tutor_id
+    ON tutor_languages (tutor_id);
+
+CREATE INDEX IF NOT EXISTS idx_availability_rules_tutor_id
+    ON availability_rules (tutor_id);
+
+CREATE INDEX IF NOT EXISTS idx_availability_rules_search
+    ON availability_rules (tutor_id, weekday, valid_from, valid_until);
+
+CREATE INDEX IF NOT EXISTS idx_exceptions_tutor_date
+    ON exceptions (tutor_id, exception_date);
+
+CREATE INDEX IF NOT EXISTS idx_reservations_tutor_time
+    ON reservations (tutor_id, time_start, time_end);
+
+CREATE INDEX IF NOT EXISTS idx_reservations_student_time
+    ON reservations (student_id, time_start, time_end);
+
+CREATE INDEX IF NOT EXISTS idx_reservations_availability_id
+    ON reservations (availability_id);
 
 -- Catalogo de roles: sin estas dos filas la app no arranca en un estado
 -- funcional. Es dato de catalogo, no seed de demo, por eso vive en el
