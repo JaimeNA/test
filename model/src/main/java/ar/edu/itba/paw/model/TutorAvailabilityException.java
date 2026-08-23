@@ -5,23 +5,22 @@ import java.time.LocalTime;
 
 public class TutorAvailabilityException {
 
-    private Long exceptionId;
-    private Long tutorId;
-    private LocalDate exceptionDate;
-    private LocalTime timeStart;
-    private LocalTime timeEnd;
-    private String rationale;
-
-    public TutorAvailabilityException() {
-    }
+    private final Long exceptionId;
+    private final Long tutorId;
+    private final LocalDate exceptionDate;
+    private final LocalTime timeStart;
+    private final LocalTime timeEnd;
+    private final String rationale;
 
     public TutorAvailabilityException(
+            Long exceptionId,
             Long tutorId,
             LocalDate exceptionDate,
             LocalTime timeStart,
             LocalTime timeEnd,
             String rationale
     ) {
+        this.exceptionId = exceptionId;
         this.tutorId = tutorId;
         this.exceptionDate = exceptionDate;
         this.timeStart = timeStart;
@@ -33,47 +32,23 @@ public class TutorAvailabilityException {
         return exceptionId;
     }
 
-    public void setExceptionId(Long exceptionId) {
-        this.exceptionId = exceptionId;
-    }
-
     public Long getTutorId() {
         return tutorId;
-    }
-
-    public void setTutorId(Long tutorId) {
-        this.tutorId = tutorId;
     }
 
     public LocalDate getExceptionDate() {
         return exceptionDate;
     }
 
-    public void setExceptionDate(LocalDate exceptionDate) {
-        this.exceptionDate = exceptionDate;
-    }
-
     public LocalTime getTimeStart() {
         return timeStart;
-    }
-
-    public void setTimeStart(LocalTime timeStart) {
-        this.timeStart = timeStart;
     }
 
     public LocalTime getTimeEnd() {
         return timeEnd;
     }
 
-    public void setTimeEnd(LocalTime timeEnd) {
-        this.timeEnd = timeEnd;
-    }
-
     public String getRationale() {
         return rationale;
-    }
-
-    public void setRationale(String rationale) {
-        this.rationale = rationale;
     }
 }
