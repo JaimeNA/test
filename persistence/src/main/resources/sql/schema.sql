@@ -18,9 +18,11 @@ CREATE TABLE IF NOT EXISTS roles (
 );
 
 CREATE TABLE IF NOT EXISTS user_roles (
-    user_id BIGINT NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
-    role_id BIGINT NOT NULL REFERENCES roles (role_id) ON DELETE CASCADE,
-    PRIMARY KEY (user_id, role_id)
+    user_id BIGINT NOT NULL,
+    role_id BIGINT NOT NULL,
+    PRIMARY KEY (user_id, role_id),
+	FOREIGN KEY(user_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE,
+	FOREIGN KEY(role_id) REFERENCES roles(role_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS images (
@@ -32,13 +34,15 @@ CREATE TABLE IF NOT EXISTS images (
 );
 
 CREATE TABLE IF NOT EXISTS tutor_profiles (
-    tutor_id BIGINT PRIMARY KEY REFERENCES users (user_id) ON DELETE CASCADE,
+    tutor_id BIGINT PRIMARY KEY,
     headline VARCHAR(140),
     presentation TEXT,
     published BOOLEAN NOT NULL DEFAULT FALSE,
     minutes_per_class SMALLINT NOT NULL CHECK (minutes_per_class > 0),
-    profile_image_id BIGINT REFERENCES images (image_id) ON DELETE SET NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    profile_image_id BIGINT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+	FOREIGN KEY(tutor_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE,
+	FOREIGN KEY(profile_image_id) REFERENCES images(image_id) ON DELETE SET NULL
 );
 
 -- max_level es el nivel MAS ALTO que el tutor puede ensenar en ese idioma
@@ -48,33 +52,36 @@ CREATE TABLE IF NOT EXISTS tutor_profiles (
 -- tabla auxiliar de orden.
 CREATE TABLE IF NOT EXISTS tutor_languages (
     tutor_language_id BIGSERIAL PRIMARY KEY,
-    tutor_id BIGINT NOT NULL REFERENCES tutor_profiles (tutor_id) ON DELETE CASCADE,
+    tutor_id BIGINT NOT NULL,
     language_code VARCHAR(8) NOT NULL,
     max_level VARCHAR(2) NOT NULL CHECK (max_level IN ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')),
     hourly_rate NUMERIC(10,2) NOT NULL CHECK (hourly_rate >= 0),
     currency CHAR(3) NOT NULL,
-    UNIQUE (tutor_id, language_code)
+    UNIQUE (tutor_id, language_code),
+	FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS availability_rules (
     availability_id BIGSERIAL PRIMARY KEY,
-    tutor_id BIGINT NOT NULL REFERENCES tutor_profiles (tutor_id) ON DELETE CASCADE,
+    tutor_id BIGINT NOT NULL,
     weekday SMALLINT NOT NULL CHECK (weekday BETWEEN 0 AND 6),
     time_start TIME NOT NULL,
     time_end TIME NOT NULL,
     valid_from DATE NOT NULL DEFAULT CURRENT_DATE,
     valid_until DATE,
+    FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE,
     CHECK (time_end > time_start),
     CHECK (valid_until IS NULL OR valid_until >= valid_from)
 );
 
-CREATE TABLE IF NOT EXISTS exceptions (
+CREATE TABLE IF NOT EXISTS tutor_availabilty_exceptions (
     exception_id BIGSERIAL PRIMARY KEY,
-    tutor_id BIGINT NOT NULL REFERENCES tutor_profiles (tutor_id) ON DELETE CASCADE,
+    tutor_id BIGINT NOT NULL,
     exception_date DATE NOT NULL,
-    time_start TIME,
-    time_end TIME,
+    time_start TIME NOT NULL,
+    time_end TIME NOT NULL,
     rationale TEXT,
+    FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE,
     CHECK (
         (time_start IS NULL AND time_end IS NULL)
         OR
@@ -87,14 +94,15 @@ CREATE TABLE IF NOT EXISTS reservations (
     tutor_id BIGINT NOT NULL REFERENCES users (user_id),
     student_id BIGINT NOT NULL REFERENCES users (user_id),
     language_code VARCHAR(8) NOT NULL,
-    availability_id BIGINT REFERENCES availability_rules (availability_id) ON DELETE SET NULL,
+    availability_id BIGINT,
     time_start TIMESTAMPTZ NOT NULL,
     time_end TIMESTAMPTZ NOT NULL,
     state VARCHAR(20) NOT NULL DEFAULT 'confirmada',
-    price NUMERIC(10,2),
-    currency CHAR(3),
+    price NUMERIC(10,2) NOT NULL,
+    currency CHAR(3) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     cancelled_at TIMESTAMPTZ,
+    FOREIGN KEY(availability_id) REFERENCES availability_rules(availability_id) ON DELETE RESTRICT,
     CHECK (time_end > time_start),
     CHECK (price IS NULL OR price >= 0)
 );
@@ -116,7 +124,7 @@ CREATE INDEX IF NOT EXISTS idx_availability_rules_search
     ON availability_rules (tutor_id, weekday, valid_from, valid_until);
 
 CREATE INDEX IF NOT EXISTS idx_exceptions_tutor_date
-    ON exceptions (tutor_id, exception_date);
+    ON tutor_availabilty_exceptions (tutor_id, exception_date);
 
 CREATE INDEX IF NOT EXISTS idx_reservations_tutor_time
     ON reservations (tutor_id, time_start, time_end);
