@@ -45,11 +45,22 @@ demo** y cubierto por el checklist de entrega:
 
 ## Módulos y dependencias
 
-- `models`: entidades de dominio puras. Sin dependencias de Spring, servlet ni serialización.
+- `model`: entidades de dominio puras. Sin dependencias de Spring, servlet ni serialización.
 - `persistence-contracts` (interfaces de DAO) / `persistence` (implementación JDBC). Único lugar del
   proyecto donde existe SQL.
 - `service-contracts` / `services`: lógica de negocio, transacciones, mailing.
 - `webapp`: controllers, forms, configuración de seguridad, JSP.
+
+Grafo de dependencias (Maven multi-módulo, 6 módulos):
+
+```
+model                       (Java puro, cero dependencias)
+ ├─ persistence-contracts   → model
+ │   └─ persistence         → persistence-contracts, spring-jdbc, postgresql (runtime)
+ ├─ service-contracts       → model
+ │   └─ services            → service-contracts, persistence-contracts, persistence (runtime)
+ └─ webapp (war)            → service-contracts, model, services (runtime)
+```
 
 Reglas de dependencia:
 

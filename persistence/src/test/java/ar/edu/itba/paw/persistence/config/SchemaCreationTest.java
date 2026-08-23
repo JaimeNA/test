@@ -1,0 +1,42 @@
+package ar.edu.itba.paw.persistence.config;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@ExtendWith(SpringExtension.class)
+@ContextConfiguration(classes = TestPersistenceConfig.class)
+public class SchemaCreationTest {
+
+    private static final List<String> EXPECTED_TABLES = List.of(
+            "USERS", "ROLES", "USER_ROLES", "IMAGES", "TUTOR_PROFILES", "TUTOR_LANGUAGES");
+
+    @Autowired
+    private NamedParameterJdbcTemplate jdbcTemplate;
+
+    @Test
+    void schemaCreatesAllTables() {
+        final List<String> tables = jdbcTemplate.getJdbcOperations().queryForList(
+                "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'PUBLIC'",
+                String.class);
+
+        assertTrue(tables.containsAll(EXPECTED_TABLES),
+                "Faltan tablas: esperadas " + EXPECTED_TABLES + " pero el schema tiene " + tables);
+    }
+
+    @Test
+    void schemaSeedsCatalogRoles() {
+        final List<String> roles = jdbcTemplate.getJdbcOperations().queryForList(
+                "SELECT role_name FROM roles ORDER BY role_name", String.class);
+
+        assertEquals(List.of("ROLE_STUDENT", "ROLE_TUTOR"), roles);
+    }
+}
