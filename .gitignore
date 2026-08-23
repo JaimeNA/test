@@ -1,5 +1,9 @@
-.vscode
-**/target/
-**/application.properties
-.m2/
+.vscode/
 .idea/
+.m2/
+.claude/
+**/target/
+*.war
+**/application.properties
+**/application-*.properties
+parla.properties

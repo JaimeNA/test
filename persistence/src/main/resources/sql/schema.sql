@@ -1,0 +1,77 @@
+-- Schema productivo de Parla. Corre una sola vez al deployar sobre una base
+-- vacia (PersistenceConfig#dataSourceInitializer). Solo DDL estructural: las
+-- migraciones de datos nunca corren como logica de arranque de la app.
+
+CREATE TABLE IF NOT EXISTS users (
+    user_id BIGSERIAL PRIMARY KEY,
+    email VARCHAR(254) NOT NULL UNIQUE,
+    password VARCHAR(60),
+    name VARCHAR(120) NOT NULL,
+    description TEXT,
+    locale VARCHAR(10) NOT NULL DEFAULT 'es',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS roles (
+    role_id BIGSERIAL PRIMARY KEY,
+    role_name VARCHAR(50) NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS user_roles (
+    user_id BIGINT NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+    role_id BIGINT NOT NULL REFERENCES roles (role_id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, role_id)
+);
+
+CREATE TABLE IF NOT EXISTS images (
+    image_id BIGSERIAL PRIMARY KEY,
+    content_type VARCHAR(100) NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    bytes BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS tutor_profiles (
+    tutor_id BIGINT PRIMARY KEY REFERENCES users (user_id) ON DELETE CASCADE,
+    headline VARCHAR(140),
+    presentation TEXT,
+    published BOOLEAN NOT NULL DEFAULT FALSE,
+    minutes_per_class SMALLINT NOT NULL CHECK (minutes_per_class > 0),
+    profile_image_id BIGINT REFERENCES images (image_id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- max_level es el nivel MAS ALTO que el tutor puede ensenar en ese idioma
+-- (no el nivel que busca el alumno). Los codigos CEFR ('A1'..'C2') ordenan
+-- lexicograficamente igual que su nivel real, asi que el filtro "tutores que
+-- llegan al menos hasta X" es "WHERE max_level >= :level", sin columna ni
+-- tabla auxiliar de orden.
+CREATE TABLE IF NOT EXISTS tutor_languages (
+    tutor_language_id BIGSERIAL PRIMARY KEY,
+    tutor_id BIGINT NOT NULL REFERENCES tutor_profiles (tutor_id) ON DELETE CASCADE,
+    language_code VARCHAR(8) NOT NULL,
+    max_level VARCHAR(2) NOT NULL CHECK (max_level IN ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')),
+    hourly_rate NUMERIC(10,2) NOT NULL CHECK (hourly_rate >= 0),
+    currency CHAR(3) NOT NULL,
+    UNIQUE (tutor_id, language_code)
+);
+
+CREATE INDEX IF NOT EXISTS idx_tutor_profiles_published ON tutor_profiles (published);
+CREATE INDEX IF NOT EXISTS idx_tutor_languages_search ON tutor_languages (language_code, hourly_rate);
+CREATE INDEX IF NOT EXISTS idx_tutor_languages_tutor_id ON tutor_languages (tutor_id);
+
+-- Catalogo de roles: sin estas dos filas la app no arranca en un estado
+-- funcional. Es dato de catalogo, no seed de demo, por eso vive en el
+-- schema y no en seed-dev.sql. DataSourceInitializer corre este script en
+-- cada arranque (no solo en el primer deploy), asi que el insert tiene que
+-- ser idempotente. "WHERE NOT EXISTS" en vez de "ON CONFLICT" porque este
+-- mismo schema.sql corre tambien contra HSQLDB en los tests, que no
+-- soporta ON CONFLICT ni en modo de sintaxis Postgres. El FROM (VALUES ...)
+-- es porque, a diferencia de Postgres, HSQLDB no permite un SELECT sin FROM.
+INSERT INTO roles (role_name)
+SELECT 'ROLE_STUDENT' FROM (VALUES (0)) AS dummy (x)
+WHERE NOT EXISTS (SELECT 1 FROM roles WHERE role_name = 'ROLE_STUDENT');
+
+INSERT INTO roles (role_name)
+SELECT 'ROLE_TUTOR' FROM (VALUES (0)) AS dummy (x)
+WHERE NOT EXISTS (SELECT 1 FROM roles WHERE role_name = 'ROLE_TUTOR');
