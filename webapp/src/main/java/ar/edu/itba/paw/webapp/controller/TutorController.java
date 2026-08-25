@@ -45,7 +45,7 @@ public class TutorController {
         mv.addObject("tutorRegisterForm", tutorForm);
 
         if (errors.hasErrors()) {
-            return mv;
+            return tutorRegister(tutorForm);
         }
         
         // NO BUSINESS LOGIC ON CONTROLLERS!
