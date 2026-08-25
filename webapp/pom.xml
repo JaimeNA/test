@@ -45,7 +45,16 @@
       <artifactId>services</artifactId>
       <version>${project.parent.version}</version>
       <scope>runtime</scope>
-  </dependency>
+    </dependency>
+
+    <!-- NOTE: If not defined, then it won't be in the .war -->
+    <dependency>
+      <groupId>${project.parent.groupId}</groupId>
+      <artifactId>persistence</artifactId>
+      <version>${project.parent.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+
 
     <dependency>
       <groupId>org.hibernate.validator</groupId>
