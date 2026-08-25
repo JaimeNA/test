@@ -31,36 +31,13 @@
                    modelAttribute="tutorRegisterForm"
                    class="paw-form">
 
-            <div class="mb-3">
-                <form:label path="headline" class="form-label">
-                    Subtítulo
-                </form:label>
+            <ui:input path="headline" label="Subtítulo" required="true"
+                      hint="Ej: Profesor de alemán con 5 años de experiencia" />
 
-                <form:input path="headline"
-                            class="form-control"
-                            placeholder="Ej: Profesor de aleman con 5 años de experiencia" />
+            <ui:input path="presentation" label="Presentación" type="textarea" rows="5" required="true"
+                      hint="Contale a los alumnos sobre vos..." />
 
-                <form:errors path="headline"
-                             cssClass="text-danger" />
-            </div>
-
-            <div class="mb-3">
-                <form:label path="presentation" class="form-label">
-                    Presentación
-                </form:label>
-
-                <form:textarea path="presentation"
-                               class="form-control"
-                               rows="5"
-                               placeholder="Contale a los alumnos sobre vos..." />
-
-                <form:errors path="presentation"
-                             cssClass="text-danger" />
-            </div>
-
-            <button type="submit" class="btn btn-primary">
-                Registrarme como tutor
-            </button>
+            <ui:button text="Registrarme como tutor" type="primary" htmlType="submit" />
 
         </form:form>
 
