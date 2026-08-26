@@ -138,8 +138,8 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="paw-btn paw-btn-ghost" data-bs-dismiss="modal">Volver</button>
-                    <button type="button" class="paw-btn paw-btn-primary" id="enroll-confirm" disabled>Confirmar y avisar por mail</button>
+                    <button type="button" class="paw-btn paw-btn-ghost paw-btn-md" data-bs-dismiss="modal">Volver</button>
+                    <button type="button" class="paw-btn paw-btn-primary paw-btn-md" id="enroll-confirm" disabled>Confirmar y avisar por mail</button>
                 </div>
             </div>
         </div>
@@ -259,8 +259,8 @@
                         <div class="paw-form-error" id="nt-error" hidden></div>
 
                         <div class="paw-newtutor-footer">
-                            <button type="button" class="paw-btn paw-btn-ghost" data-bs-dismiss="modal">Cancelar</button>
-                            <button type="button" class="paw-btn paw-btn-primary" id="nt-save">Publicar perfil</button>
+                            <button type="button" class="paw-btn paw-btn-ghost paw-btn-md" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="button" class="paw-btn paw-btn-primary paw-btn-md" id="nt-save">Publicar perfil</button>
                         </div>
                     </form>
                 </div>

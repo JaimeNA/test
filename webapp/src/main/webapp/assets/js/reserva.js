@@ -21,6 +21,8 @@
   function money(n) { return "$ " + Number(n || 0).toLocaleString("es-AR"); }
   function validMail(e) { return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e || ""); }
   function range(a, b) { var r = [], lo = Math.min(a, b), hi = Math.max(a, b); for (var i = lo; i <= hi; i++) r.push(i); return r; }
+  /** sel = { day, slots: Set<number> } -> slots ordenados; puede tener huecos si se deseleccionó algo del medio. */
+  function selSlotsSorted(sel) { return Array.from(sel.slots).sort(function (a, b) { return a - b; }); }
   var FLAG_CODES = { "Inglés": "gb", "Portugués": "br", "Italiano": "it", "Francés": "fr", "Alemán": "de" };
 
   /** Próxima fecha (hoy o después) cuyo día de semana coincide; weekday 0=lunes..6=domingo. */
@@ -41,7 +43,7 @@
   // ya pintaron las paw:tutorCard) y a partir de ahí vive solo en el JS.
   // ---------------------------------------------------------------------
   var tutors = JSON.parse(document.getElementById("tutors-seed").textContent);
-  var bookSel = {}; // tutorId -> { day, from, to }
+  var bookSel = {}; // tutorId -> { day, slots: Set<number> } — set y no rango para poder deseleccionar solo parte
   var dragState = null; // { kind: 'book'|'edit', tutorId, day, from, to, adding }
 
   function tutorById(id) {
@@ -185,8 +187,8 @@
         slot >= Math.min(dragState.from, dragState.to) && slot <= Math.max(dragState.from, dragState.to);
       var busy = tutor.booked.indexOf(key) !== -1;
       var free = tutor.availability.indexOf(key) !== -1;
-      var inSel = sel && sel.day === day && slot >= sel.from && slot <= sel.to;
-      var state = busy ? "busy" : inDrag ? "drag" : inSel ? "sel" : free ? "free" : "off";
+      var inSel = sel && sel.day === day && sel.slots.has(slot);
+      var state = busy ? "busy" : inDrag ? (dragState.adding ? "drag" : "free") : inSel ? "sel" : free ? "free" : "off";
       cell.className = "paw-slotgrid-cell paw-slotgrid-cell-" + state;
     });
     // cell.className de arriba pisa cualquier paw-slotgrid-row-hidden que tuviera
@@ -196,7 +198,8 @@
     var label = panelFor(tutorId).querySelector("[data-selection-label]");
     var enrollBtn = panelFor(tutorId).querySelector(".paw-tutor-selection-bar .paw-btn");
     if (sel) {
-      label.textContent = DAYS_FULL[sel.day] + " de " + timeOf(sel.from) + " a " + timeOf(sel.to + 1) + " · " + ((sel.to - sel.from + 1) * 30) + " min";
+      var slots = selSlotsSorted(sel);
+      label.textContent = DAYS_FULL[sel.day] + " de " + timeOf(slots[0]) + " a " + timeOf(slots[slots.length - 1] + 1) + " · " + (slots.length * 30) + " min";
       enrollBtn.disabled = false;
     } else {
       label.textContent = "Todavía no elegiste un horario";
@@ -225,6 +228,7 @@
   document.addEventListener("mousedown", function (e) {
     var cell = e.target.closest(".paw-slotgrid-cell");
     if (!cell) return;
+    e.preventDefault(); // evita que el browser arranque su drag-select nativo (cursor no-drop)
     var grid = cell.closest(".paw-slotgrid");
     var day = Number(cell.dataset.day), slot = Number(cell.dataset.slot);
     if (grid.dataset.mode === "edit") {
@@ -236,8 +240,12 @@
       var tutorId = Number(panel.dataset.tutorPanel);
       var tutor = tutorById(tutorId);
       var k = slotKey(day, slot);
-      if (tutor.availability.indexOf(k) === -1 || tutor.booked.indexOf(k) !== -1) return;
-      dragState = { kind: "book", tutorId: tutorId, day: day, from: slot, to: slot };
+      var sel = bookSel[tutorId];
+      var alreadySelected = !!(sel && sel.day === day && sel.slots.has(slot));
+      // igual que en modo edit: si arrancás el drag sobre lo ya elegido, borra;
+      // si no, solo dejamos arrancar sobre horario libre y no ocupado.
+      if (!alreadySelected && (tutor.availability.indexOf(k) === -1 || tutor.booked.indexOf(k) !== -1)) return;
+      dragState = { kind: "book", tutorId: tutorId, day: day, from: slot, to: slot, adding: !alreadySelected };
       paintBookGrid(tutorId);
     }
   });
@@ -251,6 +259,16 @@
     if (dragState.kind === "book") {
       var panel = cell.closest(".paw-tutor-panel");
       if (!panel || Number(panel.dataset.tutorPanel) !== dragState.tutorId) return;
+      if (dragState.adding) {
+        // no dejar que el naranja avance sobre horario no disponible u ocupado:
+        // si el tramo hasta acá tiene algún bloque inválido, se frena donde estaba.
+        var tutor = tutorById(dragState.tutorId);
+        var spanOk = range(dragState.from, slot).every(function (s) {
+          var k = slotKey(dragState.day, s);
+          return tutor.availability.indexOf(k) !== -1 && tutor.booked.indexOf(k) === -1;
+        });
+        if (!spanOk) return;
+      }
     }
     dragState.to = slot;
     if (dragState.kind === "edit") paintEditGrid(); else paintBookGrid(dragState.tutorId);
@@ -266,13 +284,24 @@
       dragState = null;
       paintEditGrid();
     } else {
-      var tutor = tutorById(dragState.tutorId);
-      var ok = range(dragState.from, dragState.to).every(function (slot) {
-        var k = slotKey(dragState.day, slot);
-        return tutor.availability.indexOf(k) !== -1 && tutor.booked.indexOf(k) === -1;
-      });
       var id = dragState.tutorId;
-      if (ok) bookSel[id] = { day: dragState.day, from: Math.min(dragState.from, dragState.to), to: Math.max(dragState.from, dragState.to) };
+      var sel = bookSel[id];
+      if (dragState.adding) {
+        var tutor = tutorById(id);
+        var ok = range(dragState.from, dragState.to).every(function (slot) {
+          var k = slotKey(dragState.day, slot);
+          return tutor.availability.indexOf(k) !== -1 && tutor.booked.indexOf(k) === -1;
+        });
+        if (ok) {
+          // empezar de cero si la selección previa era de otro día
+          if (!sel || sel.day !== dragState.day) { sel = { day: dragState.day, slots: new Set() }; bookSel[id] = sel; }
+          range(dragState.from, dragState.to).forEach(function (slot) { sel.slots.add(slot); });
+        }
+      } else if (sel && sel.day === dragState.day) {
+        // solo borra lo que efectivamente arrastraste, no toda la selección
+        range(dragState.from, dragState.to).forEach(function (slot) { sel.slots.delete(slot); });
+        if (sel.slots.size === 0) delete bookSel[id];
+      }
       dragState = null;
       paintBookGrid(id);
     }
@@ -298,9 +327,10 @@
     var sel = bookSel[tutorId];
     if (!tutor || !sel) return;
     currentEnrollTutorId = tutorId;
-    var total = Math.round(tutor.price * (sel.to - sel.from + 1) / 2);
-    $enrollSummary.textContent = "Clase con " + tutor.name + ", el " + DAYS_FULL[sel.day] + " de " + timeOf(sel.from) +
-      " a " + timeOf(sel.to + 1) + ". Total: " + money(total) + ".";
+    var slots = selSlotsSorted(sel);
+    var total = Math.round(tutor.price * slots.length / 2);
+    $enrollSummary.textContent = "Clase con " + tutor.name + ", el " + DAYS_FULL[sel.day] + " de " + timeOf(slots[0]) +
+      " a " + timeOf(slots[slots.length - 1] + 1) + ". Total: " + money(total) + ".";
     $enrollLanguage.innerHTML = "";
     tutor.languages.forEach(function (l) {
       var opt = document.createElement("option");
@@ -333,10 +363,11 @@
     if (!validMail($enrollEmail.value)) return;
     var tutor = tutorById(currentEnrollTutorId);
     var sel = bookSel[currentEnrollTutorId];
+    var slots = selSlotsSorted(sel);
     var lang = $enrollLanguage.value || tutor.languages[0].name;
-    var when = DAYS_FULL[sel.day] + " de " + timeOf(sel.from) + " a " + timeOf(sel.to + 1);
+    var when = DAYS_FULL[sel.day] + " de " + timeOf(slots[0]) + " a " + timeOf(slots[slots.length - 1] + 1);
     var who = $enrollName.value.trim() || "Un alumno";
-    range(sel.from, sel.to).forEach(function (slot) { tutor.booked.push(slotKey(sel.day, slot)); });
+    slots.forEach(function (slot) { tutor.booked.push(slotKey(sel.day, slot)); });
     var place = tutor.modality === "Presencial" ? "Presencial en " + tutor.address : "Virtual, te llega el link antes de la clase";
 
     var mails = [

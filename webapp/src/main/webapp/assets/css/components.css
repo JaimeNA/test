@@ -153,7 +153,7 @@ body.paw-page {
 .paw-btn-ghost {
     background: transparent;
     color: var(--paw-ink);
-    border-color: var(--paw-ink);
+    border-color: var(--paw-border-strong);
 }
 .paw-btn-ghost:hover:not(:disabled) { background: var(--paw-ink); color: var(--paw-surface); }
 
@@ -260,8 +260,8 @@ body.paw-page {
 }
 .paw-tutor-meta { display: flex; flex-direction: column; gap: 3px; }
 .paw-tutor-modality { font-size: 14px; opacity: 0.85; }
-.paw-tutor-hours { font-family: var(--paw-font-mono); font-size: 12px; opacity: 0.7; }
-.paw-tutor-next { font-size: 12px; opacity: 0.7; }
+.paw-tutor-hours { font-family: var(--paw-font-mono); font-size: 14px; opacity: 0.7; }
+.paw-tutor-next { font-size: 14px; opacity: 0.7; }
 .paw-tutor-next .paw-date { color: inherit; font-size: inherit; font-weight: inherit; }
 .paw-tutor-foot-right { display: flex; align-items: flex-end; gap: 22px; }
 .paw-tutor-toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; opacity: 0.9; }
@@ -289,7 +289,7 @@ body.paw-page {
 .paw-legend-busy { background: rgba(0,0,0,0.28); }
 .paw-legend-sel { background: var(--paw-teal-light); }
 
-.paw-slotgrid { display: flex; gap: 4px; }
+.paw-slotgrid { display: flex; gap: 4px; user-select: none; }
 .paw-slotgrid-labels { display: flex; flex-direction: column; width: 54px; flex: none; padding-top: 26px; }
 .paw-slotgrid-label { height: 14px; font-family: var(--paw-font-mono); font-size: 10px; line-height: 11px; opacity: 0.75; }
 .paw-slotgrid-day { flex: 1; display: flex; flex-direction: column; gap: 3px; }
@@ -298,7 +298,7 @@ body.paw-page {
 .paw-slotgrid-cell-free { background: rgba(255,255,255,0.85); }
 .paw-slotgrid-cell-busy { background: rgba(0,0,0,0.28); cursor: not-allowed; }
 .paw-slotgrid-cell-sel { background: var(--paw-teal-light); }
-.paw-slotgrid-cell-drag { background: #fffdf7; box-shadow: 0 0 0 1px #16150f inset; }
+.paw-slotgrid-cell-drag { background: #c05621; box-shadow: none; }
 .paw-slotgrid-cell-free:hover { box-shadow: 0 0 0 1px #16150f inset; }
 /* mode=edit (alta de tutor): fondo claro, "on" = marcado disponible */
 .paw-slotgrid[data-mode="edit"] .paw-slotgrid-cell-off { background: #f0ece2; }
@@ -452,3 +452,4 @@ body.paw-page {
 .paw-form-error { background: #fdf3ec; border-left: 4px solid var(--paw-orange); padding: 14px 18px; font-size: 14px; color: var(--paw-orange-dark); }
 .paw-form-error[hidden] { display: none; }
 .paw-newtutor-footer { display: flex; gap: 10px; justify-content: flex-end; border-top: 1px dashed var(--paw-line); padding-top: 20px; }
+ding-top: 20px; }
