@@ -268,6 +268,7 @@ body.paw-page {
 .paw-tutor-chevron { display: inline-block; font-size: 9px; transition: transform 0.2s ease; }
 .paw-tutor-card[aria-expanded="true"] .paw-tutor-chevron { transform: rotate(180deg); }
 .paw-tutor-card .paw-price { color: inherit; font-size: 26px; }
+.paw-tutor-card .paw-price-suffix { color: inherit; opacity: 0.85; }
 
 /* ---------- Panel de reserva (calendario semanal) ---------- */
 .paw-tutor-panel {

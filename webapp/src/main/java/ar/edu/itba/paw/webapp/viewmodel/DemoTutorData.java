@@ -37,7 +37,7 @@ public final class DemoTutorData {
                         lang("Alemán", "A1", "A2")),
                 "Virtual", "", "8500", 8, 22,
                 "Business English y preparación de entrevistas. Clases 100% en el idioma desde la primera sesión.",
-                "camila-rossi.svg",
+                "camila-rossi.png",
                 avail(new int[][]{{0, 36, 43}, {2, 20, 26}, {3, 36, 41}, {4, 32, 40}}),
                 booked("2-22"),
                 today));
@@ -49,7 +49,7 @@ public final class DemoTutorData {
                         lang("Inglés", "A1", "A2", "B1")),
                 "Presencial", "Thames 1580, CABA", "6900", 9, 20,
                 "Clases distendidas orientadas a fluidez, con material propio sobre actualidad y cultura.",
-                "diego-ferran.svg",
+                "diego-ferran.png",
                 avail(new int[][]{{1, 18, 25}, {3, 18, 24}, {5, 19, 28}}),
                 booked("1-20", "1-21"),
                 today));
@@ -59,7 +59,7 @@ public final class DemoTutorData {
                 Arrays.asList(lang("Inglés", "B2", "C1", "C2")),
                 "Virtual", "", "11200", 7, 21,
                 "IELTS y academic writing. Plan por objetivos con simulacros corregidos y devolución escrita.",
-                "sofia-klein.svg",
+                "sofia-klein.png",
                 avail(new int[][]{{0, 18, 24}, {2, 34, 41}, {4, 18, 23}, {4, 34, 39}}),
                 booked("0-19"),
                 today));
@@ -71,7 +71,7 @@ public final class DemoTutorData {
                         lang("Francés", "A1")),
                 "Presencial", "Av. Rivadavia 4820, CABA", "5400", 10, 23,
                 "Paciencia y estructura para quienes empiezan de cero. Seguimiento semanal por escrito.",
-                "martin-aguirre.svg",
+                "martin-aguirre.png",
                 avail(new int[][]{{1, 38, 43}, {2, 38, 43}, {5, 20, 27}}),
                 booked(),
                 today));
@@ -84,7 +84,7 @@ public final class DemoTutorData {
                         lang("Portugués", "B1")),
                 "Virtual", "", "7300", 8, 19,
                 "Conversación y gramática aplicada, con foco en pronunciación y uso cotidiano.",
-                "lucia-benitez.svg",
+                "lucia-benitez.png",
                 avail(new int[][]{{0, 26, 32}, {3, 26, 32}, {6, 20, 28}}),
                 booked("3-28"),
                 today));
