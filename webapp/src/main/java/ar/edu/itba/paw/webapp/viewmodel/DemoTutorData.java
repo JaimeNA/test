@@ -93,15 +93,12 @@ public final class DemoTutorData {
     }
 
     /**
-     * Card "en blanco" que existe solo para que el {@code <template>} de tutores.jsp
-     * tenga una {@code ui:tutorCard} real para clonar del lado del cliente cuando se
-     * publica un perfil nuevo (sin recargar la página, ver reserva.js). reserva.js
-     * pisa todos estos campos con lo que cargó el usuario en el modal de alta.
+     * Card "en blanco": el {@code <template>} de tutores.jsp necesita una
+     * {@code ui:tutorCard} real para clonar del lado del cliente y así mostrar
+     * los perfiles publicados en la sesión (viven en sessionStorage; ver
+     * filtros.js). filtros.js pisa todos estos campos con los datos del perfil.
      */
     public static TutorCardView blank() {
-        // startHour/endHour fijo en 0-24: así la grilla clonada tiene las mismas 48
-        // celdas que la grilla editable del modal de alta (también 0-24), y reserva.js
-        // puede copiar el estado celda a celda sin tener que volver a invocar el tag.
         return new TutorCardView(
                 0, "", "", Collections.emptyList(), "Virtual", "", BigDecimal.ZERO,
                 0, 24, "", "/assets/images/tutors/placeholder.svg",
@@ -143,6 +140,7 @@ public final class DemoTutorData {
                 .append("\"startH\":").append(t.getStartHour()).append(",")
                 .append("\"endH\":").append(t.getEndHour()).append(",")
                 .append("\"description\":").append(jsonString(t.getDescription())).append(",")
+                .append("\"photo\":").append(jsonString(t.getPhotoPath())).append(",")
                 .append("\"availability\":").append(jsonStringArray(t.getAvailability())).append(",")
                 .append("\"booked\":").append(jsonStringArray(t.getBooked()))
                 .append("}");

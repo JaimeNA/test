@@ -10,7 +10,7 @@
 
 <%-- Grilla semanal lun-dom en bloques de 30'. El estado de cada celda (disponible/
      ocupada/fuera de horario) es el punto de partida que pinta el server; el
-     drag-select y la reserva en sí los maneja reserva.js del lado del cliente,
+     drag-select y la reserva en sí los manejan tutor-detail.js / tutor-new.js,
      leyendo/actualizando estas mismas clases y los atributos data-day/data-slot. --%>
 <c:set var="gridMode" value="${not empty mode ? mode : 'view'}" />
 <c:set var="dayNames" value="${fn:split('Lun,Mar,Mié,Jue,Vie,Sáb,Dom', ',')}" />
