@@ -8,6 +8,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WeeklyTimeRangeTest {
@@ -68,6 +69,41 @@ class WeeklyTimeRangeTest {
                 Collections.singletonList(
                         new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(9, 30))),
                 ranges);
+    }
+
+    @Test
+    void expandirUnaFranjaMarcaSoloSusBloques() {
+        final boolean[][] grid = WeeklyTimeRange.toSlotGrid(Collections.singletonList(
+                new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(9, 30))));
+
+        assertFalse(grid[MONDAY][15]);
+        assertTrue(grid[MONDAY][16]);
+        assertTrue(grid[MONDAY][17]);
+        assertTrue(grid[MONDAY][18]);
+        assertFalse(grid[MONDAY][19]);
+        assertFalse(grid[WEDNESDAY][16]);
+    }
+
+    @Test
+    void expandirYColapsarSonInversas() {
+        final List<TimeSlot> slots = Arrays.asList(slot(MONDAY, 16), slot(MONDAY, 17), slot(WEDNESDAY, 40));
+        final boolean[][] grid = WeeklyTimeRange.toSlotGrid(WeeklyTimeRange.merge(slots));
+
+        for (short day = 0; day < TimeSlot.DAYS_PER_WEEK; day++) {
+            for (short index = 0; index < TimeSlot.SLOTS_PER_DAY; index++) {
+                assertEquals(slots.contains(slot(day, index)), grid[day][index],
+                        "bloque " + day + "-" + index);
+            }
+        }
+    }
+
+    @Test
+    void laFranjaQueLlegaAMedianocheMarcaElUltimoBloque() {
+        // El fin de dia se guarda como 23:59:59, pero cubre el bloque entero.
+        final boolean[][] grid = WeeklyTimeRange.toSlotGrid(Collections.singletonList(
+                new WeeklyTimeRange(MONDAY, LocalTime.of(23, 30), LocalTime.of(23, 59, 59))));
+
+        assertTrue(grid[MONDAY][LAST_SLOT_OF_DAY]);
     }
 
     @Test

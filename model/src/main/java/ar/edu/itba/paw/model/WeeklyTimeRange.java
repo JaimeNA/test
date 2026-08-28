@@ -57,6 +57,31 @@ public class WeeklyTimeRange {
         return ranges;
     }
 
+    /**
+     * Inversa de {@link #merge(Collection)}: expande las franjas a la grilla
+     * semanal de bloques de 30' que la vista dibuja, indexada por
+     * {@code [dia][bloque]}. Un bloque esta marcado si la franja lo cubre
+     * entero.
+     */
+    public static boolean[][] toSlotGrid(final Collection<WeeklyTimeRange> ranges) {
+        final boolean[][] grid = new boolean[TimeSlot.DAYS_PER_WEEK][TimeSlot.SLOTS_PER_DAY];
+        for (final WeeklyTimeRange range : ranges) {
+            final int from = minutesOf(range.timeStart) / TimeSlot.SLOT_MINUTES;
+            final int to = minutesOf(range.timeEnd) / TimeSlot.SLOT_MINUTES;
+            for (int slot = from; slot < to; slot++) {
+                grid[range.weekday][slot] = true;
+            }
+        }
+        return grid;
+    }
+
+    /** Hora de fin del ultimo bloque del dia: 23:59:59 cuenta como 24:00. */
+    private static int minutesOf(final LocalTime time) {
+        return time.getSecond() > 0
+                ? TimeSlot.MINUTES_PER_DAY
+                : time.getHour() * 60 + time.getMinute();
+    }
+
     private static boolean isContiguous(final TimeSlot previous, final TimeSlot next) {
         return previous.getWeekday() == next.getWeekday() && next.getIndex() == previous.getIndex() + 1;
     }

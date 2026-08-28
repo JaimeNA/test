@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services;
 
+import java.util.Collections;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -8,11 +9,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.TutorPublication;
+import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
+import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.persistence.TutorDao;
 
 @Service
@@ -51,7 +55,7 @@ public class TutorServiceImpl implements TutorService {
                 : null;
 
         final Tutor tutor = tutorDao.createProfile(
-                user.getUserId(),
+                user,
                 NO_HEADLINE,
                 publication.getPresentation(),
                 PUBLISHED_ON_CREATION,
@@ -70,5 +74,21 @@ public class TutorServiceImpl implements TutorService {
                 tutor.getId(), publication.getLanguages().size(), availability.size());
 
         return tutor;
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Page<Tutor> search(final TutorSearchCriteria criteria) {
+        final int totalItems = tutorDao.count(criteria);
+        final List<Tutor> tutors = totalItems == 0 ? Collections.emptyList() : tutorDao.search(criteria);
+
+        return new Page<>(tutors, criteria.getPage(), criteria.getPageSize(), totalItems);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Tutor getPublishedById(final long tutorId) {
+        return tutorDao.findPublishedById(tutorId)
+                .orElseThrow(() -> new TutorNotFoundException(tutorId));
     }
 }

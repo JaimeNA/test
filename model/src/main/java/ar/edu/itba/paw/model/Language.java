@@ -11,4 +11,9 @@ public enum Language {
     public String getCode() {
         return name().toLowerCase();
     }
+
+    /** Inversa de {@link #getCode()}, para leer la columna {@code language_code}. */
+    public static Language fromCode(final String code) {
+        return valueOf(code.toUpperCase());
+    }
 }

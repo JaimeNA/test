@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,18 +17,22 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorPublication;
+import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.persistence.TutorDao;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
+import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.Mockito.when;
 
@@ -72,13 +78,61 @@ class TutorServiceImplTest {
     void publishDevuelveElPerfilCreadoParaElUsuarioNuevo() {
         final Tutor created = Tutor.builder(USER_ID).published(true).build();
         when(userService.create(EMAIL, NAME, "es")).thenReturn(user());
-        when(tutorDao.createProfile(anyLong(), any(), any(), anyBoolean(), anyShort(), any(), any(), any()))
+        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), any(), any()))
                 .thenReturn(created);
 
         final Tutor published = tutorService.publish(publication());
 
         assertEquals(created, published);
         assertEquals(USER_ID, published.getId());
+    }
+
+    @Test
+    void searchDevuelveLaPaginaPedidaConElTotalDeResultados() {
+        final TutorSearchCriteria criteria = TutorSearchCriteria.builder().page(2).pageSize(2).build();
+        final List<Tutor> found = Arrays.asList(Tutor.builder(1L).build(), Tutor.builder(2L).build());
+        when(tutorDao.count(criteria)).thenReturn(5);
+        when(tutorDao.search(criteria)).thenReturn(found);
+
+        final Page<Tutor> page = tutorService.search(criteria);
+
+        assertEquals(found, page.getItems());
+        assertEquals(5, page.getTotalItems());
+        assertEquals(3, page.getTotalPages());
+        assertEquals(2, page.getPage());
+        assertTrue(page.isHasNext());
+        assertTrue(page.isHasPrevious());
+    }
+
+    @Test
+    void searchDevuelveUnaPaginaVaciaSiNingunTutorCumpleLosCriterios() {
+        final TutorSearchCriteria criteria = TutorSearchCriteria.builder().build();
+        when(tutorDao.count(criteria)).thenReturn(0);
+
+        final Page<Tutor> page = tutorService.search(criteria);
+
+        assertTrue(page.isEmpty());
+        assertEquals(0, page.getTotalItems());
+        assertEquals(0, page.getTotalPages());
+        assertFalse(page.isHasNext());
+    }
+
+    @Test
+    void getPublishedByIdDevuelveElPerfilPublicado() {
+        final Tutor tutor = Tutor.builder(USER_ID).published(true).build();
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(tutor));
+
+        assertEquals(tutor, tutorService.getPublishedById(USER_ID));
+    }
+
+    @Test
+    void getPublishedByIdFallaSiNoHayTutorPublicadoConEseId() {
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.empty());
+
+        final TutorNotFoundException thrown =
+                assertThrows(TutorNotFoundException.class, () -> tutorService.getPublishedById(USER_ID));
+
+        assertEquals(USER_ID, thrown.getTutorId());
     }
 
     @Test

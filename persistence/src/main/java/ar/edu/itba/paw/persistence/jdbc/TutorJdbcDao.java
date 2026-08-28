@@ -5,10 +5,13 @@ import java.sql.Time;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import javax.sql.DataSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.ResultSetExtractor;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -17,6 +20,8 @@ import org.springframework.stereotype.Repository;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorSearchCriteria;
+import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.persistence.TutorDao;
 
@@ -36,6 +41,62 @@ public class TutorJdbcDao implements TutorDao {
             "INSERT INTO availability_rules (tutor_id, weekday, time_start, time_end) "
             + "VALUES (:tutorId, :weekday, :timeStart, :timeEnd)";
 
+    /** Perfil + usuario dueno del perfil + una fila por idioma; el extractor agrupa. */
+    private static final String SELECT_TUTOR_COLUMNS =
+            "p.tutor_id AS tutor_id, p.headline AS headline, p.presentation AS presentation, "
+            + "p.published AS published, p.minutes_per_class AS minutes_per_class, p.modality AS modality, "
+            + "p.address AS address, p.profile_image_id AS profile_image_id, p.created_at AS profile_created_at, "
+            + "u.email AS email, u.name AS name, u.locale AS locale, u.created_at AS user_created_at, "
+            + "l.tutor_language_id AS tutor_language_id, l.language_code AS language_code, "
+            + "l.min_level AS min_level, l.max_level AS max_level, l.hourly_rate AS hourly_rate, l.currency AS currency";
+
+    private static final String FROM_TUTOR_JOINS =
+            " FROM tutor_profiles p"
+            + " JOIN users u ON u.user_id = p.tutor_id"
+            + " JOIN tutor_languages l ON l.tutor_id = p.tutor_id";
+
+    private static final String SELECT_BY_ID =
+            "SELECT " + SELECT_TUTOR_COLUMNS + FROM_TUTOR_JOINS
+            + " WHERE p.tutor_id = :tutorId AND p.published = TRUE"
+            + " ORDER BY l.language_code";
+
+    /** Franjas vigentes hoy: una regla vencida ya no es disponibilidad. */
+    static final String CURRENT_AVAILABILITY =
+            " a.valid_from <= CURRENT_DATE AND (a.valid_until IS NULL OR a.valid_until >= CURRENT_DATE)";
+
+    private static final String SELECT_AVAILABILITY =
+            "SELECT a.weekday AS weekday, a.time_start AS time_start, a.time_end AS time_end"
+            + " FROM availability_rules a"
+            + " WHERE a.tutor_id = :tutorId AND" + CURRENT_AVAILABILITY
+            + " ORDER BY a.weekday, a.time_start";
+
+    private static final String COUNT_SEARCH =
+            "SELECT COUNT(DISTINCT p.tutor_id)" + FROM_TUTOR_JOINS;
+
+    /**
+     * Primero la pagina de tutores (agrupada, ordenada y acotada en SQL) y
+     * recien despues el join con los idiomas: joinearlos antes multiplicaria
+     * las filas y el LIMIT dejaria de contar tutores.
+     */
+    private static final String SEARCH_PAGE_PREFIX =
+            "SELECT " + SELECT_TUTOR_COLUMNS
+            + " FROM (SELECT p.tutor_id AS tutor_id, MIN(l.hourly_rate) AS sort_rate,"
+            + " u.name AS sort_name, p.created_at AS sort_created" + FROM_TUTOR_JOINS;
+
+    private static final String SEARCH_PAGE_JOINS =
+            " ) pg"
+            + " JOIN tutor_profiles p ON p.tutor_id = pg.tutor_id"
+            + " JOIN users u ON u.user_id = p.tutor_id"
+            + " JOIN tutor_languages l ON l.tutor_id = p.tutor_id";
+
+    private static final ResultSetExtractor<List<Tutor>> TUTORS_EXTRACTOR = new TutorResultSetExtractor();
+
+    private static final RowMapper<WeeklyTimeRange> AVAILABILITY_MAPPER = (rs, rowNum) ->
+            new WeeklyTimeRange(
+                    rs.getShort("weekday"),
+                    rs.getTime("time_start").toLocalTime(),
+                    rs.getTime("time_end").toLocalTime());
+
     private final NamedParameterJdbcTemplate jdbcTemplate;
 
     @Autowired
@@ -44,13 +105,13 @@ public class TutorJdbcDao implements TutorDao {
     }
 
     @Override
-    public Tutor createProfile(final long tutorId, final String headline, final String presentation,
+    public Tutor createProfile(final User user, final String headline, final String presentation,
                                final boolean published, final short minutesPerClass, final Modality modality,
                                final String address, final Long profileImageId) {
         final LocalDateTime createdAt = LocalDateTime.now();
 
-        final MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("tutorId", tutorId)
+        jdbcTemplate.update(INSERT_PROFILE, new MapSqlParameterSource()
+                .addValue("tutorId", user.getUserId())
                 .addValue("headline", headline)
                 .addValue("presentation", presentation)
                 .addValue("published", published)
@@ -58,11 +119,10 @@ public class TutorJdbcDao implements TutorDao {
                 .addValue("modality", modality.name())
                 .addValue("address", address)
                 .addValue("profileImageId", profileImageId)
-                .addValue("createdAt", Timestamp.valueOf(createdAt));
+                .addValue("createdAt", Timestamp.valueOf(createdAt)));
 
-        jdbcTemplate.update(INSERT_PROFILE, params);
-
-        return Tutor.builder(tutorId)
+        return Tutor.builder(user.getUserId())
+                .user(user)
                 .headline(headline)
                 .presentation(presentation)
                 .published(published)
@@ -109,5 +169,54 @@ public class TutorJdbcDao implements TutorDao {
                 .toArray(SqlParameterSource[]::new);
 
         jdbcTemplate.batchUpdate(INSERT_AVAILABILITY, batch);
+    }
+
+    @Override
+    public List<Tutor> search(final TutorSearchCriteria criteria) {
+        final TutorSearchQuery query = new TutorSearchQuery(criteria);
+
+        final String sql = SEARCH_PAGE_PREFIX
+                + query.whereClause()
+                + " GROUP BY p.tutor_id, u.name, p.created_at"
+                + " ORDER BY " + query.groupedOrderBy()
+                + " LIMIT :limit OFFSET :offset"
+                + SEARCH_PAGE_JOINS
+                + " ORDER BY " + query.pagedOrderBy() + ", l.language_code";
+
+        return jdbcTemplate.query(sql, query.pageParams(), TUTORS_EXTRACTOR);
+    }
+
+    @Override
+    public int count(final TutorSearchCriteria criteria) {
+        final TutorSearchQuery query = new TutorSearchQuery(criteria);
+
+        return jdbcTemplate.queryForObject(
+                COUNT_SEARCH + query.whereClause(), query.filterParams(), Integer.class);
+    }
+
+    @Override
+    public Optional<Tutor> findPublishedById(final long tutorId) {
+        final SqlParameterSource params = new MapSqlParameterSource("tutorId", tutorId);
+
+        return jdbcTemplate.query(SELECT_BY_ID, params, TUTORS_EXTRACTOR).stream()
+                .findFirst()
+                .map(tutor -> withAvailability(tutor, params));
+    }
+
+    /** El mismo perfil, ya con su agenda semanal: la pantalla del tutor la dibuja. */
+    private Tutor withAvailability(final Tutor tutor, final SqlParameterSource params) {
+        return Tutor.builder(tutor.getId())
+                .user(tutor.getUser())
+                .headline(tutor.getHeadline())
+                .presentation(tutor.getPresentation())
+                .published(tutor.isPublished())
+                .minutesPerClass(tutor.getMinutesPerClass())
+                .modality(tutor.getModality())
+                .address(tutor.getAddress())
+                .profileImageId(tutor.getProfileImageId())
+                .createdAt(tutor.getCreatedAt())
+                .languages(tutor.getLanguages())
+                .availability(jdbcTemplate.query(SELECT_AVAILABILITY, params, AVAILABILITY_MAPPER))
+                .build();
     }
 }
