@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services;
 import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.Map;
 
 import javax.mail.MessagingException;
 import javax.mail.internet.MimeMessage;
@@ -29,16 +30,24 @@ public class EmailServiceImpl implements EmailService {
     private MessageSource messageSource;
 
     @Autowired
-    private JavaMailSender javaMailSender;
+    private JavaMailSender emailSender;
 
     @Autowired
-    private SpringTemplateEngine templateEngine;
+    private SpringTemplateEngine thymeleafTemplateEngine;
     
     @Override
     public void sendTutorReservationEmail(
             User student,
             User tutor) {
 
+        try {
+            Context thymeleafContext = new Context();
+            String htmlBody = thymeleafTemplateEngine.process("test", thymeleafContext);
+            
+            sendHtmlMessage("jnazaranchorena@itba.edu.ar", "test", htmlBody);
+        } catch (MessagingException e) {
+            
+        }
     }
 
     @Override
@@ -46,6 +55,23 @@ public class EmailServiceImpl implements EmailService {
             User student,
             User tutor) {
 
+    }
+
+    /* https://www.baeldung.com/spring-email-templates */
+    private void sendHtmlMessage(String to, String subject, String htmlBody) throws MessagingException {
+        final MimeMessage message = emailSender.createMimeMessage();
+        final MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+        helper.setTo(to);
+        helper.setSubject(subject);
+        helper.setText(htmlBody, true);
+        emailSender.send(message);
+    }
+
+    private void sendMessageUsingThymeleafTemplate(String to, String subject, String template, Map<String, Object> templateModel, Locale locale) throws MessagingException {
+        final Context thymeleafContext = new Context(locale);
+        thymeleafContext.setVariables(templateModel);
+        final String htmlBody = thymeleafTemplateEngine.process(template, thymeleafContext);
+        sendHtmlMessage(to, subject, htmlBody);
     }
 
 }
