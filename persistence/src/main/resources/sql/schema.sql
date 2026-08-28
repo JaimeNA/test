@@ -144,8 +144,8 @@ CREATE INDEX IF NOT EXISTS idx_reservations_availability_id
     ON reservations (availability_id);
 
 -- Catalogo de roles: sin estas dos filas la app no arranca en un estado
--- funcional. Es dato de catalogo, no seed de demo, por eso vive en el
--- schema y no en seed-dev.sql. DataSourceInitializer corre este script en
+-- funcional. Es dato de catalogo, no datos de prueba, por eso vive en el
+-- schema. DataSourceInitializer corre este script en
 -- cada arranque (no solo en el primer deploy), asi que el insert tiene que
 -- ser idempotente. "WHERE NOT EXISTS" en vez de "ON CONFLICT" porque este
 -- mismo schema.sql corre tambien contra HSQLDB en los tests, que no

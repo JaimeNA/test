@@ -4,6 +4,6 @@
 <%@ attribute name="text" required="true" rtexprvalue="true" %>
 
 <c:choose>
-  <c:when test="${variant == 'span'}"><span class="paw-text paw-span">${text}</span></c:when>
-  <c:otherwise><p class="paw-text paw-p">${text}</p></c:otherwise>
+  <c:when test="${variant == 'span'}"><span class="paw-text paw-span"><c:out value="${text}" /></span></c:when>
+  <c:otherwise><p class="paw-text paw-p"><c:out value="${text}" /></p></c:otherwise>
 </c:choose>

@@ -1,7 +1,5 @@
 package ar.edu.itba.paw.webapp.controller;
 
-import java.util.List;
-
 import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,29 +12,28 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.Modality;
+import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.webapp.form.TutorPublishForm;
+import ar.edu.itba.paw.webapp.form.TutorSearchForm;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
-import ar.edu.itba.paw.webapp.viewmodel.DemoTutorData;
-import ar.edu.itba.paw.webapp.viewmodel.TutorCardView;
 
 /**
- * Pantallas del recurso tutor: listado ({@code GET /}), detalle
+ * Pantallas del recurso tutor: listado con busqueda ({@code GET /}), detalle
  * ({@code GET /{id}}) y alta de perfil ({@code GET}/{@code POST /nuevo-tutor}).
- *
- * El listado y el detalle todavía no pasan por {@code TutorService}/persistencia:
- * usan {@link DemoTutorData}. En el detalle, si el id no está en el seed puede
- * ser un perfil publicado en la sesión del browser (vive en sessionStorage): se
- * sirve igual la vista con {@code tutor} nulo y el JS lo resuelve; si tampoco
- * está ahí, la vista muestra "tutor no encontrado".
  */
 @Controller
 public class TutorController {
 
     private static final String NEW_VIEW = "tutor-new";
-    private static final String FORM_ATTRIBUTE = "tutorPublishForm";
+    private static final String PUBLISH_FORM_ATTRIBUTE = "tutorPublishForm";
 
     private final TutorService tutorService;
 
@@ -45,38 +42,47 @@ public class TutorController {
         this.tutorService = tutorService;
     }
 
-    @RequestMapping("/")
-    public ModelAndView tutorList() {
-        final List<TutorCardView> tutors = DemoTutorData.seed();
+    @ModelAttribute("allLanguages")
+    public Language[] allLanguages() {
+        return Language.values();
+    }
 
-        final ModelAndView mav = new ModelAndView("tutores");
-        mav.addObject("tutors", tutors);
-        mav.addObject("tutorsJson", DemoTutorData.seedJson(tutors));
-        mav.addObject("emptyTutor", DemoTutorData.blank());
-        return mav;
+    @ModelAttribute("allLevels")
+    public ProficiencyLevel[] allLevels() {
+        return ProficiencyLevel.values();
+    }
+
+    @ModelAttribute("allModalities")
+    public Modality[] allModalities() {
+        return Modality.values();
+    }
+
+    @ModelAttribute("allBands")
+    public TimeBand[] allBands() {
+        return TimeBand.values();
+    }
+
+    @ModelAttribute("allSortFields")
+    public TutorSortField[] allSortFields() {
+        return TutorSortField.values();
+    }
+
+    @RequestMapping("/")
+    public ModelAndView tutorList(@ModelAttribute("searchForm") final TutorSearchForm searchForm) {
+        final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria());
+
+        return new ModelAndView("tutores").addObject("tutors", tutors);
     }
 
     @RequestMapping(value = "/{id:\\d+}", method = RequestMethod.GET)
     public ModelAndView detail(@PathVariable final long id) {
-        final List<TutorCardView> seed = DemoTutorData.seed();
-        TutorCardView tutor = null;
-        for (final TutorCardView t : seed) {
-            if (t.getId() == id) {
-                tutor = t;
-                break;
-            }
-        }
+        final Tutor tutor = tutorService.getPublishedById(id);
 
-        final ModelAndView mav = new ModelAndView("tutor-detail");
-        mav.addObject("tutorId", id);
-        mav.addObject("tutor", tutor);
-        mav.addObject("tutorsJson", DemoTutorData.seedJson(seed));
-        mav.addObject("emptyTutor", DemoTutorData.blank());
-        return mav;
+        return new ModelAndView("tutor-detail").addObject("tutor", tutor);
     }
 
     @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.GET)
-    public ModelAndView newTutor(@ModelAttribute(FORM_ATTRIBUTE) final TutorPublishForm form) {
+    public ModelAndView newTutor(@ModelAttribute(PUBLISH_FORM_ATTRIBUTE) final TutorPublishForm form) {
         // El tope de la foto lo define el validador: la vista lo muestra y el
         // JS avisa antes de subir, sin repetir el numero en tres lugares.
         return new ModelAndView(NEW_VIEW).addObject("maxPhotoBytes", ProfilePhotoValidator.MAX_BYTES);
@@ -84,7 +90,7 @@ public class TutorController {
 
     @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.POST)
     public ModelAndView publish(
-            @Valid @ModelAttribute(FORM_ATTRIBUTE) final TutorPublishForm form,
+            @Valid @ModelAttribute(PUBLISH_FORM_ATTRIBUTE) final TutorPublishForm form,
             final BindingResult errors,
             final RedirectAttributes redirectAttributes
     ) {

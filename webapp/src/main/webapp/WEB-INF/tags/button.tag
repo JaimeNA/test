@@ -16,7 +16,7 @@
 
 <c:choose>
   <c:when test="${not empty href}">
-    <a href="${href}" class="paw-btn paw-btn-${t} paw-btn-${s}">${text}</a>
+    <a href="<c:out value='${href}'/>" class="paw-btn paw-btn-${t} paw-btn-${s}"><c:out value="${text}" /></a>
   </c:when>
   <c:otherwise>
     <button type="${ht}" class="paw-btn paw-btn-${t} paw-btn-${s}"
@@ -24,6 +24,6 @@
         <c:if test="${not empty value}">value="${value}"</c:if>
         <c:if test="${not empty modalTarget}">data-bs-toggle="modal" data-bs-target="#${modalTarget}"</c:if>
         <c:if test="${disabled}">disabled="disabled"</c:if>
-    >${text}</button>
+    ><c:out value="${text}" /></button>
   </c:otherwise>
 </c:choose>

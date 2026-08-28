@@ -47,16 +47,11 @@ db.password=paw_app_dev
 Si este archivo no existe, o los datos son incorrectos, el contexto de Spring falla al arrancar y
 Jetty responde **503 Service Unavailable** en todas las rutas.
 
-### 3. Datos de ejemplo (opcional)
+### 3. Datos
 
-`persistence/src/main/resources/sql/seed-dev.sql` carga tutores de prueba. No corre automáticamente;
-se ejecuta una sola vez a mano contra una base recién creada:
-
-```bash
-psql -U paw_app -h localhost -d paw -f persistence/src/main/resources/sql/seed-dev.sql
-```
-
-No es idempotente (asume tablas vacías).
+No hay seed: la base arranca vacía y los tutores se cargan desde la propia app, en
+`http://localhost:8000/nuevo-tutor`. Con la base vacía el listado muestra su estado vacío, con el
+link para publicar el primer perfil.
 
 ## Correr la app
 
