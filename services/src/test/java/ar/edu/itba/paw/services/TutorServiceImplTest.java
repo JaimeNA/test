@@ -20,7 +20,7 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorPublication;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.persistence.TutorDao;
-import ar.edu.itba.paw.services.exceptions.EmailAlreadyRegisteredException;
+import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

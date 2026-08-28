@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.persistence.UserDao;
-import ar.edu.itba.paw.services.exceptions.EmailAlreadyRegisteredException;
+import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 
 @Service
 public class UserServiceImpl implements UserService {

@@ -6,8 +6,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
-import ar.edu.itba.paw.services.exceptions.ImageNotFoundException;
-import ar.edu.itba.paw.services.exceptions.UnsupportedImageFormatException;
+import ar.edu.itba.paw.model.exceptions.ImageNotFoundException;
+import ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException;
 
 /**
  * Traduce las excepciones de dominio a status HTTP en un solo lugar: ningun

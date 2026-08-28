@@ -13,7 +13,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.services.TutorService;
-import ar.edu.itba.paw.services.exceptions.EmailAlreadyRegisteredException;
+import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.webapp.form.TutorPublishForm;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 

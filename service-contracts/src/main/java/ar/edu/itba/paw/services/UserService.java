@@ -7,7 +7,7 @@ public interface UserService {
     /**
      * Da de alta un usuario.
      *
-     * @throws ar.edu.itba.paw.services.exceptions.EmailAlreadyRegisteredException
+     * @throws ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException
      *         si ya hay una cuenta con ese email.
      */
     User create(String email, String name, String locale);

@@ -10,7 +10,7 @@ public interface TutorService {
      * y da de alta el perfil con sus idiomas y su disponibilidad semanal. Todo
      * en una unica transaccion: o queda el perfil completo, o no queda nada.
      *
-     * @throws ar.edu.itba.paw.services.exceptions.EmailAlreadyRegisteredException
+     * @throws ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException
      *         si ya hay una cuenta con ese email.
      */
     Tutor publish(TutorPublication publication);

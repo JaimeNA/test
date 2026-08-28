@@ -7,8 +7,8 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.model.Image;
 import ar.edu.itba.paw.model.ImageFormat;
 import ar.edu.itba.paw.persistence.ImageDao;
-import ar.edu.itba.paw.services.exceptions.ImageNotFoundException;
-import ar.edu.itba.paw.services.exceptions.UnsupportedImageFormatException;
+import ar.edu.itba.paw.model.exceptions.ImageNotFoundException;
+import ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException;
 
 @Service
 public class ImageServiceImpl implements ImageService {

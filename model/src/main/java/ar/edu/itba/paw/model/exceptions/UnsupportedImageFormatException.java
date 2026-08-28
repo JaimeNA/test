@@ -1,4 +1,4 @@
-package ar.edu.itba.paw.services.exceptions;
+package ar.edu.itba.paw.model.exceptions;
 
 /**
  * Los bytes recibidos no son ninguno de los formatos de imagen aceptados.

@@ -1,4 +1,4 @@
-package ar.edu.itba.paw.services.exceptions;
+package ar.edu.itba.paw.model.exceptions;
 
 /**
  * Ya hay una cuenta con ese email. Lleva el email como campo propio: quien la
