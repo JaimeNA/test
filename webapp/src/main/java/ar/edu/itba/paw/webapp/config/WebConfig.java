@@ -1,44 +1,37 @@
 package ar.edu.itba.paw.webapp.config;
 
-import javax.sql.DataSource;
+import java.nio.charset.StandardCharsets;
 
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.annotation.EnableTransactionManagement;
-import org.springframework.jdbc.datasource.init.DataSourceInitializer;
-import org.springframework.jdbc.datasource.init.DatabasePopulator;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
-import org.springframework.jdbc.datasource.SimpleDriverDataSource;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.context.MessageSource;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.support.ReloadableResourceBundleMessageSource;
+import org.springframework.format.FormatterRegistry;
+import org.springframework.web.multipart.MultipartResolver;
+import org.springframework.web.multipart.commons.CommonsMultipartResolver;
 import org.springframework.web.servlet.ViewResolver;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.view.InternalResourceViewResolver;
 import org.springframework.web.servlet.view.JstlView;
-import org.springframework.context.annotation.PropertySource;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.Bean;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 
+import ar.edu.itba.paw.webapp.converter.StringToTimeSlotConverter;
+import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
+
+/**
+ * Configuracion de la capa web. La base no se configura aca: eso vive en
+ * {@code PersistenceConfig}, dentro del modulo persistence, que se levanta por
+ * component scan.
+ */
 @EnableWebMvc
-@ComponentScan({ 
-    "ar.edu.itba.paw.webapp.controller", 
+@ComponentScan({
+    "ar.edu.itba.paw.webapp.controller",
     "ar.edu.itba.paw.services",
-    "ar.edu.itba.paw.persistence"
+    "ar.edu.itba.paw.persistence.config"
 })
 @Configuration
-@PropertySource("classpath:application.properties")
-public class WebConfig {
-
-    @Value("${db.url}")
-    private String dbUrl;
-
-    @Value("${db.username}")
-    private String dbUsername;
-
-    @Value("${db.password}")
-    private String dbPassword;
+public class WebConfig implements WebMvcConfigurer {
 
     @Bean
     public ViewResolver viewResolver() {
@@ -51,34 +44,31 @@ public class WebConfig {
         return viewResolver;
     }
 
+    /**
+     * Textos de los errores de binding. Sin MessageSource, un parametro que no
+     * convierte muestra el mensaje crudo de la excepcion interna.
+     */
     @Bean
-    public DataSource dataSource() {
-        final SimpleDriverDataSource dataSource = new SimpleDriverDataSource();
-        dataSource.setDriverClass(org.postgresql.Driver.class);
-        dataSource.setUrl(dbUrl);
-        dataSource.setUsername(dbUsername); 
-        dataSource.setPassword(dbPassword);
-
-        return dataSource;
+    public MessageSource messageSource() {
+        final ReloadableResourceBundleMessageSource messageSource = new ReloadableResourceBundleMessageSource();
+        messageSource.setBasename("classpath:i18n/messages");
+        messageSource.setDefaultEncoding(StandardCharsets.UTF_8.name());
+        return messageSource;
     }
 
+    /**
+     * Tope duro de subida, el mismo que valida el form: sin esto una request
+     * gigante se lee entera en memoria antes de que corra ninguna validacion.
+     */
     @Bean
-    public PlatformTransactionManager transactionManager(final DataSource dataSource) {
-        return new DataSourceTransactionManager(dataSource);
+    public MultipartResolver multipartResolver() {
+        final CommonsMultipartResolver resolver = new CommonsMultipartResolver();
+        resolver.setMaxUploadSizePerFile(ProfilePhotoValidator.MAX_BYTES);
+        return resolver;
     }
 
-    @Bean
-    public DataSourceInitializer dataSourceInitializer(final DataSource dataSource) {
-        final DataSourceInitializer initializer = new DataSourceInitializer();
-        initializer.setDataSource(dataSource);
-        initializer.setDatabasePopulator(databasePopulator());
-        return initializer;
+    @Override
+    public void addFormatters(final FormatterRegistry registry) {
+        registry.addConverter(new StringToTimeSlotConverter());
     }
-
-    private DatabasePopulator databasePopulator() {
-        final ResourceDatabasePopulator populator = new ResourceDatabasePopulator();
-        populator.addScript(new ClassPathResource("sql/schema.sql"));
-        return populator;
-    }
-
 }

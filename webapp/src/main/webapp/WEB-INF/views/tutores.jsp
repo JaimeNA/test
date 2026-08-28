@@ -29,6 +29,12 @@
         <ui:button text="Publicar mi perfil de tutor" type="primary" href="${pageContext.request.contextPath}/nuevo-tutor" />
     </header>
 
+    <c:if test="${not empty publishedTutorName}">
+        <div class="paw-form-success" role="status">
+            ¡Listo, <c:out value="${publishedTutorName}"/>! Tu perfil de tutor quedó publicado.
+        </div>
+    </c:if>
+
     <section class="paw-filters">
         <div class="paw-filters-bar">
             <span class="paw-eyebrow">Búsqueda y filtros</span>

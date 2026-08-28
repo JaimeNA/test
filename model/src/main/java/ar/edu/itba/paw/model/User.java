@@ -1,8 +1,7 @@
 package ar.edu.itba.paw.model;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.util.Objects;
 
 public class User {
 
@@ -15,13 +14,13 @@ public class User {
     private final OffsetDateTime createdAt;
 
     public User(
-        Long userId,
-        String email,
-        String password,
-        String name,
-        String description,
-        String locale,
-        OffsetDateTime createdAt
+            final long userId,
+            final String email,
+            final String password,
+            final String name,
+            final String description,
+            final String locale,
+            final OffsetDateTime createdAt
     ) {
         this.userId = userId;
         this.email = email;
@@ -32,31 +31,29 @@ public class User {
         this.createdAt = createdAt;
     }
 
-    public Long getUserId() {
-        return userId;
+    public long getUserId() { return userId; }
+    public String getEmail() { return email; }
+    public String getPassword() { return password; }
+    public String getName() { return name; }
+    public String getDescription() { return description; }
+    public String getLocale() { return locale; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof User)) return false;
+        return userId == ((User) o).userId;
     }
 
-    public String getEmail() {
-        return email;
+    @Override
+    public int hashCode() {
+        return Objects.hash(userId);
     }
 
-    public String getPassword() {
-        return password;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public String getLocale() {
-        return locale;
-    }
-
-    public OffsetDateTime createdAt() {
-        return createdAt;
+    /** Sin password ni hash: este toString termina en los logs. */
+    @Override
+    public String toString() {
+        return "User{id=" + userId + ", email=" + email + "}";
     }
 }

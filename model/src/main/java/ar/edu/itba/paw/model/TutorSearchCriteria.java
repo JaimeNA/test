@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 
 public class TutorSearchCriteria {
 
-    private final String languageCode;
+    private final Language language;
     private final ProficiencyLevel minLevel;
     private final BigDecimal minHourlyRate;
     private final BigDecimal maxHourlyRate;
@@ -14,7 +14,7 @@ public class TutorSearchCriteria {
     private final int pageSize;
 
     private TutorSearchCriteria(Builder b) {
-        this.languageCode = b.languageCode;
+        this.language = b.language;
         this.minLevel = b.minLevel;
         this.minHourlyRate = b.minHourlyRate;
         this.maxHourlyRate = b.maxHourlyRate;
@@ -24,7 +24,7 @@ public class TutorSearchCriteria {
         this.pageSize = b.pageSize;
     }
 
-    public String getLanguageCode() { return languageCode; }
+    public Language getLanguage() { return language; }
     public ProficiencyLevel getMinLevel() { return minLevel; }
     public BigDecimal getMinHourlyRate() { return minHourlyRate; }
     public BigDecimal getMaxHourlyRate() { return maxHourlyRate; }
@@ -38,7 +38,7 @@ public class TutorSearchCriteria {
     }
 
     public static class Builder {
-        private String languageCode;
+        private Language language;
         private ProficiencyLevel minLevel;
         private BigDecimal minHourlyRate;
         private BigDecimal maxHourlyRate;
@@ -49,7 +49,7 @@ public class TutorSearchCriteria {
 
         private Builder() { }
 
-        public Builder languageCode(String languageCode) { this.languageCode = languageCode; return this; }
+        public Builder language(Language language) { this.language = language; return this; }
         public Builder minLevel(ProficiencyLevel minLevel) { this.minLevel = minLevel; return this; }
         public Builder minHourlyRate(BigDecimal minHourlyRate) { this.minHourlyRate = minHourlyRate; return this; }
         public Builder maxHourlyRate(BigDecimal maxHourlyRate) { this.maxHourlyRate = maxHourlyRate; return this; }

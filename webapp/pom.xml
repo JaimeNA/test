@@ -22,13 +22,14 @@
       <artifactId>spring-security-web</artifactId>
     </dependency>
     <dependency>
-      <groupId>org.springframework</groupId>
-      <artifactId>spring-jdbc</artifactId>
-    </dependency>
-    <dependency>
       <groupId>org.springframework.security</groupId>
       <artifactId>spring-security-config</artifactId>
-  </dependency>
+    </dependency>
+    <!-- Upload de la foto de perfil: el limite se configura en el MultipartResolver. -->
+    <dependency>
+      <groupId>commons-fileupload</groupId>
+      <artifactId>commons-fileupload</artifactId>
+    </dependency>
 
     <dependency>
       <groupId>${project.parent.groupId}</groupId>
@@ -47,22 +48,12 @@
       <scope>runtime</scope>
     </dependency>
 
-    <!-- NOTE: If not defined, then it won't be in the .war -->
-    <dependency>
-      <groupId>${project.parent.groupId}</groupId>
-      <artifactId>persistence</artifactId>
-      <version>${project.parent.version}</version>
-      <scope>runtime</scope>
-    </dependency>
-
+    <!-- persistence entra al .war por la dependencia runtime de services;
+         webapp no compila nunca contra la capa de persistencia. -->
 
     <dependency>
       <groupId>org.hibernate.validator</groupId>
       <artifactId>hibernate-validator</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.postgresql</groupId>
-      <artifactId>postgresql</artifactId>
     </dependency>
   </dependencies>
 

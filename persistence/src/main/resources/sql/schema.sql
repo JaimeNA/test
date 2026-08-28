@@ -39,13 +39,19 @@ CREATE TABLE IF NOT EXISTS tutor_profiles (
     presentation TEXT,
     published BOOLEAN NOT NULL DEFAULT FALSE,
     minutes_per_class SMALLINT NOT NULL CHECK (minutes_per_class > 0),
+    modality VARCHAR(20) NOT NULL DEFAULT 'VIRTUAL',
+    -- Solo tiene sentido si modality = 'PRESENCIAL'.
+    address VARCHAR(200),
     profile_image_id BIGINT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- A nivel tabla y no en la columna: HSQLDB (los tests) no acepta
+    -- NOT NULL + DEFAULT + CHECK en la misma definicion de columna.
+    CONSTRAINT tutor_profiles_modality_check CHECK (modality IN ('VIRTUAL', 'PRESENCIAL')),
 	FOREIGN KEY(tutor_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE,
 	FOREIGN KEY(profile_image_id) REFERENCES images(image_id) ON DELETE SET NULL
 );
 
--- max_level es el nivel MAS ALTO que el tutor puede ensenar en ese idioma
+-- min_level/max_level acotan el rango de niveles que el tutor da de ese idioma
 -- (no el nivel que busca el alumno). Los codigos CEFR ('A1'..'C2') ordenan
 -- lexicograficamente igual que su nivel real, asi que el filtro "tutores que
 -- llegan al menos hasta X" es "WHERE max_level >= :level", sin columna ni
@@ -54,10 +60,12 @@ CREATE TABLE IF NOT EXISTS tutor_languages (
     tutor_language_id BIGSERIAL PRIMARY KEY,
     tutor_id BIGINT NOT NULL,
     language_code VARCHAR(8) NOT NULL,
+    min_level VARCHAR(2) NOT NULL CHECK (min_level IN ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')),
     max_level VARCHAR(2) NOT NULL CHECK (max_level IN ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')),
     hourly_rate NUMERIC(10,2) NOT NULL CHECK (hourly_rate >= 0),
     currency CHAR(3) NOT NULL,
     UNIQUE (tutor_id, language_code),
+    CONSTRAINT tutor_languages_level_range_check CHECK (max_level >= min_level),
 	FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 

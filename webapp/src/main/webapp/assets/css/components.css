@@ -702,3 +702,5 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     border: 3px solid var(--paw-surface);
     cursor: pointer;
 }
+
+.paw-form-success { background: #eef4f2; border-left: 4px solid var(--paw-teal); padding: 14px 18px; font-size: 14px; color: var(--paw-teal-dark); }
