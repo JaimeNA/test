@@ -24,6 +24,7 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.MessageSource;
 import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.thymeleaf.spring5.SpringTemplateEngine;
@@ -36,8 +37,8 @@ import org.thymeleaf.templateresolver.ITemplateResolver;
     "ar.edu.itba.paw.services",
     "ar.edu.itba.paw.persistence"
 })
-@Configuration
 @PropertySource("classpath:application.properties")
+@Configuration
 public class WebConfig {
 
     @Value("${db.url}")
@@ -80,6 +81,11 @@ public class WebConfig {
         return messageSource;
     }
 
+    @Bean
+    public static PropertySourcesPlaceholderConfigurer propertySourcesPlaceholderConfigurer() {
+        return new PropertySourcesPlaceholderConfigurer();
+    }
+    
     // --- Database beans ---
 
     @Bean

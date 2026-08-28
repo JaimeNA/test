@@ -14,16 +14,31 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import ar.edu.itba.paw.webapp.form.TutorRegisterForm;
 import ar.edu.itba.paw.services.TutorService;
+import ar.edu.itba.paw.services.EmailService;
 
 @Controller
 public class TutorController {
     private final TutorService ts;
+    private final EmailService es;
 
     @Autowired
-    public TutorController(final TutorService ts) {
+    public TutorController(
+        final TutorService ts,
+        final EmailService es
+        ) {
         this.ts = ts;
+        this.es = es;
     }
 
+    // TODO: Delete
+    @RequestMapping("/mail-test")
+    public ModelAndView mailTest(
+        @ModelAttribute TutorRegisterForm tutorForm
+            ) {
+
+        es.sendTestEmail();
+        return new ModelAndView("redirect:/");
+    }
     // TODO: Ask for all the data for the tutor
     @RequestMapping("/tutor-register")
     public ModelAndView tutorRegister(

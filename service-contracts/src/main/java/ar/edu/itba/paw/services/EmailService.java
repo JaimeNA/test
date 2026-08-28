@@ -6,6 +6,9 @@ import ar.edu.itba.paw.model.User;
 
 public interface EmailService {
 
+    // TODO: Delete
+    void sendTestEmail();
+
     void sendTutorReservationEmail(
             User student,
             User tutor);

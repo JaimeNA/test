@@ -40,6 +40,19 @@ public class EmailServiceImpl implements EmailService {
             User student,
             User tutor) {
 
+    }
+
+    @Override
+    public void sendStudentReservationEmail(
+            User student,
+            User tutor) {
+
+    }
+
+    // TODO: Delete
+    @Override
+    public void sendTestEmail() {
+
         try {
             Context thymeleafContext = new Context();
             String htmlBody = thymeleafTemplateEngine.process("test", thymeleafContext);
@@ -48,13 +61,6 @@ public class EmailServiceImpl implements EmailService {
         } catch (MessagingException e) {
             
         }
-    }
-
-    @Override
-    public void sendStudentReservationEmail(
-            User student,
-            User tutor) {
-
     }
 
     /* https://www.baeldung.com/spring-email-templates */
