@@ -236,7 +236,7 @@
     $modeVirtual.setAttribute("aria-pressed", String(modality === "VIRTUAL"));
     $modePresencial.classList.toggle("paw-mode-toggle-active", modality === "PRESENCIAL");
     $modePresencial.setAttribute("aria-pressed", String(modality === "PRESENCIAL"));
-    $addressField.hidden = modality !== "PRESENCIAL";
+    if ($addressField) $addressField.hidden = modality !== "PRESENCIAL";
   }
   $modeVirtual.addEventListener("click", function () { setModality("VIRTUAL"); });
   $modePresencial.addEventListener("click", function () { setModality("PRESENCIAL"); });
