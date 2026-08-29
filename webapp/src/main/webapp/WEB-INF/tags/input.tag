@@ -11,7 +11,7 @@
 <c:set var="inputType" value="${not empty type ? type : 'text'}" />
 
 <div class="paw-field">
-  <label for="${path}" class="paw-field-label">${label}<c:if test="${required}"> *</c:if></label>
+  <label for="${path}" class="paw-field-label"><c:out value="${label}" /><c:if test="${required}"> *</c:if></label>
   <c:choose>
     <c:when test="${inputType == 'textarea'}">
       <form:textarea path="${path}" id="${path}" rows="${not empty rows ? rows : 4}"
@@ -22,6 +22,6 @@
           cssClass="paw-input" cssErrorClass="paw-input paw-input-error" />
     </c:otherwise>
   </c:choose>
-  <c:if test="${not empty hint}"><span class="paw-field-hint">${hint}</span></c:if>
+  <c:if test="${not empty hint}"><span class="paw-field-hint"><c:out value="${hint}" /></span></c:if>
   <form:errors path="${path}" element="span" cssClass="paw-field-error" />
 </div>

@@ -20,17 +20,17 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="alertModalLabel-${id}">${title}</h5>
+                <h5 class="modal-title" id="alertModalLabel-${id}"><c:out value="${title}" /></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                ${text}
+                <c:out value="${text}" />
             </div>
             <div class="modal-footer">
                 <c:if test="${not empty cancelText}">
-                <button type="button" class="btn paw-btn paw-btn-ghost" data-bs-dismiss="modal">${cancelText}</button>
+                <button type="button" class="btn paw-btn paw-btn-ghost" data-bs-dismiss="modal"><c:out value="${cancelText}" /></button>
                 </c:if>
-                <button type="button" class="btn paw-btn paw-btn-primary" data-bs-dismiss="modal">${confirmLabel}</button>
+                <button type="button" class="btn paw-btn paw-btn-primary" data-bs-dismiss="modal"><c:out value="${confirmLabel}" /></button>
             </div>
         </div>
     </div>
