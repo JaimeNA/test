@@ -171,6 +171,8 @@ Reglas de dependencia:
   corren como lógica de arranque de la aplicación.
 - Entre iteraciones no se pierde información: toda migración preserva los datos existentes
   (perderlos se penaliza con 2 puntos).
+- La configuración de la conexión a la base (DataSource, JdbcTemplate) no vive en persistence, 
+sino en el WebConfig de webapp: es el único lugar del repo donde se define la conexión
 
 ## Búsqueda y paginación
 
@@ -223,13 +225,15 @@ Reglas de dependencia:
   solamente por query param.
 - Los mails se envían en el **locale guardado del destinatario**; jamás `LocaleContextHolder` en un
   contexto async, que toma el locale de quien disparó la acción.
-- Templates de mail y sus bundles viven juntos en `services`; nada de recursos de mailing repartidos
-  entre módulos.
-- Los links de los mails apuntan a la acción concreta (no al home) y no incluyen tokens que otorguen
-  sesión. Enviar el mail es parte de la operación del service: ningún flujo puede "olvidarse" de
-  notificar, y una acción no genera un mail por cada sub-elemento cuando corresponde uno por usuario.
-- El executor async (`ThreadPoolTaskExecutor`) se configura con
-  `setWaitForTasksToCompleteOnShutdown(true)` y un `RejectedExecutionHandler`.
+- Ubicación de recursos: en services/src/main/resources viven los mails — templates Thymeleaf y sus bundles 
+  de i18n — todo junto, sin repartir recursos de mailing entre módulos. En webapp/src/main/resources vive el i18n 
+  de las vistas JSP (messages.properties de la capa web). Cada módulo tiene sus propios bundles; no se comparte 
+  ni se referencia el messages.properties de uno desde el otro.
+- Los links de los mails apuntan a la acción concreta (no al home) y no incluyen tokens que otorguen sesión. 
+  Enviar el mail es parte de la operación del service: ningún flujo puede "olvidarse" de notificar, y una acción 
+  no genera un mail por cada sub-elemento cuando corresponde uno por usuario.
+- El executor async (ThreadPoolTaskExecutor) se configura con setWaitForTasksToCompleteOnShutdown(true) y un 
+  RejectedExecutionHandler.
 - Números, montos, fechas y horas se formatean según el locale, con el mismo criterio en toda la app.
 
 ## Logging
