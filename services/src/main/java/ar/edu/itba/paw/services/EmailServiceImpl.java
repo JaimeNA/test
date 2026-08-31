@@ -36,6 +36,19 @@ public class EmailServiceImpl implements EmailService {
     private SpringTemplateEngine thymeleafTemplateEngine;
     
     @Override
+    public void sendWelcomeEmail(User user) {
+        try {
+            // FIXME: Get locale from user
+            Context thymeleafContext = new Context(Locale.forLanguageTag("es"));
+            String htmlBody = thymeleafTemplateEngine.process("welcome", thymeleafContext);
+            
+            sendHtmlMessage(user.getEmail(), user.getName(), htmlBody);
+        } catch (MessagingException e) {
+            
+        }
+    }
+
+    @Override
     public void sendTutorReservationEmail(
             User student,
             User tutor) {

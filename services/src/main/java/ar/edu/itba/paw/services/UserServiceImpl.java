@@ -18,9 +18,15 @@ public class UserServiceImpl implements UserService {
 
     private final UserDao userDao;
 
+
+    private final EmailService emailService;
+
     @Autowired
-    public UserServiceImpl(final UserDao userDao) {
+    public UserServiceImpl(
+        final UserDao userDao,
+        final EmailService emailService) {
         this.userDao = userDao;
+        this.emailService = emailService;
     }
 
     @Transactional
@@ -28,6 +34,10 @@ public class UserServiceImpl implements UserService {
     public User create(final String email, final String name, final String locale) {
         try {
             final User user = userDao.create(email, name, locale);
+
+            // Send welcome email
+            emailService.sendWelcomeEmail(user);
+
             LOGGER.info("Usuario creado: id={}", user.getUserId());
             return user;
         } catch (final DuplicateKeyException e) {

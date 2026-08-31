@@ -25,6 +25,7 @@ public class ImageController {
         this.imageService = imageService;
     }
 
+    // FIXME: Change to images to be consistent with the rest of the webapp
     @RequestMapping(value = "/imagenes/{imageId:\\d+}", method = RequestMethod.GET)
     public ResponseEntity<byte[]> image(@PathVariable final long imageId) {
         final Image image = imageService.getById(imageId);

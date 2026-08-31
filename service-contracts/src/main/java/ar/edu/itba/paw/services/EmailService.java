@@ -9,6 +9,8 @@ public interface EmailService {
     // TODO: Delete
     void sendTestEmail();
 
+    void sendWelcomeEmail(User user);
+
     void sendTutorReservationEmail(
             User student,
             User tutor);
