@@ -35,11 +35,13 @@ public class EmailServiceImpl implements EmailService {
     @Autowired
     private SpringTemplateEngine thymeleafTemplateEngine;
     
+    @Async
     @Override
     public void sendWelcomeEmail(User user) {
         try {
             // FIXME: Get locale from user
             Context thymeleafContext = new Context(Locale.forLanguageTag("es"));
+            thymeleafContext.setVariable("recipientName", user.getName());
             String htmlBody = thymeleafTemplateEngine.process("welcome", thymeleafContext);
             
             sendHtmlMessage(user.getEmail(), user.getName(), htmlBody);
@@ -48,6 +50,7 @@ public class EmailServiceImpl implements EmailService {
         }
     }
 
+    @Async
     @Override
     public void sendTutorReservationEmail(
             User student,
@@ -55,6 +58,7 @@ public class EmailServiceImpl implements EmailService {
 
     }
 
+    @Async
     @Override
     public void sendStudentReservationEmail(
             User student,
