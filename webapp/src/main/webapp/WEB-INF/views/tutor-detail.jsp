@@ -1,13 +1,31 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
+
+<c:choose>
+    <c:when test="${not empty tutor.profileImageId}">
+        <c:set var="photoUrl" value="/imagenes/${tutor.profileImageId}" />
+    </c:when>
+    <c:otherwise>
+        <c:set var="photoUrl" value="/assets/images/tutors/placeholder.svg" />
+    </c:otherwise>
+</c:choose>
+<c:choose>
+    <c:when test="${tutor.modality == 'PRESENCIAL'}">
+        <c:set var="placeLabel" value="Presencial en ${tutor.address}" />
+    </c:when>
+    <c:otherwise>
+        <c:set var="placeLabel" value="Virtual, te llega el link antes de la clase" />
+    </c:otherwise>
+</c:choose>
 
 <!doctype html>
 <html>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Parla</title>
+    <title><c:out value="${tutor.user.name}"/> · Parla</title>
 
     <link rel="icon" type="image/x-icon" href="<c:url value="/assets/images/logo.png"/>">
 
@@ -17,36 +35,64 @@
     <link rel="stylesheet" href="<c:url value='/assets/bootstrap/css/bootstrap.css'/>">
     <link rel="stylesheet" href="<c:url value='/assets/css/components.css'/>">
 </head>
-<body class="paw-page" data-tutor-id="${tutorId}">
+<body class="paw-page">
 <div class="paw-container paw-container-wide">
 
     <a class="paw-detail-back" href="<c:url value='/'/>">&#8592; Volver a los tutores</a>
 
-    <div id="detail-view" hidden>
+    <div id="detail-view">
         <header class="paw-header">
             <span class="paw-eyebrow">Perfil de tutor</span>
-            <ui:heading level="1" text="" />
+            <ui:heading level="1" text="${tutor.user.name}" />
         </header>
 
         <section class="paw-detail-hero">
             <div class="paw-detail-photo">
-                <img data-detail-photo src="" alt="">
+                <img src="<c:url value='${photoUrl}'/>" alt="Foto de <c:out value='${tutor.user.name}'/>">
             </div>
             <div class="paw-detail-info">
-                <div class="paw-detail-langs" data-detail-langs></div>
-                <div class="paw-detail-meta" data-detail-meta></div>
+                <div class="paw-detail-langs">
+                    <c:forEach var="lang" items="${tutor.languages}">
+                        <ui:languageChip language="${lang.language}" minLevel="${lang.minLevel}" maxLevel="${lang.maxLevel}" />
+                    </c:forEach>
+                </div>
+                <div class="paw-detail-meta">
+                    <div class="paw-detail-meta-row">
+                        <span class="paw-detail-meta-k">Modalidad</span>
+                        <span><spring:message code="modality.${tutor.modality}" /></span>
+                    </div>
+                    <c:if test="${tutor.modality == 'PRESENCIAL' and not empty tutor.address}">
+                        <div class="paw-detail-meta-row">
+                            <span class="paw-detail-meta-k">Lugar</span>
+                            <span><c:out value="${tutor.address}" /></span>
+                        </div>
+                    </c:if>
+                    <div class="paw-detail-meta-row">
+                        <span class="paw-detail-meta-k">Agenda</span>
+                        <span>
+                            <c:if test="${tutor.agendaStartHour < 10}">0</c:if>${tutor.agendaStartHour}:00–<c:if test="${tutor.agendaEndHour < 10}">0</c:if>${tutor.agendaEndHour}:00
+                        </span>
+                    </div>
+                </div>
                 <div class="paw-detail-priceline">
-                    <span class="paw-price" data-detail-price></span>
+                    <ui:price amount="${tutor.hourlyRate}" suffix="/ hora" />
                 </div>
             </div>
         </section>
 
         <section class="paw-detail-section">
             <h2 class="paw-detail-section-title">Sobre las clases</h2>
-            <p class="paw-detail-description" data-detail-description></p>
+            <p class="paw-detail-description"><c:out value="${tutor.presentation}" /></p>
         </section>
 
-        <div class="paw-tutor-panel paw-detail-panel" data-tutor-panel="">
+        <%-- La agenda que pinta el server es la real; la inscripción todavía es
+             una simulación del lado del cliente (ver tutor-detail.js): nada de
+             esto escribe en reservations. --%>
+        <div class="paw-tutor-panel paw-detail-panel" data-tutor-panel="${tutor.id}"
+             data-tutor-name="<c:out value='${tutor.user.name}'/>"
+             data-tutor-email="<c:out value='${tutor.user.email}'/>"
+             data-hourly-rate="${tutor.hourlyRate}"
+             data-place="<c:out value='${placeLabel}'/>">
             <div class="paw-tutor-panel-head">
                 <h4 class="paw-slotgrid-title">Arrastrá sobre los bloques libres para elegir tu horario</h4>
                 <div class="paw-slotgrid-legend">
@@ -55,7 +101,8 @@
                     <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-sel"></span>tu selección</span>
                 </div>
             </div>
-            <div data-detail-grid-slot></div>
+            <ui:calendarGrid gridId="detail-grid" mode="view" tutor="${tutor}"
+                             startHour="${tutor.agendaStartHour}" endHour="${tutor.agendaEndHour}" />
             <div class="paw-tutor-selection-bar">
                 <div class="paw-tutor-selection-label">
                     <span class="paw-eyebrow">Selección</span>
@@ -64,12 +111,6 @@
                 <ui:button text="Inscribirme a esta clase" type="oncolor" htmlType="button" disabled="${true}" />
             </div>
         </div>
-    </div>
-
-    <div id="detail-notfound" class="paw-detail-notfound" hidden>
-        <ui:heading level="3" text="No encontramos este tutor" />
-        <p>Puede que el perfil se haya publicado en otra sesión del navegador.</p>
-        <ui:button text="Ver todos los tutores" type="primary" href="${pageContext.request.contextPath}/" />
     </div>
 
     <%-- ===================== Modal: confirmar inscripción ===================== --%>
@@ -84,7 +125,12 @@
                     <p class="paw-modal-summary" id="enroll-summary"></p>
                     <div class="paw-field">
                         <label class="paw-field-label" for="enroll-language">Idioma de la clase</label>
-                        <select id="enroll-language" class="paw-input"></select>
+                        <select id="enroll-language" class="paw-input">
+                            <c:forEach var="lang" items="${tutor.languages}">
+                                <spring:message var="langName" code="language.${lang.language}" />
+                                <option value="${lang.language}" data-name="<c:out value='${langName}'/>"><c:out value="${langName}" /> — niveles <c:out value="${lang.minLevel}" />–<c:out value="${lang.maxLevel}" /></option>
+                            </c:forEach>
+                        </select>
                     </div>
                     <div class="paw-field">
                         <label class="paw-field-label" for="enroll-email">Tu email</label>
@@ -116,16 +162,10 @@
             </div>
         </div>
     </div>
-
-    <%-- grilla 0-24 para clonar; tutor-detail.js la acota a la agenda del tutor --%>
-    <template id="calendar-grid-template">
-        <ui:calendarGrid gridId="detail-grid" mode="view" startHour="0" endHour="24" />
-    </template>
 </div>
 
 <script src="<c:url value='/assets/bootstrap/js/bootstrap.bundle.min.js'/>"></script>
-<script id="tutors-seed" type="application/json"><c:out value="${tutorsJson}" escapeXml="false" /></script>
-<script src="<c:url value='/assets/js/parla-store.js'/>"></script>
+<script src="<c:url value='/assets/js/parla.js'/>"></script>
 <script src="<c:url value='/assets/js/tutor-detail.js'/>"></script>
 </body>
 </html>

@@ -1,0 +1,39 @@
+package ar.edu.itba.paw.services;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.persistence.UserDao;
+import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
+
+@Service
+public class UserServiceImpl implements UserService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(UserServiceImpl.class);
+
+    private final UserDao userDao;
+
+    @Autowired
+    public UserServiceImpl(final UserDao userDao) {
+        this.userDao = userDao;
+    }
+
+    @Transactional
+    @Override
+    public User create(final String email, final String name, final String locale) {
+        try {
+            final User user = userDao.create(email, name, locale);
+            LOGGER.info("Usuario creado: id={}", user.getUserId());
+            return user;
+        } catch (final DuplicateKeyException e) {
+            // El unique de email es la unica fuente de verdad: consultarlo antes
+            // de insertar dejaria una ventana de carrera entre el chequeo y el insert.
+            throw new EmailAlreadyRegisteredException(email);
+        }
+    }
+}

@@ -1,6 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
-<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
+<%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 
 <!doctype html>
@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="<c:url value='/assets/bootstrap/css/bootstrap.css'/>">
     <link rel="stylesheet" href="<c:url value='/assets/css/components.css'/>">
 </head>
-<body class="paw-page" data-ctx="${pageContext.request.contextPath}">
+<body class="paw-page">
 <div class="paw-container paw-container-wide">
 
     <header class="paw-header paw-header-split">
@@ -29,6 +29,16 @@
         <ui:button text="Publicar mi perfil de tutor" type="primary" href="${pageContext.request.contextPath}/nuevo-tutor" />
     </header>
 
+    <c:if test="${not empty publishedTutorName}">
+        <div class="paw-form-success" role="status">
+            ¡Listo, <c:out value="${publishedTutorName}"/>! Tu perfil de tutor quedó publicado.
+            <a href="<c:url value='/${publishedTutorId}'/>">Ver mi perfil</a>
+        </div>
+    </c:if>
+
+    <%-- Búsqueda y filtros en un único form GET: la URL queda compartible y el
+         browser hace el encoding. Sin la página, para que cambiar un filtro
+         vuelva a la primera. --%>
     <section class="paw-filters">
         <div class="paw-filters-bar">
             <span class="paw-eyebrow">Búsqueda y filtros</span>
@@ -36,83 +46,144 @@
                 <span id="toggle-filters-label">Ocultar filtros</span><span class="paw-chevron" id="toggle-filters-chevron">▲</span>
             </button>
         </div>
-        <div class="paw-filters-panel" id="filters-panel">
-            <input type="search" id="filter-query" class="paw-input paw-filters-search" placeholder="Buscar por nombre o palabra clave">
+        <form method="get" action="<c:url value='/'/>" class="paw-filters-panel" id="filters-panel">
+            <input type="hidden" name="pageSize" value="${searchForm.pageSize}">
+            <input type="search" id="filter-query" name="q" class="paw-input paw-filters-search"
+                   value="<c:out value='${searchForm.q}'/>" placeholder="Buscar por nombre o palabra clave">
 
             <div class="paw-filters-grid">
-                <ui:filterSelect id="filter-language" label="Idioma">
+                <ui:filterSelect id="filter-language" name="language" label="Idioma">
                     <option value="">Todos</option>
-                    <option value="Inglés" data-flag="gb">Inglés</option>
-                    <option value="Portugués" data-flag="br">Portugués</option>
-                    <option value="Italiano" data-flag="it">Italiano</option>
-                    <option value="Francés" data-flag="fr">Francés</option>
-                    <option value="Alemán" data-flag="de">Alemán</option>
+                    <c:forEach var="lang" items="${allLanguages}">
+                        <option value="${lang}" data-flag="<spring:message code='language.${lang}.flag'/>"
+                                <c:if test="${searchForm.language == lang}">selected</c:if>><spring:message code="language.${lang}" /></option>
+                    </c:forEach>
                 </ui:filterSelect>
-                <ui:filterSelect id="filter-level" label="Nivel">
+                <ui:filterSelect id="filter-level" name="level" label="Nivel">
                     <option value="">Todos</option>
-                    <option value="A1">A1</option>
-                    <option value="A2">A2</option>
-                    <option value="B1">B1</option>
-                    <option value="B2">B2</option>
-                    <option value="C1">C1</option>
-                    <option value="C2">C2</option>
+                    <c:forEach var="lvl" items="${allLevels}">
+                        <option value="${lvl}" <c:if test="${searchForm.level == lvl}">selected</c:if>>${lvl}</option>
+                    </c:forEach>
                 </ui:filterSelect>
-                <ui:filterSelect id="filter-modality" label="Modalidad">
+                <ui:filterSelect id="filter-modality" name="modality" label="Modalidad">
                     <option value="">Todas</option>
-                    <option value="Virtual">Virtual</option>
-                    <option value="Presencial">Presencial</option>
+                    <%-- "mod" no se puede usar como variable: es el operador modulo de EL. --%>
+                    <c:forEach var="modalityOption" items="${allModalities}">
+                        <option value="${modalityOption}" <c:if test="${searchForm.modality == modalityOption}">selected</c:if>><spring:message code="modality.${modalityOption}" /></option>
+                    </c:forEach>
                 </ui:filterSelect>
                 <div class="paw-field">
                     <span class="paw-field-label">Disponible</span>
                     <div class="paw-filters-day-band">
-                        <ui:filterSelect id="filter-day" bare="true">
+                        <ui:filterSelect id="filter-day" name="day" bare="true">
                             <option value="">Cualquier día</option>
-                            <option value="0">Lunes</option>
-                            <option value="1">Martes</option>
-                            <option value="2">Miércoles</option>
-                            <option value="3">Jueves</option>
-                            <option value="4">Viernes</option>
-                            <option value="5">Sábado</option>
-                            <option value="6">Domingo</option>
+                            <c:forEach var="day" begin="0" end="6">
+                                <option value="${day}" <c:if test="${searchForm.day == day}">selected</c:if>><spring:message code="weekday.${day}" /></option>
+                            </c:forEach>
                         </ui:filterSelect>
-                        <ui:filterSelect id="filter-band" bare="true">
+                        <ui:filterSelect id="filter-band" name="band" bare="true">
                             <option value="">Toda hora</option>
-                            <option value="am">Mañana</option>
-                            <option value="pm">Tarde</option>
-                            <option value="nt">Noche</option>
+                            <c:forEach var="timeBand" items="${allBands}">
+                                <option value="${timeBand}" <c:if test="${searchForm.band == timeBand}">selected</c:if>><spring:message code="band.${timeBand}" /></option>
+                            </c:forEach>
                         </ui:filterSelect>
                     </div>
                 </div>
                 <div class="paw-field">
-                    <span class="paw-field-label">Precio máximo por hora</span>
-                    <input type="range" id="filter-price" min="2000" max="16000" step="500" value="16000" class="paw-range">
-                    <span class="paw-filters-price-label" id="filter-price-label">Hasta $ 16.000</span>
+                    <label class="paw-field-label" for="filter-price">Precio máximo por hora</label>
+                    <input type="range" id="filter-price" name="maxPrice" class="paw-range"
+                           min="${searchForm.priceFloor}" max="${searchForm.priceCeiling}"
+                           step="${searchForm.priceStep}" value="${searchForm.maxPrice}">
+                    <span class="paw-filters-price-label" id="filter-price-label">Hasta <ui:price amount="${searchForm.maxPrice}" /></span>
                 </div>
+                <ui:filterSelect id="filter-sort" name="sort" label="Ordenar por">
+                    <c:forEach var="sortField" items="${allSortFields}">
+                        <option value="${sortField}" <c:if test="${searchForm.sort == sortField}">selected</c:if>><spring:message code="sort.${sortField}" /></option>
+                    </c:forEach>
+                </ui:filterSelect>
             </div>
 
             <div class="paw-filters-footer">
-                <span id="filters-results-label">5 tutores encontrados</span>
-                <button type="button" class="paw-btn paw-btn-link" id="clear-filters">Limpiar filtros</button>
+                <span id="filters-results-label">
+                    <c:choose>
+                        <c:when test="${tutors.totalItems == 1}">1 tutor encontrado</c:when>
+                        <c:otherwise>${tutors.totalItems} tutores encontrados</c:otherwise>
+                    </c:choose>
+                </span>
+                <button type="submit" class="paw-btn paw-btn-primary" id="apply-filters">Buscar</button>
+                <a class="paw-btn paw-btn-link" id="clear-filters" href="<c:url value='/'/>">Limpiar filtros</a>
             </div>
-        </div>
+        </form>
     </section>
 
     <div class="paw-tutor-list" id="tutor-list">
-        <c:forEach var="t" items="${tutors}">
-            <ui:tutorCard tutor="${t}" />
+        <c:forEach var="tutor" items="${tutors.items}">
+            <ui:tutorCard tutor="${tutor}" />
         </c:forEach>
     </div>
-    <div class="paw-tutor-empty" id="tutor-list-empty" hidden>Ningún tutor coincide con los filtros.</div>
 
-    <%-- template para clonar cards de perfiles publicados en esta sesión (viven en sessionStorage) --%>
-    <template id="tutor-card-template">
-        <ui:tutorCard tutor="${emptyTutor}" />
-    </template>
+    <c:if test="${empty tutors.items}">
+        <div class="paw-tutor-empty" id="tutor-list-empty">
+            <c:choose>
+                <%-- Hay resultados, pero no en la página pedida (una URL a mano). --%>
+                <c:when test="${tutors.totalItems > 0}">
+                    <p>Esta página quedó vacía: la búsqueda tiene ${tutors.totalItems} resultados.</p>
+                    <ui:button text="Ir a la primera página" type="ghost" size="md"
+                               href="<ui:searchLink form='${searchForm}' page='1'/>" />
+                </c:when>
+                <c:when test="${searchForm.filtered}">
+                    <p>Ningún tutor coincide con los filtros.</p>
+                    <ui:button text="Limpiar filtros" type="ghost" size="md" href="${pageContext.request.contextPath}/" />
+                </c:when>
+                <c:otherwise>
+                    <p>Todavía no hay tutores publicados. Podés ser el primero.</p>
+                    <ui:button text="Publicar mi perfil de tutor" type="primary" size="md"
+                               href="${pageContext.request.contextPath}/nuevo-tutor" />
+                </c:otherwise>
+            </c:choose>
+        </div>
+    </c:if>
+
+    <c:if test="${tutors.totalPages > 1}">
+        <nav class="paw-pagination" aria-label="Paginación de tutores">
+            <c:choose>
+                <c:when test="${tutors.hasPrevious}">
+                    <a class="paw-btn paw-btn-ghost paw-btn-sm" href="<ui:searchLink form='${searchForm}' page='${tutors.page - 1}'/>">&#8592; Anterior</a>
+                </c:when>
+                <c:otherwise>
+                    <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true">&#8592; Anterior</span>
+                </c:otherwise>
+            </c:choose>
+
+            <span class="paw-pagination-status">Página ${tutors.page} de ${tutors.totalPages}</span>
+
+            <c:choose>
+                <c:when test="${tutors.hasNext}">
+                    <a class="paw-btn paw-btn-ghost paw-btn-sm" href="<ui:searchLink form='${searchForm}' page='${tutors.page + 1}'/>">Siguiente &#8594;</a>
+                </c:when>
+                <c:otherwise>
+                    <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true">Siguiente &#8594;</span>
+                </c:otherwise>
+            </c:choose>
+
+            <span class="paw-pagination-sizes">
+                Por página:
+                <c:forEach var="size" items="${searchForm.pageSizeOptions}">
+                    <c:choose>
+                        <c:when test="${size == tutors.pageSize}">
+                            <span class="paw-pagination-size paw-pagination-size-active">${size}</span>
+                        </c:when>
+                        <c:otherwise>
+                            <a class="paw-pagination-size" href="<ui:searchLink form='${searchForm}' page='1' pageSize='${size}'/>">${size}</a>
+                        </c:otherwise>
+                    </c:choose>
+                </c:forEach>
+            </span>
+        </nav>
+    </c:if>
 
 </div>
 
-<script id="tutors-seed" type="application/json"><c:out value="${tutorsJson}" escapeXml="false" /></script>
-<script src="<c:url value='/assets/js/parla-store.js'/>"></script>
 <script src="<c:url value='/assets/js/filtros.js'/>"></script>
 </body>
 </html>

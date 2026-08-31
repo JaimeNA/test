@@ -8,7 +8,7 @@ public class Reservation {
     private final Long reservationId;
     private final Long tutorId;
     private final Long studentId;
-    private final String languageCode;
+    private final Language language;
     private final Long availabilityId;
     private final OffsetDateTime timeStart;
     private final OffsetDateTime timeEnd;
@@ -22,7 +22,7 @@ public class Reservation {
             Long reservationId,
             Long tutorId,
             Long studentId,
-            String languageCode,
+            Language language,
             Long availabilityId,
             OffsetDateTime timeStart,
             OffsetDateTime timeEnd,
@@ -35,7 +35,7 @@ public class Reservation {
         this.reservationId = reservationId;
         this.tutorId = tutorId;
         this.studentId = studentId;
-        this.languageCode = languageCode;
+        this.language = language;
         this.availabilityId = availabilityId;
         this.timeStart = timeStart;
         this.timeEnd = timeEnd;
@@ -58,8 +58,8 @@ public class Reservation {
         return studentId;
     }
 
-    public String getLanguageCode() {
-        return languageCode;
+    public Language getLanguage() {
+        return language;
     }
 
     public Long getAvailabilityId() {

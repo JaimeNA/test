@@ -1,0 +1,69 @@
+# Parla
+
+Aplicación web de reserva de clases con tutores de idiomas. Spring MVC + JSP + JDBC sobre PostgreSQL,
+Maven multi-módulo (`model`, `persistence-contracts`, `persistence`, `service-contracts`, `services`,
+`webapp`).
+
+## Requisitos
+
+- Java 21
+- Maven
+- PostgreSQL (probado con la versión 18)
+
+## Configuración del entorno local
+
+### 1. Base de datos
+
+Creá un rol y una base dedicados para la app (no uses el superusuario `postgres` directamente):
+
+```bash
+psql -U postgres -h localhost -c "CREATE ROLE paw_app WITH LOGIN PASSWORD 'paw_app_dev';"
+psql -U postgres -h localhost -c "CREATE DATABASE paw OWNER paw_app;"
+```
+
+Las tablas se crean solas: al arrancar, `PersistenceConfig` corre
+`persistence/src/main/resources/sql/schema.sql` contra la base configurada (`DataSourceInitializer`),
+así que alcanza con que la base exista vacía.
+
+Si tu base ya existía de antes, `CREATE TABLE IF NOT EXISTS` no la actualiza: corré una sola vez la
+migración, que es idempotente y no borra datos.
+
+```bash
+psql -U paw_app -h localhost -d paw -f persistence/src/main/resources/sql/migration-001-tutor-modality-and-levels.sql
+```
+
+### 2. `application.properties`
+
+La app necesita `webapp/src/main/resources/application.properties` con las credenciales de conexión.
+Este archivo **no se versiona** (está en `.gitignore`, junto con `application-*.properties`) porque
+contiene credenciales — cada quien crea el suyo localmente:
+
+```properties
+db.url=jdbc:postgresql://localhost:5432/paw
+db.username=paw_app
+db.password=paw_app_dev
+```
+
+Si este archivo no existe, o los datos son incorrectos, el contexto de Spring falla al arrancar y
+Jetty responde **503 Service Unavailable** en todas las rutas.
+
+### 3. Datos
+
+No hay seed: la base arranca vacía y los tutores se cargan desde la propia app, en
+`http://localhost:8000/nuevo-tutor`. Con la base vacía el listado muestra su estado vacío, con el
+link para publicar el primer perfil.
+
+## Correr la app
+
+```bash
+mvn -pl webapp -am clean package -DskipTests
+mvn -pl webapp jetty:run
+```
+
+La app queda disponible en `http://localhost:8000/`.
+
+## Estado del proyecto
+
+Todavía no hay Spring Security configurado (sin roles, sin login), por lo que no existen credenciales
+de usuario por nivel de acceso para documentar acá. Esta sección se completa cuando se implemente
+autenticación/autorización.
