@@ -54,8 +54,9 @@ public class EmailServiceImpl implements EmailService {
     public void sendTestEmail() {
 
         try {
-            Context thymeleafContext = new Context();
-            String htmlBody = thymeleafTemplateEngine.process("test", thymeleafContext);
+            // FIXME: Get locale from user
+            Context thymeleafContext = new Context(Locale.forLanguageTag("es"));
+            String htmlBody = thymeleafTemplateEngine.process("welcome", thymeleafContext);
             
             sendHtmlMessage("jnazaranchorena@itba.edu.ar", "test", htmlBody);
         } catch (MessagingException e) {

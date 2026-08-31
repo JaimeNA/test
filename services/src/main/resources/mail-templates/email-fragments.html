@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Fragmentos base — no usar directamente</title>
+    <th:block th:fragment="emailStyles">
+        <style type="text/css">
+            body { margin: 0; padding: 0; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+            table { border-collapse: collapse; mso-table-lspace: 0; mso-table-rspace: 0; }
+            img { border: 0; height: auto; line-height: 100%; outline: none; text-decoration: none; }
+ 
+            .email-outer { width: 100%; background-color: #f2f0ea; }
+            .email-shell { width: 100%; max-width: 600px; margin: 0 auto; background-color: #ffffff;
+                border-radius: 12px; overflow: hidden;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06); border: 1px solid #e4e1d7; }
+ 
+            .email-header-cell { background-color: #f2f0ea; padding: 28px 24px 20px; text-align: center;
+                border-bottom: 2px solid #1f2a24; }
+            .eyebrow { color: #8a8578; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;
+                font-family: Arial, Helvetica, sans-serif; margin: 0 0 8px; }
+            .logo { color: #1f2a24; font-size: 28px; font-weight: 700; font-style: italic;
+                font-family: Georgia, 'Times New Roman', serif; }
+            .tagline { color: #6b6a63; font-size: 13px; margin-top: 8px; font-family: Arial, Helvetica, sans-serif; }
+ 
+            .email-body-cell { padding: 28px 24px 32px; font-family: Arial, Helvetica, sans-serif;
+                color: #1f2a24; font-size: 16px; line-height: 1.55; }
+ 
+            .email-footer-cell { background-color: #1f3d34; padding: 22px 24px; text-align: center;
+                font-family: Arial, Helvetica, sans-serif; font-size: 12px; line-height: 1.6; color: #c9cfc9; }
+            .email-footer-cell a { color: #f2f0ea; }
+ 
+            .info-box { background-color: #ffffff; border: 1px solid #e4e1d7; border-radius: 10px;
+                padding: 18px 20px; margin: 20px 0; }
+            .info-box-label { color: #8a8578; font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
+                font-family: Arial, Helvetica, sans-serif; }
+            .info-box-value { color: #1f2a24; font-family: Arial, Helvetica, sans-serif; }
+            .info-divider { border: none; border-top: 1px dashed #e4e1d7; margin: 14px 0; }
+ 
+            .cta-table { margin: 28px auto 0; }
+            .cta-link { display: inline-block; background-color: #1f3d34; color: #f2f0ea !important;
+                text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 700;
+                font-family: Arial, Helvetica, sans-serif; font-size: 15px; }
+ 
+            .heading-accent { color: #1f3d34; font-size: 20px; font-weight: 700; margin: 0 0 14px;
+                font-family: Georgia, 'Times New Roman', serif; }
+            .greeting { color: #1f2a24; font-size: 17px; font-weight: 700; margin: 0 0 16px;
+                font-family: Arial, Helvetica, sans-serif; }
+ 
+            /* Tutor / listing card — reused wherever a specific email needs the Parla card look */
+            .card-shell { border: 1px solid #e4e1d7; border-radius: 10px; overflow: hidden; }
+            .card-footer { background-color: #1f3d34; padding: 16px; font-family: Arial, Helvetica, sans-serif; }
+            .card-name { color: #ffffff; font-size: 17px; font-weight: 700; margin: 0 0 10px; }
+            .card-lang { color: #ffffff; font-size: 13px; }
+            .card-level { color: #c9cfc9; }
+            .card-divider { border-top: 1px solid #3a5c52; margin: 10px 0; }
+            .card-modality { color: #c9cfc9; font-size: 13px; }
+            .card-price { color: #ffffff; font-size: 15px; font-weight: 700; }
+            .card-price-unit { color: #c9cfc9; font-size: 12px; font-weight: normal; }
+            .badge { display: inline-block; border: 1px solid #d8d5cb; border-radius: 6px; padding: 4px 10px;
+                font-size: 12px; color: #1f2a24; margin: 0 6px 6px 0; white-space: nowrap;
+                font-family: Arial, Helvetica, sans-serif; }
+        </style>
+    </th:block>
+</head>
+<body>
+ 
+<!-- Header: eyebrow label + serif wordmark, matches Parla's underlined header treatment -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="display:none;" aria-hidden="true">
+    <tr>
+        <td th:fragment="emailHeader"
+            class="email-header-cell"
+            style="background-color:#f2f0ea;padding:28px 24px 20px;text-align:center;border-bottom:2px solid #1f2a24;">
+            <p style="color:#8a8578;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;margin:0 0 8px;font-family:Arial,Helvetica,sans-serif;"
+               th:text="#{email.header.eyebrow}">
+                RESERVA DE CLASES
+            </p>
+            <div style="color:#1f2a24;font-size:28px;font-weight:700;font-style:italic;font-family:Georgia,'Times New Roman',serif;">
+                Parla
+            </div>
+            <p style="color:#6b6a63;font-size:13px;margin:8px 0 0;font-family:Arial,Helvetica,sans-serif;"
+               th:text="#{email.header.tagline}">
+                Encontrá tu tutor.
+            </p>
+        </td>
+    </tr>
+</table>
+ 
+<!-- Footer: dark green band, matches Parla's card-footer color for visual continuity -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="display:none;" aria-hidden="true">
+    <tr>
+        <td th:fragment="emailFooter"
+            class="email-footer-cell"
+            style="background-color:#1f3d34;padding:22px 24px;text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#c9cfc9;">
+            <p style="margin:0 0 8px;"
+               th:text="#{email.footer.rights}">
+                © 2026 Parla. Todos los derechos reservados.
+            </p>
+            <p style="margin:0;"
+               th:text="#{email.footer.unsubscribe}">
+                Si no solicitaste este correo, contactá a soporte.
+            </p>
+        </td>
+    </tr>
+</table>
+</body>
+</html>
