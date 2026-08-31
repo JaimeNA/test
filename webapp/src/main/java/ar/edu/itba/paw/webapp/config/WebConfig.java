@@ -17,6 +17,7 @@ import org.springframework.web.multipart.commons.CommonsMultipartResolver;
 import org.springframework.web.servlet.view.JstlView;
 import org.springframework.web.multipart.MultipartResolver;
 import org.springframework.web.multipart.commons.CommonsMultipartResolver;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.context.annotation.PropertySource;
@@ -48,7 +49,7 @@ import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 })
 @PropertySource("classpath:application.properties")
 @Configuration
-public class WebConfig {
+public class WebConfig implements WebMvcConfigurer {
 
     @Value("${db.url}")
     private String dbUrl;
@@ -71,6 +72,12 @@ public class WebConfig {
     @Value("${mail.password}")
     private String mailPassword;
 
+    // Make the converter visible
+    @Override
+    public void addFormatters(final FormatterRegistry registry) {
+        registry.addConverter(new StringToTimeSlotConverter());
+    }
+
     @Bean
     public ViewResolver viewResolver() {
         final InternalResourceViewResolver viewResolver = new InternalResourceViewResolver();
@@ -82,10 +89,6 @@ public class WebConfig {
         return viewResolver;
     }
 
-    /**
-     * Textos de los errores de binding. Sin MessageSource, un parametro que no
-     * convierte muestra el mensaje crudo de la excepcion interna.
-     */
     @Bean
     public MessageSource messageSource() {
         final ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
