@@ -4,19 +4,19 @@ import java.nio.charset.StandardCharsets;
 import javax.sql.DataSource;
 import java.util.Properties;
 
-import org.springframework.context.MessageSource;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.support.ReloadableResourceBundleMessageSource;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.datasource.init.DatabasePopulator;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.jdbc.datasource.SimpleDriverDataSource;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.format.FormatterRegistry;
-import org.springframework.web.multipart.MultipartResolver;
-import org.springframework.web.multipart.commons.CommonsMultipartResolver;
 import org.springframework.web.servlet.ViewResolver;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.view.InternalResourceViewResolver;
+import org.springframework.web.multipart.commons.CommonsMultipartResolver;
 import org.springframework.web.servlet.view.JstlView;
+import org.springframework.web.multipart.MultipartResolver;
+import org.springframework.web.multipart.commons.CommonsMultipartResolver;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.context.annotation.PropertySource;
@@ -44,7 +44,7 @@ import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 @ComponentScan({
     "ar.edu.itba.paw.webapp.controller",
     "ar.edu.itba.paw.services",
-    "ar.edu.itba.paw.persistence.config"
+    "ar.edu.itba.paw.persistence"
 })
 @PropertySource("classpath:application.properties")
 @Configuration
@@ -121,11 +121,6 @@ public class WebConfig {
         final CommonsMultipartResolver resolver = new CommonsMultipartResolver();
         resolver.setMaxUploadSizePerFile(ProfilePhotoValidator.MAX_BYTES);
         return resolver;
-    }
-
-    @Override
-    public void addFormatters(final FormatterRegistry registry) {
-        registry.addConverter(new StringToTimeSlotConverter());
     }
 
     private DatabasePopulator databasePopulator() {

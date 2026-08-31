@@ -1,4 +1,4 @@
-package ar.edu.itba.paw.persistence.jdbc;
+package ar.edu.itba.paw.persistence;
 
 import java.math.BigDecimal;
 import java.sql.Time;
