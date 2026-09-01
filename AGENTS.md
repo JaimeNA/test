@@ -16,6 +16,22 @@
 - Build: **Maven** multi-módulo. `mvn clean package` produce un WAR que, deployado contra una base
   vacía con permisos, crea todas sus tablas y funciona.
 
+## Idioma del código
+
+- **Todo lo que es código está en inglés**: nombres de clases, métodos, variables, parámetros,
+  constantes, paquetes, tablas y columnas de la base, nombres de branches, mensajes de commit y
+  descripciones de PR. Sin `spanglish` (`getTutorDisponibilidad`, `crearReserva`).
+- **Todos los comentarios y los Javadoc están en inglés.** Un archivo no mezcla comentarios en dos
+  idiomas.
+- **Los paths de URL y los nombres de parámetros de request también en inglés** (`/new-tutor`, no
+  `/nuevo-tutor`; `?query=`, no `?consulta=`).
+- **Única excepción**: el texto que ve el usuario, que no vive en el código sino en los bundles de
+  i18n (`messages.properties`, `email_messages.properties`) y sale traducido en los dos idiomas. Las
+  claves de esos bundles son identificadores → en inglés (`tutor.search.title`, no
+  `tutor.busqueda.titulo`).
+- Aplica **a todo el repo, no sólo al código nuevo** (regla de oro 3): lo que está en español se
+  migra a inglés cuando se toca el archivo, por patrón y no por instancia.
+
 ## Reglas de oro
 
 1. **Nadie commitea lo que no entiende.** Todo código generado por un agente se lee, se valida y se
