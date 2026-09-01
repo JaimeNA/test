@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.persistence;
 
+import java.util.Optional;
+
 import ar.edu.itba.paw.model.User;
 
 /** Dueno de la tabla {@code users}. */
@@ -11,4 +13,9 @@ public interface UserDao {
      * (evita el TOCTOU de "busco y despues inserto").
      */
     User create(String email, String name, String locale);
+
+    Optional<User> findByEmail(String email);
+
+    Optional<User> findById(long id);
 }
+
