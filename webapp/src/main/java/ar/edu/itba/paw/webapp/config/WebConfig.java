@@ -5,6 +5,7 @@ import javax.sql.DataSource;
 import java.util.Properties;
 
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.datasource.init.DataSourceInitializer;
 import org.springframework.jdbc.datasource.init.DatabasePopulator;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
@@ -16,8 +17,9 @@ import org.springframework.web.servlet.view.InternalResourceViewResolver;
 import org.springframework.web.multipart.commons.CommonsMultipartResolver;
 import org.springframework.web.servlet.view.JstlView;
 import org.springframework.web.multipart.MultipartResolver;
-import org.springframework.web.multipart.commons.CommonsMultipartResolver;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.context.annotation.PropertySource;
@@ -27,7 +29,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.MessageSource;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.thymeleaf.spring5.SpringTemplateEngine;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
@@ -37,11 +38,12 @@ import ar.edu.itba.paw.webapp.converter.StringToTimeSlotConverter;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 
 /**
- * Configuracion de la capa web. La base no se configura aca: eso vive en
- * {@code PersistenceConfig}, dentro del modulo persistence, que se levanta por
- * component scan.
+ * Configuracion de la capa web y unico lugar del repo donde se define la
+ * conexion a la base. Al arrancar corre {@code schema.sql}, que es idempotente,
+ * asi que un deploy sobre una base vacia crea todas las tablas.
  */
 @EnableWebMvc
+@EnableTransactionManagement
 @ComponentScan({
     "ar.edu.itba.paw.webapp.controller",
     "ar.edu.itba.paw.services",
@@ -113,6 +115,19 @@ public class WebConfig implements WebMvcConfigurer {
         dataSource.setPassword(dbPassword);
 
         return dataSource;
+    }
+
+    @Bean
+    public PlatformTransactionManager transactionManager(final DataSource dataSource) {
+        return new DataSourceTransactionManager(dataSource);
+    }
+
+    @Bean
+    public DataSourceInitializer dataSourceInitializer(final DataSource dataSource) {
+        final DataSourceInitializer initializer = new DataSourceInitializer();
+        initializer.setDataSource(dataSource);
+        initializer.setDatabasePopulator(databasePopulator());
+        return initializer;
     }
 
     /**
