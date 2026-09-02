@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.services;
 
+import java.util.Optional;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,4 +48,23 @@ public class UserServiceImpl implements UserService {
             throw new EmailAlreadyRegisteredException(email);
         }
     }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Optional<User> findByEmail(final String email) {
+        return userDao.findByEmail(email);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Optional<User> findById(final long id) {
+        return userDao.findById(id);
+    }
+
+    @Transactional
+    @Override
+    public User getOrCreate(final String email, final String name, final String locale) {
+        return findByEmail(email).orElseGet(() -> create(email, name, locale));
+    }
 }
+

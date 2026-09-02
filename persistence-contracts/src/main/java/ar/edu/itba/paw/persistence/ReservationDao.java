@@ -1,0 +1,34 @@
+package ar.edu.itba.paw.persistence;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.Reservation;
+
+public interface ReservationDao {
+
+    Reservation create(
+            long tutorId,
+            long studentId,
+            Language language,
+            Long availabilityId,
+            OffsetDateTime timeStart,
+            OffsetDateTime timeEnd,
+            BigDecimal price,
+            String currency);
+
+    Optional<Reservation> findById(long reservationId);
+
+    List<Reservation> findByTutorId(long tutorId);
+
+    List<Reservation> findByStudentId(long studentId);
+
+    void cancel(long reservationId);
+
+    List<Reservation> findActiveByTutorId(long tutorId);
+
+    boolean hasOverlappingReservation(long tutorId, OffsetDateTime timeStart, OffsetDateTime timeEnd);
+}

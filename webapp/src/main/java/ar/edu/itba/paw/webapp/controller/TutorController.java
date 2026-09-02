@@ -1,5 +1,10 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.List;
+
 import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,30 +21,38 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
+import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
+import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.TutorService;
+import ar.edu.itba.paw.webapp.form.ReservationForm;
 import ar.edu.itba.paw.webapp.form.TutorPublishForm;
 import ar.edu.itba.paw.webapp.form.TutorSearchForm;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 
 /**
  * Pantallas del recurso tutor: listado con busqueda ({@code GET /}), detalle
- * ({@code GET /{id}}) y alta de perfil ({@code GET}/{@code POST /nuevo-tutor}).
+ * ({@code GET /{id}}), reserva ({@code POST /{id}/reservar}) y alta de perfil
+ * ({@code GET}/{@code POST /nuevo-tutor}).
  */
 @Controller
 public class TutorController {
 
     private static final String NEW_VIEW = "tutor-new";
     private static final String PUBLISH_FORM_ATTRIBUTE = "tutorPublishForm";
+    private static final String RESERVATION_FORM_ATTRIBUTE = "reservationForm";
 
     private final TutorService tutorService;
+    private final ReservationService reservationService;
 
     @Autowired
-    public TutorController(final TutorService tutorService) {
+    public TutorController(final TutorService tutorService, final ReservationService reservationService) {
         this.tutorService = tutorService;
+        this.reservationService = reservationService;
     }
 
     @ModelAttribute("allLanguages")
@@ -75,10 +88,53 @@ public class TutorController {
     }
 
     @RequestMapping(value = "/{id:\\d+}", method = RequestMethod.GET)
-    public ModelAndView detail(@PathVariable final long id) {
+    public ModelAndView detail(@PathVariable("id") final long id) {
         final Tutor tutor = tutorService.getPublishedById(id);
+        final boolean[][] bookedGrid = buildBookedGrid(reservationService.getActiveByTutorId(id));
 
-        return new ModelAndView("tutor-detail").addObject("tutor", tutor);
+        return new ModelAndView("tutor-detail")
+                .addObject("tutor", tutor)
+                .addObject("bookedGrid", bookedGrid);
+    }
+
+    @RequestMapping(value = "/{id:\\d+}/reservar", method = RequestMethod.POST)
+    public ModelAndView reserve(
+            @PathVariable("id") final long id,
+            @Valid @ModelAttribute(RESERVATION_FORM_ATTRIBUTE) final ReservationForm form,
+            final BindingResult errors,
+            final RedirectAttributes redirectAttributes
+    ) {
+        if (errors.hasErrors()) {
+            final Tutor tutor = tutorService.getPublishedById(id);
+            final boolean[][] bookedGrid = buildBookedGrid(reservationService.getActiveByTutorId(id));
+            return new ModelAndView("tutor-detail")
+                    .addObject("tutor", tutor)
+                    .addObject("bookedGrid", bookedGrid);
+        }
+
+        final OffsetDateTime start = form.getStartDateTime().atZone(ZoneId.systemDefault()).toOffsetDateTime();
+        final OffsetDateTime end = form.getEndDateTime().atZone(ZoneId.systemDefault()).toOffsetDateTime();
+
+        try {
+            reservationService.createReservation(
+                    id,
+                    form.getStudentEmail(),
+                    form.getStudentName(),
+                    form.getLanguage(),
+                    start,
+                    end
+            );
+        } catch (final ReservationConflictException e) {
+            errors.reject("reservationForm.conflict", "El horario seleccionado ya se encuentra reservado.");
+            final Tutor tutor = tutorService.getPublishedById(id);
+            final boolean[][] bookedGrid = buildBookedGrid(reservationService.getActiveByTutorId(id));
+            return new ModelAndView("tutor-detail")
+                    .addObject("tutor", tutor)
+                    .addObject("bookedGrid", bookedGrid);
+        }
+
+        redirectAttributes.addFlashAttribute("reservationSuccess", true);
+        return new ModelAndView("redirect:/" + id);
     }
 
     @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.GET)
@@ -110,5 +166,31 @@ public class TutorController {
         redirectAttributes.addFlashAttribute("publishedTutorId", tutor.getId());
         redirectAttributes.addFlashAttribute("publishedTutorName", form.getName());
         return new ModelAndView("redirect:/");
+    }
+
+    /**
+     * Transforma las reservas activas en una grilla semanal {@code [dia][bloque]}
+     * de 30 minutos para marcar horarios ocupados en la vista.
+     */
+    private static boolean[][] buildBookedGrid(final List<Reservation> reservations) {
+        final int days = 7;
+        final int slotsPerDay = 48;
+        final int slotMinutes = 30;
+        final boolean[][] grid = new boolean[days][slotsPerDay];
+        final ZoneId zone = ZoneId.systemDefault();
+        for (final Reservation r : reservations) {
+            if (r.getTimeStart() == null || r.getTimeEnd() == null) {
+                continue;
+            }
+            final LocalDateTime localStart = r.getTimeStart().atZoneSameInstant(zone).toLocalDateTime();
+            final LocalDateTime localEnd = r.getTimeEnd().atZoneSameInstant(zone).toLocalDateTime();
+            final int weekday = localStart.getDayOfWeek().getValue() - 1;
+            final int from = (localStart.getHour() * 60 + localStart.getMinute()) / slotMinutes;
+            final int to = (localEnd.getHour() * 60 + localEnd.getMinute()) / slotMinutes;
+            for (int slot = from; slot < to && slot < slotsPerDay; slot++) {
+                grid[weekday][slot] = true;
+            }
+        }
+        return grid;
     }
 }

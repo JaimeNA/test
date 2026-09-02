@@ -40,6 +40,17 @@
 
     <a class="paw-detail-back" href="<c:url value='/'/>">&#8592; Volver a los tutores</a>
 
+    <c:if test="${reservationSuccess}">
+        <ui:alert id="alert-reservation-success" title="¡Reserva registrada!"
+                  text="La reserva fue guardada y se enviaron los emails de confirmación."
+                  show="${true}" type="info" />
+    </c:if>
+    <spring:hasBindErrors name="reservationForm">
+        <ui:alert id="alert-reservation-error" title="No se pudo procesar la reserva"
+                  text="El horario elegido no está disponible o los datos ingresados no son válidos."
+                  show="${true}" type="error" />
+    </spring:hasBindErrors>
+
     <div id="detail-view">
         <header class="paw-header">
             <span class="paw-eyebrow">Perfil de tutor</span>
@@ -85,9 +96,6 @@
             <p class="paw-detail-description"><c:out value="${tutor.presentation}" /></p>
         </section>
 
-        <%-- La agenda que pinta el server es la real; la inscripción todavía es
-             una simulación del lado del cliente (ver tutor-detail.js): nada de
-             esto escribe en reservations. --%>
         <div class="paw-tutor-panel paw-detail-panel" data-tutor-panel="${tutor.id}"
              data-tutor-name="<c:out value='${tutor.user.name}'/>"
              data-tutor-email="<c:out value='${tutor.user.email}'/>"
@@ -101,7 +109,7 @@
                     <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-sel"></span>tu selección</span>
                 </div>
             </div>
-            <ui:calendarGrid gridId="detail-grid" mode="view" tutor="${tutor}"
+            <ui:calendarGrid gridId="detail-grid" mode="view" tutor="${tutor}" bookedGrid="${bookedGrid}"
                              startHour="${tutor.agendaStartHour}" endHour="${tutor.agendaEndHour}" />
             <div class="paw-tutor-selection-bar">
                 <div class="paw-tutor-selection-label">
@@ -117,48 +125,39 @@
     <div class="modal fade" id="modal-enroll" tabindex="-1" aria-labelledby="modal-enroll-label" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content paw-modal-content">
-                <div class="modal-header">
-                    <h3 class="modal-title paw-modal-title" id="modal-enroll-label">Confirmar inscripción</h3>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                </div>
-                <div class="modal-body paw-modal-body">
-                    <p class="paw-modal-summary" id="enroll-summary"></p>
-                    <div class="paw-field">
-                        <label class="paw-field-label" for="enroll-language">Idioma de la clase</label>
-                        <select id="enroll-language" class="paw-input">
-                            <c:forEach var="lang" items="${tutor.languages}">
-                                <spring:message var="langName" code="language.${lang.language}" />
-                                <option value="${lang.language}" data-name="<c:out value='${langName}'/>"><c:out value="${langName}" /> — niveles <c:out value="${lang.minLevel}" />–<c:out value="${lang.maxLevel}" /></option>
-                            </c:forEach>
-                        </select>
+                <form id="enroll-form" action="<c:url value='/${tutor.id}/reservar'/>" method="POST">
+                    <input type="hidden" id="enroll-start" name="startDateTime">
+                    <input type="hidden" id="enroll-end" name="endDateTime">
+                    <div class="modal-header">
+                        <h3 class="modal-title paw-modal-title" id="modal-enroll-label">Confirmar inscripción</h3>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                     </div>
-                    <div class="paw-field">
-                        <label class="paw-field-label" for="enroll-email">Tu email</label>
-                        <input id="enroll-email" class="paw-input" placeholder="vos@mail.com">
-                        <span class="paw-field-hint" id="enroll-email-hint">Te mandamos la confirmación acá</span>
+                    <div class="modal-body paw-modal-body">
+                        <p class="paw-modal-summary" id="enroll-summary"></p>
+                        <div class="paw-field">
+                            <label class="paw-field-label" for="enroll-language">Idioma de la clase</label>
+                            <select id="enroll-language" name="language" class="paw-input">
+                                <c:forEach var="lang" items="${tutor.languages}">
+                                    <spring:message var="langName" code="language.${lang.language}" />
+                                    <option value="${lang.language}" data-name="<c:out value='${langName}'/>"><c:out value="${langName}" /> — niveles <c:out value="${lang.minLevel}" />–<c:out value="${lang.maxLevel}" /></option>
+                                </c:forEach>
+                            </select>
+                        </div>
+                        <div class="paw-field">
+                            <label class="paw-field-label" for="enroll-email">Tu email</label>
+                            <input id="enroll-email" name="studentEmail" class="paw-input" placeholder="vos@mail.com">
+                            <span class="paw-field-hint" id="enroll-email-hint">Te mandamos la confirmación acá</span>
+                        </div>
+                        <div class="paw-field">
+                            <label class="paw-field-label" for="enroll-name">Tu nombre</label>
+                            <input id="enroll-name" name="studentName" class="paw-input" placeholder="Ana Pérez">
+                        </div>
                     </div>
-                    <div class="paw-field">
-                        <label class="paw-field-label" for="enroll-name">Tu nombre</label>
-                        <input id="enroll-name" class="paw-input" placeholder="Ana Pérez">
+                    <div class="modal-footer">
+                        <button type="button" class="paw-btn paw-btn-ghost paw-btn-md" data-bs-dismiss="modal">Volver</button>
+                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-md" id="enroll-confirm" disabled>Confirmar y avisar por mail</button>
                     </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="paw-btn paw-btn-ghost paw-btn-md" data-bs-dismiss="modal">Volver</button>
-                    <button type="button" class="paw-btn paw-btn-primary paw-btn-md" id="enroll-confirm" disabled>Confirmar y avisar por mail</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <%-- ===================== Modal: mails enviados ===================== --%>
-    <div class="modal fade" id="modal-sent" tabindex="-1" aria-labelledby="modal-sent-label" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content paw-modal-content paw-modal-sent">
-                <div class="modal-header paw-modal-sent-header">
-                    <h3 class="modal-title" id="modal-sent-label">Inscripción registrada · 2 mails enviados</h3>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                </div>
-                <div class="modal-body paw-modal-body" id="sent-mails-body"></div>
+                </form>
             </div>
         </div>
     </div>
