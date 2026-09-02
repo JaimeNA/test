@@ -9,6 +9,8 @@ import javax.validation.constraints.Size;
 
 import org.springframework.format.annotation.DateTimeFormat;
 
+import ar.edu.itba.paw.model.Language;
+
 /** Formulario para solicitar una reserva de clase. */
 public class ReservationForm {
 
@@ -21,8 +23,8 @@ public class ReservationForm {
     @Size(max = 254, message = "El email no puede pasar de 254 caracteres.")
     private String studentEmail;
 
-    @NotBlank(message = "Seleccioná el idioma de la clase.")
-    private String languageCode;
+    @NotNull(message = "Seleccioná el idioma de la clase.")
+    private Language language;
 
     @NotNull(message = "Ingresá la fecha y hora de inicio.")
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
@@ -48,12 +50,12 @@ public class ReservationForm {
         this.studentEmail = studentEmail;
     }
 
-    public String getLanguageCode() {
-        return trimmed(languageCode);
+    public Language getLanguage() {
+        return language;
     }
 
-    public void setLanguageCode(final String languageCode) {
-        this.languageCode = languageCode;
+    public void setLanguage(final Language language) {
+        this.language = language;
     }
 
     public LocalDateTime getStartDateTime() {

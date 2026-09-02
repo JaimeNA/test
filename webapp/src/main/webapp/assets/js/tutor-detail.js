@@ -2,10 +2,8 @@
  * Pantalla de un tutor (/{id}): reserva de un horario.
  *
  * El perfil y la agenda los renderiza el JSP desde la base; este script solo
- * maneja lo interactivo — el drag-select sobre los bloques libres y el modal de
- * inscripción. La inscripción todavía es una simulación (los dos mails se
- * muestran en pantalla): no escribe en reservations, así que lo que se marca
- * como ocupado vive únicamente en esta pestaña.
+ * maneja lo interactivo: el drag-select sobre los bloques libres, el modal de
+ * inscripción y el submit del formulario real al backend.
  */
 (function () {
   "use strict";
@@ -27,6 +25,7 @@
   var free = new Set();
   var booked = new Set();
   grid.querySelectorAll(".paw-slotgrid-cell-free").forEach(function (cell) { free.add(cellKey(cell)); });
+  grid.querySelectorAll(".paw-slotgrid-cell-busy").forEach(function (cell) { booked.add(cellKey(cell)); });
 
   function isBookable(day, slot) {
     var key = P.slotKey(day, slot);
@@ -105,20 +104,14 @@
     paintGrid();
   });
 
-  // ---- modal de inscripción + mails --------------------------------
+  // ---- modal de inscripción ------------------------------------------------
   var enrollModal = new bootstrap.Modal(document.getElementById("modal-enroll"));
-  var sentModal = new bootstrap.Modal(document.getElementById("modal-sent"));
   var $summary = document.getElementById("enroll-summary");
   var $language = document.getElementById("enroll-language");
   var $email = document.getElementById("enroll-email");
   var $emailHint = document.getElementById("enroll-email-hint");
   var $name = document.getElementById("enroll-name");
   var $confirm = document.getElementById("enroll-confirm");
-
-  function selectedLanguageName() {
-    var option = $language.options[$language.selectedIndex];
-    return option ? option.dataset.name : "";
-  }
 
   function updateEmailState() {
     var ok = P.validMail($email.value);
@@ -129,61 +122,42 @@
   }
   $email.addEventListener("input", updateEmailState);
 
+  /** Calcula la próxima fecha del calendario para un día de la semana (Mon=0..Sun=6). */
+  function getNextDateForWeekday(weekday) {
+    var today = new Date();
+    var currentDay = (today.getDay() + 6) % 7; // Mon=0 .. Sun=6
+    var diff = weekday - currentDay;
+    if (diff <= 0) diff += 7;
+    var target = new Date(today);
+    target.setDate(today.getDate() + diff);
+    return target;
+  }
+
+  /** Formatea un objeto Date + un índice de slot a un string ISO sin zona. */
+  function toIsoDateTime(dateObj, slotIndex) {
+    var y = dateObj.getFullYear();
+    var m = String(dateObj.getMonth() + 1).padStart(2, "0");
+    var d = String(dateObj.getDate()).padStart(2, "0");
+    var hh = String(Math.floor(slotIndex / 2)).padStart(2, "0");
+    var mm = slotIndex % 2 ? "30" : "00";
+    return y + "-" + m + "-" + d + "T" + hh + ":" + mm + ":00";
+  }
+
   panel.querySelector(".paw-tutor-selection-bar .paw-btn").addEventListener("click", function () {
     if (!sel) return;
     var slots = selSlotsSorted(sel);
     var total = Math.round(tutor.hourlyRate * slots.length / 2);
     $summary.textContent = "Clase con " + tutor.name + ", el " + P.DAYS_FULL[sel.day] + " de " +
       P.timeOf(slots[0]) + " a " + P.timeOf(slots[slots.length - 1] + 1) + ". Total: " + P.money(total) + ".";
+
+    // Llenar los hidden inputs del formulario con las fechas reales.
+    var targetDate = getNextDateForWeekday(sel.day);
+    document.getElementById("enroll-start").value = toIsoDateTime(targetDate, slots[0]);
+    document.getElementById("enroll-end").value = toIsoDateTime(targetDate, slots[slots.length - 1] + 1);
+
     $email.value = ""; $name.value = "";
     updateEmailState();
     enrollModal.show();
-  });
-
-  $confirm.addEventListener("click", function () {
-    if (!P.validMail($email.value) || !sel) return;
-    var slots = selSlotsSorted(sel);
-    var lang = selectedLanguageName();
-    var when = P.DAYS_FULL[sel.day] + " de " + P.timeOf(slots[0]) + " a " + P.timeOf(slots[slots.length - 1] + 1);
-    var who = $name.value.trim() || "Un alumno";
-    slots.forEach(function (slot) { booked.add(P.slotKey(sel.day, slot)); });
-
-    var mails = [
-      {
-        to: $email.value, subject: "Te inscribiste a una clase de " + lang + " con " + tutor.name,
-        body: "Hola " + who + ",\nTu clase de " + lang + " quedó registrada para el " + when + ".\n" + tutor.place +
-          ".\nPrecio: " + P.money(tutor.hourlyRate) + " por hora.\nAnte cualquier cambio escribile a " + tutor.email + "."
-      },
-      {
-        to: tutor.email, subject: "Nueva inscripción a tu clase — " + P.DAYS_FULL[sel.day],
-        body: "Hola " + tutor.name + ",\n" + who + " (" + $email.value + ") se inscribió a tu clase de " + lang +
-          " del " + when + ".\nEse bloque quedó marcado como ocupado en tu calendario."
-      }
-    ];
-
-    sel = null;
-    paintGrid();
-
-    var body = document.getElementById("sent-mails-body");
-    body.innerHTML = "";
-    mails.forEach(function (m) {
-      var card = document.createElement("div");
-      card.className = "paw-mail-card";
-      card.innerHTML =
-        '<div class="paw-mail-meta"><span>Para: <strong></strong></span><span>Asunto: <strong></strong></span></div>' +
-        '<p class="paw-mail-body"></p>';
-      card.querySelectorAll("strong")[0].textContent = m.to;
-      card.querySelectorAll("strong")[1].textContent = m.subject;
-      card.querySelector(".paw-mail-body").textContent = m.body;
-      body.appendChild(card);
-    });
-    var note = document.createElement("span");
-    note.className = "paw-mail-note";
-    note.textContent = "Simulación: la inscripción todavía no se guarda ni dispara mails reales.";
-    body.appendChild(note);
-
-    enrollModal.hide();
-    sentModal.show();
   });
 
   paintGrid();

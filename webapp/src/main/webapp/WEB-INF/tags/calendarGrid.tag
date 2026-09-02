@@ -7,6 +7,8 @@
 <%@ attribute name="mode" required="false" rtexprvalue="true" description="view (default, solo lectura + reserva) | edit (alta de tutor)" %>
 <%@ attribute name="tutor" required="false" rtexprvalue="true" type="ar.edu.itba.paw.model.Tutor"
              description="de quién es la agenda que se dibuja, solo mode=view" %>
+<%@ attribute name="bookedGrid" required="false" rtexprvalue="true" type="boolean[][]"
+             description="grilla [dia][bloque] de reservas activas, pintadas como ocupadas" %>
 
 <%-- Grilla semanal lun-dom en bloques de 30'. Que bloques estan libres lo pinta
      el server desde la disponibilidad del tutor; el drag-select y la reserva en
@@ -35,6 +37,7 @@
           <c:set var="slot" value="${hour * 2 + half}" />
           <c:choose>
             <c:when test="${gridMode == 'edit'}"><c:set var="cellState" value="off" /></c:when>
+            <c:when test="${not empty bookedGrid and bookedGrid[day][slot]}"><c:set var="cellState" value="busy" /></c:when>
             <c:when test="${not empty availability and availability[day][slot]}"><c:set var="cellState" value="free" /></c:when>
             <c:otherwise><c:set var="cellState" value="off" /></c:otherwise>
           </c:choose>
