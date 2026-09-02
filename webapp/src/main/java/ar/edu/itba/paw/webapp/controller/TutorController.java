@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -176,13 +177,16 @@ public class TutorController {
         final int slotsPerDay = 48;
         final int slotMinutes = 30;
         final boolean[][] grid = new boolean[days][slotsPerDay];
+        final ZoneId zone = ZoneId.systemDefault();
         for (final Reservation r : reservations) {
             if (r.getTimeStart() == null || r.getTimeEnd() == null) {
                 continue;
             }
-            final int weekday = r.getTimeStart().getDayOfWeek().getValue() - 1;
-            final int from = (r.getTimeStart().getHour() * 60 + r.getTimeStart().getMinute()) / slotMinutes;
-            final int to = (r.getTimeEnd().getHour() * 60 + r.getTimeEnd().getMinute()) / slotMinutes;
+            final LocalDateTime localStart = r.getTimeStart().atZoneSameInstant(zone).toLocalDateTime();
+            final LocalDateTime localEnd = r.getTimeEnd().atZoneSameInstant(zone).toLocalDateTime();
+            final int weekday = localStart.getDayOfWeek().getValue() - 1;
+            final int from = (localStart.getHour() * 60 + localStart.getMinute()) / slotMinutes;
+            final int to = (localEnd.getHour() * 60 + localEnd.getMinute()) / slotMinutes;
             for (int slot = from; slot < to && slot < slotsPerDay; slot++) {
                 grid[weekday][slot] = true;
             }
