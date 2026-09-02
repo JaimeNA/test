@@ -27,13 +27,13 @@ public class UserJdbcDao implements UserDao {
     private static final RowMapper<User> ROW_MAPPER = (rs, rowNum) -> {
         final long userId = rs.getLong("user_id");
         final String email = rs.getString("email");
-        final String passwordHash = rs.getString("password_hash");
+        final String password = rs.getString("password");
         final String name = rs.getString("name");
-        final String role = rs.getString("role");
+        final String description = rs.getString("description");
         final String locale = rs.getString("locale");
         final Timestamp timestamp = rs.getTimestamp("created_at");
         final OffsetDateTime createdAt = timestamp != null ? timestamp.toInstant().atOffset(ZoneOffset.UTC) : null;
-        return new User(userId, email, passwordHash, name, role, locale, createdAt);
+        return new User(userId, email, password, name, description, locale, createdAt);
     };
 
     private final SimpleJdbcInsert insert;
@@ -64,7 +64,7 @@ public class UserJdbcDao implements UserDao {
 
     @Override
     public Optional<User> findByEmail(final String email) {
-        final String sql = "SELECT user_id, email, password_hash, name, role, locale, created_at FROM users WHERE email = :email";
+        final String sql = "SELECT user_id, email, password, name, description, locale, created_at FROM users WHERE email = :email";
         return jdbcTemplate.query(sql, new MapSqlParameterSource("email", email), ROW_MAPPER)
                 .stream()
                 .findFirst();
@@ -72,7 +72,7 @@ public class UserJdbcDao implements UserDao {
 
     @Override
     public Optional<User> findById(final long id) {
-        final String sql = "SELECT user_id, email, password_hash, name, role, locale, created_at FROM users WHERE user_id = :userId";
+        final String sql = "SELECT user_id, email, password, name, description, locale, created_at FROM users WHERE user_id = :userId";
         return jdbcTemplate.query(sql, new MapSqlParameterSource("userId", id), ROW_MAPPER)
                 .stream()
                 .findFirst();
