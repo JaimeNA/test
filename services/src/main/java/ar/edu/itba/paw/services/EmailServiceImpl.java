@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.spring5.SpringTemplateEngine;
 
+import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.User;
 
 @Service
@@ -54,7 +55,8 @@ public class EmailServiceImpl implements EmailService {
     @Override
     public void sendTutorReservationEmail(
             User student,
-            User tutor) {
+            User tutor,
+            Reservation reservation) {
 
     }
 
@@ -62,7 +64,8 @@ public class EmailServiceImpl implements EmailService {
     @Override
     public void sendStudentReservationEmail(
             User student,
-            User tutor) {
+            User tutor,
+            Reservation reservation) {
 
     }
 

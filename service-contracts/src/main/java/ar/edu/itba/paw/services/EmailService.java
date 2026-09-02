@@ -2,6 +2,7 @@ package ar.edu.itba.paw.services;
 
 import java.util.Locale;
 
+import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.User;
 
 public interface EmailService {
@@ -13,9 +14,11 @@ public interface EmailService {
 
     void sendTutorReservationEmail(
             User student,
-            User tutor);
+            User tutor,
+            Reservation reservation);
 
     void sendStudentReservationEmail(
             User student,
-            User tutor);
+            User tutor,
+            Reservation reservation);
 }

@@ -2,17 +2,21 @@ package ar.edu.itba.paw.persistence;
 
 import java.sql.Timestamp;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import javax.sql.DataSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.SimpleJdbcInsert;
 import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.User;
-import ar.edu.itba.paw.persistence.UserDao;
 
 @Repository
 public class UserJdbcDao implements UserDao {
@@ -20,13 +24,27 @@ public class UserJdbcDao implements UserDao {
     private static final String TABLE = "users";
     private static final String ID_COLUMN = "user_id";
 
+    private static final RowMapper<User> ROW_MAPPER = (rs, rowNum) -> {
+        final long userId = rs.getLong("user_id");
+        final String email = rs.getString("email");
+        final String password = rs.getString("password");
+        final String name = rs.getString("name");
+        final String description = rs.getString("description");
+        final String locale = rs.getString("locale");
+        final Timestamp timestamp = rs.getTimestamp("created_at");
+        final OffsetDateTime createdAt = timestamp != null ? timestamp.toInstant().atOffset(ZoneOffset.UTC) : null;
+        return new User(userId, email, password, name, description, locale, createdAt);
+    };
+
     private final SimpleJdbcInsert insert;
+    private final NamedParameterJdbcTemplate jdbcTemplate;
 
     @Autowired
     public UserJdbcDao(final DataSource dataSource) {
         this.insert = new SimpleJdbcInsert(dataSource)
                 .withTableName(TABLE)
                 .usingGeneratedKeyColumns(ID_COLUMN);
+        this.jdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
     }
 
     @Override
@@ -42,5 +60,21 @@ public class UserJdbcDao implements UserDao {
         final long userId = insert.executeAndReturnKey(values).longValue();
 
         return new User(userId, email, null, name, null, locale, createdAt);
+    }
+
+    @Override
+    public Optional<User> findByEmail(final String email) {
+        final String sql = "SELECT user_id, email, password, name, description, locale, created_at FROM users WHERE email = :email";
+        return jdbcTemplate.query(sql, new MapSqlParameterSource("email", email), ROW_MAPPER)
+                .stream()
+                .findFirst();
+    }
+
+    @Override
+    public Optional<User> findById(final long id) {
+        final String sql = "SELECT user_id, email, password, name, description, locale, created_at FROM users WHERE user_id = :userId";
+        return jdbcTemplate.query(sql, new MapSqlParameterSource("userId", id), ROW_MAPPER)
+                .stream()
+                .findFirst();
     }
 }
