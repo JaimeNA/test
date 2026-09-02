@@ -26,6 +26,9 @@ import ar.edu.itba.paw.model.User;
 @Service
 public class EmailServiceImpl implements EmailService {
 
+    @Value("${mail.from:${mail.address}}")
+    private String mailFrom;
+
     @Autowired
     private MessageSource messageSource;
 
@@ -85,6 +88,7 @@ public class EmailServiceImpl implements EmailService {
     private void sendHtmlMessage(String to, String subject, String htmlBody) throws MessagingException {
         final MimeMessage message = emailSender.createMimeMessage();
         final MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+        helper.setFrom(mailFrom);
         helper.setTo(to);
         helper.setSubject(subject);
         helper.setText(htmlBody, true);

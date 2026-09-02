@@ -71,6 +71,9 @@ public class WebConfig implements WebMvcConfigurer {
     @Value("${mail.address}")
     private String mailAddress;
 
+    @Value("${mail.from:${mail.address}}")
+    private String mailFrom;
+
     @Value("${mail.password}")
     private String mailPassword;
 
@@ -161,6 +164,9 @@ public class WebConfig implements WebMvcConfigurer {
         props.put("mail.transport.protocol", "smtp");
         props.put("mail.smtp.auth", "true");
         props.put("mail.smtp.starttls.enable", "true");
+        // Sin esto JavaMail arma el MAIL FROM con user.name@hostname del SO y en
+        // Windows el usuario puede tener acentos: Gmail responde 555 5.5.2.
+        props.put("mail.from", mailFrom);
         props.put("mail.debug", "true");
 
         return mailSender;
