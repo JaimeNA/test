@@ -1,18 +1,22 @@
 package ar.edu.itba.paw.model;
 
 import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.Set;
 
 /**
  * Filtros combinables de la busqueda de tutores. Todos son opcionales: los
- * que vienen en null no agregan clausula al SQL. La capa web arma uno a
- * partir del form; el DAO lo traduce a SQL dinamico.
+ * que vienen en null (o vacios, para las colecciones) no agregan clausula al
+ * SQL. La capa web arma uno a partir del form; el DAO lo traduce a SQL
+ * dinamico.
  */
 public class TutorSearchCriteria {
 
     private final String query;
+    private final Language queryLanguage;
     private final Language language;
     private final ProficiencyLevel minLevel;
-    private final Modality modality;
+    private final Set<Modality> modalities;
     private final BigDecimal maxHourlyRate;
     private final Short weekday;
     private final TimeBand timeBand;
@@ -23,9 +27,10 @@ public class TutorSearchCriteria {
 
     private TutorSearchCriteria(Builder b) {
         this.query = b.query;
+        this.queryLanguage = b.queryLanguage;
         this.language = b.language;
         this.minLevel = b.minLevel;
-        this.modality = b.modality;
+        this.modalities = Collections.unmodifiableSet(b.modalities);
         this.maxHourlyRate = b.maxHourlyRate;
         this.weekday = b.weekday;
         this.timeBand = b.timeBand;
@@ -36,9 +41,11 @@ public class TutorSearchCriteria {
     }
 
     public String getQuery() { return query; }
+    /** Idioma que matcheo el texto libre de {@link #getQuery()} (p.ej. "aleman"), si matcheo alguno. */
+    public Language getQueryLanguage() { return queryLanguage; }
     public Language getLanguage() { return language; }
     public ProficiencyLevel getMinLevel() { return minLevel; }
-    public Modality getModality() { return modality; }
+    public Set<Modality> getModalities() { return modalities; }
     public BigDecimal getMaxHourlyRate() { return maxHourlyRate; }
     public Short getWeekday() { return weekday; }
     public TimeBand getTimeBand() { return timeBand; }
@@ -53,9 +60,10 @@ public class TutorSearchCriteria {
 
     public static class Builder {
         private String query;
+        private Language queryLanguage;
         private Language language;
         private ProficiencyLevel minLevel;
-        private Modality modality;
+        private Set<Modality> modalities = Collections.emptySet();
         private BigDecimal maxHourlyRate;
         private Short weekday;
         private TimeBand timeBand;
@@ -67,9 +75,10 @@ public class TutorSearchCriteria {
         private Builder() { }
 
         public Builder query(String query) { this.query = query; return this; }
+        public Builder queryLanguage(Language queryLanguage) { this.queryLanguage = queryLanguage; return this; }
         public Builder language(Language language) { this.language = language; return this; }
         public Builder minLevel(ProficiencyLevel minLevel) { this.minLevel = minLevel; return this; }
-        public Builder modality(Modality modality) { this.modality = modality; return this; }
+        public Builder modalities(Set<Modality> modalities) { this.modalities = modalities; return this; }
         public Builder maxHourlyRate(BigDecimal maxHourlyRate) { this.maxHourlyRate = maxHourlyRate; return this; }
         public Builder weekday(Short weekday) { this.weekday = weekday; return this; }
         public Builder timeBand(TimeBand timeBand) { this.timeBand = timeBand; return this; }

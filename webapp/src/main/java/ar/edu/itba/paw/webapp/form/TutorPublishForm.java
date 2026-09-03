@@ -4,7 +4,9 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import javax.validation.Valid;
@@ -43,8 +45,11 @@ public class TutorPublishForm {
     @Digits(integer = 8, fraction = 2, message = "El precio no es un monto válido.")
     private BigDecimal hourlyRate;
 
-    @NotNull(message = "Elegí una modalidad.")
-    private Modality modality = Modality.VIRTUAL;
+    // Vacio por default, como languages/availability: nada pre-tildado, y una
+    // submission sin ningun checkbox de modalidad no manda el parametro, asi
+    // que el binder deja el default y @NotEmpty lo agarra.
+    @NotEmpty(message = "Elegí al menos una modalidad.")
+    private Set<Modality> modalities = EnumSet.noneOf(Modality.class);
 
     @Size(max = 200, message = "La dirección no puede pasar de 200 caracteres.")
     private String address;
@@ -72,8 +77,8 @@ public class TutorPublishForm {
     public BigDecimal getHourlyRate() { return hourlyRate; }
     public void setHourlyRate(final BigDecimal hourlyRate) { this.hourlyRate = hourlyRate; }
 
-    public Modality getModality() { return modality; }
-    public void setModality(final Modality modality) { this.modality = modality; }
+    public Set<Modality> getModalities() { return modalities; }
+    public void setModalities(final Set<Modality> modalities) { this.modalities = modalities; }
 
     public String getAddress() { return trimmed(address); }
     public void setAddress(final String address) { this.address = address; }
@@ -99,7 +104,7 @@ public class TutorPublishForm {
                 .name(getName())
                 .email(getEmail())
                 .presentation(getPresentation())
-                .modality(getModality())
+                .modalities(getModalities())
                 .address(getAddress())
                 .hourlyRate(getHourlyRate())
                 .languages(offers)

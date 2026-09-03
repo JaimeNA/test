@@ -6,9 +6,11 @@ import java.sql.Timestamp;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.dao.DataAccessException;
@@ -58,10 +60,17 @@ final class TutorResultSetExtractor implements ResultSetExtractor<List<Tutor>> {
                 .presentation(rs.getString("presentation"))
                 .published(rs.getBoolean("published"))
                 .minutesPerClass(rs.getShort("minutes_per_class"))
-                .modality(Modality.valueOf(rs.getString("modality")))
+                .modalities(modalitiesOf(rs))
                 .address(rs.getString("address"))
                 .profileImageId(nullableLong(rs, "profile_image_id"))
                 .createdAt(rs.getTimestamp("profile_created_at").toLocalDateTime());
+    }
+
+    private static Set<Modality> modalitiesOf(final ResultSet rs) throws SQLException {
+        final Set<Modality> modalities = EnumSet.noneOf(Modality.class);
+        if (rs.getBoolean("offers_virtual")) modalities.add(Modality.VIRTUAL);
+        if (rs.getBoolean("offers_presencial")) modalities.add(Modality.PRESENCIAL);
+        return modalities;
     }
 
     private static TutorLanguage mapLanguage(final ResultSet rs, final long tutorId) throws SQLException {

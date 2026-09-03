@@ -64,7 +64,7 @@
             </div>
             <div class="paw-field">
                 <label class="paw-field-label" for="nt-price">Precio por hora *</label>
-                <form:input path="hourlyRate" id="nt-price" type="number" min="0" step="100"
+                <form:input path="hourlyRate" id="nt-price" type="number" min="0" step="0.01"
                             cssClass="paw-input" cssErrorClass="paw-input paw-input-error" />
                 <form:errors path="hourlyRate" element="span" cssClass="paw-field-error" />
             </div>
@@ -99,15 +99,14 @@
 
         <div class="paw-newtutor-modality-row">
             <div class="paw-field">
-                <span class="paw-field-label">Modalidad *</span>
+                <span class="paw-field-label">Modalidad — elegí una o las dos *</span>
                 <div class="paw-modality-toggles">
                     <button type="button" class="paw-mode-toggle" id="nt-mode-virtual" data-modality="VIRTUAL">Virtual</button>
                     <button type="button" class="paw-mode-toggle" id="nt-mode-presencial" data-modality="PRESENCIAL">Presencial</button>
                 </div>
-                <form:hidden path="modality" id="nt-modality" />
-                <form:errors path="modality" element="span" cssClass="paw-field-error" />
+                <form:errors path="modalities" element="span" cssClass="paw-field-error" />
             </div>
-            <div class="paw-field" id="nt-address-field" <c:if test="${tutorPublishForm.modality != 'PRESENCIAL'}">hidden</c:if>>
+            <div class="paw-field" id="nt-address-field" <c:if test="${!tutorPublishForm.modalities.contains('PRESENCIAL')}">hidden</c:if>>
                 <label class="paw-field-label" for="nt-address">Dirección donde doy clase</label>
                 <form:input path="address" id="nt-address" cssClass="paw-input"
                             cssErrorClass="paw-input paw-input-error" placeholder="Av. Corrientes 1234, CABA" />
@@ -141,6 +140,9 @@
              enviar, y el server los vuelve a pintar acá si el alta falla, para
              no perder lo ya cargado. --%>
         <div id="nt-dynamic-fields" hidden>
+            <c:forEach var="m" items="${tutorPublishForm.modalities}">
+                <input type="hidden" name="modalities" value="<c:out value='${m}'/>">
+            </c:forEach>
             <c:forEach var="slot" items="${tutorPublishForm.availability}">
                 <input type="hidden" name="availability" value="<c:out value='${slot}'/>">
             </c:forEach>

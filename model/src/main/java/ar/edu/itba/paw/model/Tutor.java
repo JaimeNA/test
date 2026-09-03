@@ -4,8 +4,10 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Perfil de tutor. Comparte id con el {@link User} dueno del perfil
@@ -30,7 +32,7 @@ public class Tutor {
     private final String presentation;
     private final boolean published;
     private final short minutesPerClass;
-    private final Modality modality;
+    private final Set<Modality> modalities;
     private final String address;
     private final Long profileImageId;
     private final LocalDateTime createdAt;
@@ -44,7 +46,7 @@ public class Tutor {
         this.presentation = builder.presentation;
         this.published = builder.published;
         this.minutesPerClass = builder.minutesPerClass;
-        this.modality = builder.modality;
+        this.modalities = Collections.unmodifiableSet(builder.modalities);
         this.address = builder.address;
         this.profileImageId = builder.profileImageId;
         this.createdAt = builder.createdAt;
@@ -58,7 +60,9 @@ public class Tutor {
     public String getPresentation() { return presentation; }
     public boolean isPublished() { return published; }
     public short getMinutesPerClass() { return minutesPerClass; }
-    public Modality getModality() { return modality; }
+    public Set<Modality> getModalities() { return modalities; }
+    public boolean isVirtual() { return modalities.contains(Modality.VIRTUAL); }
+    public boolean isPresencial() { return modalities.contains(Modality.PRESENCIAL); }
     public String getAddress() { return address; }
     public Long getProfileImageId() { return profileImageId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
@@ -131,7 +135,7 @@ public class Tutor {
         private String presentation;
         private boolean published;
         private short minutesPerClass = DEFAULT_MINUTES_PER_CLASS;
-        private Modality modality = Modality.VIRTUAL;
+        private Set<Modality> modalities = EnumSet.of(Modality.VIRTUAL);
         private String address;
         private Long profileImageId;
         private LocalDateTime createdAt;
@@ -147,7 +151,7 @@ public class Tutor {
         public Builder presentation(final String presentation) { this.presentation = presentation; return this; }
         public Builder published(final boolean published) { this.published = published; return this; }
         public Builder minutesPerClass(final short minutesPerClass) { this.minutesPerClass = minutesPerClass; return this; }
-        public Builder modality(final Modality modality) { this.modality = modality; return this; }
+        public Builder modalities(final Set<Modality> modalities) { this.modalities = modalities; return this; }
         public Builder address(final String address) { this.address = address; return this; }
         public Builder profileImageId(final Long profileImageId) { this.profileImageId = profileImageId; return this; }
         public Builder createdAt(final LocalDateTime createdAt) { this.createdAt = createdAt; return this; }

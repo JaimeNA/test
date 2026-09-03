@@ -11,10 +11,11 @@
   <c:if test="${not empty form.q}"><c:param name="q" value="${form.q}" /></c:if>
   <c:if test="${not empty form.language}"><c:param name="language" value="${form.language}" /></c:if>
   <c:if test="${not empty form.level}"><c:param name="level" value="${form.level}" /></c:if>
-  <c:if test="${not empty form.modality}"><c:param name="modality" value="${form.modality}" /></c:if>
+  <c:forEach var="modalityOption" items="${form.modalities}"><c:param name="modalities" value="${modalityOption}" /></c:forEach>
   <c:if test="${not empty form.day}"><c:param name="day" value="${form.day}" /></c:if>
   <c:if test="${not empty form.band}"><c:param name="band" value="${form.band}" /></c:if>
   <c:if test="${form.priceCapped}"><c:param name="maxPrice" value="${form.maxPrice}" /></c:if>
+  <c:param name="priceCeiling" value="${form.priceCeiling}" />
   <c:param name="sort" value="${form.sort}" />
   <c:param name="pageSize" value="${not empty pageSize ? pageSize : form.pageSize}" />
   <c:param name="page" value="${page}" />

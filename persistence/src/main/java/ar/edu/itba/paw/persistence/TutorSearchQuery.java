@@ -1,9 +1,11 @@
 package ar.edu.itba.paw.persistence;
 
 import java.sql.Time;
+import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
+import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.TutorSortField;
@@ -84,8 +86,16 @@ final class TutorSearchQuery {
             return;
         }
         where.append(" AND (LOWER(u.name) LIKE :query").append(LIKE_ESCAPE_CLAUSE)
-                .append(" OR LOWER(p.presentation) LIKE :query").append(LIKE_ESCAPE_CLAUSE).append(")");
+                .append(" OR LOWER(p.presentation) LIKE :query").append(LIKE_ESCAPE_CLAUSE);
         params.addValue("query", "%" + escapeLike(criteria.getQuery().toLowerCase()) + "%");
+
+        // El texto libre tambien matchea el nombre de un idioma (p.ej "aleman"),
+        // resuelto aparte por LanguageNameMatcher contra los idiomas del tutor.
+        if (criteria.getQueryLanguage() != null) {
+            where.append(" OR l.language_code = :queryLanguage");
+            params.addValue("queryLanguage", criteria.getQueryLanguage().getCode());
+        }
+        where.append(")");
     }
 
     private void appendLanguageFilters() {
@@ -105,9 +115,13 @@ final class TutorSearchQuery {
     }
 
     private void appendProfileFilters() {
-        if (criteria.getModality() != null) {
-            where.append(" AND p.modality = :modality");
-            params.addValue("modality", criteria.getModality().name());
+        if (!criteria.getModalities().isEmpty()) {
+            // EXISTS, no join: un tutor puede ofrecer las dos modalidades y el
+            // join duplicaria filas contra el de idiomas.
+            where.append(" AND EXISTS (SELECT 1 FROM tutor_modalities tm"
+                    + " WHERE tm.tutor_id = p.tutor_id AND tm.modality IN (:modalities))");
+            params.addValue("modalities", criteria.getModalities().stream()
+                    .map(Modality::name).collect(Collectors.toList()));
         }
     }
 

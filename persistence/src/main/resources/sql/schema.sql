@@ -39,16 +39,23 @@ CREATE TABLE IF NOT EXISTS tutor_profiles (
     presentation TEXT,
     published BOOLEAN NOT NULL DEFAULT FALSE,
     minutes_per_class SMALLINT NOT NULL CHECK (minutes_per_class > 0),
-    modality VARCHAR(20) NOT NULL DEFAULT 'VIRTUAL',
-    -- Solo tiene sentido si modality = 'PRESENCIAL'.
+    -- Solo tiene sentido si el tutor ofrece la modalidad PRESENCIAL (ver
+    -- tutor_modalities): un solo lugar, aunque de ambas modalidades.
     address VARCHAR(200),
     profile_image_id BIGINT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    -- A nivel tabla y no en la columna: HSQLDB (los tests) no acepta
-    -- NOT NULL + DEFAULT + CHECK en la misma definicion de columna.
-    CONSTRAINT tutor_profiles_modality_check CHECK (modality IN ('VIRTUAL', 'PRESENCIAL')),
 	FOREIGN KEY(tutor_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE,
 	FOREIGN KEY(profile_image_id) REFERENCES images(image_id) ON DELETE SET NULL
+);
+
+-- Un tutor puede dar clases virtuales, presenciales o las dos: una fila por
+-- modalidad que ofrece, mismo patron que tutor_languages.
+CREATE TABLE IF NOT EXISTS tutor_modalities (
+    tutor_id BIGINT NOT NULL,
+    modality VARCHAR(20) NOT NULL,
+    PRIMARY KEY (tutor_id, modality),
+    CONSTRAINT tutor_modalities_check CHECK (modality IN ('VIRTUAL', 'PRESENCIAL')),
+	FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
 -- min_level/max_level acotan el rango de niveles que el tutor da de ese idioma

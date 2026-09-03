@@ -13,7 +13,7 @@ public class AddressRequiredWhenPresencialValidator
 
     @Override
     public boolean isValid(final TutorPublishForm form, final ConstraintValidatorContext context) {
-        if (form.getModality() != Modality.PRESENCIAL) {
+        if (!form.getModalities().contains(Modality.PRESENCIAL)) {
             return true;
         }
         final String address = form.getAddress();

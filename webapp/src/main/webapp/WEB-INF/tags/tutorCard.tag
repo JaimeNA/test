@@ -31,7 +31,11 @@
         </c:forEach>
       </div>
       <div class="paw-tutor-card-foot-compact">
-        <span class="paw-tutor-modality"><spring:message code="modality.${tutor.modality}" /></span>
+        <span class="paw-tutor-modality">
+          <c:if test="${tutor.virtual}"><spring:message code="modality.VIRTUAL" /></c:if>
+          <c:if test="${tutor.virtual and tutor.presencial}"> · </c:if>
+          <c:if test="${tutor.presencial}"><spring:message code="modality.PRESENCIAL" /></c:if>
+        </span>
         <ui:price amount="${tutor.hourlyRate}" suffix="/ hora" />
       </div>
     </div>

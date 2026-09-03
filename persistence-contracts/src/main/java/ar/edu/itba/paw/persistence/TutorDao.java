@@ -3,6 +3,7 @@ package ar.edu.itba.paw.persistence;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
@@ -26,7 +27,7 @@ public interface TutorDao {
      * con {@code users}.
      */
     Tutor createProfile(User user, String headline, String presentation, boolean published,
-                        short minutesPerClass, Modality modality, String address, Long profileImageId);
+                        short minutesPerClass, Set<Modality> modalities, String address, Long profileImageId);
 
     /** Inserta todos los idiomas del tutor en una sola sentencia batch. */
     void createLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);

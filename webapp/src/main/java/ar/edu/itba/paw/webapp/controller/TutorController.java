@@ -48,11 +48,14 @@ public class TutorController {
 
     private final TutorService tutorService;
     private final ReservationService reservationService;
+    private final LanguageNameMatcher languageNameMatcher;
 
     @Autowired
-    public TutorController(final TutorService tutorService, final ReservationService reservationService) {
+    public TutorController(final TutorService tutorService, final ReservationService reservationService,
+                           final LanguageNameMatcher languageNameMatcher) {
         this.tutorService = tutorService;
         this.reservationService = reservationService;
+        this.languageNameMatcher = languageNameMatcher;
     }
 
     @ModelAttribute("allLanguages")
@@ -82,7 +85,8 @@ public class TutorController {
 
     @RequestMapping("/")
     public ModelAndView tutorList(@ModelAttribute("searchForm") final TutorSearchForm searchForm) {
-        final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria());
+        final Language queryLanguage = languageNameMatcher.match(searchForm.getQ()).orElse(null);
+        final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria(queryLanguage));
 
         return new ModelAndView("tutores").addObject("tutors", tutors);
     }

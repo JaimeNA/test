@@ -89,6 +89,8 @@
   // -------------------------------------------------------------------
   var $price = document.getElementById("filter-price");
   var $priceLabel = document.getElementById("filter-price-label");
+  var $priceInput = document.getElementById("filter-price-input");
+  var $priceCeiling = document.getElementById("filter-price-ceiling");
 
   function priceLabel(value) {
     return "Hasta $ " + Number(value || 0).toLocaleString("es-AR");
@@ -104,7 +106,43 @@
   });
   paintPriceFill();
 
-  $form.querySelectorAll("select, input[type=range]").forEach(function (el) {
+  // Clickear el numero lo vuelve editable: lo que se escribe pasa a ser el
+  // nuevo techo del slider (no solo la posicion), asi se puede buscar por
+  // arriba del techo por defecto. Viaja en la URL como priceCeiling.
+  var editingPrice = false;
+  function openPriceEdit() {
+    $priceInput.value = $price.value;
+    $priceLabel.hidden = true;
+    $priceInput.hidden = false;
+    $priceInput.focus();
+    $priceInput.select();
+  }
+  function commitPriceEdit() {
+    if (editingPrice) return; // evita doble commit (blur despues de Enter)
+    editingPrice = true;
+
+    var floor = Number($price.min);
+    var typed = Number($priceInput.value);
+    if (!isFinite(typed) || typed < floor) typed = floor;
+
+    $price.max = typed;
+    $price.value = typed;
+    $priceCeiling.value = typed;
+    $priceLabel.textContent = priceLabel(typed);
+    paintPriceFill();
+
+    $priceLabel.hidden = false;
+    $priceInput.hidden = true;
+    $form.submit();
+  }
+  $priceLabel.addEventListener("click", openPriceEdit);
+  $priceInput.addEventListener("blur", commitPriceEdit);
+  $priceInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); commitPriceEdit(); }
+    if (e.key === "Escape") { $priceInput.hidden = true; $priceLabel.hidden = false; }
+  });
+
+  $form.querySelectorAll("select, input[type=range], input[type=checkbox]").forEach(function (el) {
     el.addEventListener("change", function () { $form.submit(); });
   });
 
@@ -113,10 +151,11 @@
   // -------------------------------------------------------------------
   var $toggleFilters = document.getElementById("toggle-filters");
   var $toggleFiltersLabel = document.getElementById("toggle-filters-label");
+  var $filtersBody = document.getElementById("filters-body");
   $toggleFilters.addEventListener("click", function () {
     var open = $toggleFilters.getAttribute("aria-expanded") === "true";
     $toggleFilters.setAttribute("aria-expanded", String(!open));
-    $form.setAttribute("data-collapsed", String(open));
+    $filtersBody.setAttribute("data-collapsed", String(open));
     $toggleFiltersLabel.textContent = open ? "Mostrar filtros" : "Ocultar filtros";
   });
 })();

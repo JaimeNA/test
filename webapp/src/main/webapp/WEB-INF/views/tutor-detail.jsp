@@ -12,7 +12,10 @@
     </c:otherwise>
 </c:choose>
 <c:choose>
-    <c:when test="${tutor.modality == 'PRESENCIAL'}">
+    <c:when test="${tutor.virtual and tutor.presencial}">
+        <c:set var="placeLabel" value="Virtual o presencial en ${tutor.address}" />
+    </c:when>
+    <c:when test="${tutor.presencial}">
         <c:set var="placeLabel" value="Presencial en ${tutor.address}" />
     </c:when>
     <c:otherwise>
@@ -70,9 +73,13 @@
                 <div class="paw-detail-meta">
                     <div class="paw-detail-meta-row">
                         <span class="paw-detail-meta-k">Modalidad</span>
-                        <span><spring:message code="modality.${tutor.modality}" /></span>
+                        <span>
+                            <c:if test="${tutor.virtual}"><spring:message code="modality.VIRTUAL" /></c:if>
+                            <c:if test="${tutor.virtual and tutor.presencial}"> · </c:if>
+                            <c:if test="${tutor.presencial}"><spring:message code="modality.PRESENCIAL" /></c:if>
+                        </span>
                     </div>
-                    <c:if test="${tutor.modality == 'PRESENCIAL' and not empty tutor.address}">
+                    <c:if test="${tutor.presencial and not empty tutor.address}">
                         <div class="paw-detail-meta-row">
                             <span class="paw-detail-meta-k">Lugar</span>
                             <span><c:out value="${tutor.address}" /></span>

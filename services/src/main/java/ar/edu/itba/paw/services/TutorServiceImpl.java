@@ -60,7 +60,7 @@ public class TutorServiceImpl implements TutorService {
                 publication.getPresentation(),
                 PUBLISHED_ON_CREATION,
                 Tutor.DEFAULT_MINUTES_PER_CLASS,
-                publication.getModality(),
+                publication.getModalities(),
                 publication.getEffectiveAddress(),
                 profileImageId);
 

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
@@ -23,7 +24,7 @@ public class TutorSearchForm {
 
     /** Extremos del slider de precio. El tope significa "sin tope". */
     private static final BigDecimal PRICE_FLOOR = new BigDecimal("2000");
-    private static final BigDecimal PRICE_CEILING = new BigDecimal("16000");
+    private static final BigDecimal DEFAULT_PRICE_CEILING = new BigDecimal("16000");
     private static final BigDecimal PRICE_STEP = new BigDecimal("500");
 
     private static final List<Integer> PAGE_SIZE_OPTIONS =
@@ -35,10 +36,12 @@ public class TutorSearchForm {
     private String q;
     private Language language;
     private ProficiencyLevel level;
-    private Modality modality;
+    private Set<Modality> modalities = Collections.emptySet();
     private Short day;
     private TimeBand band;
     private BigDecimal maxPrice;
+    /** Techo del slider elegido a mano (clickeando el numero); null usa el default. */
+    private BigDecimal priceCeiling;
     private TutorSortField sort;
     private int page;
     private int pageSize;
@@ -52,8 +55,8 @@ public class TutorSearchForm {
     public ProficiencyLevel getLevel() { return level; }
     public void setLevel(final ProficiencyLevel level) { this.level = level; }
 
-    public Modality getModality() { return modality; }
-    public void setModality(final Modality modality) { this.modality = modality; }
+    public Set<Modality> getModalities() { return modalities; }
+    public void setModalities(final Set<Modality> modalities) { this.modalities = modalities; }
 
     public Short getDay() {
         return day != null && day >= FIRST_WEEKDAY && day <= LAST_WEEKDAY ? day : null;
@@ -64,9 +67,12 @@ public class TutorSearchForm {
     public void setBand(final TimeBand band) { this.band = band; }
 
     public BigDecimal getMaxPrice() {
-        return maxPrice == null || maxPrice.compareTo(PRICE_CEILING) > 0 ? PRICE_CEILING : maxPrice;
+        final BigDecimal ceiling = getPriceCeiling();
+        return maxPrice == null || maxPrice.compareTo(ceiling) > 0 ? ceiling : maxPrice;
     }
     public void setMaxPrice(final BigDecimal maxPrice) { this.maxPrice = maxPrice; }
+
+    public void setPriceCeiling(final BigDecimal priceCeiling) { this.priceCeiling = priceCeiling; }
 
     public TutorSortField getSort() { return sort == null ? TutorSortField.NEWEST : sort; }
     public void setSort(final TutorSortField sort) { this.sort = sort; }
@@ -87,21 +93,31 @@ public class TutorSearchForm {
     public List<Integer> getPageSizeOptions() { return PAGE_SIZE_OPTIONS; }
 
     public BigDecimal getPriceFloor() { return PRICE_FLOOR; }
-    public BigDecimal getPriceCeiling() { return PRICE_CEILING; }
+
+    /** El default, o el techo que el usuario haya elegido a mano (siempre > piso). */
+    public BigDecimal getPriceCeiling() {
+        return priceCeiling != null && priceCeiling.compareTo(PRICE_FLOOR) > 0 ? priceCeiling : DEFAULT_PRICE_CEILING;
+    }
     public BigDecimal getPriceStep() { return PRICE_STEP; }
 
     /** Si hay algo filtrado, el listado vacio ofrece limpiar en vez de publicar. */
     public boolean isFiltered() {
-        return !getQ().isEmpty() || language != null || level != null || modality != null
+        return !getQ().isEmpty() || language != null || level != null || !effectiveModalities().isEmpty()
                 || getDay() != null || band != null || isPriceCapped();
     }
 
-    public TutorSearchCriteria toCriteria() {
+    /** Ninguna o las dos modalidades tildadas equivalen a no filtrar. */
+    private Set<Modality> effectiveModalities() {
+        return modalities.size() == Modality.values().length ? Collections.emptySet() : modalities;
+    }
+
+    public TutorSearchCriteria toCriteria(final Language queryLanguage) {
         return TutorSearchCriteria.builder()
                 .query(getQ())
+                .queryLanguage(queryLanguage)
                 .language(language)
                 .minLevel(level)
-                .modality(modality)
+                .modalities(effectiveModalities())
                 .maxHourlyRate(isPriceCapped() ? getMaxPrice() : null)
                 .weekday(getDay())
                 .timeBand(band)
@@ -114,6 +130,6 @@ public class TutorSearchForm {
 
     /** El slider en su tope no filtra: es "cualquier precio". */
     public boolean isPriceCapped() {
-        return getMaxPrice().compareTo(PRICE_CEILING) < 0;
+        return getMaxPrice().compareTo(getPriceCeiling()) < 0;
     }
 }

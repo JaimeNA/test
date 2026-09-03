@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -60,7 +61,7 @@ class TutorServiceImplTest {
                 .name(NAME)
                 .email(EMAIL)
                 .presentation("Clases de conversación.")
-                .modality(Modality.VIRTUAL)
+                .modalities(EnumSet.of(Modality.VIRTUAL))
                 .hourlyRate(new BigDecimal("7000"))
                 .languages(Collections.singletonList(
                         new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1)))

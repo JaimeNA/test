@@ -16,7 +16,6 @@
   var $dynamic = document.getElementById("nt-dynamic-fields");
   var $startHour = document.getElementById("nt-start-hour");
   var $endHour = document.getElementById("nt-end-hour");
-  var $modality = document.getElementById("nt-modality");
   var grid = document.querySelector('.paw-slotgrid[data-grid-id="edit-new"]');
 
   var LEVELS = P.LEVEL_ORDER; // ["A1".."C2"], de menor a mayor
@@ -29,6 +28,9 @@
   // da el tutor es contiguo entre anchor y focus; lo que se envia son sus dos
   // extremos (minLevel/maxLevel).
   var selectedLangs = {};
+
+  // Modalidades tildadas (VIRTUAL, PRESENCIAL o las dos).
+  var selectedModalities = new Set();
 
   // ---- foto (preview en memoria) ----------------------------------
   var $photoInput = document.getElementById("nt-photo-input");
@@ -225,21 +227,27 @@
     btn.addEventListener("mouseleave", function () { paintLevelRow(btn.dataset.lang); });
   });
 
-  // ---- modalidad ---------------------------------------------
+  // ---- modalidad: toggle no exclusivo, se puede tildar una o las dos -----
   var $modeVirtual = document.getElementById("nt-mode-virtual");
   var $modePresencial = document.getElementById("nt-mode-presencial");
   var $addressField = document.getElementById("nt-address-field");
+  var modeButtons = { VIRTUAL: $modeVirtual, PRESENCIAL: $modePresencial };
 
-  function setModality(modality) {
-    $modality.value = modality;
-    $modeVirtual.classList.toggle("paw-mode-toggle-active", modality === "VIRTUAL");
-    $modeVirtual.setAttribute("aria-pressed", String(modality === "VIRTUAL"));
-    $modePresencial.classList.toggle("paw-mode-toggle-active", modality === "PRESENCIAL");
-    $modePresencial.setAttribute("aria-pressed", String(modality === "PRESENCIAL"));
-    if ($addressField) $addressField.hidden = modality !== "PRESENCIAL";
+  function paintModalities() {
+    Object.keys(modeButtons).forEach(function (modality) {
+      var on = selectedModalities.has(modality);
+      modeButtons[modality].classList.toggle("paw-mode-toggle-active", on);
+      modeButtons[modality].setAttribute("aria-pressed", String(on));
+    });
+    if ($addressField) $addressField.hidden = !selectedModalities.has("PRESENCIAL");
   }
-  $modeVirtual.addEventListener("click", function () { setModality("VIRTUAL"); });
-  $modePresencial.addEventListener("click", function () { setModality("PRESENCIAL"); });
+  function toggleModality(modality) {
+    if (selectedModalities.has(modality)) selectedModalities.delete(modality);
+    else selectedModalities.add(modality);
+    paintModalities();
+  }
+  $modeVirtual.addEventListener("click", function () { toggleModality("VIRTUAL"); });
+  $modePresencial.addEventListener("click", function () { toggleModality("PRESENCIAL"); });
 
   // ---- estado <-> inputs hidden -------------------------------
   function hiddenInput(name, value) {
@@ -252,6 +260,10 @@
 
   /** Vuelve a armar el estado desde lo que el server repintó tras un error. */
   function rehydrate() {
+    $dynamic.querySelectorAll('input[name="modalities"]').forEach(function (input) {
+      if (input.value) selectedModalities.add(input.value);
+    });
+
     $dynamic.querySelectorAll('input[name="availability"]').forEach(function (input) {
       if (input.value) editAvailability.add(input.value);
     });
@@ -279,11 +291,15 @@
       $endHour.value = Math.min(24, Math.floor(Math.max.apply(null, slots) / 2) + 1);
     }
 
-    setModality($modality.value === "PRESENCIAL" ? "PRESENCIAL" : "VIRTUAL");
+    paintModalities();
   }
 
   $form.addEventListener("submit", function () {
     $dynamic.innerHTML = "";
+
+    Array.from(selectedModalities).forEach(function (modality) {
+      $dynamic.appendChild(hiddenInput("modalities", modality));
+    });
 
     Array.from(editAvailability).forEach(function (key) {
       $dynamic.appendChild(hiddenInput("availability", key));

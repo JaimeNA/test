@@ -402,20 +402,52 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-chevron { display: inline-block; font-size: 10px; transition: transform 0.25s ease; }
 #toggle-filters[aria-expanded="false"] .paw-chevron { transform: rotate(180deg); }
 
-/* ---------- Filtros ---------- */
-.paw-filters { background: var(--paw-surface); border: 1px solid var(--paw-line); overflow: hidden; }
-.paw-filters-bar { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 16px 26px; }
-.paw-filters-panel { transition: max-height 0.32s ease, opacity 0.2s ease; overflow: hidden; max-height: 420px; opacity: 1; }
-.paw-filters-panel[data-collapsed="true"] { max-height: 0; opacity: 0; }
-.paw-filters-search { width: 100%; padding: 14px 16px; font-size: 16px; margin: 0 26px 20px; width: calc(100% - 52px); }
-.paw-filters-grid { display: grid; grid-template-columns: 1fr 0.5fr 0.85fr 1.9fr 1fr 0.9fr; gap: 18px; align-items: start; border-top: 1px dashed var(--paw-line); padding: 20px 26px 0; margin: 0 26px; }
+/* ---------- Búsqueda + filtros: barra arriba, sidebar + resultados abajo ---------- */
+.paw-filters-search { width: 100%; padding: 14px 16px; font-size: 16px; margin-bottom: 20px; }
+
+.paw-layout { display: grid; grid-template-columns: 280px 1fr; gap: 26px; align-items: start; }
+.paw-results { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
+
+.paw-filters { background: var(--paw-surface); border: 1px solid var(--paw-line); overflow: hidden; position: sticky; top: 20px; }
+.paw-filters-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; }
+.paw-filters-bar .paw-btn { flex-shrink: 0; }
+.paw-filters-body { transition: max-height 0.32s ease, opacity 0.2s ease; overflow: hidden; max-height: 900px; opacity: 1; }
+.paw-filters-body[data-collapsed="true"] { max-height: 0; opacity: 0; }
+.paw-filters-grid { display: grid; grid-template-columns: 1fr; gap: 18px; align-items: start; border-top: 1px dashed var(--paw-line); padding: 18px 20px 0; }
 .paw-filters-day-band { display: flex; gap: 6px; }
 .paw-filters-day-band select { flex: 1; min-width: 0; padding: 10px 8px; font-size: 14px; }
 .paw-filters-grid .paw-field-label { font-family: var(--paw-font-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--paw-muted); font-weight: normal; }
-.paw-filters-price-label { font-size: 13px; font-weight: 500; }
+
+.paw-filters-modality { display: flex; flex-wrap: wrap; gap: 8px; }
+.paw-checkbox-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 14px; border: 1px solid var(--paw-line); border-radius: 999px;
+    font-size: 14px; color: var(--paw-ink-soft); background: var(--paw-surface);
+    cursor: pointer; user-select: none;
+}
+.paw-checkbox-pill input { accent-color: var(--paw-teal); margin: 0; }
+.paw-checkbox-pill:has(input:checked) { background: var(--paw-teal); color: var(--paw-surface); border-color: var(--paw-teal); }
+
+.paw-filters-price-label {
+    font-size: 13px; font-weight: 500;
+    background: none; border: none; padding: 0; margin: 0;
+    color: inherit; cursor: pointer; text-align: left;
+}
+.paw-filters-price-label:hover { text-decoration: underline; }
+/* El valor lo pinta ui:price (serif, 24px): que herede el tamanio chico del
+   label en vez de su propio tamanio, asi no cambia de tipografia al mover el slider. */
+.paw-filters-price-label .paw-price,
+.paw-filters-price-label .paw-price-suffix { font: inherit; color: inherit; }
+#filter-price-input { margin-top: 4px; width: 100%; }
 .paw-range { width: 100%; accent-color: var(--paw-teal); }
-.paw-filters-footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-top: 1px dashed var(--paw-line); padding: 16px 26px; margin: 20px 26px 0; }
+.paw-filters-footer { display: flex; flex-direction: column; gap: 10px; border-top: 1px dashed var(--paw-line); padding: 16px 20px; margin: 0; }
 .paw-filters-footer span { font-size: 14px; color: var(--paw-ink-soft); }
+.paw-filters-footer .paw-btn { width: 100%; justify-content: center; }
+
+@media (max-width: 900px) {
+    .paw-layout { grid-template-columns: 1fr; }
+    .paw-filters { position: static; }
+}
 
 /* ---------- Modales (reserva, mails, alta de tutor) ---------- */
 .paw-modal-content { border-radius: 0; background: var(--paw-surface); color: var(--paw-ink); --bs-modal-border-radius: 0px; }
@@ -688,8 +720,8 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 .paw-filters-search { border-radius: 12px; }
 /* que el dropdown propio pueda desbordar el panel cuando está abierto,
    pero se recorte durante la animación de colapso */
-.paw-filters-panel { overflow: visible; }
-.paw-filters-panel[data-collapsed="true"] { overflow: hidden; }
+.paw-filters-body { overflow: visible; }
+.paw-filters-body[data-collapsed="true"] { overflow: hidden; }
 .paw-filters-day-band > .paw-select { flex: 1; min-width: 0; }
 .paw-range {
     -webkit-appearance: none;

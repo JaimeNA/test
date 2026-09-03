@@ -7,8 +7,10 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -72,12 +74,12 @@ class TutorJdbcDaoTest {
     }
 
     @Test
-    void createProfileGuardaElPerfilConSuModalidadYDireccion() {
+    void createProfileGuardaElPerfilConSuDireccion() {
         final Tutor tutor = tutorDao.createProfile(owner(), "Titular", "Mi presentacion", true,
-                (short) 60, Modality.PRESENCIAL, "Thames 1580, CABA", null);
+                (short) 60, EnumSet.of(Modality.PRESENCIAL), "Thames 1580, CABA", null);
 
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
-                "SELECT headline, presentation, published, minutes_per_class, modality, address, profile_image_id "
+                "SELECT headline, presentation, published, minutes_per_class, address, profile_image_id "
                 + "FROM tutor_profiles WHERE tutor_id = ?", tutorId);
 
         assertEquals(tutorId, tutor.getId());
@@ -85,15 +87,25 @@ class TutorJdbcDaoTest {
         assertEquals("Mi presentacion", row.get("presentation"));
         assertEquals(Boolean.TRUE, row.get("published"));
         assertEquals(60, ((Number) row.get("minutes_per_class")).intValue());
-        assertEquals("PRESENCIAL", row.get("modality"));
         assertEquals("Thames 1580, CABA", row.get("address"));
         assertNull(row.get("profile_image_id"));
     }
 
     @Test
+    void createProfileInsertaTodasLasModalidadesOfrecidas() {
+        tutorDao.createProfile(owner(), null, "Mi presentacion", true,
+                (short) 60, EnumSet.of(Modality.VIRTUAL, Modality.PRESENCIAL), "Thames 1580, CABA", null);
+
+        final List<String> modalities = jdbcTemplate.getJdbcOperations().queryForList(
+                "SELECT modality FROM tutor_modalities WHERE tutor_id = ? ORDER BY modality", String.class, tutorId);
+
+        assertEquals(Arrays.asList("PRESENCIAL", "VIRTUAL"), modalities);
+    }
+
+    @Test
     void createLanguagesInsertaTodosLosIdiomasEnUnSoloBatch() {
         tutorDao.createProfile(owner(), null, "Mi presentacion", true,
-                (short) 60, Modality.VIRTUAL, null, null);
+                (short) 60, EnumSet.of(Modality.VIRTUAL), null, null);
 
         tutorDao.createLanguages(tutorId,
                 Arrays.asList(
@@ -119,7 +131,7 @@ class TutorJdbcDaoTest {
     @Test
     void createAvailabilityGuardaUnaFilaPorFranja() {
         tutorDao.createProfile(owner(), null, "Mi presentacion", true,
-                (short) 60, Modality.VIRTUAL, null, null);
+                (short) 60, EnumSet.of(Modality.VIRTUAL), null, null);
 
         tutorDao.createAvailability(tutorId, Collections.singletonList(
                 new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(9, 30))));
@@ -172,9 +184,23 @@ class TutorJdbcDaoTest {
         tutorWith("carla@example.com", "Carla Diaz", true, Modality.VIRTUAL, "en");
         final long presencial = tutorWith("bruno@example.com", "Bruno Lima", true, Modality.PRESENCIAL, "en");
 
-        final TutorSearchCriteria criteria = criteria().modality(Modality.PRESENCIAL).build();
+        final TutorSearchCriteria criteria = criteria().modalities(EnumSet.of(Modality.PRESENCIAL)).build();
 
         assertEquals(Collections.singletonList(presencial), idsOf(tutorDao.search(criteria)));
+    }
+
+    @Test
+    void searchFiltraPorModalidadIncluyeAlQueOfreceLasDos() {
+        final long virtualYPresencial = insertUser("carla@example.com", "Carla Diaz");
+        insertProfile(virtualYPresencial, "Ambas", true, Modality.VIRTUAL, null, "2026-01-01 10:00:00");
+        insertModality(virtualYPresencial, Modality.PRESENCIAL);
+        insertLanguage(virtualYPresencial, "en", "A1", "C2", "8000");
+
+        tutorWith("bruno@example.com", "Bruno Lima", true, Modality.VIRTUAL, "en");
+
+        final TutorSearchCriteria criteria = criteria().modalities(EnumSet.of(Modality.PRESENCIAL)).build();
+
+        assertEquals(Collections.singletonList(virtualYPresencial), idsOf(tutorDao.search(criteria)));
     }
 
     @Test
@@ -204,6 +230,22 @@ class TutorJdbcDaoTest {
 
         assertEquals(matches ? 1 : 0, tutorDao.search(criteria).size());
         assertEquals(matches ? 1 : 0, tutorDao.count(criteria));
+    }
+
+    @Test
+    void searchQueryLanguageEncuentraPorIdiomaAunqueElTextoNoMatcheeNombreNiPresentacion() {
+        final long habla = insertUser("carla@example.com", "Carla Diaz");
+        insertProfile(habla, "Clases de conversacion", true, Modality.VIRTUAL, null, "2026-01-01 10:00:00");
+        insertLanguage(habla, "de", "A1", "C2", "8000");
+
+        tutorWith("bruno@example.com", "Bruno Lima", true, Modality.VIRTUAL, "en");
+
+        // "aleman" no esta ni en el nombre ni en la presentacion de Carla: lo
+        // resuelve el OR por queryLanguage, no el LIKE de texto libre.
+        final TutorSearchCriteria criteria = criteria().query("aleman").queryLanguage(Language.DE).build();
+
+        assertEquals(Collections.singletonList(habla), idsOf(tutorDao.search(criteria)));
+        assertEquals(1, tutorDao.count(criteria));
     }
 
     @Test
@@ -302,7 +344,7 @@ class TutorJdbcDaoTest {
 
         assertEquals("Carla Diaz", tutor.getUser().getName());
         assertEquals("carla@example.com", tutor.getUser().getEmail());
-        assertEquals(Modality.PRESENCIAL, tutor.getModality());
+        assertEquals(Collections.singleton(Modality.PRESENCIAL), tutor.getModalities());
         assertEquals("Thames 1580", tutor.getAddress());
         assertEquals(1, tutor.getLanguages().size());
         assertEquals(Language.EN, tutor.getLanguages().get(0).getLanguage());
@@ -346,9 +388,15 @@ class TutorJdbcDaoTest {
     private void insertProfile(final long id, final String presentation, final boolean published,
                                final Modality modality, final String address, final String createdAt) {
         jdbcTemplate.getJdbcOperations().update(
-                "INSERT INTO tutor_profiles (tutor_id, presentation, published, minutes_per_class, modality, address, created_at) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                id, presentation, published, 60, modality.name(), address, Timestamp.valueOf(createdAt));
+                "INSERT INTO tutor_profiles (tutor_id, presentation, published, minutes_per_class, address, created_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+                id, presentation, published, 60, address, Timestamp.valueOf(createdAt));
+        insertModality(id, modality);
+    }
+
+    private void insertModality(final long id, final Modality modality) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO tutor_modalities (tutor_id, modality) VALUES (?, ?)", id, modality.name());
     }
 
     private void insertLanguage(final long id, final String languageCode, final String minLevel,

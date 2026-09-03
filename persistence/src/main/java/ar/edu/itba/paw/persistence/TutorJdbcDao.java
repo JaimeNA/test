@@ -6,6 +6,7 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import javax.sql.DataSource;
 
@@ -30,8 +31,11 @@ public class TutorJdbcDao implements TutorDao {
 
     private static final String INSERT_PROFILE =
             "INSERT INTO tutor_profiles "
-            + "(tutor_id, headline, presentation, published, minutes_per_class, modality, address, profile_image_id, created_at) "
-            + "VALUES (:tutorId, :headline, :presentation, :published, :minutesPerClass, :modality, :address, :profileImageId, :createdAt)";
+            + "(tutor_id, headline, presentation, published, minutes_per_class, address, profile_image_id, created_at) "
+            + "VALUES (:tutorId, :headline, :presentation, :published, :minutesPerClass, :address, :profileImageId, :createdAt)";
+
+    private static final String INSERT_MODALITY =
+            "INSERT INTO tutor_modalities (tutor_id, modality) VALUES (:tutorId, :modality)";
 
     private static final String INSERT_LANGUAGE =
             "INSERT INTO tutor_languages (tutor_id, language_code, min_level, max_level, hourly_rate, currency) "
@@ -41,10 +45,17 @@ public class TutorJdbcDao implements TutorDao {
             "INSERT INTO availability_rules (tutor_id, weekday, time_start, time_end) "
             + "VALUES (:tutorId, :weekday, :timeStart, :timeEnd)";
 
-    /** Perfil + usuario dueno del perfil + una fila por idioma; el extractor agrupa. */
+    /**
+     * Perfil + usuario dueno del perfil + una fila por idioma; el extractor
+     * agrupa. offers_virtual/offers_presencial son subqueries escalares (no
+     * joins): un tutor tiene a lo sumo 2 filas en tutor_modalities, asi que
+     * EXISTS por cada valor no multiplica filas contra el join de idiomas.
+     */
     private static final String SELECT_TUTOR_COLUMNS =
             "p.tutor_id AS tutor_id, p.headline AS headline, p.presentation AS presentation, "
-            + "p.published AS published, p.minutes_per_class AS minutes_per_class, p.modality AS modality, "
+            + "p.published AS published, p.minutes_per_class AS minutes_per_class, "
+            + "EXISTS (SELECT 1 FROM tutor_modalities tm WHERE tm.tutor_id = p.tutor_id AND tm.modality = 'VIRTUAL') AS offers_virtual, "
+            + "EXISTS (SELECT 1 FROM tutor_modalities tm WHERE tm.tutor_id = p.tutor_id AND tm.modality = 'PRESENCIAL') AS offers_presencial, "
             + "p.address AS address, p.profile_image_id AS profile_image_id, p.created_at AS profile_created_at, "
             + "u.email AS email, u.name AS name, u.locale AS locale, u.created_at AS user_created_at, "
             + "l.tutor_language_id AS tutor_language_id, l.language_code AS language_code, "
@@ -106,7 +117,7 @@ public class TutorJdbcDao implements TutorDao {
 
     @Override
     public Tutor createProfile(final User user, final String headline, final String presentation,
-                               final boolean published, final short minutesPerClass, final Modality modality,
+                               final boolean published, final short minutesPerClass, final Set<Modality> modalities,
                                final String address, final Long profileImageId) {
         final LocalDateTime createdAt = LocalDateTime.now();
 
@@ -116,10 +127,16 @@ public class TutorJdbcDao implements TutorDao {
                 .addValue("presentation", presentation)
                 .addValue("published", published)
                 .addValue("minutesPerClass", minutesPerClass)
-                .addValue("modality", modality.name())
                 .addValue("address", address)
                 .addValue("profileImageId", profileImageId)
                 .addValue("createdAt", Timestamp.valueOf(createdAt)));
+
+        final SqlParameterSource[] modalityBatch = modalities.stream()
+                .map(modality -> new MapSqlParameterSource()
+                        .addValue("tutorId", user.getUserId())
+                        .addValue("modality", modality.name()))
+                .toArray(SqlParameterSource[]::new);
+        jdbcTemplate.batchUpdate(INSERT_MODALITY, modalityBatch);
 
         return Tutor.builder(user.getUserId())
                 .user(user)
@@ -127,7 +144,7 @@ public class TutorJdbcDao implements TutorDao {
                 .presentation(presentation)
                 .published(published)
                 .minutesPerClass(minutesPerClass)
-                .modality(modality)
+                .modalities(modalities)
                 .address(address)
                 .profileImageId(profileImageId)
                 .createdAt(createdAt)
@@ -211,7 +228,7 @@ public class TutorJdbcDao implements TutorDao {
                 .presentation(tutor.getPresentation())
                 .published(tutor.isPublished())
                 .minutesPerClass(tutor.getMinutesPerClass())
-                .modality(tutor.getModality())
+                .modalities(tutor.getModalities())
                 .address(tutor.getAddress())
                 .profileImageId(tutor.getProfileImageId())
                 .createdAt(tutor.getCreatedAt())

@@ -2,7 +2,9 @@ package ar.edu.itba.paw.model;
 
 import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Todo lo que hace falta para publicar un perfil de tutor en una sola
@@ -18,7 +20,7 @@ public class TutorPublication {
     private final String name;
     private final String email;
     private final String presentation;
-    private final Modality modality;
+    private final Set<Modality> modalities;
     private final String address;
     private final BigDecimal hourlyRate;
     private final List<LanguageOffer> languages;
@@ -29,7 +31,7 @@ public class TutorPublication {
         this.name = builder.name;
         this.email = builder.email;
         this.presentation = builder.presentation;
-        this.modality = builder.modality;
+        this.modalities = Collections.unmodifiableSet(builder.modalities);
         this.address = builder.address;
         this.hourlyRate = builder.hourlyRate;
         this.languages = Collections.unmodifiableList(builder.languages);
@@ -40,7 +42,7 @@ public class TutorPublication {
     public String getName() { return name; }
     public String getEmail() { return email; }
     public String getPresentation() { return presentation; }
-    public Modality getModality() { return modality; }
+    public Set<Modality> getModalities() { return modalities; }
     public String getAddress() { return address; }
     public BigDecimal getHourlyRate() { return hourlyRate; }
     public List<LanguageOffer> getLanguages() { return languages; }
@@ -51,9 +53,9 @@ public class TutorPublication {
         return profilePhoto != null && profilePhoto.length > 0;
     }
 
-    /** La direccion solo tiene sentido si el tutor da clases presenciales. */
+    /** La direccion solo tiene sentido si el tutor da alguna clase presencial. */
     public String getEffectiveAddress() {
-        return modality == Modality.PRESENCIAL ? address : null;
+        return modalities.contains(Modality.PRESENCIAL) ? address : null;
     }
 
     public static Builder builder() {
@@ -65,7 +67,7 @@ public class TutorPublication {
         private String name;
         private String email;
         private String presentation;
-        private Modality modality = Modality.VIRTUAL;
+        private Set<Modality> modalities = EnumSet.of(Modality.VIRTUAL);
         private String address;
         private BigDecimal hourlyRate = BigDecimal.ZERO;
         private List<LanguageOffer> languages = Collections.emptyList();
@@ -77,7 +79,7 @@ public class TutorPublication {
         public Builder name(final String name) { this.name = name; return this; }
         public Builder email(final String email) { this.email = email; return this; }
         public Builder presentation(final String presentation) { this.presentation = presentation; return this; }
-        public Builder modality(final Modality modality) { this.modality = modality; return this; }
+        public Builder modalities(final Set<Modality> modalities) { this.modalities = modalities; return this; }
         public Builder address(final String address) { this.address = address; return this; }
         public Builder hourlyRate(final BigDecimal hourlyRate) { this.hourlyRate = hourlyRate; return this; }
         public Builder languages(final List<LanguageOffer> languages) { this.languages = languages; return this; }
