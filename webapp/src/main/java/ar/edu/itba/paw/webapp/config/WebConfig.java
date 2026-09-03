@@ -3,6 +3,8 @@ package ar.edu.itba.paw.webapp.config;
 import java.nio.charset.StandardCharsets;
 import javax.sql.DataSource;
 import java.util.Properties;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ThreadPoolExecutor;
 
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.DataSourceInitializer;
@@ -20,6 +22,8 @@ import org.springframework.web.multipart.MultipartResolver;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.context.annotation.PropertySource;
@@ -44,6 +48,7 @@ import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
  */
 @EnableWebMvc
 @EnableTransactionManagement
+@EnableAsync
 @ComponentScan({
     "ar.edu.itba.paw.webapp.controller",
     "ar.edu.itba.paw.services",
@@ -148,6 +153,29 @@ public class WebConfig implements WebMvcConfigurer {
         final ResourceDatabasePopulator populator = new ResourceDatabasePopulator();
         populator.addScript(new ClassPathResource("sql/schema.sql"));
         return populator;
+    }
+
+    // --- Async beans ---
+
+    /**
+     * Pool para los @Async (hoy solo los mails). Nombre "taskExecutor": es el
+     * que @EnableAsync busca por default cuando no hay un AsyncConfigurer.
+     * CallerRunsPolicy en vez de descartar en silencio: si el pool y la cola se
+     * llenan, el mail se manda en el thread que lo pidio (se frena, pero no se
+     * pierde).
+     */
+    @Bean
+    public Executor taskExecutor() {
+        final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(5);
+        executor.setQueueCapacity(50);
+        executor.setThreadNamePrefix("async-");
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(20);
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
+        executor.initialize();
+        return executor;
     }
 
     // --- Email beans ---
