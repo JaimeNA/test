@@ -1,7 +1,12 @@
 package ar.edu.itba.paw.services;
 
+import java.math.BigDecimal;
 import java.text.NumberFormat;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.Locale;
 import java.util.Map;
 
@@ -27,8 +32,14 @@ import ar.edu.itba.paw.model.User;
 @Service
 public class EmailServiceImpl implements EmailService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(EmailServiceImpl.class);
+
     @Value("${mail.from:${mail.address}}")
     private String mailFrom;
+
+    /** Para los links de los mails; nunca se construye desde HttpServletRequest. */
+    @Value("${app.base-url}")
+    private String baseUrl;
 
     @Autowired
     private MessageSource messageSource;
@@ -56,20 +67,63 @@ public class EmailServiceImpl implements EmailService {
 
     @Async
     @Override
-    public void sendTutorReservationEmail(
-            User student,
-            User tutor,
-            Reservation reservation) {
+    public void sendTutorReservationEmail(User student, User tutor, Reservation reservation) {
+        try {
+            // FIXME: Get locale from user
+            final Locale locale = Locale.forLanguageTag("es");
+            final Context context = reservationContext(tutor.getName(), student.getName(), locale, reservation);
+            final String htmlBody = thymeleafTemplateEngine.process("tutor-reservation", context);
+            final String subject = messageSource.getMessage("email.reservation.tutor.title", null, locale);
 
+            sendHtmlMessage(tutor.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("No se pudo enviar el mail de nueva reserva al tutor {}", tutor.getEmail(), e);
+        }
     }
 
     @Async
     @Override
-    public void sendStudentReservationEmail(
-            User student,
-            User tutor,
-            Reservation reservation) {
+    public void sendStudentReservationEmail(User student, User tutor, Reservation reservation) {
+        try {
+            // FIXME: Get locale from user
+            final Locale locale = Locale.forLanguageTag("es");
+            final Context context = reservationContext(student.getName(), tutor.getName(), locale, reservation);
+            final String htmlBody = thymeleafTemplateEngine.process("student-reservation", context);
+            final String subject = messageSource.getMessage("email.reservation.student.title", null, locale);
 
+            sendHtmlMessage(student.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("No se pudo enviar el mail de reserva confirmada al alumno {}", student.getEmail(), e);
+        }
+    }
+
+    /** Variables comunes a los 2 mails de reserva: cambia quien es el destinatario y quien es "la otra parte". */
+    private Context reservationContext(String recipientName, String otherPartyName, Locale locale, Reservation reservation) {
+        final Context context = new Context(locale);
+        context.setVariable("recipientName", recipientName);
+        context.setVariable("otherPartyName", otherPartyName);
+        context.setVariable("language", messageSource.getMessage("language." + reservation.getLanguage().name(), null, locale));
+        context.setVariable("when", formatWhen(reservation.getTimeStart(), reservation.getTimeEnd(), locale));
+        context.setVariable("price", formatPrice(reservation.getPrice(), reservation.getCurrency(), locale));
+        context.setVariable("baseUrl", baseUrl);
+        return context;
+    }
+
+    /** Misma zona que usa la grilla de reservas para pintar horarios ocupados: la del server. */
+    private static String formatWhen(OffsetDateTime start, OffsetDateTime end, Locale locale) {
+        final ZoneId zone = ZoneId.systemDefault();
+        final LocalDateTime localStart = start.atZoneSameInstant(zone).toLocalDateTime();
+        final LocalDateTime localEnd = end.atZoneSameInstant(zone).toLocalDateTime();
+        final DateTimeFormatter dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale);
+        final DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("HH:mm", locale);
+
+        return localStart.format(dateFmt) + ", " + localStart.format(timeFmt) + " - " + localEnd.format(timeFmt);
+    }
+
+    private static String formatPrice(BigDecimal price, String currency, Locale locale) {
+        final NumberFormat numberFormat = NumberFormat.getNumberInstance(locale);
+        numberFormat.setMaximumFractionDigits(0);
+        return currency + " " + numberFormat.format(price);
     }
 
     // TODO: Delete

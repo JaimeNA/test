@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{email.reservation.tutor.title}">New booking</title>
+    <th:block th:replace="~{email-fragments :: emailStyles}"></th:block>
+</head>
+
+<body style="margin:0;padding:0;background-color:#f2f0ea;">
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f2f0ea;padding:24px 16px;">
+        <tr>
+        <td align="center">
+
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.06);border:1px solid #e4e1d7;">
+
+            <tr>
+            <td th:replace="~{email-fragments :: emailHeader}"></td>
+            </tr>
+
+            <tr>
+            <td style="padding:28px 24px 32px;font-family:Arial,Helvetica,sans-serif;color:#1f2a24;font-size:16px;line-height:1.55;">
+
+            <h1 class="heading-accent"
+                th:utext="#{email.reservation.tutor.heading(${recipientName})}">
+                New booking, tutor!
+            </h1>
+
+            <p th:text="#{email.reservation.tutor.intro}">
+                A student just booked a class with you. Here are the details:
+            </p>
+
+            <div class="info-box">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                    <tr>
+                        <td class="info-box-label" th:text="#{email.reservation.field.with}">With</td>
+                        <td class="info-box-value" align="right" th:text="${otherPartyName}">Student name</td>
+                    </tr>
+                    <tr><td colspan="2"><hr class="info-divider"></td></tr>
+                    <tr>
+                        <td class="info-box-label" th:text="#{email.reservation.field.language}">Language</td>
+                        <td class="info-box-value" align="right" th:text="${language}">English</td>
+                    </tr>
+                    <tr><td colspan="2"><hr class="info-divider"></td></tr>
+                    <tr>
+                        <td class="info-box-label" th:text="#{email.reservation.field.when}">When</td>
+                        <td class="info-box-value" align="right" th:text="${when}">Jan 1, 10:00 - 11:00</td>
+                    </tr>
+                    <tr><td colspan="2"><hr class="info-divider"></td></tr>
+                    <tr>
+                        <td class="info-box-label" th:text="#{email.reservation.field.price}">Price</td>
+                        <td class="info-box-value" align="right" th:text="${price}">$ 0</td>
+                    </tr>
+                </table>
+            </div>
+
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="cta-table">
+                <tr>
+                <td align="center">
+                <a th:href="${baseUrl}" class="cta-link"
+                   th:text="#{email.reservation.cta}">
+                    Go to Parla
+                </a>
+                </td>
+                </tr>
+            </table>
+
+            </td>
+            </tr>
+
+            <tr>
+            <td th:replace="~{email-fragments :: emailFooter}"></td>
+            </tr>
+
+        </table>
+
+        </td>
+        </tr>
+    </table>
+
+</body>
+</html>
