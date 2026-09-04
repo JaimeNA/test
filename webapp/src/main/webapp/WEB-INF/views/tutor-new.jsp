@@ -9,9 +9,9 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Publicá tu perfil · Parla</title>
+    <title><spring:message code="tutor.new.pageTitle" /> · Parla</title>
 
-    <link rel="icon" type="image/x-icon" href="<c:url value="/assets/images/logo.png"/>">
+    <link rel="icon" type="image/x-icon" href="<c:url value='/assets/images/logo.png'/>">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,28 +22,30 @@
 <body class="paw-page">
 <div class="paw-container paw-newtutor-page">
 
-    <a class="paw-detail-back" href="<c:url value='/'/>">&#8592; Volver a los tutores</a>
+    <a class="paw-detail-back" href="<c:url value='/'/>"><spring:message code="tutor.new.back" /></a>
 
     <header class="paw-header">
-        <span class="paw-eyebrow">Reserva de clases</span>
-        <ui:heading level="1" text="Publicá tu perfil de tutor" />
+        <span class="paw-eyebrow"><spring:message code="tutor.new.eyebrow" /></span>
+        <spring:message var="newTutorHeadingText" code="tutor.new.heading" />
+        <ui:heading level="1" text="${newTutorHeadingText}" />
     </header>
 
     <form:form method="post" modelAttribute="tutorPublishForm" enctype="multipart/form-data"
                id="new-tutor-form" cssClass="paw-newtutor-form">
 
         <div class="paw-field">
-            <label class="paw-field-label" for="nt-photo-input">Foto de perfil</label>
+            <label class="paw-field-label" for="nt-photo-input"><spring:message code="tutor.new.photoLabel" /></label>
             <div class="paw-photo-upload">
                 <div class="paw-photo-preview" id="nt-photo-preview">
-                    <span class="paw-photo-placeholder">Foto</span>
+                    <span class="paw-photo-placeholder"><spring:message code="tutor.new.photoPlaceholder" /></span>
                     <img id="nt-photo-preview-img" alt="" hidden>
                 </div>
                 <div class="paw-photo-upload-actions">
                     <input type="file" id="nt-photo-input" name="profilePhoto"
                            accept="image/png,image/jpeg,image/webp" data-max-bytes="${maxPhotoBytes}" hidden>
-                    <ui:button text="Elegir imagen" type="ghost" size="sm" htmlType="button" />
-                    <span class="paw-field-hint">JPG, PNG o WEBP, hasta 5 MB. Se muestra recortada al cuadrado.</span>
+                    <spring:message var="chooseImageText" code="tutor.new.chooseImage" />
+                    <ui:button text="${chooseImageText}" type="ghost" size="sm" htmlType="button" />
+                    <span class="paw-field-hint"><spring:message code="tutor.new.photoHint" /></span>
                     <form:errors path="profilePhoto" element="span" cssClass="paw-field-error" />
                 </div>
             </div>
@@ -51,19 +53,21 @@
 
         <div class="paw-newtutor-basics">
             <div class="paw-field">
-                <label class="paw-field-label" for="nt-name">Nombre y apellido *</label>
+                <label class="paw-field-label" for="nt-name"><spring:message code="tutor.new.nameLabel" /></label>
+                <spring:message var="namePlaceholder" code="tutor.new.namePlaceholder" />
                 <form:input path="name" id="nt-name" cssClass="paw-input"
-                            cssErrorClass="paw-input paw-input-error" placeholder="Ana Pérez" />
+                            cssErrorClass="paw-input paw-input-error" placeholder="${namePlaceholder}" />
                 <form:errors path="name" element="span" cssClass="paw-field-error" />
             </div>
             <div class="paw-field">
-                <label class="paw-field-label" for="nt-email">Email de contacto *</label>
+                <label class="paw-field-label" for="nt-email"><spring:message code="tutor.new.emailLabel" /></label>
+                <spring:message var="emailPlaceholder" code="tutor.new.emailPlaceholder" />
                 <form:input path="email" id="nt-email" type="email" cssClass="paw-input"
-                            cssErrorClass="paw-input paw-input-error" placeholder="ana@mail.com" />
+                            cssErrorClass="paw-input paw-input-error" placeholder="${emailPlaceholder}" />
                 <form:errors path="email" element="span" cssClass="paw-field-error" />
             </div>
             <div class="paw-field">
-                <label class="paw-field-label" for="nt-price">Precio por hora *</label>
+                <label class="paw-field-label" for="nt-price"><spring:message code="tutor.new.priceLabel" /></label>
                 <form:input path="hourlyRate" id="nt-price" type="number" min="0" step="0.01"
                             cssClass="paw-input" cssErrorClass="paw-input paw-input-error" />
                 <form:errors path="hourlyRate" element="span" cssClass="paw-field-error" />
@@ -71,7 +75,7 @@
         </div>
 
         <div class="paw-field">
-            <label class="paw-field-label">Idiomas que enseño — marcá el nivel más bajo y el más alto de cada uno *</label>
+            <label class="paw-field-label"><spring:message code="tutor.new.languagesLabel" /></label>
             <div class="paw-lang-toggles">
                 <c:forEach var="lang" items="${allLanguages}">
                     <button type="button" class="paw-lang-toggle"
@@ -99,46 +103,47 @@
 
         <div class="paw-newtutor-modality-row">
             <div class="paw-field">
-                <span class="paw-field-label">Modalidad — elegí una o las dos *</span>
+                <span class="paw-field-label"><spring:message code="tutor.new.modalityLabel" /></span>
                 <div class="paw-modality-toggles">
-                    <button type="button" class="paw-mode-toggle" id="nt-mode-virtual" data-modality="VIRTUAL">Virtual</button>
-                    <button type="button" class="paw-mode-toggle" id="nt-mode-presencial" data-modality="PRESENCIAL">Presencial</button>
+                    <button type="button" class="paw-mode-toggle" id="nt-mode-virtual" data-modality="VIRTUAL"><spring:message code="modality.VIRTUAL" /></button>
+                    <button type="button" class="paw-mode-toggle" id="nt-mode-presencial" data-modality="PRESENCIAL"><spring:message code="modality.PRESENCIAL" /></button>
                 </div>
                 <form:errors path="modalities" element="span" cssClass="paw-field-error" />
             </div>
             <div class="paw-field" id="nt-address-field" <c:if test="${!tutorPublishForm.modalities.contains('PRESENCIAL')}">hidden</c:if>>
-                <label class="paw-field-label" for="nt-address">Dirección donde doy clase</label>
+                <label class="paw-field-label" for="nt-address"><spring:message code="tutor.new.addressLabel" /></label>
+                <spring:message var="addressPlaceholder" code="tutor.new.addressPlaceholder" />
                 <form:input path="address" id="nt-address" cssClass="paw-input"
-                            cssErrorClass="paw-input paw-input-error" placeholder="Av. Corrientes 1234, CABA" />
+                            cssErrorClass="paw-input paw-input-error" placeholder="${addressPlaceholder}" />
                 <form:errors path="address" element="span" cssClass="paw-field-error" />
             </div>
         </div>
 
         <div class="paw-field">
-            <label class="paw-field-label" for="nt-description">Descripción *</label>
+            <label class="paw-field-label" for="nt-description"><spring:message code="tutor.new.descriptionLabel" /></label>
+            <spring:message var="descPlaceholder" code="tutor.new.descriptionPlaceholder" />
             <form:textarea path="presentation" id="nt-description" rows="3" cssClass="paw-input"
-                           cssErrorClass="paw-input paw-input-error" placeholder="Contá cómo son tus clases" />
+                           cssErrorClass="paw-input paw-input-error" placeholder="${descPlaceholder}" />
             <form:errors path="presentation" element="span" cssClass="paw-field-error" />
         </div>
 
         <div class="paw-field">
             <div class="paw-newtutor-avail-head">
-                <label class="paw-field-label">Mis horarios — arrastrá para marcar, volvé a arrastrar para borrar *</label>
+                <label class="paw-field-label"><spring:message code="tutor.new.hoursLabel" /></label>
                 <div class="paw-newtutor-hours">
-                    <span class="paw-eyebrow">Mi agenda va de</span>
-                    <select id="nt-start-hour" class="paw-input paw-input-sm" aria-label="Hora de inicio de la agenda"></select>
-                    <span>a</span>
-                    <select id="nt-end-hour" class="paw-input paw-input-sm" aria-label="Hora de fin de la agenda"></select>
-                    <span class="paw-newtutor-avail-count" id="nt-avail-count">0 h marcadas</span>
+                    <span class="paw-eyebrow"><spring:message code="tutor.new.agendaRange" /></span>
+                    <spring:message var="startAria" code="tutor.new.agendaStartAria" />
+                    <select id="nt-start-hour" class="paw-input paw-input-sm" aria-label="${startAria}"></select>
+                    <span><spring:message code="tutor.new.agendaTo" /></span>
+                    <spring:message var="endAria" code="tutor.new.agendaEndAria" />
+                    <select id="nt-end-hour" class="paw-input paw-input-sm" aria-label="${endAria}"></select>
+                    <span class="paw-newtutor-avail-count" id="nt-avail-count"><spring:message code="tutor.new.hoursSelected" arguments="0" /></span>
                 </div>
             </div>
             <ui:calendarGrid gridId="edit-new" mode="edit" startHour="0" endHour="24" />
             <form:errors path="availability" element="span" cssClass="paw-field-error" />
         </div>
 
-        <%-- Idiomas y horarios elegidos: los reescribe tutor-new.js antes de
-             enviar, y el server los vuelve a pintar acá si el alta falla, para
-             no perder lo ya cargado. --%>
         <div id="nt-dynamic-fields" hidden>
             <c:forEach var="m" items="${tutorPublishForm.modalities}">
                 <input type="hidden" name="modalities" value="<c:out value='${m}'/>">
@@ -154,8 +159,9 @@
         </div>
 
         <div class="paw-newtutor-footer">
-            <ui:button text="Cancelar" type="ghost" size="md" href="${pageContext.request.contextPath}/" />
-            <button type="submit" class="paw-btn paw-btn-primary paw-btn-md" id="nt-save">Publicar perfil</button>
+            <spring:message var="cancelBtnText" code="tutor.new.cancelBtn" />
+            <ui:button text="${cancelBtnText}" type="ghost" size="md" href="${pageContext.request.contextPath}/" />
+            <button type="submit" class="paw-btn paw-btn-primary paw-btn-md" id="nt-save"><spring:message code="tutor.new.saveBtn" /></button>
         </div>
     </form:form>
 </div>
