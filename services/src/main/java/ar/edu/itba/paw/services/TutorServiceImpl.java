@@ -91,4 +91,5 @@ public class TutorServiceImpl implements TutorService {
         return tutorDao.findPublishedById(tutorId)
                 .orElseThrow(() -> new TutorNotFoundException(tutorId));
     }
+
 }

@@ -44,6 +44,12 @@ public interface ReservationService {
     List<Reservation> getActiveByTutorId(long tutorId);
 
     /**
+     * Returns active reservations (pending or confirmed) in a grid 
+     * for a given tutor.
+     */
+    boolean[][] getBookedGridByTutorId(long tutorId);
+
+    /**
      * Returns all reservations for a given student.
      */
     List<Reservation> getByStudentId(long studentId);

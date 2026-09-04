@@ -1,7 +1,9 @@
 package ar.edu.itba.paw.services;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -21,6 +23,9 @@ import ar.edu.itba.paw.persistence.ReservationDao;
 
 @Service
 public class ReservationServiceImpl implements ReservationService {
+
+    // TODO: Get zone from the userDao
+    private static final ZoneId zone = ZoneId.of("AGT");
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservationServiceImpl.class);
 
@@ -114,6 +119,12 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Transactional(readOnly = true)
     @Override
+    public boolean[][] getBookedGridByTutorId(long tutorId) {
+        return buildBookedGrid(this.getActiveByTutorId(tutorId));
+    }
+    
+    @Transactional(readOnly = true)
+    @Override
     public List<Reservation> getByStudentId(final long studentId) {
         return reservationDao.findByStudentId(studentId);
     }
@@ -176,5 +187,31 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         return reservation;
+    }
+
+    /**
+     * Transforma las reservas activas en una grilla semanal {@code [dia][bloque]}
+     * de 30 minutos para marcar horarios ocupados en la vista.
+     */
+    private static boolean[][] buildBookedGrid(final List<Reservation> reservations) {
+        final int days = 7;
+        final int slotsPerDay = 48;
+        final int slotMinutes = 30;
+        final boolean[][] grid = new boolean[days][slotsPerDay];
+        final ZoneId zone = ZoneId.systemDefault();
+        for (final Reservation r : reservations) {
+            if (r.getTimeStart() == null || r.getTimeEnd() == null) {
+                continue;
+            }
+            final LocalDateTime localStart = r.getTimeStart().atZoneSameInstant(zone).toLocalDateTime();
+            final LocalDateTime localEnd = r.getTimeEnd().atZoneSameInstant(zone).toLocalDateTime();
+            final int weekday = localStart.getDayOfWeek().getValue() - 1;
+            final int from = (localStart.getHour() * 60 + localStart.getMinute()) / slotMinutes;
+            final int to = (localEnd.getHour() * 60 + localEnd.getMinute()) / slotMinutes;
+            for (int slot = from; slot < to && slot < slotsPerDay; slot++) {
+                grid[weekday][slot] = true;
+            }
+        }
+        return grid;
     }
 }

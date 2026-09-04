@@ -98,7 +98,7 @@ public class TutorController {
     @RequestMapping(value = "/{id:\\d+}", method = RequestMethod.GET)
     public ModelAndView detail(@PathVariable("id") final long id) {
         final Tutor tutor = tutorService.getPublishedById(id);
-        final boolean[][] bookedGrid = buildBookedGrid(reservationService.getActiveByTutorId(id));
+        final boolean[][] bookedGrid = reservationService.getBookedGridByTutorId(id);
 
         return new ModelAndView("tutor-detail")
                 .addObject("tutor", tutor)
@@ -114,7 +114,7 @@ public class TutorController {
     ) {
         if (errors.hasErrors()) {
             final Tutor tutor = tutorService.getPublishedById(id);
-            final boolean[][] bookedGrid = buildBookedGrid(reservationService.getActiveByTutorId(id));
+            final boolean[][] bookedGrid = reservationService.getBookedGridByTutorId(id);
             return new ModelAndView("tutor-detail")
                     .addObject("tutor", tutor)
                     .addObject("bookedGrid", bookedGrid);
@@ -135,7 +135,7 @@ public class TutorController {
         } catch (final ReservationConflictException e) {
             errors.reject("reservationForm.conflict", "El horario seleccionado ya se encuentra reservado.");
             final Tutor tutor = tutorService.getPublishedById(id);
-            final boolean[][] bookedGrid = buildBookedGrid(reservationService.getActiveByTutorId(id));
+            final boolean[][] bookedGrid = reservationService.getBookedGridByTutorId(id);
             return new ModelAndView("tutor-detail")
                     .addObject("tutor", tutor)
                     .addObject("bookedGrid", bookedGrid);
@@ -236,29 +236,5 @@ public class TutorController {
         return new ModelAndView("redirect:/");
     }
 
-    /**
-     * Transforma las reservas activas en una grilla semanal {@code [dia][bloque]}
-     * de 30 minutos para marcar horarios ocupados en la vista.
-     */
-    private static boolean[][] buildBookedGrid(final List<Reservation> reservations) {
-        final int days = 7;
-        final int slotsPerDay = 48;
-        final int slotMinutes = 30;
-        final boolean[][] grid = new boolean[days][slotsPerDay];
-        final ZoneId zone = ZoneId.systemDefault();
-        for (final Reservation r : reservations) {
-            if (r.getTimeStart() == null || r.getTimeEnd() == null) {
-                continue;
-            }
-            final LocalDateTime localStart = r.getTimeStart().atZoneSameInstant(zone).toLocalDateTime();
-            final LocalDateTime localEnd = r.getTimeEnd().atZoneSameInstant(zone).toLocalDateTime();
-            final int weekday = localStart.getDayOfWeek().getValue() - 1;
-            final int from = (localStart.getHour() * 60 + localStart.getMinute()) / slotMinutes;
-            final int to = (localEnd.getHour() * 60 + localEnd.getMinute()) / slotMinutes;
-            for (int slot = from; slot < to && slot < slotsPerDay; slot++) {
-                grid[weekday][slot] = true;
-            }
-        }
-        return grid;
-    }
+
 }
