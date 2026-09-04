@@ -58,8 +58,9 @@ public class EmailServiceImpl implements EmailService {
             Context thymeleafContext = new Context(Locale.forLanguageTag("es"));
             thymeleafContext.setVariable("recipientName", user.getName());
             String htmlBody = thymeleafTemplateEngine.process("welcome", thymeleafContext);
+            final String subject = messageSource.getMessage("email.welcome.title", null, thymeleafContext.getLocale());
             
-            sendHtmlMessage(user.getEmail(), user.getName(), htmlBody);
+            sendHtmlMessage(user.getEmail(), subject, htmlBody);
         } catch (MessagingException e) {
             
         }
