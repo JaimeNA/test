@@ -49,14 +49,21 @@ public interface ReservationService {
     List<Reservation> getByStudentId(long studentId);
 
     /**
-     * Cancels a reservation.
+     * Cancels a reservation on behalf of the tutor. Notifies the student by email.
      *
-     * @throws ar.edu.itba.paw.model.exceptions.ReservationNotFoundException if the reservation does not exist or is cancelled.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationNotFoundException if the reservation does not exist or is already cancelled.
      */
-    Reservation cancelReservation(long reservationId);
+    Reservation cancelByTutor(long reservationId);
 
     /**
-     * Confirms a pending reservation.
+     * Cancels a reservation on behalf of the student. Notifies the tutor by email.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationNotFoundException if the reservation does not exist or is already cancelled.
+     */
+    Reservation cancelByStudent(long reservationId);
+
+    /**
+     * Confirms a reservation. Notifies the student by email.
      *
      * @throws ar.edu.itba.paw.model.exceptions.ReservationNotFoundException if the reservation does not exist or is cancelled.
      */

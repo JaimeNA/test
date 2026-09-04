@@ -146,8 +146,8 @@ public class TutorController {
     }
 
     /**
-     * Confirms a pending reservation. No auth check for now; Spring Security
-     * will own this endpoint once authentication is implemented.
+     * Confirms a pending reservation (tutor action). Notifies the student by email.
+     * No auth check for now; Spring Security will own this endpoint once authentication is implemented.
      */
     @RequestMapping(value = "/reservations/{reservationId:\\d+}/confirm", method = RequestMethod.GET)
     public ModelAndView confirmReservation(
@@ -155,7 +155,8 @@ public class TutorController {
     ) {
         final Reservation reservation = reservationService.confirmReservation(reservationId);
         final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
-        final ar.edu.itba.paw.model.User student = userService.findById(reservation.getStudentId()).orElseThrow(() -> new ar.edu.itba.paw.model.exceptions.ReservationNotFoundException(reservationId));
+        final ar.edu.itba.paw.model.User student = userService.findById(reservation.getStudentId())
+                .orElseThrow(() -> new ar.edu.itba.paw.model.exceptions.ReservationNotFoundException(reservationId));
 
         final ModelAndView mav = new ModelAndView("reservation-result");
         mav.addObject("action", "confirmed");
@@ -165,16 +166,37 @@ public class TutorController {
     }
 
     /**
-     * Cancels a pending reservation. No auth check for now; Spring Security
-     * will own this endpoint once authentication is implemented.
+     * Cancels a reservation on behalf of the tutor. Notifies the student by email.
+     * No auth check for now; Spring Security will own this endpoint once authentication is implemented.
      */
-    @RequestMapping(value = "/reservations/{reservationId:\\d+}/cancel", method = RequestMethod.GET)
-    public ModelAndView cancelReservation(
+    @RequestMapping(value = "/reservations/{reservationId:\\d+}/cancel-tutor", method = RequestMethod.GET)
+    public ModelAndView cancelByTutor(
             @PathVariable("reservationId") final long reservationId
     ) {
-        final Reservation reservation = reservationService.cancelReservation(reservationId);
+        final Reservation reservation = reservationService.cancelByTutor(reservationId);
         final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
-        final ar.edu.itba.paw.model.User student = userService.findById(reservation.getStudentId()).orElseThrow(() -> new ar.edu.itba.paw.model.exceptions.ReservationNotFoundException(reservationId));
+        final ar.edu.itba.paw.model.User student = userService.findById(reservation.getStudentId())
+                .orElseThrow(() -> new ar.edu.itba.paw.model.exceptions.ReservationNotFoundException(reservationId));
+
+        final ModelAndView mav = new ModelAndView("reservation-result");
+        mav.addObject("action", "cancelled");
+        mav.addObject("tutorName", tutor.getUser().getName());
+        mav.addObject("studentName", student.getName());
+        return mav;
+    }
+
+    /**
+     * Cancels a reservation on behalf of the student. Notifies the tutor by email.
+     * No auth check for now; Spring Security will own this endpoint once authentication is implemented.
+     */
+    @RequestMapping(value = "/reservations/{reservationId:\\d+}/cancel-student", method = RequestMethod.GET)
+    public ModelAndView cancelByStudent(
+            @PathVariable("reservationId") final long reservationId
+    ) {
+        final Reservation reservation = reservationService.cancelByStudent(reservationId);
+        final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
+        final ar.edu.itba.paw.model.User student = userService.findById(reservation.getStudentId())
+                .orElseThrow(() -> new ar.edu.itba.paw.model.exceptions.ReservationNotFoundException(reservationId));
 
         final ModelAndView mav = new ModelAndView("reservation-result");
         mav.addObject("action", "cancelled");

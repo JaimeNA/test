@@ -21,4 +21,19 @@ public interface EmailService {
             User student,
             User tutor,
             Reservation reservation);
+
+    void sendReservationConfirmedStudentEmail(
+            User student,
+            User tutor,
+            Reservation reservation);
+
+    void sendReservationCancelledStudentEmail(
+            User student,
+            User tutor,
+            Reservation reservation);
+
+    void sendReservationCancelledTutorEmail(
+            User student,
+            User tutor,
+            Reservation reservation);
 }

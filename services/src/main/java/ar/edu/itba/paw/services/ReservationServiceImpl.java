@@ -120,13 +120,39 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Transactional
     @Override
-    public Reservation cancelReservation(final long reservationId) {
+    public Reservation cancelByTutor(final long reservationId) {
         final Reservation reservation = getById(reservationId);
         if ("cancelada".equals(reservation.getState())) {
             throw new ReservationNotFoundException(reservationId);
         }
-        reservationDao.cancel(reservation.getReservationId());
-        LOGGER.info("Reservation cancelled: id={}", reservationId);
+        reservationDao.cancel(reservationId);
+        LOGGER.info("Reservation cancelled by tutor: id={}", reservationId);
+
+        // Notify the student
+        final User student = userService.findById(reservation.getStudentId())
+                .orElseThrow(() -> new ReservationNotFoundException(reservationId));
+        final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
+        emailService.sendReservationCancelledStudentEmail(student, tutor.getUser(), reservation);
+
+        return reservation;
+    }
+
+    @Transactional
+    @Override
+    public Reservation cancelByStudent(final long reservationId) {
+        final Reservation reservation = getById(reservationId);
+        if ("cancelada".equals(reservation.getState())) {
+            throw new ReservationNotFoundException(reservationId);
+        }
+        reservationDao.cancel(reservationId);
+        LOGGER.info("Reservation cancelled by student: id={}", reservationId);
+
+        // Notify the tutor
+        final User student = userService.findById(reservation.getStudentId())
+                .orElseThrow(() -> new ReservationNotFoundException(reservationId));
+        final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
+        emailService.sendReservationCancelledTutorEmail(student, tutor.getUser(), reservation);
+
         return reservation;
     }
 
@@ -137,8 +163,18 @@ public class ReservationServiceImpl implements ReservationService {
         if ("cancelada".equals(reservation.getState())) {
             throw new ReservationNotFoundException(reservationId);
         }
-        reservationDao.confirm(reservation.getReservationId());
-        LOGGER.info("Reservation confirmed: id={}", reservationId);
+
+        if (!"confirmada".equals(reservation.getState())) {
+            reservationDao.confirm(reservationId);
+            LOGGER.info("Reservation confirmed: id={}", reservationId);
+
+            // Notify the student only on initial confirmation
+            final User student = userService.findById(reservation.getStudentId())
+                    .orElseThrow(() -> new ReservationNotFoundException(reservationId));
+            final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
+            emailService.sendReservationConfirmedStudentEmail(student, tutor.getUser(), reservation);
+        }
+
         return reservation;
     }
 }
