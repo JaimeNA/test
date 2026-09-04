@@ -19,11 +19,11 @@ import org.springframework.web.servlet.view.InternalResourceViewResolver;
 import org.springframework.web.multipart.commons.CommonsMultipartResolver;
 import org.springframework.web.servlet.view.JstlView;
 import org.springframework.web.multipart.MultipartResolver;
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.scheduling.annotation.EnableAsync;
-import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.context.annotation.PropertySource;
@@ -86,6 +86,14 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addFormatters(final FormatterRegistry registry) {
         registry.addConverter(new StringToTimeSlotConverter());
+    }
+
+    @Override
+    public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        registry.addResourceHandler("/assets/css/**").addResourceLocations("/assets/css/");
+        registry.addResourceHandler("/assets/js/**").addResourceLocations("/assets/js/");
+        registry.addResourceHandler("/assets/images/**").addResourceLocations("/assets/images/");
+        registry.addResourceHandler("/assets/bootstrap/**").addResourceLocations("/assets/bootstrap/");
     }
 
     @Bean
@@ -153,29 +161,6 @@ public class WebConfig implements WebMvcConfigurer {
         final ResourceDatabasePopulator populator = new ResourceDatabasePopulator();
         populator.addScript(new ClassPathResource("sql/schema.sql"));
         return populator;
-    }
-
-    // --- Async beans ---
-
-    /**
-     * Pool para los @Async (hoy solo los mails). Nombre "taskExecutor": es el
-     * que @EnableAsync busca por default cuando no hay un AsyncConfigurer.
-     * CallerRunsPolicy en vez de descartar en silencio: si el pool y la cola se
-     * llenan, el mail se manda en el thread que lo pidio (se frena, pero no se
-     * pierde).
-     */
-    @Bean
-    public Executor taskExecutor() {
-        final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(2);
-        executor.setMaxPoolSize(5);
-        executor.setQueueCapacity(50);
-        executor.setThreadNamePrefix("async-");
-        executor.setWaitForTasksToCompleteOnShutdown(true);
-        executor.setAwaitTerminationSeconds(20);
-        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
-        executor.initialize();
-        return executor;
     }
 
     // --- Email beans ---

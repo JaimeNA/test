@@ -25,7 +25,7 @@ import ar.edu.itba.paw.persistence.ReservationDao;
 public class ReservationServiceImpl implements ReservationService {
 
     // TODO: Get zone from the userDao
-    private static final ZoneId zone = ZoneId.of("AGT");
+    private static final ZoneId ZONE = ZoneId.of("America/Argentina/Buenos_Aires");
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservationServiceImpl.class);
 
@@ -198,7 +198,7 @@ public class ReservationServiceImpl implements ReservationService {
         final int slotsPerDay = 48;
         final int slotMinutes = 30;
         final boolean[][] grid = new boolean[days][slotsPerDay];
-        final ZoneId zone = ZoneId.systemDefault();
+        final ZoneId zone = ZONE;
         for (final Reservation r : reservations) {
             if (r.getTimeStart() == null || r.getTimeEnd() == null) {
                 continue;
