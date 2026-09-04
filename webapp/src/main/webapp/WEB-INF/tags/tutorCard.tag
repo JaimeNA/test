@@ -4,9 +4,6 @@
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <%@ attribute name="tutor" required="true" rtexprvalue="true" type="ar.edu.itba.paw.model.Tutor" %>
 
-<%-- Card compacta: solo foto, nombre, idiomas, modalidad y precio. Es un link
-     a la pantalla del tutor (/{id}), donde vive la descripción, el calendario y
-     la reserva. --%>
 <c:choose>
   <c:when test="${not empty tutor.profileImageId}">
     <c:set var="photoUrl" value="/imagenes/${tutor.profileImageId}" />
@@ -19,7 +16,7 @@
 <div class="paw-tutor-wrap">
   <a class="paw-tutor-card" href="<c:url value='/${tutor.id}'/>" data-tutor-id="${tutor.id}">
     <div class="paw-tutor-photo-wrap">
-      <img class="paw-tutor-photo" src="<c:url value='${photoUrl}'/>" alt="Foto de <c:out value='${tutor.user.name}'/>">
+      <img class="paw-tutor-photo" src="<c:url value='${photoUrl}'/>" alt="<c:out value='${tutor.user.name}'/>">
     </div>
     <div class="paw-tutor-card-body">
       <div class="paw-tutor-card-head">
@@ -36,7 +33,8 @@
           <c:if test="${tutor.virtual and tutor.presencial}"> · </c:if>
           <c:if test="${tutor.presencial}"><spring:message code="modality.PRESENCIAL" /></c:if>
         </span>
-        <ui:price amount="${tutor.hourlyRate}" suffix="/ hora" />
+        <spring:message var="hourlySuffix" code="tutor.detail.hourlySuffix" />
+        <ui:price amount="${tutor.hourlyRate}" suffix="${hourlySuffix}" />
       </div>
     </div>
   </a>

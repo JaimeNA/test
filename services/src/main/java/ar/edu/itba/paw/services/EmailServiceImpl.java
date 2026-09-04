@@ -93,12 +93,58 @@ public class EmailServiceImpl implements EmailService {
 
             sendHtmlMessage(student.getEmail(), subject, htmlBody);
         } catch (MessagingException e) {
-            LOGGER.error("No se pudo enviar el mail de reserva confirmada al alumno {}", student.getEmail(), e);
+            LOGGER.error("Failed to send booking request email to student {}", student.getEmail(), e);
+        }
+    }
+
+    @Async
+    @Override
+    public void sendReservationConfirmedStudentEmail(User student, User tutor, Reservation reservation) {
+        try {
+            final Locale locale = Locale.forLanguageTag("es");
+            final Context context = reservationContext(student.getName(), tutor.getName(), locale, reservation);
+            final String htmlBody = thymeleafTemplateEngine.process("student-confirmed", context);
+            final String subject = messageSource.getMessage("email.reservation.confirmed.student.title", null, locale);
+
+            sendHtmlMessage(student.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send confirmation notification to student {}", student.getEmail(), e);
+        }
+    }
+
+    @Async
+    @Override
+    public void sendReservationCancelledStudentEmail(User student, User tutor, Reservation reservation) {
+        try {
+            final Locale locale = Locale.forLanguageTag("es");
+            final Context context = reservationContext(student.getName(), tutor.getName(), locale, reservation);
+            final String htmlBody = thymeleafTemplateEngine.process("student-cancelled", context);
+            final String subject = messageSource.getMessage("email.reservation.cancelled.student.title", null, locale);
+
+            sendHtmlMessage(student.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send cancellation notification to student {}", student.getEmail(), e);
+        }
+    }
+
+    @Async
+    @Override
+    public void sendReservationCancelledTutorEmail(User student, User tutor, Reservation reservation) {
+        try {
+            final Locale locale = Locale.forLanguageTag("es");
+            final Context context = reservationContext(tutor.getName(), student.getName(), locale, reservation);
+            final String htmlBody = thymeleafTemplateEngine.process("tutor-cancelled", context);
+            final String subject = messageSource.getMessage("email.reservation.cancelled.tutor.title", null, locale);
+
+            sendHtmlMessage(tutor.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send cancellation notification to tutor {}", tutor.getEmail(), e);
         }
     }
 
     /** Variables comunes a los 2 mails de reserva: cambia quien es el destinatario y quien es "la otra parte". */
     private Context reservationContext(String recipientName, String otherPartyName, Locale locale, Reservation reservation) {
+        final long id = reservation.getReservationId();
         final Context context = new Context(locale);
         context.setVariable("recipientName", recipientName);
         context.setVariable("otherPartyName", otherPartyName);
@@ -106,6 +152,9 @@ public class EmailServiceImpl implements EmailService {
         context.setVariable("when", formatWhen(reservation.getTimeStart(), reservation.getTimeEnd(), locale));
         context.setVariable("price", formatPrice(reservation.getPrice(), reservation.getCurrency(), locale));
         context.setVariable("baseUrl", baseUrl);
+        context.setVariable("confirmUrl",      baseUrl + "/reservations/" + id + "/confirm");
+        context.setVariable("cancelTutorUrl",  baseUrl + "/reservations/" + id + "/cancel-tutor");
+        context.setVariable("cancelStudentUrl", baseUrl + "/reservations/" + id + "/cancel-student");
         return context;
     }
 

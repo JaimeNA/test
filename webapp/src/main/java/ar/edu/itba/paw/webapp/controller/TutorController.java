@@ -29,6 +29,7 @@ import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.TutorService;
+import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 import ar.edu.itba.paw.webapp.form.TutorPublishForm;
 import ar.edu.itba.paw.webapp.form.TutorSearchForm;
@@ -48,13 +49,16 @@ public class TutorController {
 
     private final TutorService tutorService;
     private final ReservationService reservationService;
+    private final UserService userService;
     private final LanguageNameMatcher languageNameMatcher;
 
     @Autowired
     public TutorController(final TutorService tutorService, final ReservationService reservationService,
+                           final UserService userService,
                            final LanguageNameMatcher languageNameMatcher) {
         this.tutorService = tutorService;
         this.reservationService = reservationService;
+        this.userService = userService;
         this.languageNameMatcher = languageNameMatcher;
     }
 
@@ -141,10 +145,70 @@ public class TutorController {
         return new ModelAndView("redirect:/" + id);
     }
 
+    /**
+     * Confirms a pending reservation (tutor action). Notifies the student by email.
+     * No auth check for now; Spring Security will own this endpoint once authentication is implemented.
+     */
+    @RequestMapping(value = "/reservations/{reservationId:\\d+}/confirm", method = RequestMethod.GET)
+    public ModelAndView confirmReservation(
+            @PathVariable("reservationId") final long reservationId
+    ) {
+        final Reservation reservation = reservationService.confirmReservation(reservationId);
+        final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
+        final ar.edu.itba.paw.model.User student = userService.findById(reservation.getStudentId())
+                .orElseThrow(() -> new ar.edu.itba.paw.model.exceptions.ReservationNotFoundException(reservationId));
+
+        final ModelAndView mav = new ModelAndView("reservation-result");
+        mav.addObject("action", "confirmed");
+        mav.addObject("tutorName", tutor.getUser().getName());
+        mav.addObject("studentName", student.getName());
+        return mav;
+    }
+
+    /**
+     * Cancels a reservation on behalf of the tutor. Notifies the student by email.
+     * No auth check for now; Spring Security will own this endpoint once authentication is implemented.
+     */
+    @RequestMapping(value = "/reservations/{reservationId:\\d+}/cancel-tutor", method = RequestMethod.GET)
+    public ModelAndView cancelByTutor(
+            @PathVariable("reservationId") final long reservationId
+    ) {
+        final Reservation reservation = reservationService.cancelByTutor(reservationId);
+        final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
+        final ar.edu.itba.paw.model.User student = userService.findById(reservation.getStudentId())
+                .orElseThrow(() -> new ar.edu.itba.paw.model.exceptions.ReservationNotFoundException(reservationId));
+
+        final ModelAndView mav = new ModelAndView("reservation-result");
+        mav.addObject("action", "cancelled");
+        mav.addObject("tutorName", tutor.getUser().getName());
+        mav.addObject("studentName", student.getName());
+        return mav;
+    }
+
+    /**
+     * Cancels a reservation on behalf of the student. Notifies the tutor by email.
+     * No auth check for now; Spring Security will own this endpoint once authentication is implemented.
+     */
+    @RequestMapping(value = "/reservations/{reservationId:\\d+}/cancel-student", method = RequestMethod.GET)
+    public ModelAndView cancelByStudent(
+            @PathVariable("reservationId") final long reservationId
+    ) {
+        final Reservation reservation = reservationService.cancelByStudent(reservationId);
+        final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
+        final ar.edu.itba.paw.model.User student = userService.findById(reservation.getStudentId())
+                .orElseThrow(() -> new ar.edu.itba.paw.model.exceptions.ReservationNotFoundException(reservationId));
+
+        final ModelAndView mav = new ModelAndView("reservation-result");
+        mav.addObject("action", "cancelled");
+        mav.addObject("tutorName", tutor.getUser().getName());
+        mav.addObject("studentName", student.getName());
+        return mav;
+    }
+
     @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.GET)
     public ModelAndView newTutor(@ModelAttribute(PUBLISH_FORM_ATTRIBUTE) final TutorPublishForm form) {
-        // El tope de la foto lo define el validador: la vista lo muestra y el
-        // JS avisa antes de subir, sin repetir el numero en tres lugares.
+        // The photo limit is defined by the validator: the view shows it and JS
+        // warns before uploading, avoiding the magic number in three places.
         return new ModelAndView(NEW_VIEW).addObject("maxPhotoBytes", ProfilePhotoValidator.MAX_BYTES);
     }
 

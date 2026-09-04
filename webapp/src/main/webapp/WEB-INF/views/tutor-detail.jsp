@@ -13,13 +13,13 @@
 </c:choose>
 <c:choose>
     <c:when test="${tutor.virtual and tutor.presencial}">
-        <c:set var="placeLabel" value="Virtual o presencial en ${tutor.address}" />
+        <spring:message var="placeLabel" code="tutor.place.both" arguments="${tutor.address}" />
     </c:when>
     <c:when test="${tutor.presencial}">
-        <c:set var="placeLabel" value="Presencial en ${tutor.address}" />
+        <spring:message var="placeLabel" code="tutor.place.presencial" arguments="${tutor.address}" />
     </c:when>
     <c:otherwise>
-        <c:set var="placeLabel" value="Virtual, te llega el link antes de la clase" />
+        <spring:message var="placeLabel" code="tutor.place.virtual" />
     </c:otherwise>
 </c:choose>
 
@@ -28,9 +28,9 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><c:out value="${tutor.user.name}"/> · Parla</title>
+    <title><c:out value="${tutor.user.name}" /> · Parla</title>
 
-    <link rel="icon" type="image/x-icon" href="<c:url value="/assets/images/logo.png"/>">
+    <link rel="icon" type="image/x-icon" href="<c:url value='/assets/images/logo.png'/>">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,28 +41,32 @@
 <body class="paw-page">
 <div class="paw-container paw-container-wide">
 
-    <a class="paw-detail-back" href="<c:url value='/'/>">&#8592; Volver a los tutores</a>
+    <a class="paw-detail-back" href="<c:url value='/'/>"><spring:message code="tutor.detail.back" /></a>
 
     <c:if test="${reservationSuccess}">
-        <ui:alert id="alert-reservation-success" title="¡Reserva registrada!"
-                  text="La reserva fue guardada y se enviaron los emails de confirmación."
-                  show="${true}" type="info" />
+        <spring:message var="resSuccessTitle" code="reservation.success.title" />
+        <spring:message var="resSuccessText" code="reservation.success.text" />
+        <ui:alert id="alert-reservation-success" title="${resSuccessTitle}"
+                  text="${resSuccessText}" show="${true}"
+                  type="info" />
     </c:if>
     <spring:hasBindErrors name="reservationForm">
-        <ui:alert id="alert-reservation-error" title="No se pudo procesar la reserva"
-                  text="El horario elegido no está disponible o los datos ingresados no son válidos."
+        <spring:message var="resErrorTitle" code="reservation.error.title" />
+        <spring:message var="resErrorText" code="reservation.error.text" />
+        <ui:alert id="alert-reservation-error" title="${resErrorTitle}"
+                  text="${resErrorText}"
                   show="${true}" type="error" />
     </spring:hasBindErrors>
 
     <div id="detail-view">
         <header class="paw-header">
-            <span class="paw-eyebrow">Perfil de tutor</span>
+            <span class="paw-eyebrow"><spring:message code="tutor.detail.eyebrow" /></span>
             <ui:heading level="1" text="${tutor.user.name}" />
         </header>
 
         <section class="paw-detail-hero">
             <div class="paw-detail-photo">
-                <img src="<c:url value='${photoUrl}'/>" alt="Foto de <c:out value='${tutor.user.name}'/>">
+                <img src="<c:url value='${photoUrl}'/>" alt="<c:out value='${tutor.user.name}'/>">
             </div>
             <div class="paw-detail-info">
                 <div class="paw-detail-langs">
@@ -72,63 +76,71 @@
                 </div>
                 <div class="paw-detail-meta">
                     <div class="paw-detail-meta-row">
-                        <span class="paw-detail-meta-k">Modalidad</span>
+                        <span class="paw-detail-meta-k"><spring:message code="tutor.detail.modality" /></span>
                         <span>
-                            <c:if test="${tutor.virtual}"><spring:message code="modality.VIRTUAL" /></c:if>
+                            <c:if test="${tutor.virtual}">
+                                <spring:message code="modality.VIRTUAL" />
+                            </c:if>
                             <c:if test="${tutor.virtual and tutor.presencial}"> · </c:if>
-                            <c:if test="${tutor.presencial}"><spring:message code="modality.PRESENCIAL" /></c:if>
+                            <c:if test="${tutor.presencial}">
+                                <spring:message code="modality.PRESENCIAL" />
+                            </c:if>
                         </span>
                     </div>
                     <c:if test="${tutor.presencial and not empty tutor.address}">
                         <div class="paw-detail-meta-row">
-                            <span class="paw-detail-meta-k">Lugar</span>
+                            <span class="paw-detail-meta-k"><spring:message code="tutor.detail.place" /></span>
                             <span><c:out value="${tutor.address}" /></span>
                         </div>
                     </c:if>
                     <div class="paw-detail-meta-row">
-                        <span class="paw-detail-meta-k">Agenda</span>
+                        <span class="paw-detail-meta-k"><spring:message code="tutor.detail.agenda" /></span>
                         <span>
                             <c:if test="${tutor.agendaStartHour < 10}">0</c:if>${tutor.agendaStartHour}:00–<c:if test="${tutor.agendaEndHour < 10}">0</c:if>${tutor.agendaEndHour}:00
                         </span>
                     </div>
                 </div>
                 <div class="paw-detail-priceline">
-                    <ui:price amount="${tutor.hourlyRate}" suffix="/ hora" />
+                    <spring:message var="hourlySuffix" code="tutor.detail.hourlySuffix" />
+                    <ui:price amount="${tutor.hourlyRate}" suffix="${hourlySuffix}" />
                 </div>
             </div>
         </section>
 
         <section class="paw-detail-section">
-            <h2 class="paw-detail-section-title">Sobre las clases</h2>
-            <p class="paw-detail-description"><c:out value="${tutor.presentation}" /></p>
+            <h2 class="paw-detail-section-title"><spring:message code="tutor.detail.aboutTitle" /></h2>
+            <p class="paw-detail-description">
+                <c:out value="${tutor.presentation}" />
+            </p>
         </section>
 
         <div class="paw-tutor-panel paw-detail-panel" data-tutor-panel="${tutor.id}"
              data-tutor-name="<c:out value='${tutor.user.name}'/>"
              data-tutor-email="<c:out value='${tutor.user.email}'/>"
-             data-hourly-rate="${tutor.hourlyRate}"
-             data-place="<c:out value='${placeLabel}'/>">
+             data-hourly-rate="${tutor.hourlyRate}" data-place="<c:out value='${placeLabel}'/>">
             <div class="paw-tutor-panel-head">
-                <h4 class="paw-slotgrid-title">Arrastrá sobre los bloques libres para elegir tu horario</h4>
+                <h4 class="paw-slotgrid-title"><spring:message code="tutor.detail.gridTitle" /></h4>
                 <div class="paw-slotgrid-legend">
-                    <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-free"></span>libre</span>
-                    <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-busy"></span>ocupado</span>
-                    <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-sel"></span>tu selección</span>
+                    <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-free"></span><spring:message code="tutor.detail.legendFree" /></span>
+                    <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-busy"></span><spring:message code="tutor.detail.legendBusy" /></span>
+                    <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-sel"></span><spring:message code="tutor.detail.legendSelection" /></span>
                 </div>
             </div>
-            <ui:calendarGrid gridId="detail-grid" mode="view" tutor="${tutor}" bookedGrid="${bookedGrid}"
-                             startHour="${tutor.agendaStartHour}" endHour="${tutor.agendaEndHour}" />
+            <ui:calendarGrid gridId="detail-grid" mode="view" tutor="${tutor}"
+                             bookedGrid="${bookedGrid}" startHour="${tutor.agendaStartHour}"
+                             endHour="${tutor.agendaEndHour}" />
             <div class="paw-tutor-selection-bar">
                 <div class="paw-tutor-selection-label">
-                    <span class="paw-eyebrow">Selección</span>
-                    <span data-selection-label>Todavía no elegiste un horario</span>
+                    <span class="paw-eyebrow"><spring:message code="tutor.detail.selectionEyebrow" /></span>
+                    <span data-selection-label><spring:message code="tutor.detail.noSelection" /></span>
                 </div>
-                <ui:button text="Inscribirme a esta clase" type="oncolor" htmlType="button" disabled="${true}" />
+                <spring:message var="enrollBtnText" code="tutor.detail.enrollBtn" />
+                <ui:button text="${enrollBtnText}" type="oncolor" htmlType="button" disabled="${true}" />
             </div>
         </div>
     </div>
 
-    <%-- ===================== Modal: confirmar inscripción ===================== --%>
+    <%-- Modal: confirmar inscripción --%>
     <div class="modal fade" id="modal-enroll" tabindex="-1" aria-labelledby="modal-enroll-label" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content paw-modal-content">
@@ -136,33 +148,43 @@
                     <input type="hidden" id="enroll-start" name="startDateTime">
                     <input type="hidden" id="enroll-end" name="endDateTime">
                     <div class="modal-header">
-                        <h3 class="modal-title paw-modal-title" id="modal-enroll-label">Confirmar inscripción</h3>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                        <h3 class="modal-title paw-modal-title" id="modal-enroll-label">
+                            <spring:message code="tutor.detail.modalTitle" />
+                        </h3>
+                        <spring:message var="closeText" code="tutor.detail.close" />
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${closeText}"></button>
                     </div>
                     <div class="modal-body paw-modal-body">
                         <p class="paw-modal-summary" id="enroll-summary"></p>
                         <div class="paw-field">
-                            <label class="paw-field-label" for="enroll-language">Idioma de la clase</label>
+                            <label class="paw-field-label" for="enroll-language"><spring:message code="tutor.detail.languageLabel" /></label>
                             <select id="enroll-language" name="language" class="paw-input">
                                 <c:forEach var="lang" items="${tutor.languages}">
                                     <spring:message var="langName" code="language.${lang.language}" />
-                                    <option value="${lang.language}" data-name="<c:out value='${langName}'/>"><c:out value="${langName}" /> — niveles <c:out value="${lang.minLevel}" />–<c:out value="${lang.maxLevel}" /></option>
+                                    <spring:message var="levelsText" code="tutor.detail.levels" />
+                                    <option value="${lang.language}" data-name="<c:out value='${langName}'/>">
+                                        <c:out value="${langName}" /> — <c:out value="${levelsText}" /> <c:out value="${lang.minLevel}" />–<c:out value="${lang.maxLevel}" />
+                                    </option>
                                 </c:forEach>
                             </select>
                         </div>
                         <div class="paw-field">
-                            <label class="paw-field-label" for="enroll-email">Tu email</label>
+                            <label class="paw-field-label" for="enroll-email"><spring:message code="tutor.detail.emailLabel" /></label>
                             <input id="enroll-email" name="studentEmail" class="paw-input" placeholder="vos@mail.com">
-                            <span class="paw-field-hint" id="enroll-email-hint">Te mandamos la confirmación acá</span>
+                            <span class="paw-field-hint" id="enroll-email-hint"><spring:message code="tutor.detail.emailHint" /></span>
                         </div>
                         <div class="paw-field">
-                            <label class="paw-field-label" for="enroll-name">Tu nombre</label>
+                            <label class="paw-field-label" for="enroll-name"><spring:message code="tutor.detail.nameLabel" /></label>
                             <input id="enroll-name" name="studentName" class="paw-input" placeholder="Ana Pérez">
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="paw-btn paw-btn-ghost paw-btn-md" data-bs-dismiss="modal">Volver</button>
-                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-md" id="enroll-confirm" disabled>Confirmar y avisar por mail</button>
+                        <button type="button" class="paw-btn paw-btn-ghost paw-btn-md" data-bs-dismiss="modal">
+                            <spring:message code="tutor.detail.modalBack" />
+                        </button>
+                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-md" id="enroll-confirm" disabled>
+                            <spring:message code="tutor.detail.modalConfirm" />
+                        </button>
                     </div>
                 </form>
             </div>
