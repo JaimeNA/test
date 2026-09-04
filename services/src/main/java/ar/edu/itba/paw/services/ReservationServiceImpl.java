@@ -19,6 +19,7 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
+import ar.edu.itba.paw.model.exceptions.ReservationEmailIsTutorEmailException;
 import ar.edu.itba.paw.persistence.ReservationDao;
 
 @Service
@@ -60,9 +61,14 @@ public class ReservationServiceImpl implements ReservationService {
         // 1. Fetch the tutor (throws TutorNotFoundException if not found or not published)
         final Tutor tutor = tutorService.getPublishedById(tutorId);
 
-        // 2. Check for overlapping reservations
+        // 2.a Check for overlapping reservations
         if (reservationDao.hasOverlappingReservation(tutorId, timeStart, timeEnd)) {
             throw new ReservationConflictException(tutorId);
+        }
+
+        // 2.b Check for tutor email being the same as the student email
+        if (tutor.getUser().getEmail().equals(studentEmail)) {
+            throw new ReservationEmailIsTutorEmailException(tutorId);
         }
 
         // 3. Find or create the student account by email

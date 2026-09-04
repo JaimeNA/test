@@ -27,6 +27,7 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
+import ar.edu.itba.paw.model.exceptions.ReservationEmailIsTutorEmailException;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.services.UserService;
@@ -50,31 +51,6 @@ public class ReservationController {
         this.tutorService = tutorService;
         this.reservationService = reservationService;
         this.userService = userService;
-    }
-
-    @ModelAttribute("allLanguages")
-    public Language[] allLanguages() {
-        return Language.values();
-    }
-
-    @ModelAttribute("allLevels")
-    public ProficiencyLevel[] allLevels() {
-        return ProficiencyLevel.values();
-    }
-
-    @ModelAttribute("allModalities")
-    public Modality[] allModalities() {
-        return Modality.values();
-    }
-
-    @ModelAttribute("allBands")
-    public TimeBand[] allBands() {
-        return TimeBand.values();
-    }
-
-    @ModelAttribute("allSortFields")
-    public TutorSortField[] allSortFields() {
-        return TutorSortField.values();
     }
 
     @RequestMapping(value = "/{id:\\d+}/reservar", method = RequestMethod.POST)
@@ -106,6 +82,13 @@ public class ReservationController {
             );
         } catch (final ReservationConflictException e) {
             errors.reject("reservationForm.conflict", "El horario seleccionado ya se encuentra reservado.");
+            final Tutor tutor = tutorService.getPublishedById(id);
+            final boolean[][] bookedGrid = reservationService.getBookedGridByTutorId(id);
+            return new ModelAndView("tutor-detail")
+                    .addObject("tutor", tutor)
+                    .addObject("bookedGrid", bookedGrid);
+        } catch (final ReservationEmailIsTutorEmailException e) {
+            errors.reject("reservationForm.conflict", "El email seleccionado es el del tutor.");
             final Tutor tutor = tutorService.getPublishedById(id);
             final boolean[][] bookedGrid = reservationService.getBookedGridByTutorId(id);
             return new ModelAndView("tutor-detail")
