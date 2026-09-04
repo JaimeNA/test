@@ -28,6 +28,8 @@ public interface ReservationDao {
 
     void cancel(long reservationId);
 
+    void confirm(long reservationId);
+
     List<Reservation> findActiveByTutorId(long tutorId);
 
     boolean hasOverlappingReservation(long tutorId, OffsetDateTime timeStart, OffsetDateTime timeEnd);

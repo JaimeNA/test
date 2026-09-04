@@ -8,12 +8,13 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.ModelAndView;
 
 import ar.edu.itba.paw.model.exceptions.ImageNotFoundException;
+import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException;
 
 /**
- * Traduce las excepciones de dominio a status HTTP en un solo lugar: ningun
- * controller decide el status con ifs sobre lo que devuelve el service.
+ * Maps domain exceptions to HTTP status codes in a single place: no
+ * controller decides the status with ifs on what the service returns.
  */
 @ControllerAdvice
 public class GlobalExceptionHandler {
@@ -27,15 +28,23 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ImageNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public void imageNotFound() {
-        // 404 sin cuerpo: quien pide una imagen inexistente no necesita HTML.
+        // 404 with no body: callers requesting a missing image do not need HTML.
     }
 
     /**
-     * El tope de subida lo corta el MultipartResolver antes de que corra
-     * ninguna validacion; el form ya valida lo mismo con un mensaje amable.
+     * The upload size limit is enforced by the MultipartResolver before any
+     * validation runs; the form already validates the same with a friendly message.
      */
     @ExceptionHandler({ MaxUploadSizeExceededException.class, UnsupportedImageFormatException.class })
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public void invalidUpload() {
+    }
+
+    @ExceptionHandler(ReservationNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ModelAndView reservationNotFound() {
+        final ModelAndView mav = new ModelAndView("reservation-not-found");
+        mav.addObject("errorType", "not_found");
+        return mav;
     }
 }

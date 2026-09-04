@@ -52,18 +52,18 @@ public class ReservationServiceImpl implements ReservationService {
             final OffsetDateTime timeStart,
             final OffsetDateTime timeEnd
     ) {
-        // 1. Obtener tutor (lanza TutorNotFoundException si no existe o no está publicado)
+        // 1. Fetch the tutor (throws TutorNotFoundException if not found or not published)
         final Tutor tutor = tutorService.getPublishedById(tutorId);
 
-        // 2. Verificar que no haya solapamiento de horario
+        // 2. Check for overlapping reservations
         if (reservationDao.hasOverlappingReservation(tutorId, timeStart, timeEnd)) {
             throw new ReservationConflictException(tutorId);
         }
 
-        // 3. Buscar o crear el estudiante por su email
+        // 3. Find or create the student account by email
         final User student = userService.getOrCreate(studentEmail, studentName, "es");
 
-        // 4. Determinar la tarifa e idioma de la oferta del tutor
+        // 4. Determine the rate and language from the tutor's offer
         final TutorLanguage offer = tutor.getLanguages().stream()
                 .filter(l -> l.getLanguage() == language)
                 .findFirst()
@@ -73,7 +73,7 @@ public class ReservationServiceImpl implements ReservationService {
         final String currency = offer != null ? offer.getCurrency() : "USD";
         final Long availabilityId = null;
 
-        // 5. Persistir la reserva
+        // 5. Persist the reservation
         final Reservation reservation = reservationDao.create(
                 tutorId,
                 student.getUserId(),
@@ -85,11 +85,11 @@ public class ReservationServiceImpl implements ReservationService {
                 currency
         );
 
-        // 6. Notificar por correo
+        // 6. Send notification emails
         emailService.sendTutorReservationEmail(student, tutor.getUser(), reservation);
         emailService.sendStudentReservationEmail(student, tutor.getUser(), reservation);
 
-        LOGGER.info("Reserva creada: id={}, tutorId={}, studentId={}", reservation.getReservationId(), tutorId, student.getUserId());
+        LOGGER.info("Reservation created: id={}, tutorId={}, studentId={}", reservation.getReservationId(), tutorId, student.getUserId());
         return reservation;
     }
 
@@ -120,9 +120,25 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Transactional
     @Override
-    public void cancelReservation(final long reservationId) {
+    public Reservation cancelReservation(final long reservationId) {
         final Reservation reservation = getById(reservationId);
+        if ("cancelada".equals(reservation.getState())) {
+            throw new ReservationNotFoundException(reservationId);
+        }
         reservationDao.cancel(reservation.getReservationId());
-        LOGGER.info("Reserva cancelada: id={}", reservationId);
+        LOGGER.info("Reservation cancelled: id={}", reservationId);
+        return reservation;
+    }
+
+    @Transactional
+    @Override
+    public Reservation confirmReservation(final long reservationId) {
+        final Reservation reservation = getById(reservationId);
+        if ("cancelada".equals(reservation.getState())) {
+            throw new ReservationNotFoundException(reservationId);
+        }
+        reservationDao.confirm(reservation.getReservationId());
+        LOGGER.info("Reservation confirmed: id={}", reservationId);
+        return reservation;
     }
 }

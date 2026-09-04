@@ -45,7 +45,7 @@ public class ReservationJdbcDao implements ReservationDao {
     private static final String SELECT_ACTIVE_BY_TUTOR_ID =
             "SELECT reservation_id, tutor_id, student_id, language_code, availability_id, "
             + "time_start, time_end, state, price, currency, created_at, cancelled_at "
-            + "FROM reservations WHERE tutor_id = :tutorId AND state = 'confirmada' ORDER BY time_start ASC";
+            + "FROM reservations WHERE tutor_id = :tutorId AND state IN ('pendiente', 'confirmada') ORDER BY time_start ASC";
 
     private static final String COUNT_OVERLAPPING =
             "SELECT COUNT(*) FROM reservations "
@@ -104,7 +104,7 @@ public class ReservationJdbcDao implements ReservationDao {
             final String currency
     ) {
         final OffsetDateTime createdAt = OffsetDateTime.now();
-        final String state = "confirmada";
+        final String state = "pendiente";
 
         final Map<String, Object> values = new HashMap<>();
         values.put("tutor_id", tutorId);
@@ -151,6 +151,12 @@ public class ReservationJdbcDao implements ReservationDao {
                 .addValue("reservationId", reservationId)
                 .addValue("cancelledAt", Timestamp.from(OffsetDateTime.now().toInstant()));
         jdbcTemplate.update(sql, params);
+    }
+
+    @Override
+    public void confirm(final long reservationId) {
+        final String sql = "UPDATE reservations SET state = 'confirmada' WHERE reservation_id = :reservationId";
+        jdbcTemplate.update(sql, new MapSqlParameterSource("reservationId", reservationId));
     }
 
     @Override
