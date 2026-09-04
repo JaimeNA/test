@@ -7,3 +7,4 @@
 **/application.properties
 **/application-*.properties
 parla.properties
+reset-db.sh
