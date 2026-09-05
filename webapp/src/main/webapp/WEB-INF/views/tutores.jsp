@@ -34,7 +34,7 @@
     <c:if test="${not empty publishedTutorName}">
         <div class="paw-form-success" role="status">
             <spring:message code="tutors.publishedSuccess" arguments="${publishedTutorName}" />
-            <a href="<c:url value='/${publishedTutorId}'/>"><spring:message code="tutors.viewMyProfile" /></a>
+            <a href="<c:url value='/tutors/${publishedTutorId}'/>"><spring:message code="tutors.viewMyProfile" /></a>
         </div>
     </c:if>
 

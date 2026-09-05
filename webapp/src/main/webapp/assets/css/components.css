@@ -629,7 +629,7 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
    solo que acá no está colapsado */
 .paw-detail-panel { border-radius: 16px; border-top: 0; }
 
-.paw-detail-notfound {
+.paw-detail-error {
     background: var(--paw-surface);
     border: 1px dashed var(--paw-border-strong);
     border-radius: 16px;

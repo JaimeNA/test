@@ -3,9 +3,6 @@
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 
-<!-- Get the error code to display -->
-<c:set var="resolvedErrorCode" value="${not empty errorCode ? errorCode : requestScope['javax.servlet.error.status_code']}" />
-
 <!doctype html>
 <html>
 <head>
@@ -23,38 +20,12 @@
 </head>
 <body class="paw-page">
 <div class="paw-container paw-container-wide">
-
-    <c:choose>
-        <c:when test="${resolvedErrorCode == 400}">
-            <c:set var="resolvedMessageCode" value="error.400.message.badRequest" />
-            <c:set var="resolvedDescriptionCode" value="error.400.description.badRequest" />
-        </c:when>
-        <c:when test="${resolvedErrorCode == 403}">
-            <c:set var="resolvedMessageCode" value="error.403.message" />
-            <c:set var="resolvedDescriptionCode" value="error.403.description" />
-        </c:when>
-        <c:when test="${resolvedErrorCode == 404}">
-            <c:set var="resolvedMessageCode" value="error.404.message.noHandler" />
-            <c:set var="resolvedDescriptionCode" value="error.404.description.noHandler" />
-        </c:when>
-        <c:when test="${resolvedErrorCode == 405}">
-            <c:set var="resolvedMessageCode" value="error.405.message" />
-            <c:set var="resolvedDescriptionCode" value="error.405.description" />
-        </c:when>
-        <c:when test="${resolvedErrorCode == 500}">
-            <c:set var="resolvedMessageCode" value="error.500.message.generic" />
-            <c:set var="resolvedDescriptionCode" value="error.500.description.generic" />
-        </c:when>
-        <c:otherwise>
-            <c:set var="resolvedMessageCode" value="error.defaultMessage" />
-            <c:set var="resolvedDescriptionCode" value="error.defaultDescription" />
-        </c:otherwise>
-    </c:choose>
     <div class="paw-detail-error">
-        <spring:message var="headingText" code="error.defaultMessage" />
+        <ui:heading level="1" text="${errorCode}" />
+        <spring:message var="headingText" code="${errorMessageCode}" />
         <ui:heading level="3" text="${headingText}" />
-        <p><spring:message code="error.defaultDescription" /></p>
-        <spring:message var="allTutorsBtn" code="tutor.notfound.allTutorsBtn" />
+        <p><spring:message code="${errorDescriptionCode}" /></p>
+        <spring:message var="allTutorsBtn" code="error.button.back" />
         <ui:button text="${allTutorsBtn}" type="primary" href="${pageContext.request.contextPath}/" />
     </div>
 </div>

@@ -144,7 +144,7 @@
     <div class="modal fade" id="modal-enroll" tabindex="-1" aria-labelledby="modal-enroll-label" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content paw-modal-content">
-                <form id="enroll-form" action="<c:url value='/${tutor.id}/reservar'/>" method="POST">
+                <form id="enroll-form" action="<c:url value='/tutors/${tutor.id}/reservar'/>" method="POST">
                     <input type="hidden" id="enroll-start" name="startDateTime">
                     <input type="hidden" id="enroll-end" name="endDateTime">
                     <div class="modal-header">

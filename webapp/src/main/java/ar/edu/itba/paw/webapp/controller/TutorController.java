@@ -88,7 +88,7 @@ public class TutorController {
         return new ModelAndView("tutores").addObject("tutors", tutors);
     }
 
-    @RequestMapping(value = "/{id:\\d+}", method = RequestMethod.GET)
+    @RequestMapping(value = "/tutors/{id:\\d+}", method = RequestMethod.GET)
     public ModelAndView detail(@PathVariable("id") final long id) {
         final Tutor tutor = tutorService.getPublishedById(id);
         final boolean[][] bookedGrid = reservationService.getBookedGridByTutorId(id);

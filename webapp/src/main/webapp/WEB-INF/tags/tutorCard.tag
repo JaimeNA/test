@@ -14,7 +14,7 @@
 </c:choose>
 
 <div class="paw-tutor-wrap">
-  <a class="paw-tutor-card" href="<c:url value='/${tutor.id}'/>" data-tutor-id="${tutor.id}">
+  <a class="paw-tutor-card" href="<c:url value='/tutors/${tutor.id}'/>" data-tutor-id="${tutor.id}">
     <div class="paw-tutor-photo-wrap">
       <img class="paw-tutor-photo" src="<c:url value='${photoUrl}'/>" alt="<c:out value='${tutor.user.name}'/>">
     </div>

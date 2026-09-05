@@ -20,9 +20,8 @@ import ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(TutorNotFoundException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
     public ModelAndView tutorNotFound() {
-        return new ModelAndView("not-found");
+        return new ModelAndView("redirect:/404");
     }
 
     @ExceptionHandler(ImageNotFoundException.class)

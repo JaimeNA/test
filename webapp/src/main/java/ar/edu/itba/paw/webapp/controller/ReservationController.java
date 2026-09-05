@@ -53,7 +53,7 @@ public class ReservationController {
         this.userService = userService;
     }
 
-    @RequestMapping(value = "/{id:\\d+}/reservar", method = RequestMethod.POST)
+    @RequestMapping(value = "/tutors/{id:\\d+}/reservar", method = RequestMethod.POST)
     public ModelAndView reserve(
             @PathVariable("id") final long id,
             @Valid @ModelAttribute(RESERVATION_FORM_ATTRIBUTE) final ReservationForm form,
