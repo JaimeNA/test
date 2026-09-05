@@ -42,7 +42,20 @@ contiene credenciales — cada quien crea el suyo localmente:
 db.url=jdbc:postgresql://localhost:5432/paw
 db.username=paw_app
 db.password=paw_app_dev
+
+# Base URL publica de la app: con esto se arman los links de los mails.
+app.base-url=http://localhost:8000
+
+# Cuenta de envio (en Gmail, una app password, no la clave de la cuenta).
+mail.host=smtp.gmail.com
+mail.port=587
+mail.address=cuenta@gmail.com
+mail.from=Parla <cuenta@gmail.com>
+mail.password=app-password
 ```
+
+Todas las claves son obligatorias (salvo `mail.from`, que por defecto toma `mail.address`): si falta
+una, Spring no resuelve el placeholder y el contexto no arranca.
 
 Si este archivo no existe, o los datos son incorrectos, el contexto de Spring falla al arrancar y
 Jetty responde **503 Service Unavailable** en todas las rutas.

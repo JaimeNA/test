@@ -57,20 +57,20 @@
                 <div class="paw-filters-body" id="filters-body">
                     <div class="paw-filters-grid">
                         <spring:message var="filterLangLabel" code="tutors.filterLanguage" />
-                        <ui:filterSelect id="filter-language" name="language" label="${filterLangLabel}">
+                        <ui:selectField id="filter-language" name="language" label="${filterLangLabel}">
                             <option value=""><spring:message code="tutors.filterAll" /></option>
                             <c:forEach var="lang" items="${allLanguages}">
                                 <option value="${lang}" data-flag="<spring:message code='language.${lang}.flag'/>"
                                         <c:if test="${searchForm.language == lang}">selected</c:if>><spring:message code="language.${lang}" /></option>
                             </c:forEach>
-                        </ui:filterSelect>
+                        </ui:selectField>
                         <spring:message var="filterLevelLabel" code="tutors.filterLevel" />
-                        <ui:filterSelect id="filter-level" name="level" label="${filterLevelLabel}">
+                        <ui:selectField id="filter-level" name="level" label="${filterLevelLabel}">
                             <option value=""><spring:message code="tutors.filterAll" /></option>
                             <c:forEach var="lvl" items="${allLevels}">
                                 <option value="${lvl}" <c:if test="${searchForm.level == lvl}">selected</c:if>>${lvl}</option>
                             </c:forEach>
-                        </ui:filterSelect>
+                        </ui:selectField>
                         <div class="paw-field">
                             <span class="paw-field-label"><spring:message code="tutors.filterModality" /></span>
                             <div class="paw-filters-modality">
@@ -86,18 +86,18 @@
                         <div class="paw-field">
                             <span class="paw-field-label"><spring:message code="tutors.filterAvailable" /></span>
                             <div class="paw-filters-day-band">
-                                <ui:filterSelect id="filter-day" name="day" bare="true">
+                                <ui:selectField id="filter-day" name="day" bare="true">
                                     <option value=""><spring:message code="tutors.filterAnyDay" /></option>
                                     <c:forEach var="day" begin="0" end="6">
                                         <option value="${day}" <c:if test="${searchForm.day == day}">selected</c:if>><spring:message code="weekday.${day}" /></option>
                                     </c:forEach>
-                                </ui:filterSelect>
-                                <ui:filterSelect id="filter-band" name="band" bare="true">
+                                </ui:selectField>
+                                <ui:selectField id="filter-band" name="band" bare="true">
                                     <option value=""><spring:message code="tutors.filterAnyTime" /></option>
                                     <c:forEach var="timeBand" items="${allBands}">
                                         <option value="${timeBand}" <c:if test="${searchForm.band == timeBand}">selected</c:if>><spring:message code="band.${timeBand}" /></option>
                                     </c:forEach>
-                                </ui:filterSelect>
+                                </ui:selectField>
                             </div>
                         </div>
                         <div class="paw-field">
@@ -114,11 +114,11 @@
                                    aria-label="${maxPriceAria}">
                         </div>
                         <spring:message var="filterSortLabel" code="tutors.filterSort" />
-                        <ui:filterSelect id="filter-sort" name="sort" label="${filterSortLabel}">
+                        <ui:selectField id="filter-sort" name="sort" label="${filterSortLabel}">
                             <c:forEach var="sortField" items="${allSortFields}">
                                 <option value="${sortField}" <c:if test="${searchForm.sort == sortField}">selected</c:if>><spring:message code="sort.${sortField}" /></option>
                             </c:forEach>
-                        </ui:filterSelect>
+                        </ui:selectField>
                     </div>
 
                     <div class="paw-filters-footer">
@@ -208,6 +208,7 @@
     </form>
 </div>
 
+<script src="<c:url value='/assets/js/select.js'/>"></script>
 <script src="<c:url value='/assets/js/filtros.js'/>"></script>
 </body>
 </html>

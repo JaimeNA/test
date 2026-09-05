@@ -715,6 +715,9 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 .paw-select-option[aria-selected="true"] .paw-lang-levels { color: inherit; opacity: 0.8; }
 .paw-select-option .paw-lang-flag { background-color: rgba(22,21,15,0.08); }
 
+/* en un form, el dropdown usa las mismas medidas que .paw-input */
+.paw-modal-body .paw-select-btn { padding: 11px 12px; font-size: 15px; border-radius: 10px; }
+
 /* filtros: más redondos, menos default */
 .paw-filters { border-radius: 16px; overflow: visible; }
 .paw-filters-search { border-radius: 12px; }

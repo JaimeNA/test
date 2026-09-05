@@ -156,18 +156,17 @@
                     </div>
                     <div class="modal-body paw-modal-body">
                         <p class="paw-modal-summary" id="enroll-summary"></p>
-                        <div class="paw-field">
-                            <label class="paw-field-label" for="enroll-language"><spring:message code="tutor.detail.languageLabel" /></label>
-                            <select id="enroll-language" name="language" class="paw-input">
-                                <c:forEach var="lang" items="${tutor.languages}">
-                                    <spring:message var="langName" code="language.${lang.language}" />
-                                    <spring:message var="levelsText" code="tutor.detail.levels" />
-                                    <option value="${lang.language}" data-name="<c:out value='${langName}'/>">
-                                        <c:out value="${langName}" /> — <c:out value="${levelsText}" /> <c:out value="${lang.minLevel}" />–<c:out value="${lang.maxLevel}" />
-                                    </option>
-                                </c:forEach>
-                            </select>
-                        </div>
+                        <spring:message var="enrollLangLabel" code="tutor.detail.languageLabel" />
+                        <ui:selectField id="enroll-language" name="language" label="${enrollLangLabel}">
+                            <c:forEach var="lang" items="${tutor.languages}">
+                                <spring:message var="langName" code="language.${lang.language}" />
+                                <spring:message var="langFlag" code="language.${lang.language}.flag" />
+                                <spring:message var="levelsText" code="tutor.detail.levels" />
+                                <option value="${lang.language}" data-flag="<c:out value='${langFlag}'/>">
+                                    <c:out value="${langName}" /> — <c:out value="${levelsText}" /> <c:out value="${lang.minLevel}" />–<c:out value="${lang.maxLevel}" />
+                                </option>
+                            </c:forEach>
+                        </ui:selectField>
                         <div class="paw-field">
                             <label class="paw-field-label" for="enroll-email"><spring:message code="tutor.detail.emailLabel" /></label>
                             <input id="enroll-email" name="studentEmail" class="paw-input" placeholder="vos@mail.com">
@@ -193,6 +192,7 @@
 </div>
 
 <script src="<c:url value='/assets/bootstrap/js/bootstrap.bundle.min.js'/>"></script>
+<script src="<c:url value='/assets/js/select.js'/>"></script>
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
 <script src="<c:url value='/assets/js/tutor-detail.js'/>"></script>
 </body>

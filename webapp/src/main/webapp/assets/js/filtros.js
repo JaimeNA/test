@@ -1,10 +1,10 @@
 /**
- * Pantalla de listado (/): mejoras de presentación sobre el form de filtros.
+ * Tutor listing screen (/): presentation tweaks on top of the filter form.
  *
- * La búsqueda la resuelve el server (form GET -> SQL): acá solo se envuelve
- * cada <select> nativo en un dropdown propio, se reenvía el form al cambiar un
- * filtro y se colapsa el panel. Sin JS la pantalla sigue funcionando con el
- * botón "Buscar".
+ * The search itself is resolved by the server (GET form -> SQL); this script
+ * only resubmits the form when a filter changes and collapses the panel. The
+ * dropdowns are enhanced by select.js. Without JS the screen still works
+ * through the "Buscar" button.
  */
 (function () {
   "use strict";
@@ -12,80 +12,8 @@
   var $form = document.getElementById("filters-panel");
 
   // -------------------------------------------------------------------
-  // Dropdown propio: envuelve un <select> nativo oculto (fuente de verdad
-  // del valor) en un menú redondeado con acento verde y banderas.
-  // -------------------------------------------------------------------
-  function optionInner(text, flag) {
-    var label = document.createElement("span");
-    label.className = flag ? "paw-lang-name" : "";
-    label.textContent = text;
-    if (!flag) return label.outerHTML;
-
-    return '<span class="paw-lang-flag" style="background-image:url(\'https://flagcdn.com/w40/' +
-      encodeURIComponent(flag) + '.png\')"></span>' + label.outerHTML;
-  }
-
-  function enhanceSelect(container) {
-    var native = container.querySelector("select");
-    var btn = container.querySelector(".paw-select-btn");
-    var valueEl = container.querySelector(".paw-select-value");
-    var panel = container.querySelector(".paw-select-panel");
-    var opts = Array.prototype.slice.call(native.options);
-
-    opts.forEach(function (opt) {
-      var row = document.createElement("div");
-      row.className = "paw-select-option";
-      row.setAttribute("role", "option");
-      row.dataset.value = opt.value;
-      row.innerHTML = optionInner(opt.text, opt.dataset.flag);
-      row.addEventListener("click", function () {
-        native.value = opt.value;
-        native.dispatchEvent(new Event("change", { bubbles: true }));
-        sync();
-        close();
-      });
-      panel.appendChild(row);
-    });
-
-    function sync() {
-      var current = native.options[native.selectedIndex];
-      valueEl.innerHTML = optionInner(current.text, current.dataset.flag);
-      panel.querySelectorAll(".paw-select-option").forEach(function (row) {
-        row.setAttribute("aria-selected", String(row.dataset.value === native.value));
-      });
-    }
-    function open() {
-      container.dataset.open = "true";
-      btn.setAttribute("aria-expanded", "true");
-      panel.hidden = false;
-    }
-    function close() {
-      delete container.dataset.open;
-      btn.setAttribute("aria-expanded", "false");
-      panel.hidden = true;
-    }
-    btn.addEventListener("click", function () {
-      if (container.dataset.open) { close(); return; }
-      document.querySelectorAll('.paw-select[data-open="true"]').forEach(function (c) {
-        c.querySelector(".paw-select-btn").click();
-      });
-      open();
-    });
-    document.addEventListener("click", function (e) {
-      if (!container.contains(e.target)) close();
-    });
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") close();
-    });
-    native.addEventListener("change", sync);
-    sync();
-  }
-
-  document.querySelectorAll(".paw-select").forEach(enhanceSelect);
-
-  // -------------------------------------------------------------------
-  // Filtros: cambiar uno reenvía el form, así la URL siempre refleja lo
-  // que se está viendo.
+  // Filters: changing one resubmits the form, so the URL always reflects
+  // what is on screen.
   // -------------------------------------------------------------------
   var $price = document.getElementById("filter-price");
   var $priceLabel = document.getElementById("filter-price-label");
@@ -106,9 +34,9 @@
   });
   paintPriceFill();
 
-  // Clickear el numero lo vuelve editable: lo que se escribe pasa a ser el
-  // nuevo techo del slider (no solo la posicion), asi se puede buscar por
-  // arriba del techo por defecto. Viaja en la URL como priceCeiling.
+  // Clicking the number turns it into an input: what is typed becomes the new
+  // slider ceiling (not just its position), so prices above the default ceiling
+  // can be searched. It travels in the URL as priceCeiling.
   var editingPrice = false;
   function openPriceEdit() {
     $priceInput.value = $price.value;
@@ -118,7 +46,7 @@
     $priceInput.select();
   }
   function commitPriceEdit() {
-    if (editingPrice) return; // evita doble commit (blur despues de Enter)
+    if (editingPrice) return; // avoids a double commit (blur after Enter)
     editingPrice = true;
 
     var floor = Number($price.min);
@@ -147,7 +75,7 @@
   });
 
   // -------------------------------------------------------------------
-  // Colapsar el panel de filtros
+  // Collapsing the filter panel
   // -------------------------------------------------------------------
   var $toggleFilters = document.getElementById("toggle-filters");
   var $toggleFiltersLabel = document.getElementById("toggle-filters-label");

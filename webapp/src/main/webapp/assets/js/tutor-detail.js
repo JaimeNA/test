@@ -107,7 +107,6 @@
   // ---- enrollment modal ----------------------------------------------------
   var enrollModal = new bootstrap.Modal(document.getElementById("modal-enroll"));
   var $summary = document.getElementById("enroll-summary");
-  var $language = document.getElementById("enroll-language");
   var $email = document.getElementById("enroll-email");
   var $emailHint = document.getElementById("enroll-email-hint");
   var $name = document.getElementById("enroll-name");

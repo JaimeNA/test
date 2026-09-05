@@ -1,15 +1,14 @@
 <%@ tag language="java" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ attribute name="id" required="true" rtexprvalue="true" %>
-<%@ attribute name="name" required="true" rtexprvalue="true" description="parámetro con el que viaja en el query string" %>
+<%@ attribute name="name" required="true" rtexprvalue="true" description="request parameter this field is submitted as" %>
 <%@ attribute name="label" required="false" rtexprvalue="true" %>
 <%@ attribute name="bare" required="false" rtexprvalue="true" type="java.lang.Boolean"
-             description="sin el wrapper .paw-field (para agrupar varios bajo un mismo label)" %>
+             description="drop the .paw-field wrapper (to group several under one label)" %>
 
-<%-- Dropdown de filtro. El <select> nativo queda oculto y es la fuente de
-     verdad del valor; filtros.js lo envuelve en un menú propio (redondeado,
-     acento verde, banderas) y reenvía el form al cambiar. El cuerpo del tag
-     son los <option>. --%>
+<%-- Select field. The native <select> stays hidden and is the source of truth
+     for the value; select.js wraps it in a menu of our own (rounded, green
+     accent, flags). The tag body holds the <option>s. --%>
 <c:choose>
   <c:when test="${bare}">
     <div class="paw-select" data-select="${id}">
