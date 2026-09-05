@@ -1,9 +1,9 @@
 /**
- * Pantalla de un tutor (/{id}): reserva de un horario.
+ * Tutor page (/{id}): booking a time slot.
  *
- * El perfil y la agenda los renderiza el JSP desde la base; este script solo
- * maneja lo interactivo: el drag-select sobre los bloques libres, el modal de
- * inscripción y el submit del formulario real al backend.
+ * The profile and the schedule are rendered by the JSP from the database; this
+ * script only handles the interactive part: drag-select over the free blocks,
+ * the enrollment modal and the submit of the real form to the backend.
  */
 (function () {
   "use strict";
@@ -21,7 +21,7 @@
 
   function cellKey(cell) { return P.slotKey(Number(cell.dataset.day), Number(cell.dataset.slot)); }
 
-  // Estado inicial del calendario: lo que pintó el server.
+  // Initial calendar state: whatever the server painted.
   var free = new Set();
   var booked = new Set();
   grid.querySelectorAll(".paw-slotgrid-cell-free").forEach(function (cell) { free.add(cellKey(cell)); });
@@ -44,7 +44,7 @@
         slot >= Math.min(dragState.from, dragState.to) && slot <= Math.max(dragState.from, dragState.to);
       var inSel = sel && sel.day === day && sel.slots.has(slot);
       var state = booked.has(key) ? "busy"
-        : inDrag ? (dragState.adding ? "drag" : "free")
+        : inDrag ? (dragState.adding ? "drag" : (free.has(key) ? "free" : "off"))
         : inSel ? "sel"
         : free.has(key) ? "free" : "off";
       cell.className = "paw-slotgrid-cell paw-slotgrid-cell-" + state;
@@ -104,7 +104,7 @@
     paintGrid();
   });
 
-  // ---- modal de inscripción ------------------------------------------------
+  // ---- enrollment modal ----------------------------------------------------
   var enrollModal = new bootstrap.Modal(document.getElementById("modal-enroll"));
   var $summary = document.getElementById("enroll-summary");
   var $language = document.getElementById("enroll-language");
@@ -122,7 +122,7 @@
   }
   $email.addEventListener("input", updateEmailState);
 
-  /** Calcula la próxima fecha del calendario para un día de la semana (Mon=0..Sun=6). */
+  /** Computes the next calendar date for a weekday (Mon=0..Sun=6). */
   function getNextDateForWeekday(weekday) {
     var today = new Date();
     var currentDay = (today.getDay() + 6) % 7; // Mon=0 .. Sun=6
@@ -133,7 +133,7 @@
     return target;
   }
 
-  /** Formatea un objeto Date + un índice de slot a un string ISO sin zona. */
+  /** Formats a Date plus a slot index into a zoneless ISO string. */
   function toIsoDateTime(dateObj, slotIndex) {
     var y = dateObj.getFullYear();
     var m = String(dateObj.getMonth() + 1).padStart(2, "0");
@@ -150,7 +150,7 @@
     $summary.textContent = "Clase con " + tutor.name + ", el " + P.DAYS_FULL[sel.day] + " de " +
       P.timeOf(slots[0]) + " a " + P.timeOf(slots[slots.length - 1] + 1) + ". Total: " + P.money(total) + ".";
 
-    // Llenar los hidden inputs del formulario con las fechas reales.
+    // Fill the form hidden inputs with the actual dates.
     var targetDate = getNextDateForWeekday(sel.day);
     document.getElementById("enroll-start").value = toIsoDateTime(targetDate, slots[0]);
     document.getElementById("enroll-end").value = toIsoDateTime(targetDate, slots[slots.length - 1] + 1);
