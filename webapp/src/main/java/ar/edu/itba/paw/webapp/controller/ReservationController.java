@@ -97,7 +97,7 @@ public class ReservationController {
         }
 
         redirectAttributes.addFlashAttribute("reservationSuccess", true);
-        return new ModelAndView("redirect:/" + id);
+        return new ModelAndView("redirect:/tutors/" + id);
     }
 
     /**
