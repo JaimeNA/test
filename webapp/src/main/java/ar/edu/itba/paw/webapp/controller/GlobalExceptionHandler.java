@@ -9,6 +9,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import ar.edu.itba.paw.model.exceptions.ImageNotFoundException;
+import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationRejectedException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
@@ -39,6 +40,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({ MaxUploadSizeExceededException.class, UnsupportedImageFormatException.class })
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public void invalidUpload() {
+    }
+
+    /**
+     * A publish that named a neighborhood id outside the catalog: the form
+     * only offers real ids, so this is a tampered request, not a user mistake.
+     */
+    @ExceptionHandler(NeighborhoodNotFoundException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public void neighborhoodNotFound() {
     }
 
     /**

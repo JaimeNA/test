@@ -9,14 +9,14 @@ import java.lang.annotation.Target;
 import javax.validation.Constraint;
 import javax.validation.Payload;
 
-/** Un tutor presencial tiene que decir donde da clase; uno virtual no. */
+/** A tutor who teaches in person has to say in which neighborhood; an online-only one does not. */
 @Documented
-@Constraint(validatedBy = AddressRequiredWhenPresencialValidator.class)
+@Constraint(validatedBy = NeighborhoodRequiredWhenPresencialValidator.class)
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-public @interface AddressRequiredWhenPresencial {
+public @interface NeighborhoodRequiredWhenPresencial {
 
-    String message() default "Indicá la dirección donde das clase.";
+    String message() default "Elegí el barrio donde das clase.";
 
     Class<?>[] groups() default { };
 

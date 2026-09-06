@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
@@ -16,6 +17,7 @@ import ar.edu.itba.paw.model.TutorPublication;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
+import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.persistence.TutorDao;
 
@@ -36,13 +38,15 @@ public class TutorServiceImpl implements TutorService {
     private final TutorDao tutorDao;
     private final UserService userService;
     private final ImageService imageService;
+    private final NeighborhoodService neighborhoodService;
 
     @Autowired
     public TutorServiceImpl(final TutorDao tutorDao, final UserService userService,
-                            final ImageService imageService) {
+                            final ImageService imageService, final NeighborhoodService neighborhoodService) {
         this.tutorDao = tutorDao;
         this.userService = userService;
         this.imageService = imageService;
+        this.neighborhoodService = neighborhoodService;
     }
 
     @Transactional
@@ -54,6 +58,8 @@ public class TutorServiceImpl implements TutorService {
                 ? imageService.store(publication.getProfilePhoto()).getImageId()
                 : null;
 
+        final Neighborhood neighborhood = resolveNeighborhood(publication.getEffectiveNeighborhoodId());
+
         final Tutor tutor = tutorDao.createProfile(
                 user,
                 NO_HEADLINE,
@@ -61,7 +67,7 @@ public class TutorServiceImpl implements TutorService {
                 PUBLISHED_ON_CREATION,
                 Tutor.DEFAULT_MINUTES_PER_CLASS,
                 publication.getModalities(),
-                publication.getEffectiveAddress(),
+                neighborhood,
                 profileImageId);
 
         tutorDao.createLanguages(tutor.getId(), publication.getLanguages(),
@@ -74,6 +80,19 @@ public class TutorServiceImpl implements TutorService {
                 tutor.getId(), publication.getLanguages().size(), availability.size());
 
         return tutor;
+    }
+
+    /**
+     * The catalog id the form sent, turned into a {@link Neighborhood}. The
+     * foreign key would already reject an unknown id; resolving it here turns
+     * that into a domain error instead of a raw constraint violation.
+     */
+    private Neighborhood resolveNeighborhood(final Long neighborhoodId) {
+        if (neighborhoodId == null) {
+            return null;
+        }
+        return neighborhoodService.findById(neighborhoodId)
+                .orElseThrow(() -> new NeighborhoodNotFoundException(neighborhoodId));
     }
 
     @Transactional(readOnly = true)

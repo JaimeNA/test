@@ -36,6 +36,8 @@ public class TutorSearchForm {
     private String q;
     private Language language;
     private ProficiencyLevel level;
+    /** Id de un barrio del catálogo. Un valor ilegible o inexistente no filtra. */
+    private Long neighborhood;
     private Set<Modality> modalities = Collections.emptySet();
     private Short day;
     private TimeBand band;
@@ -54,6 +56,9 @@ public class TutorSearchForm {
 
     public ProficiencyLevel getLevel() { return level; }
     public void setLevel(final ProficiencyLevel level) { this.level = level; }
+
+    public Long getNeighborhood() { return neighborhood; }
+    public void setNeighborhood(final Long neighborhood) { this.neighborhood = neighborhood; }
 
     public Set<Modality> getModalities() { return modalities; }
     public void setModalities(final Set<Modality> modalities) { this.modalities = modalities; }
@@ -102,8 +107,8 @@ public class TutorSearchForm {
 
     /** Si hay algo filtrado, el listado vacio ofrece limpiar en vez de publicar. */
     public boolean isFiltered() {
-        return !getQ().isEmpty() || language != null || level != null || !effectiveModalities().isEmpty()
-                || getDay() != null || band != null || isPriceCapped();
+        return !getQ().isEmpty() || language != null || level != null || neighborhood != null
+                || !effectiveModalities().isEmpty() || getDay() != null || band != null || isPriceCapped();
     }
 
     /** Ninguna o las dos modalidades tildadas equivalen a no filtrar. */
@@ -117,6 +122,7 @@ public class TutorSearchForm {
                 .queryLanguage(queryLanguage)
                 .language(language)
                 .minLevel(level)
+                .neighborhoodId(neighborhood)
                 .modalities(effectiveModalities())
                 .maxHourlyRate(isPriceCapped() ? getMaxPrice() : null)
                 .weekday(getDay())

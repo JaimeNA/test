@@ -97,12 +97,18 @@
                 </div>
                 <form:errors path="modalities" element="span" cssClass="paw-field-error" />
             </div>
-            <div class="paw-field" id="nt-address-field" <c:if test="${!tutorPublishForm.modalities.contains('PRESENCIAL')}">hidden</c:if>>
-                <label class="paw-field-label" for="nt-address"><spring:message code="tutor.new.addressLabel" /></label>
-                <spring:message var="addressPlaceholder" code="tutor.new.addressPlaceholder" />
-                <form:input path="address" id="nt-address" cssClass="paw-input"
-                            cssErrorClass="paw-input paw-input-error" placeholder="${addressPlaceholder}" />
-                <form:errors path="address" element="span" cssClass="paw-field-error" />
+            <div class="paw-field" id="nt-neighborhood-field" <c:if test="${!tutorPublishForm.modalities.contains('PRESENCIAL')}">hidden</c:if>>
+                <label class="paw-field-label" for="nt-neighborhood-input"><spring:message code="tutor.new.neighborhoodLabel" /></label>
+                <spring:message var="neighborhoodPlaceholder" code="tutor.new.neighborhoodPlaceholder" />
+                <spring:message var="comboNoResults" code="combo.noResults" />
+                <ui:comboBoxField id="nt-neighborhood" name="neighborhoodId" bare="true"
+                                  placeholder="${neighborhoodPlaceholder}" noResultsText="${comboNoResults}">
+                    <option value=""></option>
+                    <c:forEach var="n" items="${allNeighborhoods}">
+                        <option value="${n.id}" <c:if test="${tutorPublishForm.neighborhoodId == n.id}">selected</c:if>><c:out value="${n.name}" /></option>
+                    </c:forEach>
+                </ui:comboBoxField>
+                <form:errors path="neighborhoodId" element="span" cssClass="paw-field-error" />
             </div>
         </div>
 
@@ -155,6 +161,7 @@
 
 <script src="<c:url value='/assets/bootstrap/js/bootstrap.bundle.min.js'/>"></script>
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
+<script src="<c:url value='/assets/js/combobox.js'/>"></script>
 <script src="<c:url value='/assets/js/tutor-new.js'/>"></script>
 </body>
 </html>

@@ -33,7 +33,7 @@ public class Tutor {
     private final boolean published;
     private final short minutesPerClass;
     private final Set<Modality> modalities;
-    private final String address;
+    private final Neighborhood neighborhood;
     private final Long profileImageId;
     private final LocalDateTime createdAt;
     private final List<TutorLanguage> languages;
@@ -47,7 +47,7 @@ public class Tutor {
         this.published = builder.published;
         this.minutesPerClass = builder.minutesPerClass;
         this.modalities = Collections.unmodifiableSet(builder.modalities);
-        this.address = builder.address;
+        this.neighborhood = builder.neighborhood;
         this.profileImageId = builder.profileImageId;
         this.createdAt = builder.createdAt;
         this.languages = Collections.unmodifiableList(builder.languages);
@@ -63,7 +63,8 @@ public class Tutor {
     public Set<Modality> getModalities() { return modalities; }
     public boolean isVirtual() { return modalities.contains(Modality.VIRTUAL); }
     public boolean isPresencial() { return modalities.contains(Modality.PRESENCIAL); }
-    public String getAddress() { return address; }
+    /** Where the tutor teaches in person; {@code null} when they only teach online. */
+    public Neighborhood getNeighborhood() { return neighborhood; }
     public Long getProfileImageId() { return profileImageId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public List<TutorLanguage> getLanguages() { return languages; }
@@ -186,7 +187,7 @@ public class Tutor {
         private boolean published;
         private short minutesPerClass = DEFAULT_MINUTES_PER_CLASS;
         private Set<Modality> modalities = EnumSet.of(Modality.VIRTUAL);
-        private String address;
+        private Neighborhood neighborhood;
         private Long profileImageId;
         private LocalDateTime createdAt;
         private List<TutorLanguage> languages = Collections.emptyList();
@@ -202,7 +203,7 @@ public class Tutor {
         public Builder published(final boolean published) { this.published = published; return this; }
         public Builder minutesPerClass(final short minutesPerClass) { this.minutesPerClass = minutesPerClass; return this; }
         public Builder modalities(final Set<Modality> modalities) { this.modalities = modalities; return this; }
-        public Builder address(final String address) { this.address = address; return this; }
+        public Builder neighborhood(final Neighborhood neighborhood) { this.neighborhood = neighborhood; return this; }
         public Builder profileImageId(final Long profileImageId) { this.profileImageId = profileImageId; return this; }
         public Builder createdAt(final LocalDateTime createdAt) { this.createdAt = createdAt; return this; }
         public Builder languages(final List<TutorLanguage> languages) { this.languages = languages; return this; }

@@ -168,6 +168,9 @@ public class WebConfig implements WebMvcConfigurer {
     private DatabasePopulator databasePopulator() {
         final ResourceDatabasePopulator populator = new ResourceDatabasePopulator();
         populator.addScript(new ClassPathResource("sql/schema.sql"));
+        // schema.sql seeds catalog data with accented names (the CABA neighborhoods);
+        // read it as UTF-8 instead of the platform default so they are not mangled.
+        populator.setSqlScriptEncoding(StandardCharsets.UTF_8.name());
         return populator;
     }
 

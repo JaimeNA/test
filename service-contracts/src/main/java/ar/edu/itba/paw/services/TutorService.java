@@ -14,6 +14,8 @@ public interface TutorService {
      *
      * @throws ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException
      *         si ya hay una cuenta con ese email.
+     * @throws ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException
+     *         si el tutor es presencial y el barrio elegido no esta en el catalogo.
      */
     Tutor publish(TutorPublication publication);
 

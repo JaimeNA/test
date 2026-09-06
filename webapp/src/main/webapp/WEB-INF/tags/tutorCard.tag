@@ -32,6 +32,9 @@
           <c:if test="${tutor.virtual}"><spring:message code="modality.VIRTUAL" /></c:if>
           <c:if test="${tutor.virtual and tutor.presencial}"> · </c:if>
           <c:if test="${tutor.presencial}"><spring:message code="modality.PRESENCIAL" /></c:if>
+          <c:if test="${tutor.presencial and not empty tutor.neighborhood}">
+            · <c:out value="${tutor.neighborhood.name}" />
+          </c:if>
         </span>
         <spring:message var="hourlySuffix" code="tutor.detail.hourlySuffix" />
         <ui:price amount="${tutor.hourlyRate}" suffix="${hourlySuffix}" />

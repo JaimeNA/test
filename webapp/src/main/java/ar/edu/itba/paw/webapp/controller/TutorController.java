@@ -12,14 +12,18 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.List;
+
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
+import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
+import ar.edu.itba.paw.services.NeighborhoodService;
 import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 import ar.edu.itba.paw.webapp.form.TutorPublishForm;
@@ -35,13 +39,16 @@ public class TutorController {
     private final TutorService tutorService;
     private final TutorDetailView tutorDetailView;
     private final LanguageNameMatcher languageNameMatcher;
+    private final NeighborhoodService neighborhoodService;
 
     @Autowired
     public TutorController(final TutorService tutorService, final TutorDetailView tutorDetailView,
-                           final LanguageNameMatcher languageNameMatcher) {
+                           final LanguageNameMatcher languageNameMatcher,
+                           final NeighborhoodService neighborhoodService) {
         this.tutorService = tutorService;
         this.tutorDetailView = tutorDetailView;
         this.languageNameMatcher = languageNameMatcher;
+        this.neighborhoodService = neighborhoodService;
     }
 
     @ModelAttribute("allLanguages")
@@ -67,6 +74,11 @@ public class TutorController {
     @ModelAttribute("allSortFields")
     public TutorSortField[] allSortFields() {
         return TutorSortField.values();
+    }
+
+    @ModelAttribute("allNeighborhoods")
+    public List<Neighborhood> allNeighborhoods() {
+        return neighborhoodService.listAll();
     }
 
     @RequestMapping("/")

@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class SchemaCreationTest {
 
     private static final List<String> EXPECTED_TABLES = List.of(
-            "USERS", "ROLES", "USER_ROLES", "IMAGES", "TUTOR_PROFILES", "TUTOR_LANGUAGES");
+            "USERS", "ROLES", "USER_ROLES", "IMAGES", "TUTOR_PROFILES", "TUTOR_LANGUAGES", "NEIGHBORHOODS");
 
     @Autowired
     private NamedParameterJdbcTemplate jdbcTemplate;
@@ -38,5 +38,16 @@ public class SchemaCreationTest {
                 "SELECT role_name FROM roles ORDER BY role_name", String.class);
 
         assertEquals(List.of("ROLE_STUDENT", "ROLE_TUTOR"), roles);
+    }
+
+    @Test
+    void schemaSeedsThe48CabaNeighborhoods() {
+        final Integer count = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM neighborhoods", Integer.class);
+        final String first = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT name FROM neighborhoods WHERE neighborhood_id = 1", String.class);
+
+        assertEquals(48, count);
+        assertEquals("Agronomía", first);
     }
 }

@@ -14,10 +14,10 @@
 </c:choose>
 <c:choose>
     <c:when test="${tutor.virtual and tutor.presencial}">
-        <spring:message var="placeLabel" code="tutor.place.both" arguments="${tutor.address}" />
+        <spring:message var="placeLabel" code="tutor.place.both" arguments="${tutor.neighborhood.name}" />
     </c:when>
     <c:when test="${tutor.presencial}">
-        <spring:message var="placeLabel" code="tutor.place.presencial" arguments="${tutor.address}" />
+        <spring:message var="placeLabel" code="tutor.place.presencial" arguments="${tutor.neighborhood.name}" />
     </c:when>
     <c:otherwise>
         <spring:message var="placeLabel" code="tutor.place.virtual" />
@@ -82,10 +82,10 @@
                             </c:if>
                         </span>
                     </div>
-                    <c:if test="${tutor.presencial and not empty tutor.address}">
+                    <c:if test="${tutor.presencial and not empty tutor.neighborhood}">
                         <div class="paw-detail-meta-row">
                             <span class="paw-detail-meta-k"><spring:message code="tutor.detail.place" /></span>
-                            <span><c:out value="${tutor.address}" /></span>
+                            <span><c:out value="${tutor.neighborhood.name}" /></span>
                         </div>
                     </c:if>
                     <div class="paw-detail-meta-row">

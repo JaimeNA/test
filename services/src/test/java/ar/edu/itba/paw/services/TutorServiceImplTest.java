@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
+import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.TimeSlot;
@@ -26,6 +27,7 @@ import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.persistence.TutorDao;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
+import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,6 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyShort;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,8 +57,13 @@ class TutorServiceImplTest {
     @Mock
     private ImageService imageService;
 
+    @Mock
+    private NeighborhoodService neighborhoodService;
+
     @InjectMocks
     private TutorServiceImpl tutorService;
+
+    private static final Neighborhood PALERMO = new Neighborhood(22, "Palermo");
 
     private static TutorPublication publication() {
         return TutorPublication.builder()
@@ -62,6 +71,22 @@ class TutorServiceImplTest {
                 .email(EMAIL)
                 .presentation("Clases de conversación.")
                 .modalities(EnumSet.of(Modality.VIRTUAL))
+                .hourlyRate(new BigDecimal("7000"))
+                .languages(Collections.singletonList(
+                        new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1)))
+                .availability(Arrays.asList(
+                        new TimeSlot((short) 0, (short) 16),
+                        new TimeSlot((short) 0, (short) 17)))
+                .build();
+    }
+
+    private static TutorPublication presencialPublication(final Long neighborhoodId) {
+        return TutorPublication.builder()
+                .name(NAME)
+                .email(EMAIL)
+                .presentation("Clases de conversación.")
+                .modalities(EnumSet.of(Modality.PRESENCIAL))
+                .neighborhoodId(neighborhoodId)
                 .hourlyRate(new BigDecimal("7000"))
                 .languages(Collections.singletonList(
                         new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1)))
@@ -86,6 +111,47 @@ class TutorServiceImplTest {
 
         assertEquals(created, published);
         assertEquals(USER_ID, published.getId());
+    }
+
+    @Test
+    void publishResuelveElBarrioElegidoYSeLoPasaAlDao() {
+        final Tutor created = Tutor.builder(USER_ID).published(true).build();
+        when(userService.create(EMAIL, NAME, "es")).thenReturn(user());
+        when(neighborhoodService.findById(22)).thenReturn(Optional.of(PALERMO));
+        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), eq(PALERMO), any()))
+                .thenReturn(created);
+
+        assertEquals(created, tutorService.publish(presencialPublication(22L)));
+    }
+
+    @Test
+    void publishFallaSiElBarrioElegidoNoEstaEnElCatalogo() {
+        when(userService.create(EMAIL, NAME, "es")).thenReturn(user());
+        when(neighborhoodService.findById(999)).thenReturn(Optional.empty());
+
+        final NeighborhoodNotFoundException thrown = assertThrows(NeighborhoodNotFoundException.class,
+                () -> tutorService.publish(presencialPublication(999L)));
+
+        assertEquals(999, thrown.getNeighborhoodId());
+    }
+
+    @Test
+    void publishIgnoraElBarrioSiElTutorEsSoloVirtual() {
+        final TutorPublication virtualWithNeighborhood = TutorPublication.builder()
+                .name(NAME).email(EMAIL).presentation("Clases.")
+                .modalities(EnumSet.of(Modality.VIRTUAL))
+                .neighborhoodId(22L)
+                .hourlyRate(new BigDecimal("7000"))
+                .languages(Collections.singletonList(
+                        new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1)))
+                .build();
+        final Tutor created = Tutor.builder(USER_ID).published(true).build();
+        when(userService.create(EMAIL, NAME, "es")).thenReturn(user());
+        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), isNull(), any()))
+                .thenReturn(created);
+
+        // A virtual-only tutor: the neighborhood id is never resolved (findById is not stubbed).
+        assertEquals(created, tutorService.publish(virtualWithNeighborhood));
     }
 
     @Test

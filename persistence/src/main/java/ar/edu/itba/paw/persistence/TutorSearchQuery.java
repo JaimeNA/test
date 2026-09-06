@@ -115,6 +115,10 @@ final class TutorSearchQuery {
     }
 
     private void appendProfileFilters() {
+        if (criteria.getNeighborhoodId() != null) {
+            where.append(" AND p.neighborhood_id = :neighborhoodId");
+            params.addValue("neighborhoodId", criteria.getNeighborhoodId());
+        }
         if (!criteria.getModalities().isEmpty()) {
             // EXISTS, no join: un tutor puede ofrecer las dos modalidades y el
             // join duplicaria filas contra el de idiomas.

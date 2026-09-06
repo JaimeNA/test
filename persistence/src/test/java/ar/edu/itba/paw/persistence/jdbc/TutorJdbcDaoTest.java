@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
+import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
@@ -55,6 +56,9 @@ class TutorJdbcDaoTest {
     private static final String NAME = "Ana Perez";
     private static final short MONDAY = 0;
     private static final short TUESDAY = 1;
+    // Seeded by schema.sql: id 5 is Belgrano, id 22 is Palermo.
+    private static final Neighborhood BELGRANO = new Neighborhood(5, "Belgrano");
+    private static final Neighborhood PALERMO = new Neighborhood(22, "Palermo");
 
     @Autowired
     private TutorJdbcDao tutorDao;
@@ -74,12 +78,12 @@ class TutorJdbcDaoTest {
     }
 
     @Test
-    void createProfileGuardaElPerfilConSuDireccion() {
+    void createProfileGuardaElPerfilConSuBarrio() {
         final Tutor tutor = tutorDao.createProfile(owner(), "Titular", "Mi presentacion", true,
-                (short) 60, EnumSet.of(Modality.PRESENCIAL), "Thames 1580, CABA", null);
+                (short) 60, EnumSet.of(Modality.PRESENCIAL), BELGRANO, null);
 
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
-                "SELECT headline, presentation, published, minutes_per_class, address, profile_image_id "
+                "SELECT headline, presentation, published, minutes_per_class, neighborhood_id, profile_image_id "
                 + "FROM tutor_profiles WHERE tutor_id = ?", tutorId);
 
         assertEquals(tutorId, tutor.getId());
@@ -87,14 +91,26 @@ class TutorJdbcDaoTest {
         assertEquals("Mi presentacion", row.get("presentation"));
         assertEquals(Boolean.TRUE, row.get("published"));
         assertEquals(60, ((Number) row.get("minutes_per_class")).intValue());
-        assertEquals("Thames 1580, CABA", row.get("address"));
+        assertEquals(BELGRANO.getId(), ((Number) row.get("neighborhood_id")).longValue());
+        assertEquals(BELGRANO, tutor.getNeighborhood());
         assertNull(row.get("profile_image_id"));
+    }
+
+    @Test
+    void createProfileGuardaNeighborhoodIdNuloParaElTutorVirtual() {
+        tutorDao.createProfile(owner(), null, "Mi presentacion", true,
+                (short) 60, EnumSet.of(Modality.VIRTUAL), null, null);
+
+        final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
+                "SELECT neighborhood_id FROM tutor_profiles WHERE tutor_id = ?", tutorId);
+
+        assertNull(row.get("neighborhood_id"));
     }
 
     @Test
     void createProfileInsertaTodasLasModalidadesOfrecidas() {
         tutorDao.createProfile(owner(), null, "Mi presentacion", true,
-                (short) 60, EnumSet.of(Modality.VIRTUAL, Modality.PRESENCIAL), "Thames 1580, CABA", null);
+                (short) 60, EnumSet.of(Modality.VIRTUAL, Modality.PRESENCIAL), BELGRANO, null);
 
         final List<String> modalities = jdbcTemplate.getJdbcOperations().queryForList(
                 "SELECT modality FROM tutor_modalities WHERE tutor_id = ? ORDER BY modality", String.class, tutorId);
@@ -187,6 +203,27 @@ class TutorJdbcDaoTest {
         final TutorSearchCriteria criteria = criteria().modalities(EnumSet.of(Modality.PRESENCIAL)).build();
 
         assertEquals(Collections.singletonList(presencial), idsOf(tutorDao.search(criteria)));
+    }
+
+    @Test
+    void searchFiltraPorBarrio() {
+        final long palermo = tutorInNeighborhood("carla@example.com", "Carla Diaz", PALERMO.getId());
+        tutorInNeighborhood("bruno@example.com", "Bruno Lima", BELGRANO.getId());
+
+        final TutorSearchCriteria criteria = criteria().neighborhoodId(PALERMO.getId()).build();
+
+        assertEquals(Collections.singletonList(palermo), idsOf(tutorDao.search(criteria)));
+        assertEquals(1, tutorDao.count(criteria));
+    }
+
+    @Test
+    void searchDevuelveAlTutorVirtualQueNoTieneBarrio() {
+        final long virtual = tutorWith("carla@example.com", "Carla Diaz", true, Modality.VIRTUAL, "en");
+
+        final List<Tutor> found = tutorDao.search(criteria().build());
+
+        assertEquals(Collections.singletonList(virtual), idsOf(found));
+        assertNull(found.get(0).getNeighborhood());
     }
 
     @Test
@@ -336,7 +373,7 @@ class TutorJdbcDaoTest {
     @Test
     void findPublishedByIdTraeUsuarioIdiomasYDisponibilidad() {
         final long carla = insertUser("carla@example.com", "Carla Diaz");
-        insertProfile(carla, "Clases de conversacion", true, Modality.PRESENCIAL, "Thames 1580", "2026-01-01 10:00:00");
+        insertProfile(carla, "Clases de conversacion", true, Modality.PRESENCIAL, PALERMO.getId(), "2026-01-01 10:00:00");
         insertLanguage(carla, "en", "B1", "C2", "9000");
         insertAvailability(carla, MONDAY, "08:00:00", "11:00:00");
 
@@ -345,7 +382,8 @@ class TutorJdbcDaoTest {
         assertEquals("Carla Diaz", tutor.getUser().getName());
         assertEquals("carla@example.com", tutor.getUser().getEmail());
         assertEquals(Collections.singleton(Modality.PRESENCIAL), tutor.getModalities());
-        assertEquals("Thames 1580", tutor.getAddress());
+        assertEquals(PALERMO, tutor.getNeighborhood());
+        assertEquals("Palermo", tutor.getNeighborhood().getName());
         assertEquals(1, tutor.getLanguages().size());
         assertEquals(Language.EN, tutor.getLanguages().get(0).getLanguage());
         assertEquals(Collections.singletonList(
@@ -378,6 +416,13 @@ class TutorJdbcDaoTest {
         return id;
     }
 
+    private long tutorInNeighborhood(final String email, final String name, final long neighborhoodId) {
+        final long id = insertUser(email, name);
+        insertProfile(id, "Presentacion de " + name, true, Modality.PRESENCIAL, neighborhoodId, "2026-01-01 10:00:00");
+        insertLanguage(id, "en", "A1", "C2", "8000");
+        return id;
+    }
+
     private long insertUser(final String email, final String name) {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO users (email, name, locale) VALUES (?, ?, ?)", email, name, "es");
@@ -386,11 +431,11 @@ class TutorJdbcDaoTest {
     }
 
     private void insertProfile(final long id, final String presentation, final boolean published,
-                               final Modality modality, final String address, final String createdAt) {
+                               final Modality modality, final Long neighborhoodId, final String createdAt) {
         jdbcTemplate.getJdbcOperations().update(
-                "INSERT INTO tutor_profiles (tutor_id, presentation, published, minutes_per_class, address, created_at) "
+                "INSERT INTO tutor_profiles (tutor_id, presentation, published, minutes_per_class, neighborhood_id, created_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?)",
-                id, presentation, published, 60, address, Timestamp.valueOf(createdAt));
+                id, presentation, published, 60, neighborhoodId, Timestamp.valueOf(createdAt));
         insertModality(id, modality);
     }
 

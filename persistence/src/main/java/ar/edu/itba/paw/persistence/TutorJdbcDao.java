@@ -20,6 +20,7 @@ import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
+import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
@@ -31,8 +32,8 @@ public class TutorJdbcDao implements TutorDao {
 
     private static final String INSERT_PROFILE =
             "INSERT INTO tutor_profiles "
-            + "(tutor_id, headline, presentation, published, minutes_per_class, address, profile_image_id, created_at) "
-            + "VALUES (:tutorId, :headline, :presentation, :published, :minutesPerClass, :address, :profileImageId, :createdAt)";
+            + "(tutor_id, headline, presentation, published, minutes_per_class, neighborhood_id, profile_image_id, created_at) "
+            + "VALUES (:tutorId, :headline, :presentation, :published, :minutesPerClass, :neighborhoodId, :profileImageId, :createdAt)";
 
     private static final String INSERT_MODALITY =
             "INSERT INTO tutor_modalities (tutor_id, modality) VALUES (:tutorId, :modality)";
@@ -56,7 +57,8 @@ public class TutorJdbcDao implements TutorDao {
             + "p.published AS published, p.minutes_per_class AS minutes_per_class, "
             + "EXISTS (SELECT 1 FROM tutor_modalities tm WHERE tm.tutor_id = p.tutor_id AND tm.modality = 'VIRTUAL') AS offers_virtual, "
             + "EXISTS (SELECT 1 FROM tutor_modalities tm WHERE tm.tutor_id = p.tutor_id AND tm.modality = 'PRESENCIAL') AS offers_presencial, "
-            + "p.address AS address, p.profile_image_id AS profile_image_id, p.created_at AS profile_created_at, "
+            + "n.neighborhood_id AS neighborhood_id, n.name AS neighborhood_name, "
+            + "p.profile_image_id AS profile_image_id, p.created_at AS profile_created_at, "
             + "u.email AS email, u.name AS name, u.locale AS locale, u.created_at AS user_created_at, "
             + "l.tutor_language_id AS tutor_language_id, l.language_code AS language_code, "
             + "l.min_level AS min_level, l.max_level AS max_level, l.hourly_rate AS hourly_rate, l.currency AS currency";
@@ -64,7 +66,8 @@ public class TutorJdbcDao implements TutorDao {
     private static final String FROM_TUTOR_JOINS =
             " FROM tutor_profiles p"
             + " JOIN users u ON u.user_id = p.tutor_id"
-            + " JOIN tutor_languages l ON l.tutor_id = p.tutor_id";
+            + " JOIN tutor_languages l ON l.tutor_id = p.tutor_id"
+            + " LEFT JOIN neighborhoods n ON n.neighborhood_id = p.neighborhood_id";
 
     private static final String SELECT_BY_ID =
             "SELECT " + SELECT_TUTOR_COLUMNS + FROM_TUTOR_JOINS
@@ -98,7 +101,8 @@ public class TutorJdbcDao implements TutorDao {
             " ) pg"
             + " JOIN tutor_profiles p ON p.tutor_id = pg.tutor_id"
             + " JOIN users u ON u.user_id = p.tutor_id"
-            + " JOIN tutor_languages l ON l.tutor_id = p.tutor_id";
+            + " JOIN tutor_languages l ON l.tutor_id = p.tutor_id"
+            + " LEFT JOIN neighborhoods n ON n.neighborhood_id = p.neighborhood_id";
 
     private static final ResultSetExtractor<List<Tutor>> TUTORS_EXTRACTOR = new TutorResultSetExtractor();
 
@@ -118,7 +122,7 @@ public class TutorJdbcDao implements TutorDao {
     @Override
     public Tutor createProfile(final User user, final String headline, final String presentation,
                                final boolean published, final short minutesPerClass, final Set<Modality> modalities,
-                               final String address, final Long profileImageId) {
+                               final Neighborhood neighborhood, final Long profileImageId) {
         final LocalDateTime createdAt = LocalDateTime.now();
 
         jdbcTemplate.update(INSERT_PROFILE, new MapSqlParameterSource()
@@ -127,7 +131,7 @@ public class TutorJdbcDao implements TutorDao {
                 .addValue("presentation", presentation)
                 .addValue("published", published)
                 .addValue("minutesPerClass", minutesPerClass)
-                .addValue("address", address)
+                .addValue("neighborhoodId", neighborhood == null ? null : neighborhood.getId())
                 .addValue("profileImageId", profileImageId)
                 .addValue("createdAt", Timestamp.valueOf(createdAt)));
 
@@ -145,7 +149,7 @@ public class TutorJdbcDao implements TutorDao {
                 .published(published)
                 .minutesPerClass(minutesPerClass)
                 .modalities(modalities)
-                .address(address)
+                .neighborhood(neighborhood)
                 .profileImageId(profileImageId)
                 .createdAt(createdAt)
                 .build();
@@ -229,7 +233,7 @@ public class TutorJdbcDao implements TutorDao {
                 .published(tutor.isPublished())
                 .minutesPerClass(tutor.getMinutesPerClass())
                 .modalities(tutor.getModalities())
-                .address(tutor.getAddress())
+                .neighborhood(tutor.getNeighborhood())
                 .profileImageId(tutor.getProfileImageId())
                 .createdAt(tutor.getCreatedAt())
                 .languages(tutor.getLanguages())

@@ -33,6 +33,16 @@ CREATE TABLE IF NOT EXISTS images (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Catalogo de los 48 barrios oficiales de la Ciudad Autonoma de Buenos Aires.
+-- Es dato de catalogo, no datos de prueba: se siembra al final de este script
+-- (idempotente) y la aplicacion nunca lo escribe. La FK desde tutor_profiles
+-- garantiza que la ubicacion de un tutor sea siempre uno de estos, nunca texto
+-- libre inventado.
+CREATE TABLE IF NOT EXISTS neighborhoods (
+    neighborhood_id BIGINT PRIMARY KEY,
+    name VARCHAR(60) NOT NULL UNIQUE
+);
+
 CREATE TABLE IF NOT EXISTS tutor_profiles (
     tutor_id BIGINT PRIMARY KEY,
     headline VARCHAR(140),
@@ -40,11 +50,12 @@ CREATE TABLE IF NOT EXISTS tutor_profiles (
     published BOOLEAN NOT NULL DEFAULT FALSE,
     minutes_per_class SMALLINT NOT NULL CHECK (minutes_per_class > 0),
     -- Solo tiene sentido si el tutor ofrece la modalidad PRESENCIAL (ver
-    -- tutor_modalities): un solo lugar, aunque de ambas modalidades.
-    address VARCHAR(200),
+    -- tutor_modalities): un solo barrio, aunque de ambas modalidades.
+    neighborhood_id BIGINT,
     profile_image_id BIGINT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 	FOREIGN KEY(tutor_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE,
+	FOREIGN KEY(neighborhood_id) REFERENCES neighborhoods(neighborhood_id) ON DELETE RESTRICT,
 	FOREIGN KEY(profile_image_id) REFERENCES images(image_id) ON DELETE SET NULL
 );
 
@@ -165,3 +176,27 @@ WHERE NOT EXISTS (SELECT 1 FROM roles WHERE role_name = 'ROLE_STUDENT');
 INSERT INTO roles (role_name)
 SELECT 'ROLE_TUTOR' FROM (VALUES (0)) AS dummy (x)
 WHERE NOT EXISTS (SELECT 1 FROM roles WHERE role_name = 'ROLE_TUTOR');
+
+-- Catalogo de barrios de CABA (48, orden alfabetico = orden de id). Mismo
+-- criterio que roles: dato de catalogo en el schema, insert idempotente. Se
+-- siembra entero solo si la tabla esta vacia; si ya tiene filas no se toca.
+-- Fuente: nombres oficiales del GCBA (data.buenosaires.gob.ar/dataset/barrios).
+-- TRIM del nombre: HSQLDB tipa la columna del VALUES como CHAR(n) (n = la cadena
+-- mas larga) y rellena con espacios; sin el TRIM las filas quedan con padding.
+-- En Postgres el TRIM es un no-op (los literales ya son text sin relleno).
+INSERT INTO neighborhoods (neighborhood_id, name)
+SELECT v.id, TRIM(v.name) FROM (VALUES
+    (1, 'Agronomía'), (2, 'Almagro'), (3, 'Balvanera'), (4, 'Barracas'),
+    (5, 'Belgrano'), (6, 'Boedo'), (7, 'Caballito'), (8, 'Chacarita'),
+    (9, 'Coghlan'), (10, 'Colegiales'), (11, 'Constitución'), (12, 'Flores'),
+    (13, 'Floresta'), (14, 'La Boca'), (15, 'La Paternal'), (16, 'Liniers'),
+    (17, 'Mataderos'), (18, 'Monserrat'), (19, 'Monte Castro'), (20, 'Nueva Pompeya'),
+    (21, 'Núñez'), (22, 'Palermo'), (23, 'Parque Avellaneda'), (24, 'Parque Chacabuco'),
+    (25, 'Parque Chas'), (26, 'Parque Patricios'), (27, 'Puerto Madero'), (28, 'Recoleta'),
+    (29, 'Retiro'), (30, 'Saavedra'), (31, 'San Cristóbal'), (32, 'San Nicolás'),
+    (33, 'San Telmo'), (34, 'Vélez Sarsfield'), (35, 'Versalles'), (36, 'Villa Crespo'),
+    (37, 'Villa del Parque'), (38, 'Villa Devoto'), (39, 'Villa General Mitre'), (40, 'Villa Lugano'),
+    (41, 'Villa Luro'), (42, 'Villa Ortúzar'), (43, 'Villa Pueyrredón'), (44, 'Villa Real'),
+    (45, 'Villa Riachuelo'), (46, 'Villa Santa Rita'), (47, 'Villa Soldati'), (48, 'Villa Urquiza')
+) AS v (id, name)
+WHERE NOT EXISTS (SELECT 1 FROM neighborhoods);

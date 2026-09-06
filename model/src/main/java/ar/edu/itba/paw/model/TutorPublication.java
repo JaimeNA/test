@@ -21,7 +21,7 @@ public class TutorPublication {
     private final String email;
     private final String presentation;
     private final Set<Modality> modalities;
-    private final String address;
+    private final Long neighborhoodId;
     private final BigDecimal hourlyRate;
     private final List<LanguageOffer> languages;
     private final List<TimeSlot> availability;
@@ -32,7 +32,7 @@ public class TutorPublication {
         this.email = builder.email;
         this.presentation = builder.presentation;
         this.modalities = Collections.unmodifiableSet(builder.modalities);
-        this.address = builder.address;
+        this.neighborhoodId = builder.neighborhoodId;
         this.hourlyRate = builder.hourlyRate;
         this.languages = Collections.unmodifiableList(builder.languages);
         this.availability = Collections.unmodifiableList(builder.availability);
@@ -43,7 +43,7 @@ public class TutorPublication {
     public String getEmail() { return email; }
     public String getPresentation() { return presentation; }
     public Set<Modality> getModalities() { return modalities; }
-    public String getAddress() { return address; }
+    public Long getNeighborhoodId() { return neighborhoodId; }
     public BigDecimal getHourlyRate() { return hourlyRate; }
     public List<LanguageOffer> getLanguages() { return languages; }
     public List<TimeSlot> getAvailability() { return availability; }
@@ -53,9 +53,9 @@ public class TutorPublication {
         return profilePhoto != null && profilePhoto.length > 0;
     }
 
-    /** La direccion solo tiene sentido si el tutor da alguna clase presencial. */
-    public String getEffectiveAddress() {
-        return modalities.contains(Modality.PRESENCIAL) ? address : null;
+    /** The neighborhood only matters when the tutor teaches in person. */
+    public Long getEffectiveNeighborhoodId() {
+        return modalities.contains(Modality.PRESENCIAL) ? neighborhoodId : null;
     }
 
     public static Builder builder() {
@@ -68,7 +68,7 @@ public class TutorPublication {
         private String email;
         private String presentation;
         private Set<Modality> modalities = EnumSet.of(Modality.VIRTUAL);
-        private String address;
+        private Long neighborhoodId;
         private BigDecimal hourlyRate = BigDecimal.ZERO;
         private List<LanguageOffer> languages = Collections.emptyList();
         private List<TimeSlot> availability = Collections.emptyList();
@@ -80,7 +80,7 @@ public class TutorPublication {
         public Builder email(final String email) { this.email = email; return this; }
         public Builder presentation(final String presentation) { this.presentation = presentation; return this; }
         public Builder modalities(final Set<Modality> modalities) { this.modalities = modalities; return this; }
-        public Builder address(final String address) { this.address = address; return this; }
+        public Builder neighborhoodId(final Long neighborhoodId) { this.neighborhoodId = neighborhoodId; return this; }
         public Builder hourlyRate(final BigDecimal hourlyRate) { this.hourlyRate = hourlyRate; return this; }
         public Builder languages(final List<LanguageOffer> languages) { this.languages = languages; return this; }
         public Builder availability(final List<TimeSlot> availability) { this.availability = availability; return this; }

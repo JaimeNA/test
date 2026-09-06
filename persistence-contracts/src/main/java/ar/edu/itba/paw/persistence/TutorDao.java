@@ -7,6 +7,7 @@ import java.util.Set;
 
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
+import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
@@ -27,7 +28,8 @@ public interface TutorDao {
      * con {@code users}.
      */
     Tutor createProfile(User user, String headline, String presentation, boolean published,
-                        short minutesPerClass, Set<Modality> modalities, String address, Long profileImageId);
+                        short minutesPerClass, Set<Modality> modalities, Neighborhood neighborhood,
+                        Long profileImageId);
 
     /** Inserta todos los idiomas del tutor en una sola sentencia batch. */
     void createLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);

@@ -57,6 +57,16 @@
                                 <option value="${lvl}" <c:if test="${searchForm.level == lvl}">selected</c:if>>${lvl}</option>
                             </c:forEach>
                         </ui:selectField>
+                        <spring:message var="filterNeighborhoodLabel" code="tutors.filterNeighborhood" />
+                        <spring:message var="filterNeighborhoodPlaceholder" code="tutors.filterNeighborhoodPlaceholder" />
+                        <spring:message var="comboNoResults" code="combo.noResults" />
+                        <ui:comboBoxField id="filter-neighborhood" name="neighborhood" label="${filterNeighborhoodLabel}"
+                                          placeholder="${filterNeighborhoodPlaceholder}" noResultsText="${comboNoResults}">
+                            <option value=""><spring:message code="tutors.filterAll" /></option>
+                            <c:forEach var="n" items="${allNeighborhoods}">
+                                <option value="${n.id}" <c:if test="${searchForm.neighborhood == n.id}">selected</c:if>><c:out value="${n.name}" /></option>
+                            </c:forEach>
+                        </ui:comboBoxField>
                         <div class="paw-field">
                             <span class="paw-field-label"><spring:message code="tutors.filterModality" /></span>
                             <div class="paw-filters-modality">
@@ -199,6 +209,7 @@
 </div>
 
 <script src="<c:url value='/assets/js/select.js'/>"></script>
+<script src="<c:url value='/assets/js/combobox.js'/>"></script>
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
 <script src="<c:url value='/assets/js/filtros.js'/>"></script>
 </body>

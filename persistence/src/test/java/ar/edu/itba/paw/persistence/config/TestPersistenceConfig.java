@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.persistence.config;
 
+import java.nio.charset.StandardCharsets;
+
 import javax.sql.DataSource;
 
 import org.springframework.context.annotation.Bean;
@@ -57,6 +59,7 @@ public class TestPersistenceConfig {
     private DatabasePopulator databasePopulator() {
         final ResourceDatabasePopulator populator = new ResourceDatabasePopulator();
         populator.addScript(new ClassPathResource("sql/schema.sql"));
+        populator.setSqlScriptEncoding(StandardCharsets.UTF_8.name());
         return populator;
     }
 }

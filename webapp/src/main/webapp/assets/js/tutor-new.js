@@ -230,7 +230,7 @@
   // ---- modalidad: toggle no exclusivo, se puede tildar una o las dos -----
   var $modeVirtual = document.getElementById("nt-mode-virtual");
   var $modePresencial = document.getElementById("nt-mode-presencial");
-  var $addressField = document.getElementById("nt-address-field");
+  var $neighborhoodField = document.getElementById("nt-neighborhood-field");
   var modeButtons = { VIRTUAL: $modeVirtual, PRESENCIAL: $modePresencial };
 
   function paintModalities() {
@@ -239,7 +239,7 @@
       modeButtons[modality].classList.toggle("paw-mode-toggle-active", on);
       modeButtons[modality].setAttribute("aria-pressed", String(on));
     });
-    if ($addressField) $addressField.hidden = !selectedModalities.has("PRESENCIAL");
+    if ($neighborhoodField) $neighborhoodField.hidden = !selectedModalities.has("PRESENCIAL");
   }
   function toggleModality(modality) {
     if (selectedModalities.has(modality)) selectedModalities.delete(modality);

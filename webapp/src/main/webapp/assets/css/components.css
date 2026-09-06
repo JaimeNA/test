@@ -718,6 +718,55 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 /* en un form, el dropdown usa las mismas medidas que .paw-input */
 .paw-modal-body .paw-select-btn { padding: 11px 12px; font-size: 15px; border-radius: 10px; }
 
+/* ============================================================
+   Combo tipeable (comboBoxField + combobox.js): mismo look que
+   .paw-select pero con un <input> de texto que filtra la lista.
+   Reusa .paw-select-panel y .paw-select-option del panel.
+   ============================================================ */
+.paw-combo { position: relative; }
+.paw-combo-native:not([hidden]) {
+    /* fallback sin JS: el <select> nativo queda visible y usable */
+    width: 100%;
+    padding: 10px 14px;
+    font: inherit;
+    color: var(--paw-ink);
+    background: var(--paw-surface);
+    border: 1px solid var(--paw-border-strong);
+    border-radius: 12px;
+}
+.paw-combo-native[hidden] + .paw-combo-input { display: block; }
+.paw-combo-input {
+    width: 100%;
+    padding: 11px 38px 11px 14px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--paw-ink);
+    background: var(--paw-surface);
+    border: 1px solid var(--paw-border-strong);
+    border-radius: 12px;
+    cursor: text;
+}
+.paw-combo-input::placeholder { color: var(--paw-ink-soft); opacity: 0.7; }
+.paw-combo-input:hover { border-color: var(--paw-teal-light); }
+.paw-combo-input:focus-visible,
+.paw-combo[data-open="true"] .paw-combo-input {
+    outline: none;
+    border-color: var(--paw-teal);
+    box-shadow: 0 0 0 3px rgba(31,77,70,0.15);
+}
+.paw-combo-caret {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: auto;
+    cursor: pointer;
+}
+.paw-combo[data-open="true"] .paw-combo-caret { transform: translateY(-50%) rotate(180deg); }
+.paw-combo .paw-select-option[data-active="true"] { background: var(--paw-cream); }
+.paw-combo-empty { padding: 9px 10px; font-size: 14px; color: var(--paw-ink-soft); }
+.paw-modal-body .paw-combo-input { padding: 11px 38px 11px 12px; font-size: 15px; border-radius: 10px; }
+
 /* filtros: más redondos, menos default */
 .paw-filters { border-radius: 16px; overflow: visible; }
 .paw-filters-search { border-radius: 12px; }

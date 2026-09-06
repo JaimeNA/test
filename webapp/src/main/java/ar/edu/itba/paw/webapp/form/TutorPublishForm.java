@@ -24,11 +24,11 @@ import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.TutorPublication;
-import ar.edu.itba.paw.webapp.form.validation.AddressRequiredWhenPresencial;
+import ar.edu.itba.paw.webapp.form.validation.NeighborhoodRequiredWhenPresencial;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
 
 /** Alta de perfil de tutor: {@code /nuevo-tutor}. */
-@AddressRequiredWhenPresencial
+@NeighborhoodRequiredWhenPresencial
 public class TutorPublishForm {
 
     @NotBlank(message = "Ingresá tu nombre y apellido.")
@@ -51,8 +51,9 @@ public class TutorPublishForm {
     @NotEmpty(message = "Elegí al menos una modalidad.")
     private Set<Modality> modalities = EnumSet.noneOf(Modality.class);
 
-    @Size(max = 200, message = "La dirección no puede pasar de 200 caracteres.")
-    private String address;
+    // El id de un barrio del catálogo (ver NeighborhoodService). Sólo obligatorio
+    // si el tutor es presencial: lo chequea @NeighborhoodRequiredWhenPresencial.
+    private Long neighborhoodId;
 
     @NotBlank(message = "Contá cómo son tus clases.")
     @Size(max = 1000, message = "La descripción no puede pasar de 1000 caracteres.")
@@ -80,8 +81,8 @@ public class TutorPublishForm {
     public Set<Modality> getModalities() { return modalities; }
     public void setModalities(final Set<Modality> modalities) { this.modalities = modalities; }
 
-    public String getAddress() { return trimmed(address); }
-    public void setAddress(final String address) { this.address = address; }
+    public Long getNeighborhoodId() { return neighborhoodId; }
+    public void setNeighborhoodId(final Long neighborhoodId) { this.neighborhoodId = neighborhoodId; }
 
     public String getPresentation() { return trimmed(presentation); }
     public void setPresentation(final String presentation) { this.presentation = presentation; }
@@ -105,7 +106,7 @@ public class TutorPublishForm {
                 .email(getEmail())
                 .presentation(getPresentation())
                 .modalities(getModalities())
-                .address(getAddress())
+                .neighborhoodId(getNeighborhoodId())
                 .hourlyRate(getHourlyRate())
                 .languages(offers)
                 .availability(getAvailability())

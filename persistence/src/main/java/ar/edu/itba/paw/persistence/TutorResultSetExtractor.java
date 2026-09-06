@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.ResultSetExtractor;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
+import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
@@ -61,9 +62,15 @@ final class TutorResultSetExtractor implements ResultSetExtractor<List<Tutor>> {
                 .published(rs.getBoolean("published"))
                 .minutesPerClass(rs.getShort("minutes_per_class"))
                 .modalities(modalitiesOf(rs))
-                .address(rs.getString("address"))
+                .neighborhood(neighborhoodOf(rs))
                 .profileImageId(nullableLong(rs, "profile_image_id"))
                 .createdAt(rs.getTimestamp("profile_created_at").toLocalDateTime());
+    }
+
+    /** {@code null} for a tutor with no neighborhood (only teaches online). */
+    private static Neighborhood neighborhoodOf(final ResultSet rs) throws SQLException {
+        final long id = rs.getLong("neighborhood_id");
+        return rs.wasNull() ? null : new Neighborhood(id, rs.getString("neighborhood_name"));
     }
 
     private static Set<Modality> modalitiesOf(final ResultSet rs) throws SQLException {

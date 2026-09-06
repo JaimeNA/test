@@ -17,6 +17,7 @@ public class TutorSearchCriteria {
     private final Language language;
     private final ProficiencyLevel minLevel;
     private final Set<Modality> modalities;
+    private final Long neighborhoodId;
     private final BigDecimal maxHourlyRate;
     private final Short weekday;
     private final TimeBand timeBand;
@@ -31,6 +32,7 @@ public class TutorSearchCriteria {
         this.language = b.language;
         this.minLevel = b.minLevel;
         this.modalities = Collections.unmodifiableSet(b.modalities);
+        this.neighborhoodId = b.neighborhoodId;
         this.maxHourlyRate = b.maxHourlyRate;
         this.weekday = b.weekday;
         this.timeBand = b.timeBand;
@@ -46,6 +48,8 @@ public class TutorSearchCriteria {
     public Language getLanguage() { return language; }
     public ProficiencyLevel getMinLevel() { return minLevel; }
     public Set<Modality> getModalities() { return modalities; }
+    /** Id del barrio elegido, o null si no se filtra por barrio. */
+    public Long getNeighborhoodId() { return neighborhoodId; }
     public BigDecimal getMaxHourlyRate() { return maxHourlyRate; }
     public Short getWeekday() { return weekday; }
     public TimeBand getTimeBand() { return timeBand; }
@@ -64,6 +68,7 @@ public class TutorSearchCriteria {
         private Language language;
         private ProficiencyLevel minLevel;
         private Set<Modality> modalities = Collections.emptySet();
+        private Long neighborhoodId;
         private BigDecimal maxHourlyRate;
         private Short weekday;
         private TimeBand timeBand;
@@ -79,6 +84,7 @@ public class TutorSearchCriteria {
         public Builder language(Language language) { this.language = language; return this; }
         public Builder minLevel(ProficiencyLevel minLevel) { this.minLevel = minLevel; return this; }
         public Builder modalities(Set<Modality> modalities) { this.modalities = modalities; return this; }
+        public Builder neighborhoodId(Long neighborhoodId) { this.neighborhoodId = neighborhoodId; return this; }
         public Builder maxHourlyRate(BigDecimal maxHourlyRate) { this.maxHourlyRate = maxHourlyRate; return this; }
         public Builder weekday(Short weekday) { this.weekday = weekday; return this; }
         public Builder timeBand(TimeBand timeBand) { this.timeBand = timeBand; return this; }
