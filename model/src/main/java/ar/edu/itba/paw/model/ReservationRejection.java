@@ -14,5 +14,11 @@ public enum ReservationRejection {
     CONFLICT,
 
     /** The student email is the tutor's own. */
-    EMAIL_IS_TUTOR
+    EMAIL_IS_TUTOR,
+
+    /** The span starts before the current moment. */
+    PAST_START,
+
+    /** The tutor does not teach the requested language. */
+    LANGUAGE_NOT_OFFERED
 }

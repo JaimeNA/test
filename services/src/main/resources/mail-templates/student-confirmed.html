@@ -23,11 +23,11 @@
             <td style="padding:28px 24px 32px;font-family:Arial,Helvetica,sans-serif;color:#1f2a24;font-size:16px;line-height:1.55;">
 
             <h1 class="heading-accent"
-                th:utext="#{email.reservation.confirmed.student.heading(${recipientName})}">
+                th:text="#{email.reservation.confirmed.student.heading(${recipientName})}">
                 Class confirmed!
             </h1>
 
-            <p th:utext="#{email.reservation.confirmed.student.intro(${otherPartyName})}">
+            <p th:text="#{email.reservation.confirmed.student.intro(${otherPartyName})}">
                 Your tutor has confirmed your class.
             </p>
 

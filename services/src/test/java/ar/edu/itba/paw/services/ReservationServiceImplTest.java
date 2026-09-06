@@ -24,8 +24,10 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationEmailIsTutorEmailException;
+import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
 import ar.edu.itba.paw.model.exceptions.ReservationRejectedException;
+import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
 import ar.edu.itba.paw.persistence.ReservationDao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -180,5 +182,31 @@ class ReservationServiceImplTest {
                         MONDAY_MORNING, MONDAY_MORNING.plusHours(1)));
 
         assertEquals(ReservationRejection.EMAIL_IS_TUTOR, rejected.getRejection());
+    }
+
+    @Test
+    void aSpanThatStartsInThePastIsRefused() {
+        givenTutorWithGapInAgenda();
+        final LocalDateTime aLongTimeAgo = LocalDateTime.of(2000, 1, 3, 9, 0);
+
+        final ReservationRejectedException rejected = assertThrows(
+                ReservationInThePastException.class,
+                () -> book(aLongTimeAgo, aLongTimeAgo.plusHours(1)));
+
+        assertEquals(ReservationRejection.PAST_START, rejected.getRejection());
+        assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    @Test
+    void aLanguageTheTutorDoesNotTeachIsRefused() {
+        givenTutorWithGapInAgenda();
+
+        final ReservationRejectedException rejected = assertThrows(
+                TutorLanguageNotOfferedException.class,
+                () -> reservationService.createReservation(TUTOR_ID, STUDENT_EMAIL, STUDENT_NAME, Language.FR,
+                        MONDAY_MORNING, MONDAY_MORNING.plusHours(1)));
+
+        assertEquals(ReservationRejection.LANGUAGE_NOT_OFFERED, rejected.getRejection());
+        assertEquals(Language.FR, ((TutorLanguageNotOfferedException) rejected).getLanguage());
     }
 }

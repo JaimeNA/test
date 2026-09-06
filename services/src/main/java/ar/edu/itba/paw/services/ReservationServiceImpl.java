@@ -19,9 +19,11 @@ import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
+import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationEmailIsTutorEmailException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
+import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
 import ar.edu.itba.paw.persistence.ReservationDao;
 
 @Service
@@ -63,7 +65,19 @@ public class ReservationServiceImpl implements ReservationService {
         // 1. Fetch the tutor (throws TutorNotFoundException if not found or not published)
         final Tutor tutor = tutorService.getPublishedById(tutorId);
 
-        // 2.a The whole span has to be inside the agenda the tutor published.
+        // 2. Nothing can be booked once it has already happened.
+        if (timeStart.isBefore(LocalDateTime.now(ZONE))) {
+            throw new ReservationInThePastException(tutorId);
+        }
+
+        // 3. Resolve the tutor's offer for the requested language; reject it outright
+        // instead of silently falling back to whichever language happens to be first.
+        final TutorLanguage offer = tutor.getLanguages().stream()
+                .filter(l -> l.getLanguage() == language)
+                .findFirst()
+                .orElseThrow(() -> new TutorLanguageNotOfferedException(tutorId, language));
+
+        // 4. The whole span has to be inside the agenda the tutor published.
         // The client only paints the grid; the booked hours are decided here.
         if (!tutor.coversSpan(timeStart, timeEnd)) {
             throw new ReservationOutsideAvailabilityException(tutorId);
@@ -72,30 +86,24 @@ public class ReservationServiceImpl implements ReservationService {
         final OffsetDateTime start = timeStart.atZone(ZONE).toOffsetDateTime();
         final OffsetDateTime end = timeEnd.atZone(ZONE).toOffsetDateTime();
 
-        // 2.b Check for overlapping reservations
+        // 5. Check for overlapping reservations
         if (reservationDao.hasOverlappingReservation(tutorId, start, end)) {
             throw new ReservationConflictException(tutorId);
         }
 
-        // 2.c Check for tutor email being the same as the student email
+        // 6. Check for tutor email being the same as the student email
         if (tutor.getUser().getEmail().equals(studentEmail)) {
             throw new ReservationEmailIsTutorEmailException(tutorId);
         }
 
-        // 3. Find or create the student account by email
+        // 7. Find or create the student account by email
         final User student = userService.getOrCreate(studentEmail, studentName, "es");
 
-        // 4. Determine the rate and language from the tutor's offer
-        final TutorLanguage offer = tutor.getLanguages().stream()
-                .filter(l -> l.getLanguage() == language)
-                .findFirst()
-                .orElseGet(() -> tutor.getLanguages().isEmpty() ? null : tutor.getLanguages().get(0));
-
-        final BigDecimal price = offer != null ? offer.getHourlyRate() : BigDecimal.ZERO;
-        final String currency = offer != null ? offer.getCurrency() : "USD";
+        final BigDecimal price = offer.getHourlyRate();
+        final String currency = offer.getCurrency();
         final Long availabilityId = null;
 
-        // 5. Persist the reservation
+        // 8. Persist the reservation
         final Reservation reservation = reservationDao.create(
                 tutorId,
                 student.getUserId(),
@@ -107,7 +115,7 @@ public class ReservationServiceImpl implements ReservationService {
                 currency
         );
 
-        // 6. Send notification emails
+        // 9. Send notification emails
         emailService.sendTutorReservationEmail(student, tutor.getUser(), reservation);
         emailService.sendStudentReservationEmail(student, tutor.getUser(), reservation);
 

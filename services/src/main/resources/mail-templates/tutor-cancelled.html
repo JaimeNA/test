@@ -23,11 +23,11 @@
             <td style="padding:28px 24px 32px;font-family:Arial,Helvetica,sans-serif;color:#1f2a24;font-size:16px;line-height:1.55;">
 
             <h1 class="heading-accent"
-                th:utext="#{email.reservation.cancelled.tutor.heading(${recipientName})}">
+                th:text="#{email.reservation.cancelled.tutor.heading(${recipientName})}">
                 Booking cancelled
             </h1>
 
-            <p th:utext="#{email.reservation.cancelled.tutor.intro(${otherPartyName})}">
+            <p th:text="#{email.reservation.cancelled.tutor.intro(${otherPartyName})}">
                 The student has cancelled the booking.
             </p>
 
