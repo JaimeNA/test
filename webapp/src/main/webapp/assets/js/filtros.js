@@ -20,8 +20,12 @@
   var $priceInput = document.getElementById("filter-price-input");
   var $priceCeiling = document.getElementById("filter-price-ceiling");
 
+  // The wording comes from the bundles through the label itself, and the amount
+  // through the shared formatter, which reads the locale off the page: a fixed
+  // one here would print the ceiling in a different format from the very prices
+  // it filters.
   function priceLabel(value) {
-    return "Hasta $ " + Number(value || 0).toLocaleString("es-AR");
+    return $priceLabel.dataset.upTo + " " + window.Parla.money(value);
   }
   function paintPriceFill() {
     var min = Number($price.min), max = Number($price.max);

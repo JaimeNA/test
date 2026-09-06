@@ -1,23 +1,32 @@
 package ar.edu.itba.paw.model;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Los datos derivados que la vista muestra: precio de vidriera y agenda. */
+/** Derived data the view shows: shop-window price, agenda and what it covers. */
 class TutorTest {
 
     private static final long TUTOR_ID = 7L;
     private static final short MONDAY = 0;
     private static final short FRIDAY = 4;
+
+    /** An ordinary Monday, so weekday arithmetic has nothing special to it. */
+    private static final LocalDateTime A_MONDAY = LocalDateTime.of(2026, 9, 7, 0, 0);
 
     private static Tutor withLanguages(final String... hourlyRates) {
         final List<TutorLanguage> languages = new ArrayList<>();
@@ -33,29 +42,36 @@ class TutorTest {
         return Tutor.builder(TUTOR_ID).availability(Arrays.asList(ranges)).build();
     }
 
+    /** Monday 09:00-10:00 and 14:00-15:00: two runs with a gap between them. */
+    private static Tutor withGapInAgenda() {
+        return withAvailability(
+                new WeeklyTimeRange(MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0)),
+                new WeeklyTimeRange(MONDAY, LocalTime.of(14, 0), LocalTime.of(15, 0)));
+    }
+
     @Test
-    void elPrecioEsElMasBaratoDeLosIdiomasQueEnsena() {
+    void thePriceIsTheCheapestOfTheLanguagesTheTutorTeaches() {
         assertEquals(0, new BigDecimal("6000").compareTo(withLanguages("9000", "6000", "7500").getHourlyRate()));
     }
 
     @Test
-    void sinIdiomasNoHayPrecioQueMostrar() {
+    void withNoLanguagesThereIsNoPriceToShow() {
         assertNull(withLanguages().getHourlyRate());
     }
 
     @Test
-    void laAgendaVaDeLaPrimeraHoraOcupadaALaUltima() {
+    void theAgendaSpansFromTheFirstBusyHourToTheLast() {
         final Tutor tutor = withAvailability(
                 new WeeklyTimeRange(FRIDAY, LocalTime.of(14, 0), LocalTime.of(18, 30)),
                 new WeeklyTimeRange(MONDAY, LocalTime.of(8, 30), LocalTime.of(11, 0)));
 
         assertEquals(8, tutor.getAgendaStartHour());
-        // 18:30 no entra en una fila de 18:00 a 19:00: la agenda llega hasta las 19.
+        // 18:30 does not fit a row that runs 18:00 to 19:00: the agenda reaches 19.
         assertEquals(19, tutor.getAgendaEndHour());
     }
 
     @Test
-    void laFranjaQueTerminaEnHoraEnPuntoNoAgregaUnaFilaDeMas() {
+    void aRangeEndingOnTheHourDoesNotAddAnExtraRow() {
         final Tutor tutor = withAvailability(
                 new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(18, 0)));
 
@@ -63,10 +79,53 @@ class TutorTest {
     }
 
     @Test
-    void sinDisponibilidadLaAgendaEsElDiaEntero() {
+    void withNoAvailabilityTheAgendaIsTheWholeDay() {
         final Tutor tutor = Tutor.builder(TUTOR_ID).availability(Collections.emptyList()).build();
 
         assertEquals(0, tutor.getAgendaStartHour());
         assertEquals(24, tutor.getAgendaEndHour());
+    }
+
+    @Test
+    void aSpanInsideOneRangeOfTheAgendaIsCovered() {
+        assertTrue(withGapInAgenda().coversSpan(A_MONDAY.withHour(9), A_MONDAY.withHour(10)));
+    }
+
+    /**
+     * The last block of the day ends at 24:00, which the grid expresses as
+     * midnight of the day after. It is the one span allowed to change date.
+     */
+    @Test
+    void theLastBlockOfTheDayEndingAtMidnightIsCovered() {
+        final Tutor tutor = withAvailability(new WeeklyTimeRange(
+                MONDAY, LocalTime.of(23, 0), LocalTime.MAX.truncatedTo(ChronoUnit.SECONDS)));
+
+        assertTrue(tutor.coversSpan(A_MONDAY.withHour(23), A_MONDAY.plusDays(1)));
+    }
+
+    /**
+     * The bug this pins down: picking 09:00 and 14:00 used to travel as the
+     * single span 09:00-15:00, booking the hours in between that the tutor
+     * never offered.
+     */
+    @Test
+    void aSpanStretchingOverTheGapIsNotCovered() {
+        assertFalse(withGapInAgenda().coversSpan(A_MONDAY.withHour(9), A_MONDAY.withHour(15)));
+    }
+
+    @CsvSource({
+            // start,             end,                  what is wrong with it
+            "2026-09-07T10:00,    2026-09-07T09:00,     inverted",
+            "2026-09-07T09:00,    2026-09-07T09:00,     empty",
+            "2026-09-07T09:10,    2026-09-07T09:40,     not aligned to the 30' grid",
+            "2026-09-07T09:00,    2026-09-08T09:00,     spills into the next day",
+            "2026-09-07T08:30,    2026-09-07T09:30,     starts before the agenda opens",
+            "2026-09-07T09:30,    2026-09-07T10:30,     ends after the agenda closes",
+            "2026-09-08T09:00,    2026-09-08T10:00,     a day the tutor does not work"
+    })
+    @ParameterizedTest(name = "{2}")
+    void aMalformedOrOutOfAgendaSpanIsNotCovered(final LocalDateTime start, final LocalDateTime end,
+                                                 final String reason) {
+        assertFalse(withGapInAgenda().coversSpan(start, end));
     }
 }

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.Tutor;
@@ -20,6 +21,7 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationEmailIsTutorEmailException;
+import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
 import ar.edu.itba.paw.persistence.ReservationDao;
 
 @Service
@@ -55,18 +57,27 @@ public class ReservationServiceImpl implements ReservationService {
             final String studentEmail,
             final String studentName,
             final Language language,
-            final OffsetDateTime timeStart,
-            final OffsetDateTime timeEnd
+            final LocalDateTime timeStart,
+            final LocalDateTime timeEnd
     ) {
         // 1. Fetch the tutor (throws TutorNotFoundException if not found or not published)
         final Tutor tutor = tutorService.getPublishedById(tutorId);
 
-        // 2.a Check for overlapping reservations
-        if (reservationDao.hasOverlappingReservation(tutorId, timeStart, timeEnd)) {
+        // 2.a The whole span has to be inside the agenda the tutor published.
+        // The client only paints the grid; the booked hours are decided here.
+        if (!tutor.coversSpan(timeStart, timeEnd)) {
+            throw new ReservationOutsideAvailabilityException(tutorId);
+        }
+
+        final OffsetDateTime start = timeStart.atZone(ZONE).toOffsetDateTime();
+        final OffsetDateTime end = timeEnd.atZone(ZONE).toOffsetDateTime();
+
+        // 2.b Check for overlapping reservations
+        if (reservationDao.hasOverlappingReservation(tutorId, start, end)) {
             throw new ReservationConflictException(tutorId);
         }
 
-        // 2.b Check for tutor email being the same as the student email
+        // 2.c Check for tutor email being the same as the student email
         if (tutor.getUser().getEmail().equals(studentEmail)) {
             throw new ReservationEmailIsTutorEmailException(tutorId);
         }
@@ -90,8 +101,8 @@ public class ReservationServiceImpl implements ReservationService {
                 student.getUserId(),
                 language,
                 availabilityId,
-                timeStart,
-                timeEnd,
+                start,
+                end,
                 price,
                 currency
         );
@@ -196,13 +207,13 @@ public class ReservationServiceImpl implements ReservationService {
     }
 
     /**
-     * Transforma las reservas activas en una grilla semanal {@code [dia][bloque]}
-     * de 30 minutos para marcar horarios ocupados en la vista.
+     * Turns the active reservations into the weekly {@code [day][block]} grid of
+     * 30' blocks the view uses to paint the hours that are already taken.
      */
     private static boolean[][] buildBookedGrid(final List<Reservation> reservations) {
-        final int days = 7;
-        final int slotsPerDay = 48;
-        final int slotMinutes = 30;
+        final int days = TimeSlot.DAYS_PER_WEEK;
+        final int slotsPerDay = TimeSlot.SLOTS_PER_DAY;
+        final int slotMinutes = TimeSlot.SLOT_MINUTES;
         final boolean[][] grid = new boolean[days][slotsPerDay];
         final ZoneId zone = ZONE;
         for (final Reservation r : reservations) {

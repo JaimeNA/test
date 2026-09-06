@@ -30,7 +30,10 @@
     </c:forEach>
   </div>
   <c:forEach var="day" begin="0" end="6">
-    <div class="paw-slotgrid-day">
+    <%-- The full name travels with the column so the scripts can label a
+         selection without carrying a translation of their own. --%>
+    <spring:message var="dayName" code="weekday.${day}" />
+    <div class="paw-slotgrid-day" data-day="${day}" data-day-name="<c:out value='${dayName}'/>">
       <div class="paw-slotgrid-dayname"><spring:message code="weekday.short.${day}" /></div>
       <c:forEach var="hour" begin="${startHour}" end="${endHour - 1}">
         <c:forEach var="half" begin="0" end="1">

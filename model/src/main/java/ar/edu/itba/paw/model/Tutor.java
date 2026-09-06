@@ -10,17 +10,17 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Perfil de tutor. Comparte id con el {@link User} dueno del perfil
- * ({@code tutor_profiles} y {@code users} comparten PK), y lo trae al lado
- * para que la vista tenga el nombre y el mail sin una consulta aparte.
+ * Tutor profile. It shares its id with the {@link User} that owns it
+ * ({@code tutor_profiles} and {@code users} share the PK) and carries that user
+ * along, so the view has the name and the email without a second query.
  *
- * Las colecciones se cargan segun para que se pida el tutor: el listado trae
- * los idiomas (la card los muestra) y no la disponibilidad; la pantalla de un
- * tutor trae las dos.
+ * Which collections are loaded depends on what the tutor was asked for: the
+ * listing brings the languages (the card shows them) and not the availability;
+ * the tutor page brings both.
  */
 public class Tutor {
 
-    /** La agenda se marca en bloques de 30', pero una clase dura una hora. */
+    /** The agenda is marked in 30' blocks, but a class lasts one hour. */
     public static final short DEFAULT_MINUTES_PER_CLASS = 60;
 
     private static final int DAY_START_HOUR = 0;
@@ -70,8 +70,8 @@ public class Tutor {
     public List<WeeklyTimeRange> getAvailability() { return availability; }
 
     /**
-     * Precio de vidriera: el tutor cobra por idioma, y la card muestra desde
-     * cuanto sale una hora con el.
+     * Shop-window price: the tutor charges per language, and the card shows
+     * the cheapest hour they offer.
      */
     public BigDecimal getHourlyRate() {
         return languages.stream()
@@ -80,7 +80,7 @@ public class Tutor {
                 .orElse(null);
     }
 
-    /** Primera hora de la agenda semanal, para acotar la grilla de la vista. */
+    /** First hour of the weekly agenda, used to trim the grid in the view. */
     public int getAgendaStartHour() {
         return availability.stream()
                 .mapToInt(range -> range.getTimeStart().getHour())
@@ -88,7 +88,7 @@ public class Tutor {
                 .orElse(DAY_START_HOUR);
     }
 
-    /** Ultima hora de la agenda semanal (exclusiva), redondeada hacia arriba. */
+    /** Last hour of the weekly agenda (exclusive), rounded up. */
     public int getAgendaEndHour() {
         return availability.stream()
                 .mapToInt(Tutor::endHourOf)
@@ -96,9 +96,59 @@ public class Tutor {
                 .orElse(DAY_END_HOUR);
     }
 
-    /** Grilla {@code [dia][bloque]} de la disponibilidad, como la dibuja la vista. */
+    /** Availability as the {@code [day][block]} grid the view draws. */
     public boolean[][] getAvailabilityGrid() {
         return WeeklyTimeRange.toSlotGrid(availability);
+    }
+
+    /**
+     * True when the published agenda covers every 30' block of the
+     * {@code [start, end)} span. The view paints this very grid, so what a
+     * student can pick and what the server accepts cannot drift apart: a span
+     * that stretches over blocks the tutor never offered is not covered, no
+     * matter how the client built it.
+     *
+     * A span is refused outright when it is empty or inverted, when it is not
+     * aligned to the 30' grid, or when it leaves the day it starts on. Ending
+     * at midnight of the next day is the one exception: that is how the last
+     * block of the day is expressed.
+     */
+    public boolean coversSpan(final LocalDateTime start, final LocalDateTime end) {
+        if (start == null || end == null || !end.isAfter(start)
+                || start.getSecond() != 0 || start.getNano() != 0) {
+            return false;
+        }
+        final int fromMinutes = minutesOfDay(start);
+        final int toMinutes = spanEndMinutes(start, end);
+        if (toMinutes < 0
+                || fromMinutes % TimeSlot.SLOT_MINUTES != 0
+                || toMinutes % TimeSlot.SLOT_MINUTES != 0) {
+            return false;
+        }
+
+        final boolean[][] grid = getAvailabilityGrid();
+        final int weekday = start.getDayOfWeek().getValue() - 1;
+        for (int slot = fromMinutes / TimeSlot.SLOT_MINUTES; slot < toMinutes / TimeSlot.SLOT_MINUTES; slot++) {
+            if (!grid[weekday][slot]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int minutesOfDay(final LocalDateTime moment) {
+        return moment.getHour() * 60 + moment.getMinute();
+    }
+
+    /** End of the span in minutes from the start of its day, or -1 if it spills over. */
+    private static int spanEndMinutes(final LocalDateTime start, final LocalDateTime end) {
+        if (end.getSecond() != 0 || end.getNano() != 0) {
+            return -1;
+        }
+        if (start.toLocalDate().equals(end.toLocalDate())) {
+            return minutesOfDay(end);
+        }
+        return start.toLocalDate().plusDays(1).atStartOfDay().equals(end) ? TimeSlot.MINUTES_PER_DAY : -1;
     }
 
     private static int endHourOf(final WeeklyTimeRange range) {

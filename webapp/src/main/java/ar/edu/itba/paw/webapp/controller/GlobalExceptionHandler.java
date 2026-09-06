@@ -6,9 +6,11 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import ar.edu.itba.paw.model.exceptions.ImageNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
+import ar.edu.itba.paw.model.exceptions.ReservationRejectedException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException;
 
@@ -37,6 +39,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({ MaxUploadSizeExceededException.class, UnsupportedImageFormatException.class })
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public void invalidUpload() {
+    }
+
+    /**
+     * A booking the domain refused: the student goes back to the tutor page,
+     * which shows the reason the exception carries. The redirect keeps the
+     * failed POST out of the history, so a refresh does not retry it.
+     */
+    @ExceptionHandler(ReservationRejectedException.class)
+    public ModelAndView reservationRejected(final ReservationRejectedException e,
+                                            final RedirectAttributes redirectAttributes) {
+        return ReservationRedirect.rejected(e.getTutorId(), e.getRejection(), redirectAttributes);
     }
 
     @ExceptionHandler(ReservationNotFoundException.class)

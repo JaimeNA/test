@@ -1,10 +1,5 @@
 package ar.edu.itba.paw.webapp.controller;
 
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
-import java.util.List;
-
 import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,87 +12,62 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import ar.edu.itba.paw.model.Language;
-import ar.edu.itba.paw.model.Modality;
-import ar.edu.itba.paw.model.Page;
-import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Reservation;
-import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
-import ar.edu.itba.paw.model.TutorSortField;
-import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
-import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
-import ar.edu.itba.paw.model.exceptions.ReservationEmailIsTutorEmailException;
+import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
-import ar.edu.itba.paw.webapp.form.TutorPublishForm;
-import ar.edu.itba.paw.webapp.form.TutorSearchForm;
-import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 
 @Controller
 public class ReservationController {
 
-    private static final String RESERVATION_FORM_ATTRIBUTE = "reservationForm";
-
     private final TutorService tutorService;
     private final ReservationService reservationService;
     private final UserService userService;
+    private final TutorDetailView tutorDetailView;
 
     @Autowired
     public ReservationController(final TutorService tutorService, final ReservationService reservationService,
-                           final UserService userService) {
+                           final UserService userService, final TutorDetailView tutorDetailView) {
         this.tutorService = tutorService;
         this.reservationService = reservationService;
         this.userService = userService;
+        this.tutorDetailView = tutorDetailView;
     }
 
+    /**
+     * Books a class. A form that does not validate is answered by drawing the
+     * tutor page again rather than by a redirect: the student keeps the email,
+     * the name, the language and the run they had picked on the grid, and every
+     * field shows its own error. Whether a well formed span is bookable at all
+     * is decided by the service, and its refusal comes back as a domain
+     * exception that {@link GlobalExceptionHandler} turns into a redirect.
+     */
     @RequestMapping(value = "/tutors/{id:\\d+}/reservar", method = RequestMethod.POST)
     public ModelAndView reserve(
             @PathVariable("id") final long id,
-            @Valid @ModelAttribute(RESERVATION_FORM_ATTRIBUTE) final ReservationForm form,
+            @Valid @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm form,
             final BindingResult errors,
             final RedirectAttributes redirectAttributes
     ) {
         if (errors.hasErrors()) {
-            final Tutor tutor = tutorService.getPublishedById(id);
-            final boolean[][] bookedGrid = reservationService.getBookedGridByTutorId(id);
-            return new ModelAndView("tutor-detail")
-                    .addObject("tutor", tutor)
-                    .addObject("bookedGrid", bookedGrid);
+            return tutorDetailView.of(id);
         }
 
-        final OffsetDateTime start = form.getStartDateTime().atZone(ZoneId.systemDefault()).toOffsetDateTime();
-        final OffsetDateTime end = form.getEndDateTime().atZone(ZoneId.systemDefault()).toOffsetDateTime();
-
-        try {
-            reservationService.createReservation(
-                    id,
-                    form.getStudentEmail(),
-                    form.getStudentName(),
-                    form.getLanguage(),
-                    start,
-                    end
-            );
-        } catch (final ReservationConflictException e) {
-            errors.reject("reservationForm.conflict", "El horario seleccionado ya se encuentra reservado.");
-            final Tutor tutor = tutorService.getPublishedById(id);
-            final boolean[][] bookedGrid = reservationService.getBookedGridByTutorId(id);
-            return new ModelAndView("tutor-detail")
-                    .addObject("tutor", tutor)
-                    .addObject("bookedGrid", bookedGrid);
-        } catch (final ReservationEmailIsTutorEmailException e) {
-            errors.reject("reservationForm.conflict", "El email seleccionado es el del tutor.");
-            final Tutor tutor = tutorService.getPublishedById(id);
-            final boolean[][] bookedGrid = reservationService.getBookedGridByTutorId(id);
-            return new ModelAndView("tutor-detail")
-                    .addObject("tutor", tutor)
-                    .addObject("bookedGrid", bookedGrid);
-        }
+        reservationService.createReservation(
+                id,
+                form.getStudentEmail(),
+                form.getStudentName(),
+                form.getLanguage(),
+                form.getStartDateTime(),
+                form.getEndDateTime()
+        );
 
         redirectAttributes.addFlashAttribute("reservationSuccess", true);
-        return new ModelAndView("redirect:/tutors/" + id);
+        return ReservationRedirect.toTutor(id);
     }
 
     /**
@@ -108,16 +78,7 @@ public class ReservationController {
     public ModelAndView confirmReservation(
             @PathVariable("reservationId") final long reservationId
     ) {
-        final Reservation reservation = reservationService.confirmReservation(reservationId);
-        final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
-        final ar.edu.itba.paw.model.User student = userService.findById(reservation.getStudentId())
-                .orElseThrow(() -> new ar.edu.itba.paw.model.exceptions.ReservationNotFoundException(reservationId));
-
-        final ModelAndView mav = new ModelAndView("reservation-result");
-        mav.addObject("action", "confirmed");
-        mav.addObject("tutorName", tutor.getUser().getName());
-        mav.addObject("studentName", student.getName());
-        return mav;
+        return resultView("confirmed", reservationService.confirmReservation(reservationId));
     }
 
     /**
@@ -128,16 +89,7 @@ public class ReservationController {
     public ModelAndView cancelByTutor(
             @PathVariable("reservationId") final long reservationId
     ) {
-        final Reservation reservation = reservationService.cancelByTutor(reservationId);
-        final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
-        final ar.edu.itba.paw.model.User student = userService.findById(reservation.getStudentId())
-                .orElseThrow(() -> new ar.edu.itba.paw.model.exceptions.ReservationNotFoundException(reservationId));
-
-        final ModelAndView mav = new ModelAndView("reservation-result");
-        mav.addObject("action", "cancelled");
-        mav.addObject("tutorName", tutor.getUser().getName());
-        mav.addObject("studentName", student.getName());
-        return mav;
+        return resultView("cancelled", reservationService.cancelByTutor(reservationId));
     }
 
     /**
@@ -148,15 +100,17 @@ public class ReservationController {
     public ModelAndView cancelByStudent(
             @PathVariable("reservationId") final long reservationId
     ) {
-        final Reservation reservation = reservationService.cancelByStudent(reservationId);
-        final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
-        final ar.edu.itba.paw.model.User student = userService.findById(reservation.getStudentId())
-                .orElseThrow(() -> new ar.edu.itba.paw.model.exceptions.ReservationNotFoundException(reservationId));
+        return resultView("cancelled", reservationService.cancelByStudent(reservationId));
+    }
 
-        final ModelAndView mav = new ModelAndView("reservation-result");
-        mav.addObject("action", "cancelled");
-        mav.addObject("tutorName", tutor.getUser().getName());
-        mav.addObject("studentName", student.getName());
-        return mav;
+    private ModelAndView resultView(final String action, final Reservation reservation) {
+        final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
+        final User student = userService.findById(reservation.getStudentId())
+                .orElseThrow(() -> new ReservationNotFoundException(reservation.getReservationId()));
+
+        return new ModelAndView("reservation-result")
+                .addObject("action", action)
+                .addObject("tutorName", tutor.getUser().getName())
+                .addObject("studentName", student.getName());
     }
 }

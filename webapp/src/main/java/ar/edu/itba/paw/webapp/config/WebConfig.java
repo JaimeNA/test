@@ -13,6 +13,7 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.format.FormatterRegistry;
+import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.ViewResolver;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import org.springframework.web.servlet.view.InternalResourceViewResolver;
@@ -42,9 +43,9 @@ import ar.edu.itba.paw.webapp.converter.StringToTimeSlotConverter;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 
 /**
- * Configuracion de la capa web y unico lugar del repo donde se define la
- * conexion a la base. Al arrancar corre {@code schema.sql}, que es idempotente,
- * asi que un deploy sobre una base vacia crea todas las tablas.
+ * Web layer configuration, and the only place in the repo where the database
+ * connection is defined. It runs {@code schema.sql} on startup, which is
+ * idempotent, so a deploy against an empty database creates every table.
  */
 @EnableWebMvc
 @EnableTransactionManagement
@@ -88,12 +89,19 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addConverter(new StringToTimeSlotConverter());
     }
 
+    /**
+     * Static assets, served with {@code Cache-Control: no-cache}: the browser
+     * revalidates each one and gets a 304 back while the file has not changed.
+     * With no explicit policy the browser is free to invent a freshness window
+     * out of the file date, and it invents one per file, so a page can end up
+     * running the current script against a days-old copy of a shared helper it
+     * calls into - a failure that no amount of reloading the page explains.
+     */
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        registry.addResourceHandler("/assets/css/**").addResourceLocations("/assets/css/");
-        registry.addResourceHandler("/assets/js/**").addResourceLocations("/assets/js/");
-        registry.addResourceHandler("/assets/images/**").addResourceLocations("/assets/images/");
-        registry.addResourceHandler("/assets/bootstrap/**").addResourceLocations("/assets/bootstrap/");
+        registry.addResourceHandler("/assets/**")
+                .addResourceLocations("/assets/")
+                .setCacheControl(CacheControl.noCache());
     }
 
     @Bean
@@ -147,8 +155,8 @@ public class WebConfig implements WebMvcConfigurer {
     }
 
     /**
-     * Tope duro de subida, el mismo que valida el form: sin esto una request
-     * gigante se lee entera en memoria antes de que corra ninguna validacion.
+     * Hard upload limit, the same one the form validates: without it a huge
+     * request is read whole into memory before any validation runs.
      */
     @Bean
     public MultipartResolver multipartResolver() {
@@ -177,8 +185,8 @@ public class WebConfig implements WebMvcConfigurer {
         props.put("mail.transport.protocol", "smtp");
         props.put("mail.smtp.auth", "true");
         props.put("mail.smtp.starttls.enable", "true");
-        // Sin esto JavaMail arma el MAIL FROM con user.name@hostname del SO y en
-        // Windows el usuario puede tener acentos: Gmail responde 555 5.5.2.
+        // Without this JavaMail builds the MAIL FROM out of the OS user.name@hostname,
+        // and on Windows that user may carry accents: Gmail answers 555 5.5.2.
         props.put("mail.from", mailFrom);
         props.put("mail.debug", "true");
 

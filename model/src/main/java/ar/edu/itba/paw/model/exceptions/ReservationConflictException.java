@@ -1,15 +1,12 @@
 package ar.edu.itba.paw.model.exceptions;
 
-public class ReservationConflictException extends RuntimeException {
+import ar.edu.itba.paw.model.ReservationRejection;
 
-    private final long tutorId;
+/** Another active reservation of the same tutor overlaps the requested span. */
+public class ReservationConflictException extends ReservationRejectedException {
 
     public ReservationConflictException(final long tutorId) {
-        super("El horario seleccionado para el tutor " + tutorId + " ya se encuentra reservado.");
-        this.tutorId = tutorId;
-    }
-
-    public long getTutorId() {
-        return tutorId;
+        super("The requested span for tutor " + tutorId + " is already booked.",
+                tutorId, ReservationRejection.CONFLICT);
     }
 }

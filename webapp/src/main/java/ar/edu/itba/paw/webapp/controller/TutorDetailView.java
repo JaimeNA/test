@@ -1,0 +1,37 @@
+package ar.edu.itba.paw.webapp.controller;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.ModelAndView;
+
+import ar.edu.itba.paw.services.ReservationService;
+import ar.edu.itba.paw.services.TutorService;
+
+/**
+ * The tutor page. Two handlers render it -- the GET of the profile and a
+ * booking whose form did not validate -- so what the view needs is assembled
+ * here once instead of on both sides.
+ */
+@Component
+class TutorDetailView {
+
+    /** Model attribute the booking form on the page binds to. */
+    static final String RESERVATION_FORM_ATTRIBUTE = "reservationForm";
+
+    private static final String VIEW_NAME = "tutor-detail";
+
+    private final TutorService tutorService;
+    private final ReservationService reservationService;
+
+    @Autowired
+    TutorDetailView(final TutorService tutorService, final ReservationService reservationService) {
+        this.tutorService = tutorService;
+        this.reservationService = reservationService;
+    }
+
+    ModelAndView of(final long tutorId) {
+        return new ModelAndView(VIEW_NAME)
+                .addObject("tutor", tutorService.getPublishedById(tutorId))
+                .addObject("bookedGrid", reservationService.getBookedGridByTutorId(tutorId));
+    }
+}

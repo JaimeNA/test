@@ -11,26 +11,33 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import ar.edu.itba.paw.model.Language;
 
-/** Formulario para solicitar una reserva de clase. */
+/**
+ * Booking request for a class: {@code POST /tutors/{id}/reservar}.
+ *
+ * <p>The constraints carry no message of their own. What the student reads is
+ * a key of the view bundles ({@code NotBlank.reservationForm.studentName} and
+ * friends), so the same error is written once and comes out in the locale of
+ * the page.</p>
+ */
 public class ReservationForm {
 
-    @NotBlank(message = "Ingresá tu nombre y apellido.")
-    @Size(max = 120, message = "El nombre no puede pasar de 120 caracteres.")
+    @NotBlank
+    @Size(max = 120)
     private String studentName;
 
-    @NotBlank(message = "Ingresá tu email de contacto.")
-    @Email(message = "El email no es válido.")
-    @Size(max = 254, message = "El email no puede pasar de 254 caracteres.")
+    @NotBlank
+    @Email
+    @Size(max = 254)
     private String studentEmail;
 
-    @NotNull(message = "Seleccioná el idioma de la clase.")
+    @NotNull
     private Language language;
 
-    @NotNull(message = "Ingresá la fecha y hora de inicio.")
+    @NotNull
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     private LocalDateTime startDateTime;
 
-    @NotNull(message = "Ingresá la fecha y hora de fin.")
+    @NotNull
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     private LocalDateTime endDateTime;
 

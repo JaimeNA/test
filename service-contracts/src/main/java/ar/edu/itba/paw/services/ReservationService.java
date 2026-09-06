@@ -1,6 +1,6 @@
 package ar.edu.itba.paw.services;
 
-import java.time.OffsetDateTime;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import ar.edu.itba.paw.model.Language;
@@ -11,19 +11,24 @@ public interface ReservationService {
     /**
      * Creates a reservation for a class with the given tutor.
      * Finds or creates the student account from their email.
-     * Verifies that no overlap exists with another active reservation.
      * Notifies the student and tutor by email.
      *
+     * <p>The span is wall-clock time as the student picked it on the weekly
+     * grid; this service owns the zone it belongs to.</p>
+     *
      * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException if the tutor does not exist or is not published.
-     * @throws ar.edu.itba.paw.model.exceptions.ReservationConflictException if the time slot overlaps an existing reservation.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException if the span is malformed or
+     *         is not fully covered by the agenda the tutor published.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationConflictException if the span overlaps an active reservation.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationEmailIsTutorEmailException if the student email is the tutor's own.
      */
     Reservation createReservation(
             long tutorId,
             String studentEmail,
             String studentName,
             Language language,
-            OffsetDateTime timeStart,
-            OffsetDateTime timeEnd
+            LocalDateTime timeStart,
+            LocalDateTime timeEnd
     );
 
     /**

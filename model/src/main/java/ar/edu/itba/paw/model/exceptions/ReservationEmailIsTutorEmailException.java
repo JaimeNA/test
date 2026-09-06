@@ -1,15 +1,12 @@
 package ar.edu.itba.paw.model.exceptions;
 
-public class ReservationEmailIsTutorEmailException extends RuntimeException {
+import ar.edu.itba.paw.model.ReservationRejection;
 
-    private final long tutorId;
+/** A tutor cannot book a class with themselves. */
+public class ReservationEmailIsTutorEmailException extends ReservationRejectedException {
 
     public ReservationEmailIsTutorEmailException(final long tutorId) {
-        super("El mail elegido para el tutor es el mail del tutor " + tutorId);
-        this.tutorId = tutorId;
-    }
-
-    public long getTutorId() {
-        return tutorId;
+        super("The student email is the email of tutor " + tutorId + ".",
+                tutorId, ReservationRejection.EMAIL_IS_TUTOR);
     }
 }

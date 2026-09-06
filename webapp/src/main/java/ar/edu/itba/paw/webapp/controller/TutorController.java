@@ -1,9 +1,5 @@
 package ar.edu.itba.paw.webapp.controller;
 
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
-import java.util.List;
-
 import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,15 +16,11 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.ProficiencyLevel;
-import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
-import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
-import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.TutorService;
-import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 import ar.edu.itba.paw.webapp.form.TutorPublishForm;
 import ar.edu.itba.paw.webapp.form.TutorSearchForm;
@@ -41,17 +33,14 @@ public class TutorController {
     private static final String PUBLISH_FORM_ATTRIBUTE = "tutorPublishForm";
 
     private final TutorService tutorService;
-    private final ReservationService reservationService;
-    private final UserService userService;
+    private final TutorDetailView tutorDetailView;
     private final LanguageNameMatcher languageNameMatcher;
 
     @Autowired
-    public TutorController(final TutorService tutorService, final ReservationService reservationService,
-                           final UserService userService,
+    public TutorController(final TutorService tutorService, final TutorDetailView tutorDetailView,
                            final LanguageNameMatcher languageNameMatcher) {
         this.tutorService = tutorService;
-        this.reservationService = reservationService;
-        this.userService = userService;
+        this.tutorDetailView = tutorDetailView;
         this.languageNameMatcher = languageNameMatcher;
     }
 
@@ -88,14 +77,17 @@ public class TutorController {
         return new ModelAndView("tutores").addObject("tutors", tutors);
     }
 
+    /**
+     * The tutor profile. The empty booking form travels with it so the page can
+     * bind the enrollment fields; a submission that comes back rejected reaches
+     * the same view with the student's own values in it.
+     */
     @RequestMapping(value = "/tutors/{id:\\d+}", method = RequestMethod.GET)
-    public ModelAndView detail(@PathVariable("id") final long id) {
-        final Tutor tutor = tutorService.getPublishedById(id);
-        final boolean[][] bookedGrid = reservationService.getBookedGridByTutorId(id);
-
-        return new ModelAndView("tutor-detail")
-                .addObject("tutor", tutor)
-                .addObject("bookedGrid", bookedGrid);
+    public ModelAndView detail(
+            @PathVariable("id") final long id,
+            @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm reservationForm
+    ) {
+        return tutorDetailView.of(id);
     }
 
     @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.GET)
