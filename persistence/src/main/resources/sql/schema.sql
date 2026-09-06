@@ -123,12 +123,13 @@ CREATE TABLE IF NOT EXISTS reservations (
     availability_id BIGINT,
     time_start TIMESTAMPTZ NOT NULL,
     time_end TIMESTAMPTZ NOT NULL,
-    state VARCHAR(20) NOT NULL DEFAULT 'pendiente',
+    state VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     price NUMERIC(10,2) NOT NULL,
     currency CHAR(3) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     cancelled_at TIMESTAMPTZ,
     FOREIGN KEY(availability_id) REFERENCES availability_rules(availability_id) ON DELETE RESTRICT,
+    CHECK (state IN ('PENDING', 'CONFIRMED', 'CANCELLED')),
     CHECK (time_end > time_start),
     CHECK (price IS NULL OR price >= 0)
 );

@@ -32,5 +32,12 @@ public interface ReservationDao {
 
     List<Reservation> findActiveByTutorId(long tutorId);
 
+    /**
+     * Takes a row lock on the tutor for the rest of the current transaction, so
+     * that the overlap check and the insert that follow it run without another
+     * booking for the same tutor slipping in between.
+     */
+    void lockForBooking(long tutorId);
+
     boolean hasOverlappingReservation(long tutorId, OffsetDateTime timeStart, OffsetDateTime timeEnd);
 }

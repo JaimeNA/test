@@ -4,8 +4,10 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,6 +34,7 @@ import ar.edu.itba.paw.persistence.ReservationDao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -87,7 +90,7 @@ class ReservationServiceImplTest {
 
     private static Reservation persisted() {
         return new Reservation(RESERVATION_ID, TUTOR_ID, STUDENT_ID, Language.EN, null,
-                OffsetDateTime.now(), OffsetDateTime.now(), "pendiente",
+                OffsetDateTime.now(), OffsetDateTime.now(), "PENDING",
                 new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
     }
 
@@ -208,5 +211,29 @@ class ReservationServiceImplTest {
 
         assertEquals(ReservationRejection.LANGUAGE_NOT_OFFERED, rejected.getRejection());
         assertEquals(Language.FR, ((TutorLanguageNotOfferedException) rejected).getLanguage());
+    }
+
+    /**
+     * A class that ends at 00:00 has its end on the day after its start. The
+     * grid builder used to read that as minute 0 and never paint the last
+     * block, leaving 23:30-00:00 bookable again even though it was taken.
+     */
+    @Test
+    void aReservationEndingAtMidnightMarksItsLastBlockBusy() {
+        reservationService = new ReservationServiceImpl(reservationDao, userService, tutorService, emailService);
+
+        final ZoneId ba = ZoneId.of("America/Argentina/Buenos_Aires");
+        final OffsetDateTime start = LocalDateTime.of(2026, 9, 7, 23, 0).atZone(ba).toOffsetDateTime();
+        final OffsetDateTime end = LocalDateTime.of(2026, 9, 8, 0, 0).atZone(ba).toOffsetDateTime();
+        final Reservation endsAtMidnight = new Reservation(
+                1L, TUTOR_ID, STUDENT_ID, Language.EN, null, start, end, "PENDING",
+                new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
+        when(reservationDao.findActiveByTutorId(TUTOR_ID)).thenReturn(List.of(endsAtMidnight));
+
+        final boolean[][] grid = reservationService.getBookedGridByTutorId(TUTOR_ID);
+
+        // Monday = row 0; slot 46 = 23:00-23:30, slot 47 = 23:30-00:00.
+        assertTrue(grid[0][46], "23:00-23:30 must be busy");
+        assertTrue(grid[0][47], "23:30-00:00 must be busy");
     }
 }

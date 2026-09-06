@@ -45,12 +45,15 @@ public class ReservationJdbcDao implements ReservationDao {
     private static final String SELECT_ACTIVE_BY_TUTOR_ID =
             "SELECT reservation_id, tutor_id, student_id, language_code, availability_id, "
             + "time_start, time_end, state, price, currency, created_at, cancelled_at "
-            + "FROM reservations WHERE tutor_id = :tutorId AND state IN ('pendiente', 'confirmada') ORDER BY time_start ASC";
+            + "FROM reservations WHERE tutor_id = :tutorId AND state IN ('PENDING', 'CONFIRMED') ORDER BY time_start ASC";
 
     private static final String COUNT_OVERLAPPING =
             "SELECT COUNT(*) FROM reservations "
-            + "WHERE tutor_id = :tutorId AND state <> 'cancelada' "
+            + "WHERE tutor_id = :tutorId AND state <> 'CANCELLED' "
             + "AND time_start < :timeEnd AND time_end > :timeStart";
+
+    private static final String LOCK_TUTOR_FOR_BOOKING =
+            "SELECT tutor_id FROM tutor_profiles WHERE tutor_id = :tutorId FOR UPDATE";
 
     private static final RowMapper<Reservation> ROW_MAPPER = (rs, rowNum) -> {
         final long reservationId = rs.getLong("reservation_id");
@@ -104,7 +107,7 @@ public class ReservationJdbcDao implements ReservationDao {
             final String currency
     ) {
         final OffsetDateTime createdAt = OffsetDateTime.now();
-        final String state = "pendiente";
+        final String state = "PENDING";
 
         final Map<String, Object> values = new HashMap<>();
         values.put("tutor_id", tutorId);
@@ -145,8 +148,18 @@ public class ReservationJdbcDao implements ReservationDao {
     }
 
     @Override
+    public void lockForBooking(final long tutorId) {
+        // queryForList: no row for an unknown tutor is fine (the service still
+        // throws TutorNotFoundException from its own lookup). FOR UPDATE holds
+        // the row lock until the surrounding @Transactional commits, so two
+        // bookings for the same tutor cannot run their overlap check and insert
+        // at the same time.
+        jdbcTemplate.queryForList(LOCK_TUTOR_FOR_BOOKING, new MapSqlParameterSource("tutorId", tutorId));
+    }
+
+    @Override
     public void cancel(final long reservationId) {
-        final String sql = "UPDATE reservations SET state = 'cancelada', cancelled_at = :cancelledAt WHERE reservation_id = :reservationId";
+        final String sql = "UPDATE reservations SET state = 'CANCELLED', cancelled_at = :cancelledAt WHERE reservation_id = :reservationId";
         final MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("reservationId", reservationId)
                 .addValue("cancelledAt", Timestamp.from(OffsetDateTime.now().toInstant()));
@@ -155,7 +168,7 @@ public class ReservationJdbcDao implements ReservationDao {
 
     @Override
     public void confirm(final long reservationId) {
-        final String sql = "UPDATE reservations SET state = 'confirmada' WHERE reservation_id = :reservationId";
+        final String sql = "UPDATE reservations SET state = 'CONFIRMED' WHERE reservation_id = :reservationId";
         jdbcTemplate.update(sql, new MapSqlParameterSource("reservationId", reservationId));
     }
 

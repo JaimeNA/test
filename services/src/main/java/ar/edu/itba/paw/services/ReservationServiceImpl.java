@@ -62,6 +62,12 @@ public class ReservationServiceImpl implements ReservationService {
             final LocalDateTime timeStart,
             final LocalDateTime timeEnd
     ) {
+        // 0. Serialize concurrent bookings for this tutor. The overlap check
+        // (step 5) and the insert (step 8) must be atomic; a row lock on the
+        // tutor is the portable way to get that (no EXCLUDE constraint on the
+        // HSQLDB the tests run on).
+        reservationDao.lockForBooking(tutorId);
+
         // 1. Fetch the tutor (throws TutorNotFoundException if not found or not published)
         final Tutor tutor = tutorService.getPublishedById(tutorId);
 
@@ -158,7 +164,7 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public Reservation cancelByTutor(final long reservationId) {
         final Reservation reservation = getById(reservationId);
-        if ("cancelada".equals(reservation.getState())) {
+        if ("CANCELLED".equals(reservation.getState())) {
             throw new ReservationNotFoundException(reservationId);
         }
         reservationDao.cancel(reservationId);
@@ -177,7 +183,7 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public Reservation cancelByStudent(final long reservationId) {
         final Reservation reservation = getById(reservationId);
-        if ("cancelada".equals(reservation.getState())) {
+        if ("CANCELLED".equals(reservation.getState())) {
             throw new ReservationNotFoundException(reservationId);
         }
         reservationDao.cancel(reservationId);
@@ -196,11 +202,11 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public Reservation confirmReservation(final long reservationId) {
         final Reservation reservation = getById(reservationId);
-        if ("cancelada".equals(reservation.getState())) {
+        if ("CANCELLED".equals(reservation.getState())) {
             throw new ReservationNotFoundException(reservationId);
         }
 
-        if (!"confirmada".equals(reservation.getState())) {
+        if (!"CONFIRMED".equals(reservation.getState())) {
             reservationDao.confirm(reservationId);
             LOGGER.info("Reservation confirmed: id={}", reservationId);
 
@@ -232,7 +238,12 @@ public class ReservationServiceImpl implements ReservationService {
             final LocalDateTime localEnd = r.getTimeEnd().atZoneSameInstant(zone).toLocalDateTime();
             final int weekday = localStart.getDayOfWeek().getValue() - 1;
             final int from = (localStart.getHour() * 60 + localStart.getMinute()) / slotMinutes;
-            final int to = (localEnd.getHour() * 60 + localEnd.getMinute()) / slotMinutes;
+            // A class that ends at 00:00 has its end on the day after its start,
+            // so read that as the end of the start day (1440') instead of 0.
+            final int endMinutes = localEnd.toLocalDate().isAfter(localStart.toLocalDate())
+                    ? TimeSlot.MINUTES_PER_DAY
+                    : localEnd.getHour() * 60 + localEnd.getMinute();
+            final int to = endMinutes / slotMinutes;
             for (int slot = from; slot < to && slot < slotsPerDay; slot++) {
                 grid[weekday][slot] = true;
             }
