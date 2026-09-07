@@ -5,13 +5,13 @@
 
 <c:choose>
     <c:when test="${action eq 'confirmed'}">
-        <spring:message var="headingText" code="reservation.result.confirmed.title" />
+        <spring:message var="headingText" code="reservation.result.confirmed.title" htmlEscape="false" />
     </c:when>
     <c:otherwise>
-        <spring:message var="headingText" code="reservation.result.cancelled.title" />
+        <spring:message var="headingText" code="reservation.result.cancelled.title" htmlEscape="false" />
     </c:otherwise>
 </c:choose>
-<spring:message var="backBtnText" code="reservation.result.back" />
+<spring:message var="backBtnText" code="reservation.result.back" htmlEscape="false" />
 
 <ui:pageHead title="${headingText}" />
 <body class="paw-page">

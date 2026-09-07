@@ -4,7 +4,7 @@
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 
-<spring:message var="pageTitle" code="tutor.new.pageTitle" />
+<spring:message var="pageTitle" code="tutor.new.pageTitle" htmlEscape="false" />
 <ui:pageHead title="${pageTitle}" />
 <body class="paw-page">
 <div class="paw-container paw-newtutor-page">
@@ -13,7 +13,7 @@
 
     <header class="paw-header">
         <span class="paw-eyebrow"><spring:message code="tutor.new.eyebrow" /></span>
-        <spring:message var="newTutorHeadingText" code="tutor.new.heading" />
+        <spring:message var="newTutorHeadingText" code="tutor.new.heading" htmlEscape="false" />
         <ui:heading level="1" text="${newTutorHeadingText}" />
     </header>
 
@@ -30,7 +30,7 @@
                 <div class="paw-photo-upload-actions">
                     <input type="file" id="nt-photo-input" name="profilePhoto"
                            accept="image/png,image/jpeg,image/webp" data-max-bytes="${maxPhotoBytes}" hidden>
-                    <spring:message var="chooseImageText" code="tutor.new.chooseImage" />
+                    <spring:message var="chooseImageText" code="tutor.new.chooseImage" htmlEscape="false" />
                     <ui:button text="${chooseImageText}" type="ghost" size="sm" htmlType="button" />
                     <span class="paw-field-hint"><spring:message code="tutor.new.photoHint" /></span>
                     <form:errors path="profilePhoto" element="span" cssClass="paw-field-error" />
@@ -41,14 +41,14 @@
         <div class="paw-newtutor-basics">
             <div class="paw-field">
                 <label class="paw-field-label" for="nt-name"><spring:message code="tutor.new.nameLabel" /></label>
-                <spring:message var="namePlaceholder" code="tutor.new.namePlaceholder" />
+                <spring:message var="namePlaceholder" code="tutor.new.namePlaceholder" htmlEscape="false" />
                 <form:input path="name" id="nt-name" cssClass="paw-input"
                             cssErrorClass="paw-input paw-input-error" placeholder="${namePlaceholder}" />
                 <form:errors path="name" element="span" cssClass="paw-field-error" />
             </div>
             <div class="paw-field">
                 <label class="paw-field-label" for="nt-email"><spring:message code="tutor.new.emailLabel" /></label>
-                <spring:message var="emailPlaceholder" code="tutor.new.emailPlaceholder" />
+                <spring:message var="emailPlaceholder" code="tutor.new.emailPlaceholder" htmlEscape="false" />
                 <form:input path="email" id="nt-email" type="email" cssClass="paw-input"
                             cssErrorClass="paw-input paw-input-error" placeholder="${emailPlaceholder}" />
                 <form:errors path="email" element="span" cssClass="paw-field-error" />
@@ -72,7 +72,7 @@
             </div>
             <div class="paw-lang-rows" id="nt-lang-rows">
                 <c:forEach var="lang" items="${allLanguages}">
-                    <spring:message var="langFlag" code="language.${lang}.flag" />
+                    <spring:message var="langFlag" code="language.${lang}.flag" htmlEscape="false" />
                     <div class="paw-lang-row" data-lang-row="${lang}" hidden>
                         <span class="paw-lang-row-name"><span class="paw-lang-flag" style="background-image:url('https://flagcdn.com/w40/<c:out value='${langFlag}'/>.png');"></span><spring:message code="language.${lang}" /></span>
                         <div class="paw-level-toggles">
@@ -99,8 +99,8 @@
             </div>
             <div class="paw-field" id="nt-neighborhood-field" <c:if test="${!tutorPublishForm.modalities.contains('PRESENCIAL')}">hidden</c:if>>
                 <label class="paw-field-label" for="nt-neighborhood-input"><spring:message code="tutor.new.neighborhoodLabel" /></label>
-                <spring:message var="neighborhoodPlaceholder" code="tutor.new.neighborhoodPlaceholder" />
-                <spring:message var="comboNoResults" code="combo.noResults" />
+                <spring:message var="neighborhoodPlaceholder" code="tutor.new.neighborhoodPlaceholder" htmlEscape="false" />
+                <spring:message var="comboNoResults" code="combo.noResults" htmlEscape="false" />
                 <ui:comboBoxField id="nt-neighborhood" name="neighborhoodId" bare="true"
                                   placeholder="${neighborhoodPlaceholder}" noResultsText="${comboNoResults}">
                     <option value=""></option>
@@ -114,7 +114,7 @@
 
         <div class="paw-field">
             <label class="paw-field-label" for="nt-description"><spring:message code="tutor.new.descriptionLabel" /></label>
-            <spring:message var="descPlaceholder" code="tutor.new.descriptionPlaceholder" />
+            <spring:message var="descPlaceholder" code="tutor.new.descriptionPlaceholder" htmlEscape="false" />
             <form:textarea path="presentation" id="nt-description" rows="3" cssClass="paw-input"
                            cssErrorClass="paw-input paw-input-error" placeholder="${descPlaceholder}" />
             <form:errors path="presentation" element="span" cssClass="paw-field-error" />
@@ -125,10 +125,10 @@
                 <label class="paw-field-label"><spring:message code="tutor.new.hoursLabel" /></label>
                 <div class="paw-newtutor-hours">
                     <span class="paw-eyebrow"><spring:message code="tutor.new.agendaRange" /></span>
-                    <spring:message var="startAria" code="tutor.new.agendaStartAria" />
+                    <spring:message var="startAria" code="tutor.new.agendaStartAria" htmlEscape="false" />
                     <select id="nt-start-hour" class="paw-input paw-input-sm" aria-label="${startAria}"></select>
                     <span><spring:message code="tutor.new.agendaTo" /></span>
-                    <spring:message var="endAria" code="tutor.new.agendaEndAria" />
+                    <spring:message var="endAria" code="tutor.new.agendaEndAria" htmlEscape="false" />
                     <select id="nt-end-hour" class="paw-input paw-input-sm" aria-label="${endAria}"></select>
                     <span class="paw-newtutor-avail-count" id="nt-avail-count"><spring:message code="tutor.new.hoursSelected" arguments="0" /></span>
                 </div>
@@ -152,7 +152,7 @@
         </div>
 
         <div class="paw-newtutor-footer">
-            <spring:message var="cancelBtnText" code="tutor.new.cancelBtn" />
+            <spring:message var="cancelBtnText" code="tutor.new.cancelBtn" htmlEscape="false" />
             <ui:button text="${cancelBtnText}" type="ghost" size="md" href="${pageContext.request.contextPath}/" />
             <button type="submit" class="paw-btn paw-btn-primary paw-btn-md" id="nt-save"><spring:message code="tutor.new.saveBtn" /></button>
         </div>

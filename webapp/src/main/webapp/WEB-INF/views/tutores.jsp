@@ -10,10 +10,10 @@
     <header class="paw-header paw-header-split">
         <div class="paw-header-titles">
             <span class="paw-eyebrow"><spring:message code="tutors.eyebrow" /></span>
-            <spring:message var="tutorsHeadingText" code="tutors.title" />
+            <spring:message var="tutorsHeadingText" code="tutors.title" htmlEscape="false" />
             <ui:heading level="1" text="${tutorsHeadingText}" />
         </div>
-        <spring:message var="publishBtnText" code="tutors.publishBtn" />
+        <spring:message var="publishBtnText" code="tutors.publishBtn" htmlEscape="false" />
         <ui:button text="${publishBtnText}" type="primary" href="${pageContext.request.contextPath}/nuevo-tutor" />
     </header>
 
@@ -28,7 +28,7 @@
         <input type="hidden" name="pageSize" value="${searchForm.pageSize}">
         <input type="hidden" name="priceCeiling" id="filter-price-ceiling" value="${searchForm.priceCeiling}">
 
-        <spring:message var="searchPlaceholder" code="tutors.searchPlaceholder" />
+        <spring:message var="searchPlaceholder" code="tutors.searchPlaceholder" htmlEscape="false" />
         <input type="search" id="filter-query" name="q" class="paw-input paw-filters-search"
                value="<c:out value='${searchForm.q}'/>" placeholder="${searchPlaceholder}">
 
@@ -42,7 +42,7 @@
                 </div>
                 <div class="paw-filters-body" id="filters-body">
                     <div class="paw-filters-grid">
-                        <spring:message var="filterLangLabel" code="tutors.filterLanguage" />
+                        <spring:message var="filterLangLabel" code="tutors.filterLanguage" htmlEscape="false" />
                         <ui:selectField id="filter-language" name="language" label="${filterLangLabel}">
                             <option value=""><spring:message code="tutors.filterAll" /></option>
                             <c:forEach var="lang" items="${allLanguages}">
@@ -50,16 +50,16 @@
                                         <c:if test="${searchForm.language == lang}">selected</c:if>><spring:message code="language.${lang}" /></option>
                             </c:forEach>
                         </ui:selectField>
-                        <spring:message var="filterLevelLabel" code="tutors.filterLevel" />
+                        <spring:message var="filterLevelLabel" code="tutors.filterLevel" htmlEscape="false" />
                         <ui:selectField id="filter-level" name="level" label="${filterLevelLabel}">
                             <option value=""><spring:message code="tutors.filterAll" /></option>
                             <c:forEach var="lvl" items="${allLevels}">
                                 <option value="${lvl}" <c:if test="${searchForm.level == lvl}">selected</c:if>>${lvl}</option>
                             </c:forEach>
                         </ui:selectField>
-                        <spring:message var="filterNeighborhoodLabel" code="tutors.filterNeighborhood" />
-                        <spring:message var="filterNeighborhoodPlaceholder" code="tutors.filterNeighborhoodPlaceholder" />
-                        <spring:message var="comboNoResults" code="combo.noResults" />
+                        <spring:message var="filterNeighborhoodLabel" code="tutors.filterNeighborhood" htmlEscape="false" />
+                        <spring:message var="filterNeighborhoodPlaceholder" code="tutors.filterNeighborhoodPlaceholder" htmlEscape="false" />
+                        <spring:message var="comboNoResults" code="combo.noResults" htmlEscape="false" />
                         <ui:comboBoxField id="filter-neighborhood" name="neighborhood" label="${filterNeighborhoodLabel}"
                                           placeholder="${filterNeighborhoodPlaceholder}" noResultsText="${comboNoResults}">
                             <option value=""><spring:message code="tutors.filterAll" /></option>
@@ -103,17 +103,17 @@
                                    step="${searchForm.priceStep}" value="${searchForm.maxPrice}">
                             <%-- The script rewrites this label while the slider
                                  moves, so the wording travels with it. --%>
-                            <spring:message var="upToText" code="tutors.filterUpTo" />
+                            <spring:message var="upToText" code="tutors.filterUpTo" htmlEscape="false" />
                             <button type="button" class="paw-filters-price-label" id="filter-price-label"
                                     data-up-to="<c:out value='${upToText}'/>">
                                 <c:out value="${upToText}" /> <ui:price amount="${searchForm.maxPrice}" />
                             </button>
-                            <spring:message var="maxPriceAria" code="tutors.filterMaxPriceAria" />
+                            <spring:message var="maxPriceAria" code="tutors.filterMaxPriceAria" htmlEscape="false" />
                             <input type="number" id="filter-price-input" class="paw-input paw-input-sm" hidden
                                    min="${searchForm.priceFloor}" step="${searchForm.priceStep}" value="${searchForm.maxPrice}"
                                    aria-label="${maxPriceAria}">
                         </div>
-                        <spring:message var="filterSortLabel" code="tutors.filterSort" />
+                        <spring:message var="filterSortLabel" code="tutors.filterSort" htmlEscape="false" />
                         <ui:selectField id="filter-sort" name="sort" label="${filterSortLabel}">
                             <c:forEach var="sortField" items="${allSortFields}">
                                 <option value="${sortField}" <c:if test="${searchForm.sort == sortField}">selected</c:if>><spring:message code="sort.${sortField}" /></option>
@@ -146,18 +146,18 @@
                         <c:choose>
                             <c:when test="${tutors.totalItems > 0}">
                                 <p><spring:message code="tutors.emptyPage" arguments="${tutors.totalItems}" /></p>
-                                <spring:message var="goToFirstPageText" code="tutors.goToFirstPage" />
+                                <spring:message var="goToFirstPageText" code="tutors.goToFirstPage" htmlEscape="false" />
                                 <ui:button text="${goToFirstPageText}" type="ghost" size="md"
                                            href="<ui:searchLink form='${searchForm}' page='1'/>" />
                             </c:when>
                             <c:when test="${searchForm.filtered}">
                                 <p><spring:message code="tutors.noMatchingFilters" /></p>
-                                <spring:message var="clearFiltersText" code="tutors.btnClearFilters" />
+                                <spring:message var="clearFiltersText" code="tutors.btnClearFilters" htmlEscape="false" />
                                 <ui:button text="${clearFiltersText}" type="ghost" size="md" href="${pageContext.request.contextPath}/" />
                             </c:when>
                             <c:otherwise>
                                 <p><spring:message code="tutors.noTutorsYet" /></p>
-                                <spring:message var="publishBtnText" code="tutors.publishBtn" />
+                                <spring:message var="publishBtnText" code="tutors.publishBtn" htmlEscape="false" />
                                 <ui:button text="${publishBtnText}" type="primary" size="md"
                                            href="${pageContext.request.contextPath}/nuevo-tutor" />
                             </c:otherwise>
@@ -166,7 +166,7 @@
                 </c:if>
 
                 <c:if test="${tutors.totalPages > 1}">
-                    <spring:message var="paginationAria" code="tutors.paginationAria" />
+                    <spring:message var="paginationAria" code="tutors.paginationAria" htmlEscape="false" />
                     <nav class="paw-pagination" aria-label="${paginationAria}">
                         <c:choose>
                             <c:when test="${tutors.hasPrevious}">
