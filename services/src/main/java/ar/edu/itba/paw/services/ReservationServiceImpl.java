@@ -71,35 +71,35 @@ public class ReservationServiceImpl implements ReservationService {
         // 1. Fetch the tutor (throws TutorNotFoundException if not found or not published)
         final Tutor tutor = tutorService.getPublishedById(tutorId);
 
-        // 2. Nothing can be booked once it has already happened.
-        if (timeStart.isBefore(LocalDateTime.now(ZONE))) {
-            throw new ReservationInThePastException(tutorId);
-        }
-
-        // 3. Resolve the tutor's offer for the requested language; reject it outright
+        // 2. Resolve the tutor's offer for the requested language; reject it outright
         // instead of silently falling back to whichever language happens to be first.
         final TutorLanguage offer = tutor.getLanguages().stream()
                 .filter(l -> l.getLanguage() == language)
                 .findFirst()
                 .orElseThrow(() -> new TutorLanguageNotOfferedException(tutorId, language));
 
-        // 4. The whole span has to be inside the agenda the tutor published.
+        final OffsetDateTime start = timeStart.atZone(ZONE).toOffsetDateTime();
+        final OffsetDateTime end = timeEnd.atZone(ZONE).toOffsetDateTime();
+
+        // 3. Check for overlapping reservations
+        if (reservationDao.hasOverlappingReservation(tutorId, start, end)) {
+            throw new ReservationConflictException(tutorId);
+        }
+
+        // 4. Check for tutor email being the same as the student email
+        if (tutor.getUser().getEmail().equals(studentEmail)) {
+            throw new ReservationEmailIsTutorEmailException(tutorId);
+        }
+
+        // 5. The whole span has to be inside the agenda the tutor published.
         // The client only paints the grid; the booked hours are decided here.
         if (!tutor.coversSpan(timeStart, timeEnd)) {
             throw new ReservationOutsideAvailabilityException(tutorId);
         }
 
-        final OffsetDateTime start = timeStart.atZone(ZONE).toOffsetDateTime();
-        final OffsetDateTime end = timeEnd.atZone(ZONE).toOffsetDateTime();
-
-        // 5. Check for overlapping reservations
-        if (reservationDao.hasOverlappingReservation(tutorId, start, end)) {
-            throw new ReservationConflictException(tutorId);
-        }
-
-        // 6. Check for tutor email being the same as the student email
-        if (tutor.getUser().getEmail().equals(studentEmail)) {
-            throw new ReservationEmailIsTutorEmailException(tutorId);
+        // 6. Nothing can be booked once it has already happened.
+        if (timeStart.isBefore(LocalDateTime.now(ZONE))) {
+            throw new ReservationInThePastException(tutorId);
         }
 
         // 7. Find or create the student account by email

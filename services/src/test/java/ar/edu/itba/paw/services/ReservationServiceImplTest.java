@@ -59,7 +59,7 @@ class ReservationServiceImplTest {
     private static final short MONDAY = 0;
 
     // Monday of an ordinary week, so weekday arithmetic has nothing special to it.
-    private static final LocalDateTime MONDAY_MORNING = LocalDateTime.of(2026, 9, 7, 9, 0);
+    private static final LocalDateTime MONDAY_MORNING = LocalDateTime.of(2029, 9, 3, 9, 0);
 
     @Mock
     private ReservationDao reservationDao;
