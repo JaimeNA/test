@@ -221,8 +221,9 @@ sino en el WebConfig de webapp: es el único lugar del repo donde se define la c
 - `toString` jamás incluye password/hash ni datos sensibles.
 - **Fechas y horas: siempre `OffsetDateTime`, nunca `LocalDateTime`.** Todo instante (creación,
   reserva, cancelación, expiración de token) se modela con `OffsetDateTime`, se persiste en columnas
-  `timestamptz` y se lee/escribe en JDBC con `getObject(col, OffsetDateTime.class)` /
-  `setObject(...)`, nunca con `java.sql.Timestamp`. `LocalDateTime` está prohibido en todas las capas
+  `timestamptz` y se bindea en JDBC como instante (`getObject(col, OffsetDateTime.class)`, o
+  `Timestamp.from(x.toInstant())` / `ts.toInstant()`), nunca convirtiendo por la zona por defecto de
+  la JVM (`Timestamp.valueOf`, `toLocalDateTime`). `LocalDateTime` está prohibido en todas las capas
   (model, DAOs, forms, services, tests): pierde el offset y hace que el mismo instante se interprete
   distinto según la zona del servidor. `LocalDate`/`LocalTime` se usan sólo para datos que no son un
   instante (una hora de disponibilidad semanal recurrente, una fecha de vigencia), nunca combinados a

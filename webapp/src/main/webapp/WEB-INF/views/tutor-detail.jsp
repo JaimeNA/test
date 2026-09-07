@@ -116,6 +116,7 @@
              data-tutor-name="<c:out value='${tutor.user.name}'/>"
              data-tutor-email="<c:out value='${tutor.user.email}'/>"
              data-hourly-rate="${tutor.hourlyRate}" data-place="<c:out value='${placeLabel}'/>"
+             data-zone-offset="<c:out value='${agendaZoneOffset}'/>"
              data-text-no-selection="<c:out value='${noSelectionText}'/>"
              data-text-selection="<c:out value='${selectionText}'/>"
              data-text-summary="<c:out value='${summaryText}'/>"

@@ -28,6 +28,10 @@
     hourlyRate: Number(panel.dataset.hourlyRate),
     place: panel.dataset.place
   };
+  // The grid is wall clock in the tutor's agenda; the server tells the page
+  // which offset that is, so the instant submitted is the block that was picked
+  // no matter which zone the browser sits in.
+  var zoneOffset = panel.dataset.zoneOffset;
   // Visible text lives in the message bundles: the JSP hands it over already
   // translated and this script only fills in the placeholders.
   var text = {
@@ -170,8 +174,9 @@
   }
 
   /**
-   * Formats a slot boundary into a zoneless ISO string. The end of the last
-   * block of the day is boundary 48, which is midnight of the day after.
+   * Formats a slot boundary into an ISO instant in the agenda's zone. The end
+   * of the last block of the day is boundary 48, which is midnight of the day
+   * after.
    */
   function toIsoDateTime(dateObj, boundary) {
     var target = new Date(dateObj);
@@ -182,7 +187,7 @@
     var d = String(target.getDate()).padStart(2, "0");
     var hh = String(Math.floor(slot / 2)).padStart(2, "0");
     var mm = slot % 2 ? "30" : "00";
-    return y + "-" + m + "-" + d + "T" + hh + ":" + mm + ":00";
+    return y + "-" + m + "-" + d + "T" + hh + ":" + mm + ":00" + zoneOffset;
   }
 
   /** Reads back a boundary pair written by toIsoDateTime, or null if it is not one. */

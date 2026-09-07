@@ -1,10 +1,12 @@
 package ar.edu.itba.paw.services;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -20,6 +22,7 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationRejection;
+import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
@@ -58,8 +61,15 @@ class ReservationServiceImplTest {
     private static final String STUDENT_NAME = "Ana Pérez";
     private static final short MONDAY = 0;
 
-    // Monday of an ordinary week, so weekday arithmetic has nothing special to it.
-    private static final LocalDateTime MONDAY_MORNING = LocalDateTime.of(2026, 9, 7, 9, 0);
+    // The Monday to come, read in the wall clock of the agenda: a span written
+    // on it is always in the future, so what these tests exercise is the shape of
+    // the span and not the day they happened to be written on.
+    private static final OffsetDateTime AGENDA_MONDAY = ZonedDateTime.now(TimeSlot.AGENDA_ZONE)
+            .with(TemporalAdjusters.next(DayOfWeek.MONDAY))
+            .truncatedTo(ChronoUnit.DAYS)
+            .toOffsetDateTime();
+
+    private static final OffsetDateTime MONDAY_MORNING = AGENDA_MONDAY.withHour(9);
 
     @Mock
     private ReservationDao reservationDao;
@@ -74,6 +84,16 @@ class ReservationServiceImplTest {
     private EmailService emailService;
 
     private ReservationServiceImpl reservationService;
+
+    /** An hour of a given day, as the instant the browser sends for that block. */
+    private static OffsetDateTime atAgendaZone(final int year, final int month, final int day, final int hour) {
+        return ZonedDateTime.of(year, month, day, hour, 0, 0, 0, TimeSlot.AGENDA_ZONE).toOffsetDateTime();
+    }
+
+    /** A time of the Monday to come, or of one of the days after it. */
+    private static OffsetDateTime onAgendaMonday(final LocalTime time, final int daysLater) {
+        return AGENDA_MONDAY.plusDays(daysLater).withHour(time.getHour()).withMinute(time.getMinute());
+    }
 
     private static Tutor tutor() {
         return Tutor.builder(TUTOR_ID)
@@ -107,7 +127,7 @@ class ReservationServiceImplTest {
         reservationService = new ReservationServiceImpl(reservationDao, userService, tutorService, emailService);
     }
 
-    private Reservation book(final LocalDateTime start, final LocalDateTime end) {
+    private Reservation book(final OffsetDateTime start, final OffsetDateTime end) {
         return reservationService.createReservation(TUTOR_ID, STUDENT_EMAIL, STUDENT_NAME, Language.EN, start, end);
     }
 
@@ -146,20 +166,23 @@ class ReservationServiceImplTest {
                 () -> book(MONDAY_MORNING.plusDays(1), MONDAY_MORNING.plusDays(1).plusHours(1)));
     }
 
+    // Times of the Monday to come, which is the day the agenda under test opens.
     @CsvSource({
-            // start,             end,                  what is wrong with it
-            "2026-09-07T10:00,    2026-09-07T09:00,     inverted",
-            "2026-09-07T09:00,    2026-09-07T09:00,     empty",
-            "2026-09-07T09:10,    2026-09-07T09:40,     not aligned to the 30' grid",
-            "2026-09-07T09:00,    2026-09-08T09:00,     spills into the next day",
-            "2026-09-07T08:30,    2026-09-07T09:30,     starts before the agenda opens",
-            "2026-09-07T09:30,    2026-09-07T10:30,     ends after the agenda closes"
+            // start,    end,      days from that Monday to the end,   what is wrong with it
+            "10:00,      09:00,    0,    inverted",
+            "09:00,      09:00,    0,    empty",
+            "09:10,      09:40,    0,    not aligned to the 30' grid",
+            "09:00,      09:00,    1,    spills into the next day",
+            "08:30,      09:30,    0,    starts before the agenda opens",
+            "09:30,      10:30,    0,    ends after the agenda closes"
     })
-    @ParameterizedTest(name = "{2}")
-    void aMalformedOrOutOfAgendaSpanIsRefused(final LocalDateTime start, final LocalDateTime end, final String reason) {
+    @ParameterizedTest(name = "{3}")
+    void aMalformedOrOutOfAgendaSpanIsRefused(final LocalTime start, final LocalTime end,
+                                              final int endDaysLater, final String reason) {
         givenTutorWithGapInAgenda();
 
-        assertThrows(ReservationOutsideAvailabilityException.class, () -> book(start, end));
+        assertThrows(ReservationOutsideAvailabilityException.class,
+                () -> book(onAgendaMonday(start, 0), onAgendaMonday(end, endDaysLater)));
     }
 
     @Test
@@ -190,7 +213,7 @@ class ReservationServiceImplTest {
     @Test
     void aSpanThatStartsInThePastIsRefused() {
         givenTutorWithGapInAgenda();
-        final LocalDateTime aLongTimeAgo = LocalDateTime.of(2000, 1, 3, 9, 0);
+        final OffsetDateTime aLongTimeAgo = atAgendaZone(2000, 1, 3, 9);
 
         final ReservationRejectedException rejected = assertThrows(
                 ReservationInThePastException.class,
@@ -222,9 +245,8 @@ class ReservationServiceImplTest {
     void aReservationEndingAtMidnightMarksItsLastBlockBusy() {
         reservationService = new ReservationServiceImpl(reservationDao, userService, tutorService, emailService);
 
-        final ZoneId ba = ZoneId.of("America/Argentina/Buenos_Aires");
-        final OffsetDateTime start = LocalDateTime.of(2026, 9, 7, 23, 0).atZone(ba).toOffsetDateTime();
-        final OffsetDateTime end = LocalDateTime.of(2026, 9, 8, 0, 0).atZone(ba).toOffsetDateTime();
+        final OffsetDateTime start = atAgendaZone(2026, 9, 7, 23);
+        final OffsetDateTime end = atAgendaZone(2026, 9, 8, 0);
         final Reservation endsAtMidnight = new Reservation(
                 1L, TUTOR_ID, STUDENT_ID, Language.EN, null, start, end, "PENDING",
                 new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);

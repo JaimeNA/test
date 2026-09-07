@@ -64,7 +64,7 @@ final class TutorResultSetExtractor implements ResultSetExtractor<List<Tutor>> {
                 .modalities(modalitiesOf(rs))
                 .neighborhood(neighborhoodOf(rs))
                 .profileImageId(nullableLong(rs, "profile_image_id"))
-                .createdAt(rs.getTimestamp("profile_created_at").toLocalDateTime());
+                .createdAt(offsetOf(rs.getTimestamp("profile_created_at")));
     }
 
     /** {@code null} for a tutor with no neighborhood (only teaches online). */

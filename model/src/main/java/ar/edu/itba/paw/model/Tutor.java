@@ -1,7 +1,8 @@
 package ar.edu.itba.paw.model;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZonedDateTime;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -35,7 +36,7 @@ public class Tutor {
     private final Set<Modality> modalities;
     private final Neighborhood neighborhood;
     private final Long profileImageId;
-    private final LocalDateTime createdAt;
+    private final OffsetDateTime createdAt;
     private final List<TutorLanguage> languages;
     private final List<WeeklyTimeRange> availability;
 
@@ -66,7 +67,7 @@ public class Tutor {
     /** Where the tutor teaches in person; {@code null} when they only teach online. */
     public Neighborhood getNeighborhood() { return neighborhood; }
     public Long getProfileImageId() { return profileImageId; }
-    public LocalDateTime getCreatedAt() { return createdAt; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
     public List<TutorLanguage> getLanguages() { return languages; }
     public List<WeeklyTimeRange> getAvailability() { return availability; }
 
@@ -109,18 +110,27 @@ public class Tutor {
      * that stretches over blocks the tutor never offered is not covered, no
      * matter how the client built it.
      *
+     * The span is an instant pair and the agenda is wall clock, so both ends
+     * are read in {@link TimeSlot#AGENDA_ZONE}: the offset the caller happens
+     * to carry (the browser's, the one the database gave back) does not change
+     * which blocks the span lands on.
+     *
      * A span is refused outright when it is empty or inverted, when it is not
      * aligned to the 30' grid, or when it leaves the day it starts on. Ending
      * at midnight of the next day is the one exception: that is how the last
      * block of the day is expressed.
      */
-    public boolean coversSpan(final LocalDateTime start, final LocalDateTime end) {
-        if (start == null || end == null || !end.isAfter(start)
-                || start.getSecond() != 0 || start.getNano() != 0) {
+    public boolean coversSpan(final OffsetDateTime start, final OffsetDateTime end) {
+        if (start == null || end == null || !end.isAfter(start)) {
             return false;
         }
-        final int fromMinutes = minutesOfDay(start);
-        final int toMinutes = spanEndMinutes(start, end);
+        final ZonedDateTime from = start.atZoneSameInstant(TimeSlot.AGENDA_ZONE);
+        final ZonedDateTime to = end.atZoneSameInstant(TimeSlot.AGENDA_ZONE);
+        if (from.getSecond() != 0 || from.getNano() != 0) {
+            return false;
+        }
+        final int fromMinutes = minutesOfDay(from);
+        final int toMinutes = spanEndMinutes(from, to);
         if (toMinutes < 0
                 || fromMinutes % TimeSlot.SLOT_MINUTES != 0
                 || toMinutes % TimeSlot.SLOT_MINUTES != 0) {
@@ -128,7 +138,7 @@ public class Tutor {
         }
 
         final boolean[][] grid = getAvailabilityGrid();
-        final int weekday = start.getDayOfWeek().getValue() - 1;
+        final int weekday = from.getDayOfWeek().getValue() - 1;
         for (int slot = fromMinutes / TimeSlot.SLOT_MINUTES; slot < toMinutes / TimeSlot.SLOT_MINUTES; slot++) {
             if (!grid[weekday][slot]) {
                 return false;
@@ -137,19 +147,21 @@ public class Tutor {
         return true;
     }
 
-    private static int minutesOfDay(final LocalDateTime moment) {
+    private static int minutesOfDay(final ZonedDateTime moment) {
         return moment.getHour() * 60 + moment.getMinute();
     }
 
     /** End of the span in minutes from the start of its day, or -1 if it spills over. */
-    private static int spanEndMinutes(final LocalDateTime start, final LocalDateTime end) {
+    private static int spanEndMinutes(final ZonedDateTime start, final ZonedDateTime end) {
         if (end.getSecond() != 0 || end.getNano() != 0) {
             return -1;
         }
         if (start.toLocalDate().equals(end.toLocalDate())) {
             return minutesOfDay(end);
         }
-        return start.toLocalDate().plusDays(1).atStartOfDay().equals(end) ? TimeSlot.MINUTES_PER_DAY : -1;
+        return end.toLocalDate().equals(start.toLocalDate().plusDays(1)) && minutesOfDay(end) == 0
+                ? TimeSlot.MINUTES_PER_DAY
+                : -1;
     }
 
     private static int endHourOf(final WeeklyTimeRange range) {
@@ -189,7 +201,7 @@ public class Tutor {
         private Set<Modality> modalities = EnumSet.of(Modality.VIRTUAL);
         private Neighborhood neighborhood;
         private Long profileImageId;
-        private LocalDateTime createdAt;
+        private OffsetDateTime createdAt;
         private List<TutorLanguage> languages = Collections.emptyList();
         private List<WeeklyTimeRange> availability = Collections.emptyList();
 
@@ -205,7 +217,7 @@ public class Tutor {
         public Builder modalities(final Set<Modality> modalities) { this.modalities = modalities; return this; }
         public Builder neighborhood(final Neighborhood neighborhood) { this.neighborhood = neighborhood; return this; }
         public Builder profileImageId(final Long profileImageId) { this.profileImageId = profileImageId; return this; }
-        public Builder createdAt(final LocalDateTime createdAt) { this.createdAt = createdAt; return this; }
+        public Builder createdAt(final OffsetDateTime createdAt) { this.createdAt = createdAt; return this; }
         public Builder languages(final List<TutorLanguage> languages) { this.languages = languages; return this; }
         public Builder availability(final List<WeeklyTimeRange> availability) { this.availability = availability; return this; }
 

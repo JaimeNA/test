@@ -1,6 +1,6 @@
 package ar.edu.itba.paw.services;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import ar.edu.itba.paw.model.Language;
@@ -13,8 +13,8 @@ public interface ReservationService {
      * Finds or creates the student account from their email.
      * Notifies the student and tutor by email.
      *
-     * <p>The span is wall-clock time as the student picked it on the weekly
-     * grid; this service owns the zone it belongs to.</p>
+     * <p>The span travels as an instant pair. Which blocks of the weekly
+     * agenda it lands on is read in the zone that agenda is wall clock in.</p>
      *
      * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException if the tutor does not exist or is not published.
      * @throws ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException if the span is malformed or
@@ -27,8 +27,8 @@ public interface ReservationService {
             String studentEmail,
             String studentName,
             Language language,
-            LocalDateTime timeStart,
-            LocalDateTime timeEnd
+            OffsetDateTime timeStart,
+            OffsetDateTime timeEnd
     );
 
     /**

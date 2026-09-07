@@ -1,8 +1,9 @@
 package ar.edu.itba.paw.model;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -25,8 +26,9 @@ class TutorTest {
     private static final short MONDAY = 0;
     private static final short FRIDAY = 4;
 
-    /** An ordinary Monday, so weekday arithmetic has nothing special to it. */
-    private static final LocalDateTime A_MONDAY = LocalDateTime.of(2026, 9, 7, 0, 0);
+    /** Midnight of an ordinary Monday, so weekday arithmetic has nothing special to it. */
+    private static final OffsetDateTime A_MONDAY =
+            LocalDate.of(2026, 9, 7).atStartOfDay(TimeSlot.AGENDA_ZONE).toOffsetDateTime();
 
     private static Tutor withLanguages(final String... hourlyRates) {
         final List<TutorLanguage> languages = new ArrayList<>();
@@ -113,18 +115,20 @@ class TutorTest {
         assertFalse(withGapInAgenda().coversSpan(A_MONDAY.withHour(9), A_MONDAY.withHour(15)));
     }
 
+    // The offset is the agenda's: these spans are the wall clock the student
+    // sees on the grid, written as the instant the browser would send.
     @CsvSource({
-            // start,             end,                  what is wrong with it
-            "2026-09-07T10:00,    2026-09-07T09:00,     inverted",
-            "2026-09-07T09:00,    2026-09-07T09:00,     empty",
-            "2026-09-07T09:10,    2026-09-07T09:40,     not aligned to the 30' grid",
-            "2026-09-07T09:00,    2026-09-08T09:00,     spills into the next day",
-            "2026-09-07T08:30,    2026-09-07T09:30,     starts before the agenda opens",
-            "2026-09-07T09:30,    2026-09-07T10:30,     ends after the agenda closes",
-            "2026-09-08T09:00,    2026-09-08T10:00,     a day the tutor does not work"
+            // start,                   end,                        what is wrong with it
+            "2026-09-07T10:00-03:00,    2026-09-07T09:00-03:00,     inverted",
+            "2026-09-07T09:00-03:00,    2026-09-07T09:00-03:00,     empty",
+            "2026-09-07T09:10-03:00,    2026-09-07T09:40-03:00,     not aligned to the 30' grid",
+            "2026-09-07T09:00-03:00,    2026-09-08T09:00-03:00,     spills into the next day",
+            "2026-09-07T08:30-03:00,    2026-09-07T09:30-03:00,     starts before the agenda opens",
+            "2026-09-07T09:30-03:00,    2026-09-07T10:30-03:00,     ends after the agenda closes",
+            "2026-09-08T09:00-03:00,    2026-09-08T10:00-03:00,     a day the tutor does not work"
     })
     @ParameterizedTest(name = "{2}")
-    void aMalformedOrOutOfAgendaSpanIsNotCovered(final LocalDateTime start, final LocalDateTime end,
+    void aMalformedOrOutOfAgendaSpanIsNotCovered(final OffsetDateTime start, final OffsetDateTime end,
                                                  final String reason) {
         assertFalse(withGapInAgenda().coversSpan(start, end));
     }

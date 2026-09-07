@@ -2,9 +2,7 @@ package ar.edu.itba.paw.services;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
-import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.Locale;
@@ -27,6 +25,7 @@ import org.thymeleaf.context.Context;
 import org.thymeleaf.spring5.SpringTemplateEngine;
 
 import ar.edu.itba.paw.model.Reservation;
+import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.User;
 
 @Service
@@ -37,7 +36,7 @@ public class EmailServiceImpl implements EmailService {
     @Value("${mail.from:${mail.address}}")
     private String mailFrom;
 
-    /** Para los links de los mails; nunca se construye desde HttpServletRequest. */
+    /** For the links in the mails; never built from the HttpServletRequest. */
     @Value("${app.base-url}")
     private String baseUrl;
 
@@ -143,7 +142,7 @@ public class EmailServiceImpl implements EmailService {
         }
     }
 
-    /** Variables comunes a los 2 mails de reserva: cambia quien es el destinatario y quien es "la otra parte". */
+    /** What the two booking mails share: who reads it and who the other party is, is all that changes. */
     private Context reservationContext(String recipientName, String otherPartyName, Locale locale, Reservation reservation) {
         final long id = reservation.getReservationId();
         final Context context = new Context(locale);
@@ -159,15 +158,14 @@ public class EmailServiceImpl implements EmailService {
         return context;
     }
 
-    /** Misma zona que usa la grilla de reservas para pintar horarios ocupados: la del server. */
+    /** The same zone the booking grid is painted in: the agenda's. */
     private static String formatWhen(OffsetDateTime start, OffsetDateTime end, Locale locale) {
-        final ZoneId zone = ZoneId.systemDefault();
-        final LocalDateTime localStart = start.atZoneSameInstant(zone).toLocalDateTime();
-        final LocalDateTime localEnd = end.atZoneSameInstant(zone).toLocalDateTime();
+        final OffsetDateTime startInZone = start.atZoneSameInstant(TimeSlot.AGENDA_ZONE).toOffsetDateTime();
+        final OffsetDateTime endInZone = end.atZoneSameInstant(TimeSlot.AGENDA_ZONE).toOffsetDateTime();
         final DateTimeFormatter dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale);
         final DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("HH:mm", locale);
 
-        return localStart.format(dateFmt) + ", " + localStart.format(timeFmt) + " - " + localEnd.format(timeFmt);
+        return startInZone.format(dateFmt) + ", " + startInZone.format(timeFmt) + " - " + endInZone.format(timeFmt);
     }
 
     private static String formatPrice(BigDecimal price, String currency, Locale locale) {
