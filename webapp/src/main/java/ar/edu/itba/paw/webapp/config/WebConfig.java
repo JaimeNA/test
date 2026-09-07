@@ -211,7 +211,6 @@ public class WebConfig implements WebMvcConfigurer {
         // Without this JavaMail builds the MAIL FROM out of the OS user.name@hostname,
         // and on Windows that user may carry accents: Gmail answers 555 5.5.2.
         props.put("mail.from", mailFrom);
-        props.put("mail.debug", "true");
 
         return mailSender;
     }
