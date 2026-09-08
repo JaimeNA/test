@@ -28,10 +28,10 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
     @Autowired
     private UserDetailsService userDetailsService;
 
-    @Bean
-    public SecurityFilterChain filterChain(final HttpSecurity http) throws Exception {
-
-        http.sessionManagement()
+    @Override
+    protected void configure(final HttpSecurity http) throws Exception {
+        http.userDetailsService(userDetailsService)
+            .sessionManagement()
                 .invalidSessionUrl("/login")
             .and().authorizeRequests()
                 .antMatchers("/login").anonymous()
@@ -53,7 +53,6 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
             .and().exceptionHandling()
                 .accessDeniedPage("/403")
             .and().csrf().disable();
-        return http.build();
     }
 
     @Override
