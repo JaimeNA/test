@@ -174,21 +174,6 @@ public class EmailServiceImpl implements EmailService {
         return currency + " " + numberFormat.format(price);
     }
 
-    // TODO: Delete
-    @Override
-    public void sendTestEmail() {
-
-        try {
-            // FIXME: Get locale from user
-            Context thymeleafContext = new Context(Locale.forLanguageTag("es"));
-            String htmlBody = thymeleafTemplateEngine.process("welcome", thymeleafContext);
-            
-            sendHtmlMessage("jnazaranchorena@itba.edu.ar", "test", htmlBody);
-        } catch (MessagingException e) {
-            
-        }
-    }
-
     /* https://www.baeldung.com/spring-email-templates */
     private void sendHtmlMessage(String to, String subject, String htmlBody) throws MessagingException {
         final MimeMessage message = emailSender.createMimeMessage();
