@@ -101,17 +101,29 @@
                             <input type="range" id="filter-price" name="maxPrice" class="paw-range"
                                    min="${searchForm.priceFloor}" max="${searchForm.priceCeiling}"
                                    step="${searchForm.priceStep}" value="${searchForm.maxPrice}">
-                            <%-- The script rewrites this label while the slider
-                                 moves, so the wording travels with it. --%>
+                            <%-- Clicking this button turns the amount into an input that raises the
+                                 slider ceiling, so it is drawn as a field (border + pencil) instead
+                                 of plain text. The script rewrites only the inner span while the
+                                 slider moves, so the wording travels with it and the pencil stays. --%>
                             <spring:message var="upToText" code="tutors.filterUpTo" htmlEscape="false" />
-                            <button type="button" class="paw-filters-price-label" id="filter-price-label"
-                                    data-up-to="<c:out value='${upToText}'/>">
-                                <c:out value="${upToText}" /> <ui:price amount="${searchForm.maxPrice}" />
+                            <spring:message var="editPriceHint" code="tutors.filterEditPrice" htmlEscape="false" />
+                            <button type="button" class="paw-price-edit" id="filter-price-label"
+                                    data-up-to="<c:out value='${upToText}'/>"
+                                    title="<c:out value='${editPriceHint}'/>">
+                                <%-- "+" means the slider is at its ceiling: any price above it also matches. --%>
+                                <span id="filter-price-label-value"><c:out value="${upToText}" /> <ui:price amount="${searchForm.maxPrice}" /><c:if test="${!searchForm.priceCapped}">+</c:if></span>
+                                <svg class="paw-price-edit-icon" width="13" height="13" viewBox="0 0 16 16"
+                                     fill="none" stroke="currentColor" stroke-width="1.6"
+                                     stroke-linecap="round" stroke-linejoin="round"
+                                     aria-hidden="true" focusable="false">
+                                    <path d="M11.3 2.2l2.5 2.5-8 8-3.1.6.6-3.1z" />
+                                    <path d="M2.5 14.5h11" />
+                                </svg>
                             </button>
                             <spring:message var="maxPriceAria" code="tutors.filterMaxPriceAria" htmlEscape="false" />
                             <input type="number" id="filter-price-input" class="paw-input paw-input-sm" hidden
                                    min="${searchForm.priceFloor}" step="${searchForm.priceStep}" value="${searchForm.maxPrice}"
-                                   aria-label="${maxPriceAria}">
+                                   aria-label="<c:out value='${maxPriceAria}'/>">
                         </div>
                         <spring:message var="filterSortLabel" code="tutors.filterSort" htmlEscape="false" />
                         <ui:selectField id="filter-sort" name="sort" label="${filterSortLabel}">

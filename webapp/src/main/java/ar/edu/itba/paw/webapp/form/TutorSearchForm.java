@@ -15,16 +15,16 @@ import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.TutorSortField;
 
 /**
- * Filtros del listado, tal como viajan en el query string del
- * {@code <form method="get">}. Un parametro que no convierte queda en null y
- * simplemente no filtra: la busqueda nunca falla por un valor inventado en la
- * URL.
+ * Listing filters, as they travel in the query string of the
+ * {@code <form method="get">}. A parameter that fails to convert is left
+ * null and simply does not filter: the search never fails because of a
+ * bogus value in the URL.
  */
 public class TutorSearchForm {
 
-    /** Extremos del slider de precio. El tope significa "sin tope". */
+    /** Ends of the price slider. The ceiling means "no cap". */
     private static final BigDecimal PRICE_FLOOR = new BigDecimal("2000");
-    private static final BigDecimal DEFAULT_PRICE_CEILING = new BigDecimal("16000");
+    private static final BigDecimal DEFAULT_PRICE_CEILING = new BigDecimal("40000");
     private static final BigDecimal PRICE_STEP = new BigDecimal("500");
 
     private static final List<Integer> PAGE_SIZE_OPTIONS =
@@ -36,13 +36,13 @@ public class TutorSearchForm {
     private String q;
     private Language language;
     private ProficiencyLevel level;
-    /** Id de un barrio del catálogo. Un valor ilegible o inexistente no filtra. */
+    /** Id of a neighborhood from the catalog. An unreadable or nonexistent value does not filter. */
     private Long neighborhood;
     private Set<Modality> modalities = Collections.emptySet();
     private Short day;
     private TimeBand band;
     private BigDecimal maxPrice;
-    /** Techo del slider elegido a mano (clickeando el numero); null usa el default. */
+    /** Slider ceiling picked by hand (clicking the amount); null uses the default. */
     private BigDecimal priceCeiling;
     private TutorSortField sort;
     private int page;
@@ -82,7 +82,7 @@ public class TutorSearchForm {
     public TutorSortField getSort() { return sort == null ? TutorSortField.NEWEST : sort; }
     public void setSort(final TutorSortField sort) { this.sort = sort; }
 
-    /** Una pagina fuera de rango o ilegible muestra la primera, nunca un error. */
+    /** A page out of range or unreadable shows the first one, never an error. */
     public int getPage() { return Math.max(page, 1); }
     public void setPage(final int page) { this.page = page; }
 
@@ -94,24 +94,24 @@ public class TutorSearchForm {
     }
     public void setPageSize(final int pageSize) { this.pageSize = pageSize; }
 
-    /** Tamanios de pagina que ofrece el selector, todos dentro de lo que acepta {@link Page}. */
+    /** Page sizes the selector offers, all within what {@link Page} accepts. */
     public List<Integer> getPageSizeOptions() { return PAGE_SIZE_OPTIONS; }
 
     public BigDecimal getPriceFloor() { return PRICE_FLOOR; }
 
-    /** El default, o el techo que el usuario haya elegido a mano (siempre > piso). */
+    /** The default, or the ceiling the user picked by hand (always > floor). */
     public BigDecimal getPriceCeiling() {
         return priceCeiling != null && priceCeiling.compareTo(PRICE_FLOOR) > 0 ? priceCeiling : DEFAULT_PRICE_CEILING;
     }
     public BigDecimal getPriceStep() { return PRICE_STEP; }
 
-    /** Si hay algo filtrado, el listado vacio ofrece limpiar en vez de publicar. */
+    /** If something is filtered, the empty listing offers to clear instead of publish. */
     public boolean isFiltered() {
         return !getQ().isEmpty() || language != null || level != null || neighborhood != null
                 || !effectiveModalities().isEmpty() || getDay() != null || band != null || isPriceCapped();
     }
 
-    /** Ninguna o las dos modalidades tildadas equivalen a no filtrar. */
+    /** Neither or both modalities checked are equivalent to not filtering. */
     private Set<Modality> effectiveModalities() {
         return modalities.size() == Modality.values().length ? Collections.emptySet() : modalities;
     }
@@ -134,7 +134,7 @@ public class TutorSearchForm {
                 .build();
     }
 
-    /** El slider en su tope no filtra: es "cualquier precio". */
+    /** The slider at its ceiling does not filter: it means "any price". */
     public boolean isPriceCapped() {
         return getMaxPrice().compareTo(getPriceCeiling()) < 0;
     }
