@@ -17,15 +17,18 @@
   // -------------------------------------------------------------------
   var $price = document.getElementById("filter-price");
   var $priceLabel = document.getElementById("filter-price-label");
+  var $priceValue = document.getElementById("filter-price-label-value");
   var $priceInput = document.getElementById("filter-price-input");
   var $priceCeiling = document.getElementById("filter-price-ceiling");
 
   // The wording comes from the bundles through the label itself, and the amount
   // through the shared formatter, which reads the locale off the page: a fixed
   // one here would print the ceiling in a different format from the very prices
-  // it filters.
+  // it filters. At the slider ceiling the search does not cap the price (see
+  // TutorSearchForm#isPriceCapped), so the label gets a "+" to say so.
   function priceLabel(value) {
-    return $priceLabel.dataset.upTo + " " + window.Parla.money(value);
+    var text = $priceLabel.dataset.upTo + " " + window.Parla.money(value);
+    return Number(value) >= Number($price.max) ? text + "+" : text;
   }
   function paintPriceFill() {
     var min = Number($price.min), max = Number($price.max);
@@ -33,7 +36,7 @@
   }
 
   $price.addEventListener("input", function () {
-    $priceLabel.textContent = priceLabel($price.value);
+    $priceValue.textContent = priceLabel($price.value);
     paintPriceFill();
   });
   paintPriceFill();
@@ -60,7 +63,7 @@
     $price.max = typed;
     $price.value = typed;
     $priceCeiling.value = typed;
-    $priceLabel.textContent = priceLabel(typed);
+    $priceValue.textContent = priceLabel(typed);
     paintPriceFill();
 
     $priceLabel.hidden = false;

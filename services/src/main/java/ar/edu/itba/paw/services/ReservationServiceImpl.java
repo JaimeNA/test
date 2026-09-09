@@ -1,9 +1,8 @@
 package ar.edu.itba.paw.services;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -29,9 +28,6 @@ import ar.edu.itba.paw.persistence.ReservationDao;
 
 @Service
 public class ReservationServiceImpl implements ReservationService {
-
-    // TODO: Get zone from the userDao
-    private static final ZoneId ZONE = ZoneId.of("America/Argentina/Buenos_Aires");
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservationServiceImpl.class);
 
@@ -60,8 +56,8 @@ public class ReservationServiceImpl implements ReservationService {
             final String studentEmail,
             final String studentName,
             final Language language,
-            final LocalDateTime timeStart,
-            final LocalDateTime timeEnd
+            final OffsetDateTime timeStart,
+            final OffsetDateTime timeEnd
     ) {
         // 0. Serialize concurrent bookings for this tutor. The overlap check
         // (step 5) and the insert (step 8) must be atomic; a row lock on the
@@ -72,18 +68,26 @@ public class ReservationServiceImpl implements ReservationService {
         // 1. Fetch the tutor (throws TutorNotFoundException if not found or not published)
         final Tutor tutor = tutorService.getPublishedById(tutorId);
 
-        // 2. Resolve the tutor's offer for the requested language; reject it outright
+        // 2. Nothing can be booked once it has already happened.
+        if (timeStart.isBefore(OffsetDateTime.now())) {
+            throw new ReservationInThePastException(tutorId);
+        }
+
+        // 3. Resolve the tutor's offer for the requested language; reject it outright
         // instead of silently falling back to whichever language happens to be first.
         final TutorLanguage offer = tutor.getLanguages().stream()
                 .filter(l -> l.getLanguage() == language)
                 .findFirst()
                 .orElseThrow(() -> new TutorLanguageNotOfferedException(tutorId, language));
 
-        final OffsetDateTime start = timeStart.atZone(ZONE).toOffsetDateTime();
-        final OffsetDateTime end = timeEnd.atZone(ZONE).toOffsetDateTime();
+        // 4. The whole span has to be inside the agenda the tutor published.
+        // The client only paints the grid; the booked hours are decided here.
+        if (!tutor.coversSpan(timeStart, timeEnd)) {
+            throw new ReservationOutsideAvailabilityException(tutorId);
+        }
 
-        // 3. Check for overlapping reservations
-        if (reservationDao.hasOverlappingReservation(tutorId, start, end)) {
+        // 5. Check for overlapping reservations
+        if (reservationDao.hasOverlappingReservation(tutorId, timeStart, timeEnd)) {
             throw new ReservationConflictException(tutorId);
         }
 
@@ -117,8 +121,8 @@ public class ReservationServiceImpl implements ReservationService {
                 student.getUserId(),
                 language,
                 availabilityId,
-                start,
-                end,
+                timeStart,
+                timeEnd,
                 price,
                 currency
         );
@@ -231,20 +235,19 @@ public class ReservationServiceImpl implements ReservationService {
         final int slotsPerDay = TimeSlot.SLOTS_PER_DAY;
         final int slotMinutes = TimeSlot.SLOT_MINUTES;
         final boolean[][] grid = new boolean[days][slotsPerDay];
-        final ZoneId zone = ZONE;
         for (final Reservation r : reservations) {
             if (r.getTimeStart() == null || r.getTimeEnd() == null) {
                 continue;
             }
-            final LocalDateTime localStart = r.getTimeStart().atZoneSameInstant(zone).toLocalDateTime();
-            final LocalDateTime localEnd = r.getTimeEnd().atZoneSameInstant(zone).toLocalDateTime();
-            final int weekday = localStart.getDayOfWeek().getValue() - 1;
-            final int from = (localStart.getHour() * 60 + localStart.getMinute()) / slotMinutes;
+            final ZonedDateTime start = r.getTimeStart().atZoneSameInstant(TimeSlot.AGENDA_ZONE);
+            final ZonedDateTime end = r.getTimeEnd().atZoneSameInstant(TimeSlot.AGENDA_ZONE);
+            final int weekday = start.getDayOfWeek().getValue() - 1;
+            final int from = (start.getHour() * 60 + start.getMinute()) / slotMinutes;
             // A class that ends at 00:00 has its end on the day after its start,
             // so read that as the end of the start day (1440') instead of 0.
-            final int endMinutes = localEnd.toLocalDate().isAfter(localStart.toLocalDate())
+            final int endMinutes = end.toLocalDate().isAfter(start.toLocalDate())
                     ? TimeSlot.MINUTES_PER_DAY
-                    : localEnd.getHour() * 60 + localEnd.getMinute();
+                    : end.getHour() * 60 + end.getMinute();
             final int to = endMinutes / slotMinutes;
             for (int slot = from; slot < to && slot < slotsPerDay; slot++) {
                 grid[weekday][slot] = true;

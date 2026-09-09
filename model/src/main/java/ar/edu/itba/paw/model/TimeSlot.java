@@ -1,14 +1,15 @@
 package ar.edu.itba.paw.model;
 
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
 /**
- * Un bloque de 30' de la grilla semanal: dia de la semana (0=lunes..6=domingo)
- * mas indice de bloque (0=00:00..47=23:30). Es la unidad con la que el tutor
- * marca su disponibilidad en el calendario; la base guarda rangos contiguos
- * ({@link WeeklyTimeRange}), no bloques sueltos.
+ * A 30' block of the weekly grid: weekday (0=Monday..6=Sunday) plus block index
+ * (0=00:00..47=23:30). It is the unit a tutor marks their availability with on
+ * the calendar; the database stores contiguous ranges ({@link WeeklyTimeRange}),
+ * not single blocks.
  */
 public class TimeSlot {
 
@@ -17,15 +18,25 @@ public class TimeSlot {
     public static final int SLOTS_PER_DAY = MINUTES_PER_DAY / SLOT_MINUTES;
     public static final int DAYS_PER_WEEK = 7;
 
+    /**
+     * The zone the weekly agenda is wall clock in. Everything that happens at a
+     * point in time (a reservation, the moment a profile was created) travels as
+     * an {@link java.time.OffsetDateTime}; turning one of those into a block of
+     * this grid, or a block back into an instant, goes through this zone.
+     *
+     * TODO: read it from the tutor's profile, once it carries one.
+     */
+    public static final ZoneId AGENDA_ZONE = ZoneId.of("America/Argentina/Buenos_Aires");
+
     private final short weekday;
     private final short index;
 
     public TimeSlot(final short weekday, final short index) {
         if (weekday < 0 || weekday >= DAYS_PER_WEEK) {
-            throw new IllegalArgumentException("weekday fuera de rango: " + weekday);
+            throw new IllegalArgumentException("weekday out of range: " + weekday);
         }
         if (index < 0 || index >= SLOTS_PER_DAY) {
-            throw new IllegalArgumentException("indice de bloque fuera de rango: " + index);
+            throw new IllegalArgumentException("block index out of range: " + index);
         }
         this.weekday = weekday;
         this.index = index;
@@ -39,10 +50,10 @@ public class TimeSlot {
     }
 
     /**
-     * Fin del bloque. El ultimo bloque del dia termina a las 24:00, que
-     * {@link LocalTime} no puede representar y que ademas violaria el
-     * {@code CHECK (time_end > time_start)} de availability_rules: se guarda
-     * como 23:59:59.
+     * End of the block. The last block of the day ends at 24:00, which
+     * {@link LocalTime} cannot represent and which would also break the
+     * {@code CHECK (time_end > time_start)} of availability_rules: it is stored
+     * as 23:59:59.
      */
     public LocalTime getEnd() {
         final int endMinutes = (index + 1) * SLOT_MINUTES;

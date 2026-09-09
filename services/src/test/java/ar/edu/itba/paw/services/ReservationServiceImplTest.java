@@ -1,10 +1,12 @@
 package ar.edu.itba.paw.services;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -20,6 +22,7 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationRejection;
+import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
@@ -74,6 +77,16 @@ class ReservationServiceImplTest {
     private EmailService emailService;
 
     private ReservationServiceImpl reservationService;
+
+    /** An hour of a given day, as the instant the browser sends for that block. */
+    private static OffsetDateTime atAgendaZone(final int year, final int month, final int day, final int hour) {
+        return ZonedDateTime.of(year, month, day, hour, 0, 0, 0, TimeSlot.AGENDA_ZONE).toOffsetDateTime();
+    }
+
+    /** A time of the Monday to come, or of one of the days after it. */
+    private static OffsetDateTime onAgendaMonday(final LocalTime time, final int daysLater) {
+        return AGENDA_MONDAY.plusDays(daysLater).withHour(time.getHour()).withMinute(time.getMinute());
+    }
 
     private static Tutor tutor() {
         return Tutor.builder(TUTOR_ID)

@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.config;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import javax.sql.DataSource;
 import java.util.Properties;
 import java.util.concurrent.Executor;
@@ -19,6 +20,8 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import org.springframework.web.servlet.view.InternalResourceViewResolver;
 import org.springframework.web.multipart.commons.CommonsMultipartResolver;
 import org.springframework.web.servlet.view.JstlView;
+import org.springframework.web.servlet.LocaleResolver;
+import org.springframework.web.servlet.i18n.FixedLocaleResolver;
 import org.springframework.web.multipart.MultipartResolver;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -120,7 +123,24 @@ public class WebConfig implements WebMvcConfigurer {
         final ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasenames("i18n/messages", "i18n/email_messages");
         messageSource.setDefaultEncoding(StandardCharsets.UTF_8.name());
+        // A key missing from a locale bundle falls back to the default bundle
+        // (messages.properties, Spanish), not to the server's JVM locale.
+        messageSource.setFallbackToSystemLocale(false);
         return messageSource;
+    }
+
+    /**
+     * The view layer runs in Spanish for now. The English bundle is only
+     * partially filled, so the browser-negotiated default
+     * ({@code AcceptHeaderLocaleResolver}) rendered a mix of both languages on
+     * the same screen (e.g. an English browser got "Neighborhood" inside an
+     * otherwise Spanish page). Pinning the locale keeps {@code <spring:message>}
+     * on messages.properties everywhere. Revert to a negotiating resolver once
+     * messages_en.properties is complete.
+     */
+    @Bean
+    public LocaleResolver localeResolver() {
+        return new FixedLocaleResolver(Locale.of("es"));
     }
 
     @Bean
@@ -191,7 +211,6 @@ public class WebConfig implements WebMvcConfigurer {
         // Without this JavaMail builds the MAIL FROM out of the OS user.name@hostname,
         // and on Windows that user may carry accents: Gmail answers 555 5.5.2.
         props.put("mail.from", mailFrom);
-        props.put("mail.debug", "true");
 
         return mailSender;
     }

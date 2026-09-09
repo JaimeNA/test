@@ -12,25 +12,28 @@
         <c:set var="photoUrl" value="/assets/images/tutors/placeholder.svg" />
     </c:otherwise>
 </c:choose>
+<%-- htmlEscape="false" here so the bundle text is not entity-encoded twice:
+     the only sink, data-place below, escapes ${placeLabel} (neighborhood name
+     included) once via <c:out>, and the script reads it with textContent. --%>
 <c:choose>
     <c:when test="${tutor.virtual and tutor.presencial}">
-        <spring:message var="placeLabel" code="tutor.place.both" arguments="${tutor.neighborhood.name}" />
+        <spring:message var="placeLabel" code="tutor.place.both" arguments="${tutor.neighborhood.name}" htmlEscape="false" />
     </c:when>
     <c:when test="${tutor.presencial}">
-        <spring:message var="placeLabel" code="tutor.place.presencial" arguments="${tutor.neighborhood.name}" />
+        <spring:message var="placeLabel" code="tutor.place.presencial" arguments="${tutor.neighborhood.name}" htmlEscape="false" />
     </c:when>
     <c:otherwise>
-        <spring:message var="placeLabel" code="tutor.place.virtual" />
+        <spring:message var="placeLabel" code="tutor.place.virtual" htmlEscape="false" />
     </c:otherwise>
 </c:choose>
 
 <%-- Text the booking script writes into the page. It cannot hold literals of
      its own, so the bundles resolve here and travel as data attributes. --%>
-<spring:message var="noSelectionText" code="tutor.detail.noSelection" />
-<spring:message var="selectionText" code="tutor.detail.selectionLabel" />
-<spring:message var="summaryText" code="tutor.detail.summary" />
-<spring:message var="emailHintText" code="tutor.detail.emailHint" />
-<spring:message var="emailHintInvalidText" code="tutor.detail.emailHintInvalid" />
+<spring:message var="noSelectionText" code="tutor.detail.noSelection" htmlEscape="false" />
+<spring:message var="selectionText" code="tutor.detail.selectionLabel" htmlEscape="false" />
+<spring:message var="summaryText" code="tutor.detail.summary" htmlEscape="false" />
+<spring:message var="emailHintText" code="tutor.detail.emailHint" htmlEscape="false" />
+<spring:message var="emailHintInvalidText" code="tutor.detail.emailHintInvalid" htmlEscape="false" />
 
 <ui:pageHead title="${tutor.user.name}" />
 <body class="paw-page">
@@ -39,15 +42,15 @@
     <a class="paw-detail-back" href="<c:url value='/'/>"><spring:message code="tutor.detail.back" /></a>
 
     <c:if test="${reservationSuccess}">
-        <spring:message var="resSuccessTitle" code="reservation.success.title" />
-        <spring:message var="resSuccessText" code="reservation.success.text" />
+        <spring:message var="resSuccessTitle" code="reservation.success.title" htmlEscape="false" />
+        <spring:message var="resSuccessText" code="reservation.success.text" htmlEscape="false" />
         <ui:alert id="alert-reservation-success" title="${resSuccessTitle}"
                   text="${resSuccessText}" show="${true}"
                   type="info" />
     </c:if>
     <c:if test="${not empty reservationRejection}">
-        <spring:message var="resErrorTitle" code="reservation.error.title" />
-        <spring:message var="resErrorText" code="reservation.error.${reservationRejection}" />
+        <spring:message var="resErrorTitle" code="reservation.error.title" htmlEscape="false" />
+        <spring:message var="resErrorText" code="reservation.error.${reservationRejection}" htmlEscape="false" />
         <ui:alert id="alert-reservation-error" title="${resErrorTitle}"
                   text="${resErrorText}"
                   show="${true}" type="error" />
@@ -96,7 +99,7 @@
                     </div>
                 </div>
                 <div class="paw-detail-priceline">
-                    <spring:message var="hourlySuffix" code="tutor.detail.hourlySuffix" />
+                    <spring:message var="hourlySuffix" code="tutor.detail.hourlySuffix" htmlEscape="false" />
                     <ui:price amount="${tutor.hourlyRate}" suffix="${hourlySuffix}" />
                 </div>
             </div>
@@ -113,6 +116,7 @@
              data-tutor-name="<c:out value='${tutor.user.name}'/>"
              data-tutor-email="<c:out value='${tutor.user.email}'/>"
              data-hourly-rate="${tutor.hourlyRate}" data-place="<c:out value='${placeLabel}'/>"
+             data-zone-offset="<c:out value='${agendaZoneOffset}'/>"
              data-text-no-selection="<c:out value='${noSelectionText}'/>"
              data-text-selection="<c:out value='${selectionText}'/>"
              data-text-summary="<c:out value='${summaryText}'/>"
@@ -134,7 +138,7 @@
                     <span class="paw-eyebrow"><spring:message code="tutor.detail.selectionEyebrow" /></span>
                     <span data-selection-label><c:out value="${noSelectionText}" /></span>
                 </div>
-                <spring:message var="enrollBtnText" code="tutor.detail.enrollBtn" />
+                <spring:message var="enrollBtnText" code="tutor.detail.enrollBtn" htmlEscape="false" />
                 <ui:button text="${enrollBtnText}" type="oncolor" htmlType="button" disabled="${true}" />
             </div>
         </div>
@@ -155,19 +159,19 @@
                         <h3 class="modal-title paw-modal-title" id="modal-enroll-label">
                             <spring:message code="tutor.detail.modalTitle" />
                         </h3>
-                        <spring:message var="closeText" code="tutor.detail.close" />
+                        <spring:message var="closeText" code="tutor.detail.close" htmlEscape="false" />
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${closeText}"></button>
                     </div>
                     <div class="modal-body paw-modal-body">
                         <p class="paw-modal-summary" id="enroll-summary"></p>
                         <form:errors path="startDateTime" element="span" cssClass="paw-field-error" />
                         <form:errors path="endDateTime" element="span" cssClass="paw-field-error" />
-                        <spring:message var="enrollLangLabel" code="tutor.detail.languageLabel" />
+                        <spring:message var="enrollLangLabel" code="tutor.detail.languageLabel" htmlEscape="false" />
                         <ui:selectField id="enroll-language" name="language" label="${enrollLangLabel}">
                             <c:forEach var="lang" items="${tutor.languages}">
-                                <spring:message var="langName" code="language.${lang.language}" />
-                                <spring:message var="langFlag" code="language.${lang.language}.flag" />
-                                <spring:message var="levelsText" code="tutor.detail.levels" />
+                                <spring:message var="langName" code="language.${lang.language}" htmlEscape="false" />
+                                <spring:message var="langFlag" code="language.${lang.language}.flag" htmlEscape="false" />
+                                <spring:message var="levelsText" code="tutor.detail.levels" htmlEscape="false" />
                                 <option value="${lang.language}" data-flag="<c:out value='${langFlag}'/>"
                                         ${reservationForm.language eq lang.language ? 'selected' : ''}>
                                     <c:out value="${langName}" /> — <c:out value="${levelsText}" /> <c:out value="${lang.minLevel}" />–<c:out value="${lang.maxLevel}" />
@@ -177,7 +181,7 @@
                         <form:errors path="language" element="span" cssClass="paw-field-error" />
                         <div class="paw-field">
                             <label class="paw-field-label" for="enroll-email"><spring:message code="tutor.detail.emailLabel" /></label>
-                            <spring:message var="emailPlaceholder" code="tutor.detail.emailPlaceholder" />
+                            <spring:message var="emailPlaceholder" code="tutor.detail.emailPlaceholder" htmlEscape="false" />
                             <form:input path="studentEmail" id="enroll-email" cssClass="paw-input"
                                         cssErrorClass="paw-input paw-input-error" placeholder="${emailPlaceholder}" />
                             <span class="paw-field-hint" id="enroll-email-hint"><c:out value="${emailHintText}" /></span>
@@ -185,7 +189,7 @@
                         </div>
                         <div class="paw-field">
                             <label class="paw-field-label" for="enroll-name"><spring:message code="tutor.detail.nameLabel" /></label>
-                            <spring:message var="namePlaceholder" code="tutor.detail.namePlaceholder" />
+                            <spring:message var="namePlaceholder" code="tutor.detail.namePlaceholder" htmlEscape="false" />
                             <form:input path="studentName" id="enroll-name" cssClass="paw-input"
                                         cssErrorClass="paw-input paw-input-error" placeholder="${namePlaceholder}" />
                             <form:errors path="studentName" element="span" cssClass="paw-field-error" />

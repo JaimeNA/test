@@ -36,7 +36,7 @@
             · <c:out value="${tutor.neighborhood.name}" />
           </c:if>
         </span>
-        <spring:message var="hourlySuffix" code="tutor.detail.hourlySuffix" />
+        <spring:message var="hourlySuffix" code="tutor.detail.hourlySuffix" htmlEscape="false" />
         <ui:price amount="${tutor.hourlyRate}" suffix="${hourlySuffix}" />
       </div>
     </div>

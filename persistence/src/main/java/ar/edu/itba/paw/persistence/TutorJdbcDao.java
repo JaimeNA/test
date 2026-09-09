@@ -3,7 +3,7 @@ package ar.edu.itba.paw.persistence;
 import java.math.BigDecimal;
 import java.sql.Time;
 import java.sql.Timestamp;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -123,7 +123,7 @@ public class TutorJdbcDao implements TutorDao {
     public Tutor createProfile(final User user, final String headline, final String presentation,
                                final boolean published, final short minutesPerClass, final Set<Modality> modalities,
                                final Neighborhood neighborhood, final Long profileImageId) {
-        final LocalDateTime createdAt = LocalDateTime.now();
+        final OffsetDateTime createdAt = OffsetDateTime.now();
 
         jdbcTemplate.update(INSERT_PROFILE, new MapSqlParameterSource()
                 .addValue("tutorId", user.getUserId())
@@ -133,7 +133,7 @@ public class TutorJdbcDao implements TutorDao {
                 .addValue("minutesPerClass", minutesPerClass)
                 .addValue("neighborhoodId", neighborhood == null ? null : neighborhood.getId())
                 .addValue("profileImageId", profileImageId)
-                .addValue("createdAt", Timestamp.valueOf(createdAt)));
+                .addValue("createdAt", Timestamp.from(createdAt.toInstant())));
 
         final SqlParameterSource[] modalityBatch = modalities.stream()
                 .map(modality -> new MapSqlParameterSource()

@@ -1,6 +1,6 @@
 package ar.edu.itba.paw.webapp.form;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
 import javax.validation.constraints.Email;
 import javax.validation.constraints.NotBlank;
@@ -18,6 +18,10 @@ import ar.edu.itba.paw.model.Language;
  * a key of the view bundles ({@code NotBlank.reservationForm.studentName} and
  * friends), so the same error is written once and comes out in the locale of
  * the page.</p>
+ *
+ * <p>The picked span travels as an instant pair: the page writes the offset of
+ * the zone the agenda is painted in into these two hidden fields, so the block
+ * the student clicked is the block the service books.</p>
  */
 public class ReservationForm {
 
@@ -35,11 +39,11 @@ public class ReservationForm {
 
     @NotNull
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-    private LocalDateTime startDateTime;
+    private OffsetDateTime startDateTime;
 
     @NotNull
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-    private LocalDateTime endDateTime;
+    private OffsetDateTime endDateTime;
 
     public String getStudentName() {
         return trimmed(studentName);
@@ -65,19 +69,19 @@ public class ReservationForm {
         this.language = language;
     }
 
-    public LocalDateTime getStartDateTime() {
+    public OffsetDateTime getStartDateTime() {
         return startDateTime;
     }
 
-    public void setStartDateTime(final LocalDateTime startDateTime) {
+    public void setStartDateTime(final OffsetDateTime startDateTime) {
         this.startDateTime = startDateTime;
     }
 
-    public LocalDateTime getEndDateTime() {
+    public OffsetDateTime getEndDateTime() {
         return endDateTime;
     }
 
-    public void setEndDateTime(final LocalDateTime endDateTime) {
+    public void setEndDateTime(final OffsetDateTime endDateTime) {
         this.endDateTime = endDateTime;
     }
 

@@ -5,15 +5,15 @@
 
 <c:choose>
     <c:when test="${errorType eq 'not_pending'}">
-        <spring:message var="headingText" code="reservation.notpending.title" />
-        <spring:message var="bodyText" code="reservation.notpending.text" />
+        <spring:message var="headingText" code="reservation.notpending.title" htmlEscape="false" />
+        <spring:message var="bodyText" code="reservation.notpending.text" htmlEscape="false" />
     </c:when>
     <c:otherwise>
-        <spring:message var="headingText" code="reservation.notfound.title" />
-        <spring:message var="bodyText" code="reservation.notfound.text" />
+        <spring:message var="headingText" code="reservation.notfound.title" htmlEscape="false" />
+        <spring:message var="bodyText" code="reservation.notfound.text" htmlEscape="false" />
     </c:otherwise>
 </c:choose>
-<spring:message var="backBtnText" code="reservation.result.back" />
+<spring:message var="backBtnText" code="reservation.result.back" htmlEscape="false" />
 
 <ui:pageHead title="${headingText}" />
 <body class="paw-page">

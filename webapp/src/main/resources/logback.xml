@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
+    <!-- Warnings and errors also reach the console of whoever started the
+         container: a Spring context that fails to start answers 503 on every
+         route, and it has to say why where the server was launched, not only
+         in a file nobody knows to open. Anything below WARN stays in the
+         files. -->
+    <appender name="console" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
     <appender name="errors" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
             <fileNamePattern>logs/paw-2026b-02.%d{yyyy-MM-dd}.log</fileNamePattern>
@@ -26,5 +37,6 @@
 
     <root level="WARN">
         <appender-ref ref="errors"/>
+        <appender-ref ref="console"/>
     </root>
 </configuration>
