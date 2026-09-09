@@ -679,7 +679,7 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     gap: 12px;
 }
 .paw-detail-section-title { font-family: var(--paw-font-serif); font-weight: 400; font-size: 22px; margin: 0; color: inherit; }
-.paw-detail-description { margin: 0; font-size: 16px; line-height: 1.7; color: var(--paw-cream); opacity: 0.92; }
+.paw-detail-description { margin: 0; font-size: 16px; line-height: 1.7; color: var(--paw-cream); opacity: 0.92; overflow-wrap: anywhere; }
 
 /* the calendar block reuses .paw-tutor-panel (same teal, same grid),
    only that here it is not collapsed */
