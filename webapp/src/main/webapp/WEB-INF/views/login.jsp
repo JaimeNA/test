@@ -36,12 +36,12 @@
         <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
 
         <div class="paw-field">
-            <label class="paw-field-label" for="login-username"><spring:message code="login.usernameLabel" /></label>
-            <spring:message var="usernamePlaceholder" code="login.usernamePlaceholder" />
-            <form:input path="username" id="login-username" cssClass="paw-input"
-                        cssErrorClass="paw-input paw-input-error" placeholder="${usernamePlaceholder}"
-                        autocomplete="username" />
-            <form:errors path="username" element="span" cssClass="paw-field-error" />
+            <label class="paw-field-label" for="login-email"><spring:message code="login.emailLabel" /></label>
+            <spring:message var="emailPlaceholder" code="login.emailPlaceholder" />
+            <form:input path="email" id="login-email" cssClass="paw-input"
+                        cssErrorClass="paw-input paw-input-error" placeholder="${emailPlaceholder}"
+                        autocomplete="email" />
+            <form:errors path="email" element="span" cssClass="paw-field-error" />
         </div>
 
         <div class="paw-field">
@@ -53,6 +53,7 @@
                                autocomplete="current-password" />
                 <spring:message var="showPasswordAria" code="login.password.show.ariaLabel" />
                 <button type="button" class="paw-password-toggle" id="login-password-toggle"
+                        data-toggle-target="login-password"
                         aria-label="${showPasswordAria}">
                     <span class="paw-icon paw-icon-eye" aria-hidden="true"></span>
                 </button>
