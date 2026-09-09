@@ -18,6 +18,7 @@ import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
@@ -103,7 +104,8 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         // 7. Find or create the student account by email
-        final User student = userService.getOrCreate(studentEmail, studentName, "es");
+        final User student = userService.findByEmail(studentEmail)
+                .orElseThrow(() -> new UserNotFoundException(studentEmail));
 
         final BigDecimal price = offer.getHourlyRate();
         final String currency = offer.getCurrency();

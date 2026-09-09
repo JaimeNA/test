@@ -19,6 +19,7 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
+import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.persistence.TutorDao;
 
 @Service
@@ -52,7 +53,8 @@ public class TutorServiceImpl implements TutorService {
     @Transactional
     @Override
     public Tutor publish(final TutorPublication publication) {
-        final User user = userService.create(publication.getEmail(), publication.getName(), DEFAULT_LOCALE);
+        final User user = userService.findByEmail(publication.getEmail())
+                .orElseThrow(() -> new UserNotFoundException(publication.getEmail()));
 
         final Long profileImageId = publication.hasProfilePhoto()
                 ? imageService.store(publication.getProfilePhoto()).getImageId()

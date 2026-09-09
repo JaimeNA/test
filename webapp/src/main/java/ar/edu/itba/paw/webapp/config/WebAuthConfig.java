@@ -36,9 +36,9 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
             .and().authorizeRequests()
                 .antMatchers("/login").anonymous()
                 .antMatchers("/register").anonymous()
-                .antMatchers("/").anonymous()
                 .antMatchers("/admin/**").hasRole("ADMIN")
                 .antMatchers("/**").authenticated()
+                .antMatchers("/").permitAll()
             .and().formLogin()
                 .loginPage("/login")
                 .usernameParameter("email")
@@ -60,5 +60,10 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
     @Override
     public void configure(final WebSecurity web) throws Exception {
         web.ignoring().antMatchers("/assets/**");
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
     }
 }

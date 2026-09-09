@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.persistence.UserDao;
@@ -20,22 +21,25 @@ public class UserServiceImpl implements UserService {
 
     private final UserDao userDao;
 
+    private final PasswordEncoder passwordEncoder;
 
     private final EmailService emailService;
 
     @Autowired
     public UserServiceImpl(
         final UserDao userDao,
+        final PasswordEncoder passwordEncoder,
         final EmailService emailService) {
         this.userDao = userDao;
+        this.passwordEncoder = passwordEncoder;
         this.emailService = emailService;
     }
 
     @Transactional
     @Override
-    public User create(final String email, final String name, final String locale) {
+    public User create(final String email, final String name, String password, final String locale) {
         try {
-            final User user = userDao.create(email, name, locale);
+            final User user = userDao.create(email, name, passwordEncoder.encode(password), locale);
 
             // Send welcome email
             emailService.sendWelcomeEmail(user);
@@ -63,8 +67,8 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public User getOrCreate(final String email, final String name, final String locale) {
-        return findByEmail(email).orElseGet(() -> create(email, name, locale));
+    public User getOrCreate(final String email, final String name, final String password, final String locale) {
+        return findByEmail(email).orElseGet(() -> create(email, name, password, locale));
     }
 }
 
