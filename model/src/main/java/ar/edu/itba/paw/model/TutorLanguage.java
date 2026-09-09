@@ -5,18 +5,24 @@ import java.util.Objects;
 
 public class TutorLanguage {
 
+    /** Unica moneda soportada por ahora; el alta de tutor no la pregunta. */
+    public static final String DEFAULT_CURRENCY = "ARS";
+
     private final long id;
     private final long tutorId;
-    private final String languageCode;
+    private final Language language;
+    private final ProficiencyLevel minLevel;
     private final ProficiencyLevel maxLevel;
     private final BigDecimal hourlyRate;
     private final String currency;
 
-    public TutorLanguage(long id, long tutorId, String languageCode, ProficiencyLevel maxLevel,
-                          BigDecimal hourlyRate, String currency) {
+    public TutorLanguage(final long id, final long tutorId, final Language language,
+                         final ProficiencyLevel minLevel, final ProficiencyLevel maxLevel,
+                         final BigDecimal hourlyRate, final String currency) {
         this.id = id;
         this.tutorId = tutorId;
-        this.languageCode = languageCode;
+        this.language = language;
+        this.minLevel = minLevel;
         this.maxLevel = maxLevel;
         this.hourlyRate = hourlyRate;
         this.currency = currency;
@@ -24,7 +30,8 @@ public class TutorLanguage {
 
     public long getId() { return id; }
     public long getTutorId() { return tutorId; }
-    public String getLanguageCode() { return languageCode; }
+    public Language getLanguage() { return language; }
+    public ProficiencyLevel getMinLevel() { return minLevel; }
     public ProficiencyLevel getMaxLevel() { return maxLevel; }
     public BigDecimal getHourlyRate() { return hourlyRate; }
     public String getCurrency() { return currency; }
@@ -43,6 +50,6 @@ public class TutorLanguage {
 
     @Override
     public String toString() {
-        return "TutorLanguage{id=" + id + ", tutorId=" + tutorId + ", languageCode='" + languageCode + "'}";
+        return "TutorLanguage{id=" + id + ", tutorId=" + tutorId + ", language=" + language + "}";
     }
 }

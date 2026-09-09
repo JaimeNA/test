@@ -1,35 +1,66 @@
 package ar.edu.itba.paw.webapp.config;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import javax.sql.DataSource;
+import java.util.Properties;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ThreadPoolExecutor;
 
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.jdbc.datasource.init.DataSourceInitializer;
 import org.springframework.jdbc.datasource.init.DatabasePopulator;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.format.FormatterRegistry;
+import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.ViewResolver;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import org.springframework.web.servlet.view.InternalResourceViewResolver;
+import org.springframework.web.multipart.commons.CommonsMultipartResolver;
 import org.springframework.web.servlet.view.JstlView;
+import org.springframework.web.servlet.LocaleResolver;
+import org.springframework.web.servlet.i18n.FixedLocaleResolver;
+import org.springframework.web.multipart.MultipartResolver;
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Bean;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.MessageSource;
+import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
 import org.springframework.beans.factory.annotation.Value;
+import org.thymeleaf.spring5.SpringTemplateEngine;
+import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
+import org.thymeleaf.templateresolver.ITemplateResolver;
 
+import ar.edu.itba.paw.webapp.converter.StringToTimeSlotConverter;
+import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
+
+/**
+ * Web layer configuration, and the only place in the repo where the database
+ * connection is defined. It runs {@code schema.sql} on startup, which is
+ * idempotent, so a deploy against an empty database creates every table.
+ */
 @EnableWebMvc
-@ComponentScan({ 
-    "ar.edu.itba.paw.webapp.controller", 
+@EnableTransactionManagement
+@EnableAsync
+@ComponentScan({
+    "ar.edu.itba.paw.webapp.controller",
     "ar.edu.itba.paw.services",
     "ar.edu.itba.paw.persistence"
 })
-@Configuration
 @PropertySource("classpath:application.properties")
-public class WebConfig {
+@Configuration
+public class WebConfig implements WebMvcConfigurer {
 
     @Value("${db.url}")
     private String dbUrl;
@@ -39,6 +70,42 @@ public class WebConfig {
 
     @Value("${db.password}")
     private String dbPassword;
+
+    @Value("${mail.host}")
+    private String mailHost;
+
+    @Value("${mail.port}")
+    private int mailPort;
+
+    @Value("${mail.address}")
+    private String mailAddress;
+
+    @Value("${mail.from:${mail.address}}")
+    private String mailFrom;
+
+    @Value("${mail.password}")
+    private String mailPassword;
+
+    // Make the converter visible
+    @Override
+    public void addFormatters(final FormatterRegistry registry) {
+        registry.addConverter(new StringToTimeSlotConverter());
+    }
+
+    /**
+     * Static assets, served with {@code Cache-Control: no-cache}: the browser
+     * revalidates each one and gets a 304 back while the file has not changed.
+     * With no explicit policy the browser is free to invent a freshness window
+     * out of the file date, and it invents one per file, so a page can end up
+     * running the current script against a days-old copy of a shared helper it
+     * calls into - a failure that no amount of reloading the page explains.
+     */
+    @Override
+    public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        registry.addResourceHandler("/assets/**")
+                .addResourceLocations("/assets/")
+                .setCacheControl(CacheControl.noCache());
+    }
 
     @Bean
     public ViewResolver viewResolver() {
@@ -50,6 +117,38 @@ public class WebConfig {
 
         return viewResolver;
     }
+
+    @Bean
+    public MessageSource messageSource() {
+        final ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
+        messageSource.setBasenames("i18n/messages", "i18n/email_messages");
+        messageSource.setDefaultEncoding(StandardCharsets.UTF_8.name());
+        // A key missing from a locale bundle falls back to the default bundle
+        // (messages.properties, Spanish), not to the server's JVM locale.
+        messageSource.setFallbackToSystemLocale(false);
+        return messageSource;
+    }
+
+    /**
+     * The view layer runs in Spanish for now. The English bundle is only
+     * partially filled, so the browser-negotiated default
+     * ({@code AcceptHeaderLocaleResolver}) rendered a mix of both languages on
+     * the same screen (e.g. an English browser got "Neighborhood" inside an
+     * otherwise Spanish page). Pinning the locale keeps {@code <spring:message>}
+     * on messages.properties everywhere. Revert to a negotiating resolver once
+     * messages_en.properties is complete.
+     */
+    @Bean
+    public LocaleResolver localeResolver() {
+        return new FixedLocaleResolver(Locale.of("es"));
+    }
+
+    @Bean
+    public static PropertySourcesPlaceholderConfigurer propertySourcesPlaceholderConfigurer() {
+        return new PropertySourcesPlaceholderConfigurer();
+    }
+    
+    // --- Database beans ---
 
     @Bean
     public DataSource dataSource() {
@@ -75,10 +174,62 @@ public class WebConfig {
         return initializer;
     }
 
+    /**
+     * Hard upload limit, the same one the form validates: without it a huge
+     * request is read whole into memory before any validation runs.
+     */
+    @Bean
+    public MultipartResolver multipartResolver() {
+        final CommonsMultipartResolver resolver = new CommonsMultipartResolver();
+        resolver.setMaxUploadSizePerFile(ProfilePhotoValidator.MAX_BYTES);
+        return resolver;
+    }
+
     private DatabasePopulator databasePopulator() {
         final ResourceDatabasePopulator populator = new ResourceDatabasePopulator();
         populator.addScript(new ClassPathResource("sql/schema.sql"));
+        // schema.sql seeds catalog data with accented names (the CABA neighborhoods);
+        // read it as UTF-8 instead of the platform default so they are not mangled.
+        populator.setSqlScriptEncoding(StandardCharsets.UTF_8.name());
         return populator;
     }
 
+    // --- Email beans ---
+
+    @Bean
+    public JavaMailSender getJavaMailSender() {
+        JavaMailSenderImpl mailSender = new JavaMailSenderImpl();
+        mailSender.setHost(mailHost);
+        mailSender.setPort(mailPort);
+        mailSender.setUsername(mailAddress);
+        mailSender.setPassword(mailPassword);
+
+        Properties props = mailSender.getJavaMailProperties();
+        props.put("mail.transport.protocol", "smtp");
+        props.put("mail.smtp.auth", "true");
+        props.put("mail.smtp.starttls.enable", "true");
+        // Without this JavaMail builds the MAIL FROM out of the OS user.name@hostname,
+        // and on Windows that user may carry accents: Gmail answers 555 5.5.2.
+        props.put("mail.from", mailFrom);
+
+        return mailSender;
+    }
+
+    @Bean
+    public ITemplateResolver thymeleafTemplateResolver() {
+        ClassLoaderTemplateResolver templateResolver = new ClassLoaderTemplateResolver();
+        templateResolver.setPrefix("mail-templates/");
+        templateResolver.setSuffix(".html");
+        templateResolver.setTemplateMode("HTML");
+        templateResolver.setCharacterEncoding("UTF-8");
+        return templateResolver;
+    }
+
+    @Bean
+    public SpringTemplateEngine thymeleafTemplateEngine(ITemplateResolver templateResolver) {
+        SpringTemplateEngine templateEngine = new SpringTemplateEngine();
+        templateEngine.setTemplateResolver(templateResolver);
+        templateEngine.setTemplateEngineMessageSource(messageSource());
+        return templateEngine;
+    }
 }
