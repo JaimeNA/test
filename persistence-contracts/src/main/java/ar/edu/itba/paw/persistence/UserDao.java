@@ -12,7 +12,7 @@ public interface UserDao {
      * falla con {@code DuplicateKeyException} en vez de consultar primero
      * (evita el TOCTOU de "busco y despues inserto").
      */
-    User create(String email, String name, String locale);
+    User create(String email, String name, String password, String locale);
 
     Optional<User> findByEmail(String email);
 

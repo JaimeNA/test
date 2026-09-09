@@ -12,12 +12,12 @@ public interface UserService {
      * @throws ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException
      *         si ya hay una cuenta con ese email.
      */
-    User create(String email, String name, String locale);
+    User create(String email, String name, String password, String locale);
 
     Optional<User> findByEmail(String email);
 
     Optional<User> findById(long id);
 
-    User getOrCreate(String email, String name, String locale);
+    User getOrCreate(final String email, final String name, final String password, final String locale);
 }
 

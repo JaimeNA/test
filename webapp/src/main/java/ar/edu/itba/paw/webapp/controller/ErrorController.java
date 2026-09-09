@@ -19,6 +19,16 @@ public class ErrorController {
         return mav;
     }
 
+    @RequestMapping("/403")
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ModelAndView forbidden() {
+        final ModelAndView mav = new ModelAndView("error");
+        mav.addObject("errorCode", "403");
+        mav.addObject("errorMessageCode", "error.403.message");
+        mav.addObject("errorDescriptionCode", "error.403.description");
+        return mav;
+    }
+
     @RequestMapping("/500")
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ModelAndView internalServerError() {

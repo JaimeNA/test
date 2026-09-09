@@ -17,6 +17,7 @@ import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
@@ -90,13 +91,25 @@ public class ReservationServiceImpl implements ReservationService {
             throw new ReservationConflictException(tutorId);
         }
 
-        // 6. Check for tutor email being the same as the student email
+        // 4. Check for tutor email being the same as the student email
         if (tutor.getUser().getEmail().equals(studentEmail)) {
             throw new ReservationEmailIsTutorEmailException(tutorId);
         }
 
+        // 5. The whole span has to be inside the agenda the tutor published.
+        // The client only paints the grid; the booked hours are decided here.
+        if (!tutor.coversSpan(timeStart, timeEnd)) {
+            throw new ReservationOutsideAvailabilityException(tutorId);
+        }
+
+        // 6. Nothing can be booked once it has already happened.
+        if (timeStart.isBefore(LocalDateTime.now(ZONE))) {
+            throw new ReservationInThePastException(tutorId);
+        }
+
         // 7. Find or create the student account by email
-        final User student = userService.getOrCreate(studentEmail, studentName, "es");
+        final User student = userService.findByEmail(studentEmail)
+                .orElseThrow(() -> new UserNotFoundException(studentEmail));
 
         final BigDecimal price = offer.getHourlyRate();
         final String currency = offer.getCurrency();
