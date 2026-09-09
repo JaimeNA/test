@@ -403,7 +403,37 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 #toggle-filters[aria-expanded="false"] .paw-chevron { transform: rotate(180deg); }
 
 /* ---------- Search + filters: bar on top, sidebar + results below ---------- */
-.paw-filters-search { width: 100%; padding: 14px 16px; font-size: 16px; margin-bottom: 20px; }
+.paw-search-bar {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+    margin-bottom: 20px;
+}
+.paw-filters-search {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    padding: 14px 16px;
+    font-size: 16px;
+    margin-bottom: 0;
+}
+.paw-search-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 24px;
+    font-size: 16px;
+    font-weight: 600;
+    border-radius: 12px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+.paw-search-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
 
 .paw-layout { display: grid; grid-template-columns: 280px 1fr; gap: 26px; align-items: start; }
 .paw-results { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
@@ -469,6 +499,10 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 @media (max-width: 900px) {
     .paw-layout { grid-template-columns: 1fr; }
     .paw-filters { position: static; }
+}
+@media (max-width: 600px) {
+    .paw-search-bar { gap: 8px; }
+    .paw-search-btn { padding: 14px 16px; }
 }
 
 /* ---------- Modals (booking, mails, tutor sign-up) ---------- */
