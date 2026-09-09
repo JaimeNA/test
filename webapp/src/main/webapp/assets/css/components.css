@@ -444,8 +444,8 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-filters-body { transition: max-height 0.32s ease, opacity 0.2s ease; overflow: hidden; max-height: 900px; opacity: 1; }
 .paw-filters-body[data-collapsed="true"] { max-height: 0; opacity: 0; }
 .paw-filters-grid { display: grid; grid-template-columns: 1fr; gap: 18px; align-items: start; border-top: 1px dashed var(--paw-line); padding: 18px 20px 0; }
-.paw-filters-day-band { display: flex; gap: 6px; }
-.paw-filters-day-band select { flex: 1; min-width: 0; padding: 10px 8px; font-size: 14px; }
+.paw-filters-day-band { display: flex; flex-direction: column; gap: 8px; }
+.paw-filters-day-band select { width: 100%; padding: 10px 8px; font-size: 14px; }
 .paw-filters-grid .paw-field-label { font-family: var(--paw-font-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--paw-muted); font-weight: normal; }
 
 .paw-filters-modality { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -830,7 +830,7 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
    but clip it during the collapse animation */
 .paw-filters-body { overflow: visible; }
 .paw-filters-body[data-collapsed="true"] { overflow: hidden; }
-.paw-filters-day-band > .paw-select { flex: 1; min-width: 0; }
+.paw-filters-day-band > .paw-select { width: 100%; }
 .paw-range {
     -webkit-appearance: none;
     appearance: none;
