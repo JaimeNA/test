@@ -1,0 +1,97 @@
+package ar.edu.itba.paw.persistence;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.transaction.annotation.Transactional;
+
+import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.persistence.config.TestPersistenceConfig;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@ExtendWith(SpringExtension.class)
+@ContextConfiguration(classes = TestPersistenceConfig.class)
+@Transactional
+class UserJdbcDaoTest {
+
+    @Autowired
+    private UserJdbcDao userDao;
+
+    @Autowired
+    private NamedParameterJdbcTemplate jdbcTemplate;
+
+    private long insertUser(final String email) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO users (email, name, locale) VALUES (?, ?, ?)", email, "Original Name", "es");
+        return jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT user_id FROM users WHERE email = ?", Long.class, email);
+    }
+
+    @Test
+    void createInsertsAndReturnsTheNewUser() {
+        final User created = userDao.create("new@test.com", "Ana", "hashed-pw", "es");
+
+        assertEquals("new@test.com", created.getEmail());
+        final String storedPassword = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT password FROM users WHERE user_id = ?", String.class, created.getUserId());
+        assertEquals("hashed-pw", storedPassword);
+    }
+
+    @Test
+    void findByEmailReturnsTheMatchingUser() {
+        final long id = insertUser("find@test.com");
+
+        final User found = userDao.findByEmail("find@test.com").orElseThrow(AssertionError::new);
+
+        assertEquals(id, found.getUserId());
+    }
+
+    @Test
+    void findByEmailIsEmptyForAnUnknownEmail() {
+        assertTrue(userDao.findByEmail("nobody@test.com").isEmpty());
+    }
+
+    @Test
+    void updateChangesNameDescriptionLocaleAndTimezone() {
+        final long id = insertUser("update@test.com");
+
+        userDao.update(id, "New Name", "New bio", "en", "Europe/Madrid");
+
+        final User updated = userDao.findById(id).orElseThrow(AssertionError::new);
+        assertEquals("New Name", updated.getName());
+        assertEquals("New bio", updated.getDescription());
+        assertEquals("en", updated.getLocale());
+        assertEquals("Europe/Madrid", updated.getTimezone());
+    }
+
+    @Test
+    void updateDoesNotTouchThePassword() {
+        final long id = insertUser("keeppass@test.com");
+        jdbcTemplate.getJdbcOperations().update("UPDATE users SET password = ? WHERE user_id = ?", "original-hash", id);
+
+        userDao.update(id, "New Name", null, "es", "America/Argentina/Buenos_Aires");
+
+        final String password = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT password FROM users WHERE user_id = ?", String.class, id);
+        assertEquals("original-hash", password);
+    }
+
+    @Test
+    void updatePasswordChangesOnlyThePassword() {
+        final long id = insertUser("changepass@test.com");
+
+        userDao.updatePassword(id, "new-hashed-pw");
+
+        final String password = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT password FROM users WHERE user_id = ?", String.class, id);
+        final String name = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT name FROM users WHERE user_id = ?", String.class, id);
+        assertEquals("new-hashed-pw", password);
+        assertEquals("Original Name", name);
+    }
+}

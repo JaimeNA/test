@@ -17,5 +17,11 @@ public interface UserDao {
     Optional<User> findByEmail(String email);
 
     Optional<User> findById(long id);
+
+    /** Updates the editable profile fields; never touches the password. */
+    void update(long userId, String name, String description, String locale, String timezone);
+
+    /** Updates only the password hash. */
+    void updatePassword(long userId, String passwordHash);
 }
 

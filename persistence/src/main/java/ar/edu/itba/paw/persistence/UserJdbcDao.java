@@ -61,6 +61,10 @@ public class UserJdbcDao implements UserDao {
         values.put("name", name);
         values.put("password", password);
         values.put("locale", locale);
+        // SimpleJdbcInsert (no .usingColumns() restriction) targets every
+        // non-generated table column and binds NULL for any missing from
+        // this map — a DB-side DEFAULT never gets the chance to apply.
+        values.put("timezone", DEFAULT_TIMEZONE);
         values.put("created_at", Timestamp.from(createdAt.toInstant()));
 
         final long userId = insert.executeAndReturnKey(values).longValue();
@@ -84,5 +88,28 @@ public class UserJdbcDao implements UserDao {
         return jdbcTemplate.query(sql, new MapSqlParameterSource("userId", id), ROW_MAPPER)
                 .stream()
                 .findFirst();
+    }
+
+    @Override
+    public void update(final long userId, final String name, final String description, final String locale,
+                        final String timezone) {
+        final String sql = "UPDATE users SET name = :name, description = :description, locale = :locale, "
+                + "timezone = :timezone WHERE user_id = :userId";
+        final MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("name", name)
+                .addValue("description", description)
+                .addValue("locale", locale)
+                .addValue("timezone", timezone)
+                .addValue("userId", userId);
+        jdbcTemplate.update(sql, params);
+    }
+
+    @Override
+    public void updatePassword(final long userId, final String passwordHash) {
+        final String sql = "UPDATE users SET password = :password WHERE user_id = :userId";
+        final MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("password", passwordHash)
+                .addValue("userId", userId);
+        jdbcTemplate.update(sql, params);
     }
 }
