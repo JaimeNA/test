@@ -112,6 +112,21 @@ CREATE TABLE IF NOT EXISTS tutor_languages (
 	FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
+-- H7.3: the languages a student is learning (not the one they already speak
+-- natively — that is users.native_language_code). Same CEFR-check idea as
+-- tutor_languages, but a single level (what the student is at, not a range
+-- they teach) and keyed straight off users: a student has no separate
+-- profile table to hang a surrogate id from, so (student_id, language_code)
+-- is the PK, same pattern as tutor_modalities above.
+CREATE TABLE IF NOT EXISTS student_languages (
+    student_id BIGINT NOT NULL,
+    language_code VARCHAR(8) NOT NULL,
+    level VARCHAR(2) NOT NULL CHECK (level IN ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')),
+    goal TEXT,
+    PRIMARY KEY (student_id, language_code),
+	FOREIGN KEY(student_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS availability_rules (
     availability_id BIGSERIAL PRIMARY KEY,
     tutor_id BIGINT NOT NULL,
