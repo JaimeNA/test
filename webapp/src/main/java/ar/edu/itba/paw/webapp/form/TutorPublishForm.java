@@ -26,38 +26,41 @@ import ar.edu.itba.paw.model.TutorPublication;
 import ar.edu.itba.paw.webapp.form.validation.NeighborhoodRequiredWhenPresencial;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
 
+// No message="..." anywhere here: every error shows via the Spring-generated
+// code (e.g. NotBlank.tutorPublishForm.name, NotNull.hourlyRate) resolved
+// against messages.properties — see T5.3.
 /** Alta de perfil de tutor: {@code /nuevo-tutor}. */
 @NeighborhoodRequiredWhenPresencial
 public class TutorPublishForm {
 
-    @NotBlank(message = "Ingresá tu nombre y apellido.")
-    @Size(max = 120, message = "El nombre no puede pasar de 120 caracteres.")
+    @NotBlank
+    @Size(max = 120)
     private String name;
 
-    @NotNull(message = "Ingresá tu precio por hora.")
-    @DecimalMin(value = "0", message = "El precio no puede ser negativo.")
-    @Digits(integer = 8, fraction = 2, message = "El precio no es un monto válido.")
+    @NotNull
+    @DecimalMin(value = "0")
+    @Digits(integer = 8, fraction = 2)
     private BigDecimal hourlyRate;
 
     // Vacio por default, como languages/availability: nada pre-tildado, y una
     // submission sin ningun checkbox de modalidad no manda el parametro, asi
     // que el binder deja el default y @NotEmpty lo agarra.
-    @NotEmpty(message = "Elegí al menos una modalidad.")
+    @NotEmpty
     private Set<Modality> modalities = EnumSet.noneOf(Modality.class);
 
     // El id de un barrio del catálogo (ver NeighborhoodService). Sólo obligatorio
     // si el tutor es presencial: lo chequea @NeighborhoodRequiredWhenPresencial.
     private Long neighborhoodId;
 
-    @NotBlank(message = "Contá cómo son tus clases.")
-    @Size(max = 1000, message = "La descripción no puede pasar de 1000 caracteres.")
+    @NotBlank
+    @Size(max = 1000)
     private String presentation;
 
     @Valid
-    @NotEmpty(message = "Elegí al menos un idioma y su rango de niveles.")
+    @NotEmpty
     private List<TutorLanguageForm> languages = new ArrayList<>();
 
-    @NotEmpty(message = "Marcá al menos un horario disponible en el calendario.")
+    @NotEmpty
     private List<TimeSlot> availability = new ArrayList<>();
 
     @ProfilePhoto

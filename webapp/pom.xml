@@ -85,6 +85,14 @@
       <artifactId>hibernate-validator</artifactId>
     </dependency>
     <dependency>
+      <!-- hibernate-validator's ResourceBundleMessageInterpolator needs a
+           javax.el ExpressionFactory just to construct itself (even when no
+           message uses ${} EL syntax): HV000183 without this. Declared in
+           dependencyManagement but never actually pulled in here. -->
+      <groupId>org.glassfish</groupId>
+      <artifactId>javax.el</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
     </dependency>

@@ -8,35 +8,31 @@ import javax.validation.constraints.Pattern;
 
 import ar.edu.itba.paw.webapp.form.validation.FieldMatch;
 
-@FieldMatch(
-    first = "password",
-    second = "confirmPassword",
-    message = "{mismatch.authForm.password}"
-)
+// No message="..." anywhere here: every error shows via the Spring-generated
+// code (e.g. NotBlank.registerForm.name, FieldMatch.confirmPassword) resolved
+// against messages.properties — see T5.3.
+@FieldMatch(first = "password", second = "confirmPassword")
 public class RegisterForm {
 
-    @NotBlank(message = "{notBlank.registerForm.name}")
-    @Size(max = 100, message = "{size.registerForm.name}")
+    @NotBlank
+    @Size(max = 100)
     private String name;
 
-    @Email(message = "{email.authForm.email}")
-    @NotBlank(message = "{notBlank.authForm.email}")
-    @NotEmpty(message = "{notEmpty.authForm.email}")
+    @Email
+    @NotBlank
+    @NotEmpty
     @Size(max = 254)
     private String email;
 
-    @NotBlank(message = "{notBlank.authForm.password}")
-    @Size(min = 8, max = 100, message = "{size.authForm.password}")
-    @Pattern(
-        regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$",
-        message = "{pattern.authForm.password}"
-    )
+    @NotBlank
+    @Size(min = 8, max = 100)
+    @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$")
     private String password;
 
-    @NotBlank(message = "{notBlank.authForm.password}")
+    @NotBlank
     private String confirmPassword;
 
-    @Size(max = 500, message = "{size.registerForm.description}")
+    @Size(max = 500)
     private String description;
 
     public RegisterForm() {}

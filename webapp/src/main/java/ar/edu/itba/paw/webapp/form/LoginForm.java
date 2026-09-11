@@ -8,18 +8,18 @@ import javax.validation.constraints.Pattern;
 
 public class LoginForm {
 
-    @Email(message = "{email.authForm.email}")
-    @NotBlank(message = "{notBlank.authForm.email}")
-    @NotEmpty(message = "{notEmpty.authForm.email}")
+    // No message="..." on these: the error shows via the Spring-generated
+    // code (e.g. NotBlank.email) resolved against messages.properties, same
+    // mechanism as ReservationForm/RegisterForm — see T5.3.
+    @Email
+    @NotBlank
+    @NotEmpty
     @Size(max = 254)
     private String email;
 
-    @NotBlank(message = "{notBlank.authForm.password}")
-    @Size(min = 0, max = 100, message = "{size.authForm.password}")
-    @Pattern(
-        regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$",
-        message = "{pattern.authForm.password}"
-    )
+    @NotBlank
+    @Size(min = 0, max = 100)
+    @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$")
     private String password;
     private boolean rememberMe;
 
