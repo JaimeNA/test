@@ -21,5 +21,6 @@ class GlobalExceptionHandlerTest {
 
         assertEquals("redirect:/profile", mav.getViewName());
         assertEquals(Boolean.TRUE, redirectAttributes.getFlashAttributes().get("passwordError"));
+        assertEquals("password", redirectAttributes.getFlashAttributes().get("activeTab"));
     }
 }

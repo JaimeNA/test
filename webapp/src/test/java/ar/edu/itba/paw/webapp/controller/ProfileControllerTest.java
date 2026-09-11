@@ -95,6 +95,15 @@ class ProfileControllerTest {
     }
 
     @Test
+    void changePasswordFormProducerReturnsAFreshEmptyFormOnEveryRequest() {
+        // profile.jsp renders both panels on every request this controller
+        // handles (GET /profile, and the error path of either POST), so both
+        // model attributes must exist regardless of which endpoint ran —
+        // not just the one whose form a request actually submitted.
+        assertNull(controller.changePasswordForm().getCurrentPassword());
+    }
+
+    @Test
     void updateProfileCallsTheServiceAndRedirectsBackToProfile() {
         authenticateAs(CURRENT_USER);
         final EditProfileForm form = EditProfileForm.of(CURRENT_USER);
@@ -156,6 +165,7 @@ class ProfileControllerTest {
 
         assertFalse(userService.changePasswordCalled);
         assertEquals("profile", mav.getViewName());
+        assertEquals("password", mav.getModel().get("activeTab"));
     }
 
     @Test

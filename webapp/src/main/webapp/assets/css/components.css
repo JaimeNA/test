@@ -1087,6 +1087,36 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     cursor: pointer;
 }
 
+/* ---------- Tabs (H2.6): profile.jsp account/password ---------- */
+.paw-tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 2px solid var(--paw-line);
+    margin-bottom: 24px;
+}
+
+.paw-tab {
+    padding: 10px 4px;
+    margin-bottom: -2px;
+    border: none;
+    background: none;
+    font-family: var(--paw-font-sans);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--paw-muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+}
+
+.paw-tab:hover { color: var(--paw-ink); }
+
+.paw-tab[aria-selected="true"] {
+    color: var(--paw-ink);
+    border-bottom-color: var(--paw-teal);
+}
+
+.paw-tab-panel[hidden] { display: none; }
+
 /* ---------- Footer (T4.1) ---------- */
 .paw-footer {
     max-width: 1100px;

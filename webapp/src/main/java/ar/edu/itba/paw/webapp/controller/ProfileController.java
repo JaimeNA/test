@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import java.util.stream.Collectors;
+
 import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +32,7 @@ public class ProfileController {
 
     private static final String VIEW = "profile";
     private static final String EDIT_FORM_ATTRIBUTE = "editProfileForm";
+    private static final String PASSWORD_FORM_ATTRIBUTE = "changePasswordForm";
 
     private final UserService userService;
 
@@ -41,6 +44,14 @@ public class ProfileController {
     @ModelAttribute(EDIT_FORM_ATTRIBUTE)
     public EditProfileForm editProfileForm(@ModelAttribute("currentUser") final User currentUser) {
         return EditProfileForm.of(currentUser);
+    }
+
+    // profile.jsp renders both tabs on every request this controller handles,
+    // so both model attributes must exist regardless of which endpoint ran —
+    // not just the one whose form a request actually submitted.
+    @ModelAttribute(PASSWORD_FORM_ATTRIBUTE)
+    public ChangePasswordForm changePasswordForm() {
+        return new ChangePasswordForm();
     }
 
     @RequestMapping(method = RequestMethod.GET)
@@ -74,12 +85,12 @@ public class ProfileController {
 
     @PostMapping("/password")
     public ModelAndView changePassword(
-            @Valid @ModelAttribute("changePasswordForm") final ChangePasswordForm form,
+            @Valid @ModelAttribute(PASSWORD_FORM_ATTRIBUTE) final ChangePasswordForm form,
             final BindingResult errors,
             @ModelAttribute("currentUser") final User currentUser
     ) {
         if (errors.hasErrors()) {
-            return new ModelAndView(VIEW);
+            return new ModelAndView(VIEW).addObject("activeTab", "password");
         }
 
         userService.changePassword(currentUser.getUserId(), form.getCurrentPassword(), form.getNewPassword());
@@ -91,7 +102,7 @@ public class ProfileController {
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         final PawUserDetails oldPrincipal = (PawUserDetails) authentication.getPrincipal();
         final PawUserDetails newPrincipal = new PawUserDetails(updatedUser, oldPrincipal.getAuthorities().stream()
-                .map(Object::toString).collect(java.util.stream.Collectors.toList()));
+                .map(Object::toString).collect(Collectors.toList()));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                 newPrincipal, authentication.getCredentials(), newPrincipal.getAuthorities()));
     }

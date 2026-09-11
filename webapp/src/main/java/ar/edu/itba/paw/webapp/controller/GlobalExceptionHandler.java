@@ -73,6 +73,7 @@ public class GlobalExceptionHandler {
     public ModelAndView currentPasswordIncorrect(final IncorrectPasswordException e,
                                                   final RedirectAttributes redirectAttributes) {
         redirectAttributes.addFlashAttribute("passwordError", true);
+        redirectAttributes.addFlashAttribute("activeTab", "password");
         return new ModelAndView("redirect:/profile");
     }
 
