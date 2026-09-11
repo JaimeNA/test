@@ -33,4 +33,22 @@ public interface TutorService {
      *         si no hay un tutor publicado con ese id.
      */
     Tutor getPublishedById(long tutorId);
+
+    /**
+     * Reemplaza presentacion, modalidades, barrio, idiomas+precios,
+     * disponibilidad y foto de un perfil ya publicado, en una unica
+     * transaccion. La foto: si {@code publication} no trae una nueva, se
+     * conserva la que el perfil ya tenia.
+     *
+     * <p>Ownership (que el principal sea el dueno de {@code tutorId}) no se
+     * chequea aca: ya lo garantiza la configuracion de seguridad
+     * (CLAUDE.md, "no re-chequear en el service lo que la configuracion ya
+     * garantiza").</p>
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
+     *         si no hay un tutor publicado con ese id.
+     * @throws ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException
+     *         si el tutor es presencial y el barrio elegido no esta en el catalogo.
+     */
+    Tutor updateProfile(long tutorId, TutorPublication publication);
 }

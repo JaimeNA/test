@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.model.Image;
+import ar.edu.itba.paw.model.ImageFormat;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
@@ -29,6 +32,7 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorPublication;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.persistence.RoleDao;
 import ar.edu.itba.paw.persistence.TutorDao;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
@@ -65,6 +69,78 @@ class TutorServiceImplTest {
         @Override
         public void assign(final long userId, final String roleName) {
             rolesByUser.computeIfAbsent(userId, k -> new ArrayList<>()).add(roleName);
+        }
+    }
+
+    /**
+     * Same fake-over-mock choice as UserServiceImplTest: real state, no
+     * verify(). Only used by the updateProfile tests below — they need to
+     * read back what tutorDao ended up holding (e.g. "did it keep the old
+     * photo id"), not just a stubbed return value.
+     */
+    private static final class InMemoryTutorDao implements TutorDao {
+        private Tutor profile;
+        private List<LanguageOffer> languages = Collections.emptyList();
+        private List<WeeklyTimeRange> availability = Collections.emptyList();
+
+        @Override
+        public Tutor createProfile(final User user, final String headline, final String presentation,
+                                   final boolean published, final short minutesPerClass,
+                                   final Set<Modality> modalities, final Neighborhood neighborhood,
+                                   final Long profileImageId) {
+            profile = Tutor.builder(user.getUserId()).user(user).headline(headline).presentation(presentation)
+                    .published(published).minutesPerClass(minutesPerClass).modalities(modalities)
+                    .neighborhood(neighborhood).profileImageId(profileImageId).createdAt(OffsetDateTime.now())
+                    .build();
+            return profile;
+        }
+
+        @Override
+        public void createLanguages(final long tutorId, final List<LanguageOffer> offers,
+                                    final BigDecimal hourlyRate, final String currency) {
+            this.languages = offers;
+        }
+
+        @Override
+        public void createAvailability(final long tutorId, final List<WeeklyTimeRange> ranges) {
+            this.availability = ranges;
+        }
+
+        @Override
+        public void updateProfile(final long tutorId, final String headline, final String presentation,
+                                  final Set<Modality> modalities, final Neighborhood neighborhood,
+                                  final Long profileImageId) {
+            profile = Tutor.builder(tutorId).user(profile.getUser()).headline(headline).presentation(presentation)
+                    .published(profile.isPublished()).minutesPerClass(profile.getMinutesPerClass())
+                    .modalities(modalities).neighborhood(neighborhood).profileImageId(profileImageId)
+                    .createdAt(profile.getCreatedAt()).languages(profile.getLanguages())
+                    .availability(profile.getAvailability()).build();
+        }
+
+        @Override
+        public void updateLanguages(final long tutorId, final List<LanguageOffer> offers,
+                                    final BigDecimal hourlyRate, final String currency) {
+            this.languages = offers;
+        }
+
+        @Override
+        public void updateAvailability(final long tutorId, final List<WeeklyTimeRange> ranges) {
+            this.availability = ranges;
+        }
+
+        @Override
+        public List<Tutor> search(final TutorSearchCriteria criteria) {
+            throw new UnsupportedOperationException("not needed by these tests");
+        }
+
+        @Override
+        public int count(final TutorSearchCriteria criteria) {
+            throw new UnsupportedOperationException("not needed by these tests");
+        }
+
+        @Override
+        public Optional<Tutor> findPublishedById(final long tutorId) {
+            return Optional.ofNullable(profile);
         }
     }
 
@@ -230,5 +306,80 @@ class TutorServiceImplTest {
                 assertThrows(TutorNotFoundException.class, () -> tutorService.getPublishedById(USER_ID));
 
         assertEquals(USER_ID, thrown.getTutorId());
+    }
+
+    private TutorServiceImpl serviceWithFakeDao(final InMemoryTutorDao fakeDao) {
+        return new TutorServiceImpl(fakeDao, userService, imageService, neighborhoodService, roleService);
+    }
+
+    private InMemoryTutorDao daoWithExistingProfile(final Long existingProfileImageId) {
+        final InMemoryTutorDao fakeDao = new InMemoryTutorDao();
+        fakeDao.createProfile(user(), null, "Presentacion vieja", true, (short) 60,
+                EnumSet.of(Modality.VIRTUAL), null, existingProfileImageId);
+        return fakeDao;
+    }
+
+    @Test
+    void updateProfileReplacesPresentationModalitiesLanguagesAndAvailability() {
+        final InMemoryTutorDao fakeDao = daoWithExistingProfile(null);
+        final TutorServiceImpl service = serviceWithFakeDao(fakeDao);
+
+        final Tutor updated = service.updateProfile(USER_ID, publication());
+
+        assertEquals("Clases de conversación.", updated.getPresentation());
+        assertEquals(EnumSet.of(Modality.VIRTUAL), fakeDao.profile.getModalities());
+        assertEquals(1, fakeDao.languages.size());
+        assertEquals(Language.EN, fakeDao.languages.get(0).getLanguage());
+        assertFalse(fakeDao.availability.isEmpty());
+    }
+
+    @Test
+    void updateProfileKeepsTheExistingPhotoWhenNoneIsGiven() {
+        final InMemoryTutorDao fakeDao = daoWithExistingProfile(5L);
+        final TutorServiceImpl service = serviceWithFakeDao(fakeDao);
+
+        service.updateProfile(USER_ID, publication());
+
+        assertEquals(5L, fakeDao.profile.getProfileImageId());
+    }
+
+    @Test
+    void updateProfileStoresANewPhotoWhenOneIsGiven() {
+        final InMemoryTutorDao fakeDao = daoWithExistingProfile(5L);
+        final TutorServiceImpl service = serviceWithFakeDao(fakeDao);
+        final byte[] photoBytes = {1, 2, 3};
+        final TutorPublication withPhoto = TutorPublication.builder()
+                .name(NAME).presentation("Clases.").modalities(EnumSet.of(Modality.VIRTUAL))
+                .hourlyRate(new BigDecimal("7000"))
+                .languages(Collections.singletonList(new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1)))
+                .availability(Collections.singletonList(new TimeSlot((short) 0, (short) 16)))
+                .profilePhoto(photoBytes)
+                .build();
+        when(imageService.store(photoBytes)).thenReturn(new Image(99L, photoBytes, ImageFormat.PNG));
+
+        service.updateProfile(USER_ID, withPhoto);
+
+        assertEquals(99L, fakeDao.profile.getProfileImageId());
+    }
+
+    @Test
+    void updateProfileFallaSiNoHayUnPerfilPublicadoConEseId() {
+        final InMemoryTutorDao fakeDao = new InMemoryTutorDao();
+        final TutorServiceImpl service = serviceWithFakeDao(fakeDao);
+
+        final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
+                () -> service.updateProfile(USER_ID, publication()));
+        assertEquals(USER_ID, thrown.getTutorId());
+    }
+
+    @Test
+    void updateProfileFallaSiElBarrioElegidoNoEstaEnElCatalogo() {
+        final InMemoryTutorDao fakeDao = daoWithExistingProfile(null);
+        final TutorServiceImpl service = serviceWithFakeDao(fakeDao);
+        when(neighborhoodService.findById(999)).thenReturn(Optional.empty());
+
+        final NeighborhoodNotFoundException thrown = assertThrows(NeighborhoodNotFoundException.class,
+                () -> service.updateProfile(USER_ID, presencialPublication(999L)));
+        assertEquals(999, thrown.getNeighborhoodId());
     }
 }

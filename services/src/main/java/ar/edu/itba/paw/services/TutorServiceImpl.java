@@ -118,4 +118,37 @@ public class TutorServiceImpl implements TutorService {
                 .orElseThrow(() -> new TutorNotFoundException(tutorId));
     }
 
+    @Transactional
+    @Override
+    public Tutor updateProfile(final long tutorId, final TutorPublication publication) {
+        final Tutor current = tutorDao.findPublishedById(tutorId)
+                .orElseThrow(() -> new TutorNotFoundException(tutorId));
+
+        final Neighborhood neighborhood = resolveNeighborhood(publication.getEffectiveNeighborhoodId());
+
+        // Not a ternary: Long ?: long (Image.getImageId() returns a
+        // primitive) forces the compiler to unbox the Long branch
+        // unconditionally, and that branch is null exactly when the tutor
+        // never had a photo before.
+        final Long profileImageId;
+        if (publication.hasProfilePhoto()) {
+            profileImageId = imageService.store(publication.getProfilePhoto()).getImageId();
+        } else {
+            profileImageId = current.getProfileImageId();
+        }
+
+        tutorDao.updateProfile(tutorId, current.getHeadline(), publication.getPresentation(),
+                publication.getModalities(), neighborhood, profileImageId);
+
+        tutorDao.updateLanguages(tutorId, publication.getLanguages(), publication.getHourlyRate(),
+                TutorLanguage.DEFAULT_CURRENCY);
+
+        final List<WeeklyTimeRange> availability = WeeklyTimeRange.merge(publication.getAvailability());
+        tutorDao.updateAvailability(tutorId, availability);
+
+        LOGGER.info("Perfil de tutor actualizado: tutorId={}, idiomas={}, franjas={}",
+                tutorId, publication.getLanguages().size(), availability.size());
+
+        return tutorDao.findPublishedById(tutorId).orElseThrow(() -> new TutorNotFoundException(tutorId));
+    }
 }
