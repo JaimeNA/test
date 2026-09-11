@@ -24,6 +24,10 @@ CREATE TABLE IF NOT EXISTS users (
     -- keeps its own column too: existing tutor photos are copied over by a
     -- one-time migration script, never by this startup DDL).
     profile_image_id BIGINT REFERENCES images(image_id) ON DELETE SET NULL,
+    -- H7.2: the language the student already speaks natively. No FK, same
+    -- pattern as tutor_languages.language_code below: the Language enum is
+    -- validated in the service, not the database.
+    native_language_code VARCHAR(8),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -37,6 +41,9 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS timezone VARCHAR(50) NOT NULL DEFAULT
 -- what keeps this safe to run on every startup: there is no separate
 -- ADD CONSTRAINT statement to fail with "already exists" on a second run.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image_id BIGINT REFERENCES images(image_id) ON DELETE SET NULL;
+
+-- H7.2: same idempotent-migration pattern as the two columns above.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS native_language_code VARCHAR(8);
 
 CREATE TABLE IF NOT EXISTS roles (
     role_id BIGSERIAL PRIMARY KEY,
