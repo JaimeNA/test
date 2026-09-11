@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
 import javax.validation.Valid;
 import javax.validation.constraints.DecimalMin;
 import javax.validation.constraints.Digits;
-import javax.validation.constraints.Email;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
@@ -34,11 +33,6 @@ public class TutorPublishForm {
     @NotBlank(message = "Ingresá tu nombre y apellido.")
     @Size(max = 120, message = "El nombre no puede pasar de 120 caracteres.")
     private String name;
-
-    @NotBlank(message = "Ingresá tu email de contacto.")
-    @Email(message = "El email no es válido.")
-    @Size(max = 254, message = "El email no puede pasar de 254 caracteres.")
-    private String email;
 
     @NotNull(message = "Ingresá tu precio por hora.")
     @DecimalMin(value = "0", message = "El precio no puede ser negativo.")
@@ -72,9 +66,6 @@ public class TutorPublishForm {
     public String getName() { return trimmed(name); }
     public void setName(final String name) { this.name = name; }
 
-    public String getEmail() { return trimmed(email); }
-    public void setEmail(final String email) { this.email = email; }
-
     public BigDecimal getHourlyRate() { return hourlyRate; }
     public void setHourlyRate(final BigDecimal hourlyRate) { this.hourlyRate = hourlyRate; }
 
@@ -103,7 +94,6 @@ public class TutorPublishForm {
 
         return TutorPublication.builder()
                 .name(getName())
-                .email(getEmail())
                 .presentation(getPresentation())
                 .modalities(getModalities())
                 .neighborhoodId(getNeighborhoodId())

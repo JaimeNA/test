@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.TutorPublication;
@@ -40,21 +41,25 @@ public class TutorServiceImpl implements TutorService {
     private final UserService userService;
     private final ImageService imageService;
     private final NeighborhoodService neighborhoodService;
+    private final RoleService roleService;
 
     @Autowired
     public TutorServiceImpl(final TutorDao tutorDao, final UserService userService,
-                            final ImageService imageService, final NeighborhoodService neighborhoodService) {
+                            final ImageService imageService, final NeighborhoodService neighborhoodService,
+                            final RoleService roleService) {
         this.tutorDao = tutorDao;
         this.userService = userService;
         this.imageService = imageService;
         this.neighborhoodService = neighborhoodService;
+        this.roleService = roleService;
     }
 
     @Transactional
     @Override
-    public Tutor publish(final TutorPublication publication) {
-        final User user = userService.findByEmail(publication.getEmail())
-                .orElseThrow(() -> new UserNotFoundException(publication.getEmail()));
+    public Tutor publish(final long userId, final TutorPublication publication) {
+        final User user = userService.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException(userId));
+        roleService.assign(user.getUserId(), Role.TUTOR);
 
         final Long profileImageId = publication.hasProfilePhoto()
                 ? imageService.store(publication.getProfilePhoto()).getImageId()

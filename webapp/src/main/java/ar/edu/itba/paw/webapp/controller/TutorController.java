@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.controller;
 import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -22,9 +23,9 @@ import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorSortField;
-import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.services.NeighborhoodService;
 import ar.edu.itba.paw.services.TutorService;
+import ar.edu.itba.paw.webapp.auth.PawUserDetails;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 import ar.edu.itba.paw.webapp.form.TutorPublishForm;
 import ar.edu.itba.paw.webapp.form.TutorSearchForm;
@@ -113,20 +114,14 @@ public class TutorController {
     public ModelAndView publish(
             @Valid @ModelAttribute(PUBLISH_FORM_ATTRIBUTE) final TutorPublishForm form,
             final BindingResult errors,
-            final RedirectAttributes redirectAttributes
+            final RedirectAttributes redirectAttributes,
+            @AuthenticationPrincipal final PawUserDetails principal
     ) {
         if (errors.hasErrors()) {
             return newTutor(form);
         }
 
-        final Tutor tutor;
-        try {
-            tutor = tutorService.publish(form.toPublication());
-        } catch (final EmailAlreadyRegisteredException e) {
-            errors.rejectValue("email", "tutorPublishForm.email.duplicate",
-                    "Ya hay una cuenta registrada con ese email.");
-            return newTutor(form);
-        }
+        final Tutor tutor = tutorService.publish(principal.getUser().getUserId(), form.toPublication());
 
         redirectAttributes.addFlashAttribute("publishedTutorId", tutor.getId());
         redirectAttributes.addFlashAttribute("publishedTutorName", form.getName());

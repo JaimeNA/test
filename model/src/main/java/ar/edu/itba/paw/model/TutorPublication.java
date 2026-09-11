@@ -18,7 +18,6 @@ import java.util.Set;
 public class TutorPublication {
 
     private final String name;
-    private final String email;
     private final String presentation;
     private final Set<Modality> modalities;
     private final Long neighborhoodId;
@@ -29,7 +28,6 @@ public class TutorPublication {
 
     private TutorPublication(final Builder builder) {
         this.name = builder.name;
-        this.email = builder.email;
         this.presentation = builder.presentation;
         this.modalities = Collections.unmodifiableSet(builder.modalities);
         this.neighborhoodId = builder.neighborhoodId;
@@ -40,7 +38,6 @@ public class TutorPublication {
     }
 
     public String getName() { return name; }
-    public String getEmail() { return email; }
     public String getPresentation() { return presentation; }
     public Set<Modality> getModalities() { return modalities; }
     public Long getNeighborhoodId() { return neighborhoodId; }
@@ -65,7 +62,6 @@ public class TutorPublication {
     public static class Builder {
 
         private String name;
-        private String email;
         private String presentation;
         private Set<Modality> modalities = EnumSet.of(Modality.VIRTUAL);
         private Long neighborhoodId;
@@ -77,7 +73,6 @@ public class TutorPublication {
         private Builder() { }
 
         public Builder name(final String name) { this.name = name; return this; }
-        public Builder email(final String email) { this.email = email; return this; }
         public Builder presentation(final String presentation) { this.presentation = presentation; return this; }
         public Builder modalities(final Set<Modality> modalities) { this.modalities = modalities; return this; }
         public Builder neighborhoodId(final Long neighborhoodId) { this.neighborhoodId = neighborhoodId; return this; }

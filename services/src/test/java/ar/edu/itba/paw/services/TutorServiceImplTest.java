@@ -2,15 +2,18 @@ package ar.edu.itba.paw.services;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -20,15 +23,17 @@ import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorPublication;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.persistence.RoleDao;
 import ar.edu.itba.paw.persistence.TutorDao;
-import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
+import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -47,7 +52,21 @@ class TutorServiceImplTest {
     private static final long USER_ID = 42L;
     private static final String EMAIL = "ana@mail.com";
     private static final String NAME = "Ana Pérez";
-    private static final String PASSWORD = "secret";
+
+    /** Same fake-over-mock choice as RoleServiceImplTest: real state, no verify(). */
+    private static final class InMemoryRoleDao implements RoleDao {
+        private final Map<Long, List<String>> rolesByUser = new HashMap<>();
+
+        @Override
+        public List<String> findByUser(final long userId) {
+            return new ArrayList<>(rolesByUser.getOrDefault(userId, List.of()));
+        }
+
+        @Override
+        public void assign(final long userId, final String roleName) {
+            rolesByUser.computeIfAbsent(userId, k -> new ArrayList<>()).add(roleName);
+        }
+    }
 
     @Mock
     private TutorDao tutorDao;
@@ -61,15 +80,20 @@ class TutorServiceImplTest {
     @Mock
     private NeighborhoodService neighborhoodService;
 
-    @InjectMocks
+    private RoleService roleService;
     private TutorServiceImpl tutorService;
 
     private static final Neighborhood PALERMO = new Neighborhood(22, "Palermo");
 
+    @BeforeEach
+    void setUp() {
+        roleService = new RoleServiceImpl(new InMemoryRoleDao());
+        tutorService = new TutorServiceImpl(tutorDao, userService, imageService, neighborhoodService, roleService);
+    }
+
     private static TutorPublication publication() {
         return TutorPublication.builder()
                 .name(NAME)
-                .email(EMAIL)
                 .presentation("Clases de conversación.")
                 .modalities(EnumSet.of(Modality.VIRTUAL))
                 .hourlyRate(new BigDecimal("7000"))
@@ -84,7 +108,6 @@ class TutorServiceImplTest {
     private static TutorPublication presencialPublication(final Long neighborhoodId) {
         return TutorPublication.builder()
                 .name(NAME)
-                .email(EMAIL)
                 .presentation("Clases de conversación.")
                 .modalities(EnumSet.of(Modality.PRESENCIAL))
                 .neighborhoodId(neighborhoodId)
@@ -101,49 +124,64 @@ class TutorServiceImplTest {
         return new User(USER_ID, EMAIL, null, NAME, null, "es", OffsetDateTime.now());
     }
 
-//      FIXME: Create user
-//     @Test
-//     void publishResuelveElBarrioElegidoYSeLoPasaAlDao() {
-//         final Tutor created = Tutor.builder(USER_ID).published(true).build();
-//         when(userService.create(EMAIL, NAME, PASSWORD, "es")).thenReturn(user());
-//         when(neighborhoodService.findById(22)).thenReturn(Optional.of(PALERMO));
-//         when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), eq(PALERMO), any()))
-//                 .thenReturn(created);
+    @Test
+    void publishResuelveElBarrioElegidoYSeLoPasaAlDao() {
+        final Tutor created = Tutor.builder(USER_ID).published(true).build();
+        when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
+        when(neighborhoodService.findById(22)).thenReturn(Optional.of(PALERMO));
+        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), eq(PALERMO), any()))
+                .thenReturn(created);
 
-//         assertEquals(created, tutorService.publish(presencialPublication(22L)));
-//     }
+        assertEquals(created, tutorService.publish(USER_ID, presencialPublication(22L)));
+    }
 
-//      FIXME: Create user
-//     @Test
-//     void publishFallaSiElBarrioElegidoNoEstaEnElCatalogo() {
-//         when(userService.create(EMAIL, NAME, PASSWORD, "es")).thenReturn(user());
-//         when(neighborhoodService.findById(999)).thenReturn(Optional.empty());
+    @Test
+    void publishFallaSiElBarrioElegidoNoEstaEnElCatalogo() {
+        when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
+        when(neighborhoodService.findById(999)).thenReturn(Optional.empty());
 
-//         final NeighborhoodNotFoundException thrown = assertThrows(NeighborhoodNotFoundException.class,
-//                 () -> tutorService.publish(presencialPublication(999L)));
+        final NeighborhoodNotFoundException thrown = assertThrows(NeighborhoodNotFoundException.class,
+                () -> tutorService.publish(USER_ID, presencialPublication(999L)));
 
-//         assertEquals(999, thrown.getNeighborhoodId());
-//     }
+        assertEquals(999, thrown.getNeighborhoodId());
+    }
 
-//      FIXME: Create user
-//     @Test
-//     void publishIgnoraElBarrioSiElTutorEsSoloVirtual() {
-//         final TutorPublication virtualWithNeighborhood = TutorPublication.builder()
-//                 .name(NAME).email(EMAIL).presentation("Clases.")
-//                 .modalities(EnumSet.of(Modality.VIRTUAL))
-//                 .neighborhoodId(22L)
-//                 .hourlyRate(new BigDecimal("7000"))
-//                 .languages(Collections.singletonList(
-//                         new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1)))
-//                 .build();
-//         final Tutor created = Tutor.builder(USER_ID).published(true).build();
-//         when(userService.create(EMAIL, NAME, PASSWORD, "es")).thenReturn(user());
-//         when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), isNull(), any()))
-//                 .thenReturn(created);
+    @Test
+    void publishIgnoraElBarrioSiElTutorEsSoloVirtual() {
+        final TutorPublication virtualWithNeighborhood = TutorPublication.builder()
+                .name(NAME).presentation("Clases.")
+                .modalities(EnumSet.of(Modality.VIRTUAL))
+                .neighborhoodId(22L)
+                .hourlyRate(new BigDecimal("7000"))
+                .languages(Collections.singletonList(
+                        new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1)))
+                .build();
+        final Tutor created = Tutor.builder(USER_ID).published(true).build();
+        when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
+        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), isNull(), any()))
+                .thenReturn(created);
 
-//         // A virtual-only tutor: the neighborhood id is never resolved (findById is not stubbed).
-//         assertEquals(created, tutorService.publish(virtualWithNeighborhood));
-//     }
+        // A virtual-only tutor: the neighborhood id is never resolved (findById is not stubbed).
+        assertEquals(created, tutorService.publish(USER_ID, virtualWithNeighborhood));
+    }
+
+    @Test
+    void publishGrantsRoleTutorToThePublishingUser() {
+        when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
+        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), any(), any()))
+                .thenReturn(Tutor.builder(USER_ID).published(true).build());
+
+        tutorService.publish(USER_ID, publication());
+
+        assertTrue(roleService.findByUser(USER_ID).contains(Role.TUTOR));
+    }
+
+    @Test
+    void publishFallaSiElUsuarioNoExiste() {
+        when(userService.findById(USER_ID)).thenReturn(Optional.empty());
+
+        assertThrows(UserNotFoundException.class, () -> tutorService.publish(USER_ID, publication()));
+    }
 
     @Test
     void searchDevuelveLaPaginaPedidaConElTotalDeResultados() {

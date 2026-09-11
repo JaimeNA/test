@@ -8,16 +8,17 @@ import ar.edu.itba.paw.model.TutorSearchCriteria;
 public interface TutorService {
 
     /**
-     * Publica un perfil de tutor: crea el usuario, guarda la foto si vino una,
-     * y da de alta el perfil con sus idiomas y su disponibilidad semanal. Todo
-     * en una unica transaccion: o queda el perfil completo, o no queda nada.
+     * Publica un perfil de tutor para el usuario autenticado: le agrega
+     * ROLE_TUTOR, guarda la foto si vino una, y da de alta el perfil con sus
+     * idiomas y su disponibilidad semanal. Todo en una unica transaccion: o
+     * queda el perfil completo, o no queda nada.
      *
-     * @throws ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException
-     *         si ya hay una cuenta con ese email.
+     * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException
+     *         si no existe un usuario con ese id.
      * @throws ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException
      *         si el tutor es presencial y el barrio elegido no esta en el catalogo.
      */
-    Tutor publish(TutorPublication publication);
+    Tutor publish(long userId, TutorPublication publication);
 
     /**
      * Pagina de tutores publicados que cumplen los criterios. Filtrado,
