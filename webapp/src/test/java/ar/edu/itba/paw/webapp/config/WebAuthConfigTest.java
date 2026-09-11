@@ -11,6 +11,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.FilterChainProxy;
 
+import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.RoleService;
 import ar.edu.itba.paw.services.UserService;
 import org.springframework.test.context.ContextConfiguration;
@@ -59,6 +60,13 @@ class WebAuthConfigTest {
         @Bean
         public RoleService roleService() {
             return org.mockito.Mockito.mock(RoleService.class);
+        }
+
+        // Pulled in too: PawPermissionEvaluator (@Component in the same
+        // scanned package) needs it.
+        @Bean
+        public ReservationService reservationService() {
+            return org.mockito.Mockito.mock(ReservationService.class);
         }
 
         @RestController

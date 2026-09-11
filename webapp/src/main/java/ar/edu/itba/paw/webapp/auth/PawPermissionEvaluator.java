@@ -1,0 +1,79 @@
+package ar.edu.itba.paw.webapp.auth;
+
+import java.io.Serializable;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.PermissionEvaluator;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Component;
+
+import ar.edu.itba.paw.model.Reservation;
+import ar.edu.itba.paw.services.ReservationService;
+
+/**
+ * Centralizes ownership checks used from {@code @PreAuthorize} rules, so
+ * neither controllers nor services decide "is this resource mine": e.g.
+ * {@code @PreAuthorize("hasPermission(#reservationId, 'reservation', 'student')")}.
+ *
+ * <p>{@code targetType} "tutorProfile" needs no lookup: in this schema a
+ * tutor profile's id IS the owning user's id.</p>
+ */
+@Component
+public class PawPermissionEvaluator implements PermissionEvaluator {
+
+    private static final String RESERVATION = "reservation";
+    private static final String TUTOR_PROFILE = "tutorProfile";
+    private static final String AS_STUDENT = "student";
+    private static final String AS_TUTOR = "tutor";
+
+    private final ReservationService reservationService;
+
+    @Autowired
+    public PawPermissionEvaluator(final ReservationService reservationService) {
+        this.reservationService = reservationService;
+    }
+
+    @Override
+    public boolean hasPermission(final Authentication authentication, final Object targetDomainObject,
+                                  final Object permission) {
+        return false;
+    }
+
+    @Override
+    public boolean hasPermission(final Authentication authentication, final Serializable targetId,
+                                  final String targetType, final Object permission) {
+        final Long principalId = principalUserId(authentication);
+        if (principalId == null) {
+            return false;
+        }
+
+        final long id = Long.parseLong(targetId.toString());
+        switch (targetType) {
+            case RESERVATION:
+                return hasReservationPermission(id, principalId, String.valueOf(permission));
+            case TUTOR_PROFILE:
+                return id == principalId;
+            default:
+                return false;
+        }
+    }
+
+    private boolean hasReservationPermission(final long reservationId, final long principalId,
+                                              final String permission) {
+        final Reservation reservation = reservationService.getById(reservationId);
+        if (AS_STUDENT.equals(permission)) {
+            return reservation.getStudentId() == principalId;
+        }
+        if (AS_TUTOR.equals(permission)) {
+            return reservation.getTutorId() == principalId;
+        }
+        return false;
+    }
+
+    private static Long principalUserId(final Authentication authentication) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof PawUserDetails)) {
+            return null;
+        }
+        return ((PawUserDetails) authentication.getPrincipal()).getUser().getUserId();
+    }
+}
