@@ -61,9 +61,6 @@ class ReservationServiceImplTest {
     private static final String STUDENT_NAME = "Ana Pérez";
     private static final short MONDAY = 0;
 
-    // Monday of an ordinary week, so weekday arithmetic has nothing special to it.
-    private static final LocalDateTime MONDAY_MORNING = LocalDateTime.of(2029, 9, 3, 9, 0);
-
     @Mock
     private ReservationDao reservationDao;
 
@@ -81,11 +78,6 @@ class ReservationServiceImplTest {
     /** An hour of a given day, as the instant the browser sends for that block. */
     private static OffsetDateTime atAgendaZone(final int year, final int month, final int day, final int hour) {
         return ZonedDateTime.of(year, month, day, hour, 0, 0, 0, TimeSlot.AGENDA_ZONE).toOffsetDateTime();
-    }
-
-    /** A time of the Monday to come, or of one of the days after it. */
-    private static OffsetDateTime onAgendaMonday(final LocalTime time, final int daysLater) {
-        return AGENDA_MONDAY.plusDays(daysLater).withHour(time.getHour()).withMinute(time.getMinute());
     }
 
     private static Tutor tutor() {

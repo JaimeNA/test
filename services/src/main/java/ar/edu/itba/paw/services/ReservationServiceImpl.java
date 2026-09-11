@@ -91,20 +91,9 @@ public class ReservationServiceImpl implements ReservationService {
             throw new ReservationConflictException(tutorId);
         }
 
-        // 4. Check for tutor email being the same as the student email
+        // 6. Check for tutor email being the same as the student email
         if (tutor.getUser().getEmail().equals(studentEmail)) {
             throw new ReservationEmailIsTutorEmailException(tutorId);
-        }
-
-        // 5. The whole span has to be inside the agenda the tutor published.
-        // The client only paints the grid; the booked hours are decided here.
-        if (!tutor.coversSpan(timeStart, timeEnd)) {
-            throw new ReservationOutsideAvailabilityException(tutorId);
-        }
-
-        // 6. Nothing can be booked once it has already happened.
-        if (timeStart.isBefore(LocalDateTime.now(ZONE))) {
-            throw new ReservationInThePastException(tutorId);
         }
 
         // 7. Find or create the student account by email
