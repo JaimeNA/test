@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.controller;
 import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -26,7 +27,7 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.NeighborhoodService;
 import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
-import ar.edu.itba.paw.webapp.form.TutorPublishForm;
+import ar.edu.itba.paw.webapp.form.TutorProfileForm;
 import ar.edu.itba.paw.webapp.form.TutorSearchForm;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 
@@ -34,7 +35,8 @@ import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 public class TutorController {
 
     private static final String NEW_VIEW = "tutor-new";
-    private static final String PUBLISH_FORM_ATTRIBUTE = "tutorPublishForm";
+    private static final String EDIT_VIEW = "tutor-edit";
+    private static final String PROFILE_FORM_ATTRIBUTE = "tutorProfileForm";
 
     private final TutorService tutorService;
     private final TutorDetailView tutorDetailView;
@@ -81,6 +83,16 @@ public class TutorController {
         return neighborhoodService.listAll();
     }
 
+    // The photo limit is defined by the validator: both tutor-new.jsp and
+    // tutor-edit.jsp show it and JS warns before uploading, avoiding the
+    // magic number in three places. A class-level producer, not a per-branch
+    // .addObject(...), so the error-return path of every endpoint here gets
+    // it automatically too.
+    @ModelAttribute("maxPhotoBytes")
+    public long maxPhotoBytes() {
+        return ProfilePhotoValidator.MAX_BYTES;
+    }
+
     @RequestMapping("/")
     public ModelAndView tutorList(@ModelAttribute("searchForm") final TutorSearchForm searchForm) {
         final Language queryLanguage = languageNameMatcher.match(searchForm.getQ()).orElse(null);
@@ -103,15 +115,13 @@ public class TutorController {
     }
 
     @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.GET)
-    public ModelAndView newTutor(@ModelAttribute(PUBLISH_FORM_ATTRIBUTE) final TutorPublishForm form) {
-        // The photo limit is defined by the validator: the view shows it and JS
-        // warns before uploading, avoiding the magic number in three places.
-        return new ModelAndView(NEW_VIEW).addObject("maxPhotoBytes", ProfilePhotoValidator.MAX_BYTES);
+    public ModelAndView newTutor(@ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form) {
+        return new ModelAndView(NEW_VIEW);
     }
 
     @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.POST)
     public ModelAndView publish(
-            @Valid @ModelAttribute(PUBLISH_FORM_ATTRIBUTE) final TutorPublishForm form,
+            @Valid @ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form,
             final BindingResult errors,
             final RedirectAttributes redirectAttributes,
             @ModelAttribute("currentUser") final User currentUser
@@ -127,5 +137,34 @@ public class TutorController {
         return new ModelAndView("redirect:/");
     }
 
+    /**
+     * Ownership is redundant here in practice (the id checked is always the
+     * caller's own — there is no id in this URL to tamper with), but CLAUDE.md
+     * wants every access rule centralized in config regardless, via the same
+     * PawPermissionEvaluator mechanism reservations already use — not left to
+     * "the controller always reads currentUser.getUserId()" as an implicit,
+     * unenforced convention.
+     */
+    @RequestMapping(value = "/tutor/profile/edit", method = RequestMethod.GET)
+    @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
+    public ModelAndView editTutorProfile(@ModelAttribute("currentUser") final User currentUser) {
+        final Tutor tutor = tutorService.getPublishedById(currentUser.getUserId());
+        return new ModelAndView(EDIT_VIEW).addObject(PROFILE_FORM_ATTRIBUTE, TutorProfileForm.of(tutor));
+    }
 
+    @RequestMapping(value = "/tutor/profile/edit", method = RequestMethod.POST)
+    @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
+    public ModelAndView updateTutorProfile(
+            @Valid @ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form,
+            final BindingResult errors,
+            @ModelAttribute("currentUser") final User currentUser
+    ) {
+        if (errors.hasErrors()) {
+            return new ModelAndView(EDIT_VIEW);
+        }
+
+        tutorService.updateProfile(currentUser.getUserId(), form.toPublication());
+
+        return new ModelAndView("redirect:/tutors/" + currentUser.getUserId());
+    }
 }

@@ -92,20 +92,20 @@ class ValidationMessagesTest {
     }
 
     @Test
-    void tutorPublishFormBlankNameResolvesQualifiedByForm() {
-        final TutorPublishForm form = new TutorPublishForm();
+    void tutorProfileFormBlankNameResolvesQualifiedByForm() {
+        final TutorProfileForm form = new TutorProfileForm();
 
-        final FieldError error = fieldErrorOn(form, "tutorPublishForm", "name");
+        final FieldError error = fieldErrorOn(form, "tutorProfileForm", "name");
 
         assertResolvesInBothLocales(error, "Ingresá tu nombre y apellido.", "Enter your first and last name.");
     }
 
     @Test
-    void tutorPublishFormMissingHourlyRateResolvesViaTheUnqualifiedField() {
-        final TutorPublishForm form = new TutorPublishForm();
+    void tutorProfileFormMissingHourlyRateResolvesViaTheUnqualifiedField() {
+        final TutorProfileForm form = new TutorProfileForm();
         form.setName("Ana");
 
-        final FieldError error = fieldErrorOn(form, "tutorPublishForm", "hourlyRate");
+        final FieldError error = fieldErrorOn(form, "tutorProfileForm", "hourlyRate");
 
         assertResolvesInBothLocales(error, "Ingresá tu precio por hora.", "Enter your hourly rate.");
     }
@@ -158,7 +158,7 @@ class ValidationMessagesTest {
 
     @Test
     void tutorLanguageFormNullLanguageResolvesByLeafFieldName() {
-        // Standalone, not nested under TutorPublishForm.languages[i]: proves
+        // Standalone, not nested under TutorProfileForm.languages[i]: proves
         // the plain "NotNull.language" tier resolves regardless of the
         // parent's object name — the same tier Spring falls back to for the
         // nested case, which a servlet-less test can't reach directly.

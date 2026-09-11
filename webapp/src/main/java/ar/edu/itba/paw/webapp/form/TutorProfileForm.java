@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -22,16 +23,18 @@ import org.springframework.web.multipart.MultipartFile;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.TimeSlot;
+import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.TutorPublication;
 import ar.edu.itba.paw.webapp.form.validation.NeighborhoodRequiredWhenPresencial;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
 
 // No message="..." anywhere here: every error shows via the Spring-generated
-// code (e.g. NotBlank.tutorPublishForm.name, NotNull.hourlyRate) resolved
+// code (e.g. NotBlank.tutorProfileForm.name, NotNull.hourlyRate) resolved
 // against messages.properties — see T5.3.
-/** Alta de perfil de tutor: {@code /nuevo-tutor}. */
+/** Alta ({@code /nuevo-tutor}) y edicion ({@code /tutor/profile/edit}) de un perfil de tutor: mismo form. */
 @NeighborhoodRequiredWhenPresencial
-public class TutorPublishForm {
+public class TutorProfileForm {
 
     @NotBlank
     @Size(max = 120)
@@ -65,6 +68,42 @@ public class TutorPublishForm {
 
     @ProfilePhoto
     private MultipartFile profilePhoto;
+
+    /** Precargado con los valores actuales del perfil ya publicado. */
+    public static TutorProfileForm of(final Tutor tutor) {
+        final TutorProfileForm form = new TutorProfileForm();
+        form.setName(tutor.getUser().getName());
+        form.setHourlyRate(tutor.getHourlyRate());
+        form.setModalities(new HashSet<>(tutor.getModalities()));
+        form.setNeighborhoodId(tutor.getNeighborhood() == null ? null : tutor.getNeighborhood().getId());
+        form.setPresentation(tutor.getPresentation());
+        form.setLanguages(tutor.getLanguages().stream()
+                .map(TutorProfileForm::toLanguageForm)
+                .collect(Collectors.toList()));
+        form.setAvailability(toTimeSlots(tutor.getAvailabilityGrid()));
+        return form;
+    }
+
+    private static TutorLanguageForm toLanguageForm(final TutorLanguage language) {
+        final TutorLanguageForm form = new TutorLanguageForm();
+        form.setLanguage(language.getLanguage());
+        form.setMinLevel(language.getMinLevel());
+        form.setMaxLevel(language.getMaxLevel());
+        return form;
+    }
+
+    /** Inversa de {@code Tutor#getAvailabilityGrid()}: la grilla a los bloques que el form maneja. */
+    private static List<TimeSlot> toTimeSlots(final boolean[][] grid) {
+        final List<TimeSlot> slots = new ArrayList<>();
+        for (short day = 0; day < grid.length; day++) {
+            for (short slot = 0; slot < grid[day].length; slot++) {
+                if (grid[day][slot]) {
+                    slots.add(new TimeSlot(day, slot));
+                }
+            }
+        }
+        return slots;
+    }
 
     public String getName() { return trimmed(name); }
     public void setName(final String name) { this.name = name; }

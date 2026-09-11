@@ -18,7 +18,7 @@
         <ui:heading level="1" text="${newTutorHeadingText}" />
     </header>
 
-    <form:form method="post" modelAttribute="tutorPublishForm" enctype="multipart/form-data"
+    <form:form method="post" modelAttribute="tutorProfileForm" enctype="multipart/form-data"
                id="new-tutor-form" cssClass="paw-newtutor-form">
 
         <div class="paw-field">
@@ -91,7 +91,7 @@
                 </div>
                 <form:errors path="modalities" element="span" cssClass="paw-field-error" />
             </div>
-            <div class="paw-field" id="nt-neighborhood-field" <c:if test="${!tutorPublishForm.modalities.contains('PRESENCIAL')}">hidden</c:if>>
+            <div class="paw-field" id="nt-neighborhood-field" <c:if test="${!tutorProfileForm.modalities.contains('PRESENCIAL')}">hidden</c:if>>
                 <label class="paw-field-label" for="nt-neighborhood-input"><spring:message code="tutor.new.neighborhoodLabel" /></label>
                 <spring:message var="neighborhoodPlaceholder" code="tutor.new.neighborhoodPlaceholder" htmlEscape="false" />
                 <spring:message var="comboNoResults" code="combo.noResults" htmlEscape="false" />
@@ -99,7 +99,7 @@
                                   placeholder="${neighborhoodPlaceholder}" noResultsText="${comboNoResults}">
                     <option value=""></option>
                     <c:forEach var="n" items="${allNeighborhoods}">
-                        <option value="${n.id}" <c:if test="${tutorPublishForm.neighborhoodId == n.id}">selected</c:if>><c:out value="${n.name}" /></option>
+                        <option value="${n.id}" <c:if test="${tutorProfileForm.neighborhoodId == n.id}">selected</c:if>><c:out value="${n.name}" /></option>
                     </c:forEach>
                 </ui:comboBoxField>
                 <form:errors path="neighborhoodId" element="span" cssClass="paw-field-error" />
@@ -132,13 +132,13 @@
         </div>
 
         <div id="nt-dynamic-fields" hidden>
-            <c:forEach var="m" items="${tutorPublishForm.modalities}">
+            <c:forEach var="m" items="${tutorProfileForm.modalities}">
                 <input type="hidden" name="modalities" value="<c:out value='${m}'/>">
             </c:forEach>
-            <c:forEach var="slot" items="${tutorPublishForm.availability}">
+            <c:forEach var="slot" items="${tutorProfileForm.availability}">
                 <input type="hidden" name="availability" value="<c:out value='${slot}'/>">
             </c:forEach>
-            <c:forEach var="lang" items="${tutorPublishForm.languages}" varStatus="s">
+            <c:forEach var="lang" items="${tutorProfileForm.languages}" varStatus="s">
                 <input type="hidden" name="languages[${s.index}].language" value="<c:out value='${lang.language}'/>">
                 <input type="hidden" name="languages[${s.index}].minLevel" value="<c:out value='${lang.minLevel}'/>">
                 <input type="hidden" name="languages[${s.index}].maxLevel" value="<c:out value='${lang.maxLevel}'/>">
