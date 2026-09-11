@@ -18,6 +18,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
+import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
+import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.persistence.RoleDao;
 import ar.edu.itba.paw.persistence.UserDao;
 
@@ -48,6 +50,47 @@ class UserServiceImplTest {
         @Override
         public void assign(final long userId, final String roleName) {
             rolesByUser.computeIfAbsent(userId, k -> new ArrayList<>()).add(roleName);
+        }
+    }
+
+    /** In-memory fake: lets updateProfile/changePassword tests read back real state. */
+    private static final class InMemoryUserDao implements UserDao {
+        private final Map<Long, User> usersById = new HashMap<>();
+        private final Map<Long, String> passwordsById = new HashMap<>();
+
+        void seed(final User user) {
+            usersById.put(user.getUserId(), user);
+            passwordsById.put(user.getUserId(), user.getPassword());
+        }
+
+        @Override
+        public User create(final String email, final String name, final String password, final String locale) {
+            throw new UnsupportedOperationException("not needed by these tests");
+        }
+
+        @Override
+        public Optional<User> findByEmail(final String email) {
+            return usersById.values().stream().filter(u -> u.getEmail().equals(email)).findFirst();
+        }
+
+        @Override
+        public Optional<User> findById(final long id) {
+            return Optional.ofNullable(usersById.get(id))
+                    .map(u -> new User(u.getUserId(), u.getEmail(), passwordsById.get(id), u.getName(),
+                            u.getDescription(), u.getLocale(), u.getTimezone(), u.getCreatedAt()));
+        }
+
+        @Override
+        public void update(final long userId, final String name, final String description, final String locale,
+                            final String timezone) {
+            final User current = usersById.get(userId);
+            usersById.put(userId, new User(current.getUserId(), current.getEmail(), current.getPassword(),
+                    name, description, locale, timezone, current.getCreatedAt()));
+        }
+
+        @Override
+        public void updatePassword(final long userId, final String passwordHash) {
+            passwordsById.put(userId, passwordHash);
         }
     }
 
@@ -92,5 +135,65 @@ class UserServiceImplTest {
         assertThrows(EmailAlreadyRegisteredException.class,
                 () -> userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE));
         assertEquals(List.of(), roleService.findByUser(USER_ID));
+    }
+
+    private UserServiceImpl serviceWithFakeDao(final InMemoryUserDao fakeDao) {
+        return new UserServiceImpl(fakeDao, passwordEncoder, emailService, roleService);
+    }
+
+    @Test
+    void updateProfileChangesTheEditableFields() {
+        final InMemoryUserDao fakeDao = new InMemoryUserDao();
+        fakeDao.seed(persistedUser());
+        final UserServiceImpl service = serviceWithFakeDao(fakeDao);
+
+        service.updateProfile(USER_ID, "New Name", "New bio", "en", "Europe/Madrid");
+
+        final User updated = fakeDao.findById(USER_ID).orElseThrow(AssertionError::new);
+        assertEquals("New Name", updated.getName());
+        assertEquals("New bio", updated.getDescription());
+        assertEquals("en", updated.getLocale());
+        assertEquals("Europe/Madrid", updated.getTimezone());
+    }
+
+    @Test
+    void updateProfileThrowsWhenTheUserDoesNotExist() {
+        final UserServiceImpl service = serviceWithFakeDao(new InMemoryUserDao());
+
+        assertThrows(UserNotFoundException.class,
+                () -> service.updateProfile(USER_ID, "New Name", null, "es", "America/Argentina/Buenos_Aires"));
+    }
+
+    @Test
+    void changePasswordReHashesTheNewPasswordWhenCurrentMatches() {
+        final InMemoryUserDao fakeDao = new InMemoryUserDao();
+        fakeDao.seed(persistedUser());
+        final UserServiceImpl service = serviceWithFakeDao(fakeDao);
+        when(passwordEncoder.matches("current-raw", HASHED_PASSWORD)).thenReturn(true);
+        when(passwordEncoder.encode("new-raw")).thenReturn("new-hashed");
+
+        service.changePassword(USER_ID, "current-raw", "new-raw");
+
+        assertEquals("new-hashed", fakeDao.findById(USER_ID).orElseThrow(AssertionError::new).getPassword());
+    }
+
+    @Test
+    void changePasswordThrowsAndDoesNotChangeAnythingWhenCurrentDoesNotMatch() {
+        final InMemoryUserDao fakeDao = new InMemoryUserDao();
+        fakeDao.seed(persistedUser());
+        final UserServiceImpl service = serviceWithFakeDao(fakeDao);
+        when(passwordEncoder.matches("wrong-raw", HASHED_PASSWORD)).thenReturn(false);
+
+        assertThrows(IncorrectPasswordException.class,
+                () -> service.changePassword(USER_ID, "wrong-raw", "new-raw"));
+        assertEquals(HASHED_PASSWORD, fakeDao.findById(USER_ID).orElseThrow(AssertionError::new).getPassword());
+    }
+
+    @Test
+    void changePasswordThrowsWhenTheUserDoesNotExist() {
+        final UserServiceImpl service = serviceWithFakeDao(new InMemoryUserDao());
+
+        assertThrows(UserNotFoundException.class,
+                () -> service.changePassword(USER_ID, "current-raw", "new-raw"));
     }
 }

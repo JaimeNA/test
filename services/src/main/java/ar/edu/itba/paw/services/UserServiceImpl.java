@@ -14,6 +14,8 @@ import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.persistence.UserDao;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
+import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
+import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -75,6 +77,26 @@ public class UserServiceImpl implements UserService {
     @Override
     public User getOrCreate(final String email, final String name, final String password, final String locale) {
         return findByEmail(email).orElseGet(() -> create(email, name, password, locale));
+    }
+
+    @Transactional
+    @Override
+    public void updateProfile(final long userId, final String name, final String description, final String locale,
+                               final String timezone) {
+        userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        userDao.update(userId, name, description, locale, timezone);
+        LOGGER.info("Perfil actualizado: userId={}", userId);
+    }
+
+    @Transactional
+    @Override
+    public void changePassword(final long userId, final String currentPassword, final String newPassword) {
+        final User user = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new IncorrectPasswordException(userId);
+        }
+        userDao.updatePassword(userId, passwordEncoder.encode(newPassword));
+        LOGGER.info("Contraseña cambiada: userId={}", userId);
     }
 }
 
