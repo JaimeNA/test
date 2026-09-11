@@ -70,7 +70,8 @@ class UserServiceImplTest {
     }
 
     private User persistedUser() {
-        return new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, OffsetDateTime.now());
+        return new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, "America/Argentina/Buenos_Aires",
+                OffsetDateTime.now());
     }
 
     @Test

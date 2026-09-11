@@ -74,7 +74,8 @@ class TutorJdbcDaoTest {
     }
 
     private User owner() {
-        return new User(tutorId, EMAIL, null, NAME, null, "es", OffsetDateTime.now());
+        return new User(tutorId, EMAIL, null, NAME, null, "es", "America/Argentina/Buenos_Aires",
+                OffsetDateTime.now());
     }
 
     @Test

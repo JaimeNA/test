@@ -14,7 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PawUserDetailsTest {
 
     private static User user() {
-        return new User(1L, "student@mail.com", "hash", "Ana", null, "es", OffsetDateTime.now());
+        return new User(1L, "student@mail.com", "hash", "Ana", null, "es",
+                "America/Argentina/Buenos_Aires", OffsetDateTime.now());
     }
 
     @Test

@@ -121,7 +121,8 @@ class TutorServiceImplTest {
     }
 
     private static User user() {
-        return new User(USER_ID, EMAIL, null, NAME, null, "es", OffsetDateTime.now());
+        return new User(USER_ID, EMAIL, null, NAME, null, "es", "America/Argentina/Buenos_Aires",
+                OffsetDateTime.now());
     }
 
     @Test

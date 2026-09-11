@@ -11,6 +11,7 @@ public class User {
     private final String name;
     private final String description;
     private final String locale;
+    private final String timezone;
     private final OffsetDateTime createdAt;
 
     public User(
@@ -20,6 +21,7 @@ public class User {
             final String name,
             final String description,
             final String locale,
+            final String timezone,
             final OffsetDateTime createdAt
     ) {
         this.userId = userId;
@@ -28,6 +30,7 @@ public class User {
         this.name = name;
         this.description = description;
         this.locale = locale;
+        this.timezone = timezone;
         this.createdAt = createdAt;
     }
 
@@ -37,6 +40,7 @@ public class User {
     public String getName() { return name; }
     public String getDescription() { return description; }
     public String getLocale() { return locale; }
+    public String getTimezone() { return timezone; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
 
     @Override

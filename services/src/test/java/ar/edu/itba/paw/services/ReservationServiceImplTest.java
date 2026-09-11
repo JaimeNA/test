@@ -83,7 +83,8 @@ class ReservationServiceImplTest {
     private static Tutor tutor() {
         return Tutor.builder(TUTOR_ID)
                 .published(true)
-                .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, "es", OffsetDateTime.now()))
+                .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, "es",
+                        "America/Argentina/Buenos_Aires", OffsetDateTime.now()))
                 .languages(Collections.singletonList(new TutorLanguage(
                         1L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
                         new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY)))
@@ -106,7 +107,8 @@ class ReservationServiceImplTest {
     private void givenTutorWithGapInAgenda() {
         when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
         lenient().when(userService.getOrCreate(anyString(), anyString(), anyString(), anyString()))
-                .thenReturn(new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", OffsetDateTime.now()));
+                .thenReturn(new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es",
+                        "America/Argentina/Buenos_Aires", OffsetDateTime.now()));
         lenient().when(reservationDao.create(anyLong(), anyLong(), any(), any(), any(), any(), any(), anyString()))
                 .thenReturn(persisted());
         reservationService = new ReservationServiceImpl(reservationDao, userService, tutorService, emailService);

@@ -59,7 +59,8 @@ public class TutorJdbcDao implements TutorDao {
             + "EXISTS (SELECT 1 FROM tutor_modalities tm WHERE tm.tutor_id = p.tutor_id AND tm.modality = 'PRESENCIAL') AS offers_presencial, "
             + "n.neighborhood_id AS neighborhood_id, n.name AS neighborhood_name, "
             + "p.profile_image_id AS profile_image_id, p.created_at AS profile_created_at, "
-            + "u.email AS email, u.name AS name, u.locale AS locale, u.created_at AS user_created_at, "
+            + "u.email AS email, u.name AS name, u.locale AS locale, u.timezone AS user_timezone, "
+            + "u.created_at AS user_created_at, "
             + "l.tutor_language_id AS tutor_language_id, l.language_code AS language_code, "
             + "l.min_level AS min_level, l.max_level AS max_level, l.hourly_rate AS hourly_rate, l.currency AS currency";
 
