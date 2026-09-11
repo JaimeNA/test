@@ -60,8 +60,10 @@
                              <c:if test="${empty currentPhotoUrl}">hidden</c:if>>
                     </div>
                     <div class="paw-photo-upload-actions">
+                        <spring:message var="photoTooLargeText" code="profile.account.photoTooLarge" htmlEscape="false" />
                         <input type="file" id="profile-photo-input" name="profilePhoto"
-                               accept="image/png,image/jpeg,image/webp" data-max-bytes="${maxPhotoBytes}" hidden>
+                               accept="image/png,image/jpeg,image/webp" data-max-bytes="${maxPhotoBytes}"
+                               data-oversize-message="<c:out value='${photoTooLargeText}'/>" hidden>
                         <spring:message var="chooseImageText" code="profile.account.chooseImage" htmlEscape="false" />
                         <ui:button text="${chooseImageText}" type="ghost" size="sm" htmlType="button" />
                         <span class="paw-field-hint"><spring:message code="profile.account.photoHint" /></span>

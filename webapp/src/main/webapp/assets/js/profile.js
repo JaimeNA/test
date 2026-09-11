@@ -51,7 +51,7 @@
             }
             // Aviso temprano; el tamaño y el formato los valida igual el server.
             if (maxPhotoBytes && file.size > maxPhotoBytes) {
-                window.alert('La imagen supera el máximo permitido, elegí una más liviana.');
+                window.alert(photoInput.dataset.oversizeMessage);
                 photoInput.value = '';
                 return;
             }

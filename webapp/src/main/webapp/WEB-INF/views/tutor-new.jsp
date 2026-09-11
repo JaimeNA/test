@@ -29,8 +29,10 @@
                     <img id="nt-photo-preview-img" alt="" hidden>
                 </div>
                 <div class="paw-photo-upload-actions">
+                    <spring:message var="photoTooLargeText" code="tutor.new.photoTooLarge" htmlEscape="false" />
                     <input type="file" id="nt-photo-input" name="profilePhoto"
-                           accept="image/png,image/jpeg,image/webp" data-max-bytes="${maxPhotoBytes}" hidden>
+                           accept="image/png,image/jpeg,image/webp" data-max-bytes="${maxPhotoBytes}"
+                           data-oversize-message="<c:out value='${photoTooLargeText}'/>" hidden>
                     <spring:message var="chooseImageText" code="tutor.new.chooseImage" htmlEscape="false" />
                     <ui:button text="${chooseImageText}" type="ghost" size="sm" htmlType="button" />
                     <span class="paw-field-hint"><spring:message code="tutor.new.photoHint" /></span>

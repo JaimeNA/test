@@ -149,7 +149,12 @@ public class TutorController {
     @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
     public ModelAndView editTutorProfile(@ModelAttribute("currentUser") final User currentUser) {
         final Tutor tutor = tutorService.getPublishedById(currentUser.getUserId());
-        return new ModelAndView(EDIT_VIEW).addObject(PROFILE_FORM_ATTRIBUTE, TutorProfileForm.of(tutor));
+        return new ModelAndView(EDIT_VIEW)
+                .addObject(PROFILE_FORM_ATTRIBUTE, TutorProfileForm.of(tutor))
+                // tutor-edit.jsp needs the raw Tutor too, e.g. its existing
+                // photo id: profilePhoto is an upload-only MultipartFile and
+                // never carries it.
+                .addObject("tutor", tutor);
     }
 
     @RequestMapping(value = "/tutor/profile/edit", method = RequestMethod.POST)
@@ -160,7 +165,10 @@ public class TutorController {
             @ModelAttribute("currentUser") final User currentUser
     ) {
         if (errors.hasErrors()) {
-            return new ModelAndView(EDIT_VIEW);
+            // Same reason as editTutorProfile: the view reads tutor.profileImageId
+            // for the existing photo, which the resubmitted form never carries.
+            final Tutor current = tutorService.getPublishedById(currentUser.getUserId());
+            return new ModelAndView(EDIT_VIEW).addObject("tutor", current);
         }
 
         tutorService.updateProfile(currentUser.getUserId(), form.toPublication());

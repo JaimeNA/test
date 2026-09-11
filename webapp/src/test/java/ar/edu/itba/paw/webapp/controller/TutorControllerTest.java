@@ -98,6 +98,9 @@ class TutorControllerTest {
         final TutorProfileForm form = (TutorProfileForm) mav.getModel().get("tutorProfileForm");
         assertEquals("Ana", form.getName());
         assertEquals("Clases.", form.getPresentation());
+        // tutor-edit.jsp needs the raw Tutor too (e.g. its existing photo id,
+        // which profilePhoto -- an upload-only MultipartFile -- never carries).
+        assertEquals(tutorService.published, mav.getModel().get("tutor"));
     }
 
     @Test
@@ -117,6 +120,7 @@ class TutorControllerTest {
 
     @Test
     void updateTutorProfileWithBindingErrorsReturnsToTheEditViewWithoutCallingTheService() {
+        tutorService.published = tutor();
         final TutorProfileForm form = TutorProfileForm.of(tutor());
         final BindingResult errors = noErrors(form, "tutorProfileForm");
         errors.rejectValue("presentation", "NotBlank");
@@ -125,5 +129,8 @@ class TutorControllerTest {
 
         assertFalse(tutorService.updateProfileCalled);
         assertEquals("tutor-edit", mav.getViewName());
+        // tutor-edit.jsp reads tutor.profileImageId to show the existing
+        // photo; missing it here would silently drop it on a failed submit.
+        assertEquals(tutorService.published, mav.getModel().get("tutor"));
     }
 }
