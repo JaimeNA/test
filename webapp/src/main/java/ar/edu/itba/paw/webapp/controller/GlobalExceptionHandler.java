@@ -8,6 +8,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.ImageNotFoundException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
@@ -50,6 +51,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NeighborhoodNotFoundException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public void neighborhoodNotFound() {
+    }
+
+    /**
+     * A profile edit that listed the same learning language twice: the chip
+     * picker only lets you add a language once, so this means tampering,
+     * same category as neighborhoodNotFound above.
+     */
+    @ExceptionHandler(DuplicateStudentLanguageException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public void duplicateStudentLanguage(final DuplicateStudentLanguageException e) {
     }
 
     /**

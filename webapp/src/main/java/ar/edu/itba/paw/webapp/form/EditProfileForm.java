@@ -1,9 +1,19 @@
 package ar.edu.itba.paw.webapp.form;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.validation.Valid;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.Size;
 
+import org.springframework.web.multipart.MultipartFile;
+
+import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
 
 // No message="..." here: the error shows via the Spring-generated code
 // (e.g. NotBlank.editProfileForm.name) resolved against messages.properties
@@ -26,6 +36,15 @@ public class EditProfileForm {
     @NotBlank
     private String timezone;
 
+    @ProfilePhoto
+    private MultipartFile profilePhoto;
+
+    // Sin @NotNull: decir el idioma nativo es opcional.
+    private Language nativeLanguage;
+
+    @Valid
+    private List<StudentLanguageForm> languages = new ArrayList<>();
+
     /** Precargado con los valores actuales del principal, nunca de otro usuario. */
     public static EditProfileForm of(final User currentUser) {
         final EditProfileForm form = new EditProfileForm();
@@ -33,6 +52,7 @@ public class EditProfileForm {
         form.setDescription(currentUser.getDescription());
         form.setLocale(currentUser.getLocale());
         form.setTimezone(currentUser.getTimezone());
+        form.setNativeLanguage(currentUser.getNativeLanguage());
         return form;
     }
 
@@ -47,6 +67,27 @@ public class EditProfileForm {
 
     public String getTimezone() { return timezone; }
     public void setTimezone(final String timezone) { this.timezone = timezone; }
+
+    public MultipartFile getProfilePhoto() { return profilePhoto; }
+    public void setProfilePhoto(final MultipartFile profilePhoto) { this.profilePhoto = profilePhoto; }
+
+    public Language getNativeLanguage() { return nativeLanguage; }
+    public void setNativeLanguage(final Language nativeLanguage) { this.nativeLanguage = nativeLanguage; }
+
+    public List<StudentLanguageForm> getLanguages() { return languages; }
+    public void setLanguages(final List<StudentLanguageForm> languages) { this.languages = languages; }
+
+    /** Null cuando no se subio una foto nueva: el service conserva la actual. */
+    public byte[] getProfilePhotoBytes() {
+        if (profilePhoto == null || profilePhoto.isEmpty()) {
+            return null;
+        }
+        try {
+            return profilePhoto.getBytes();
+        } catch (final IOException e) {
+            throw new UncheckedIOException("No se pudo leer la foto de perfil subida", e);
+        }
+    }
 
     private static String trimmed(final String value) {
         return value == null ? null : value.trim();

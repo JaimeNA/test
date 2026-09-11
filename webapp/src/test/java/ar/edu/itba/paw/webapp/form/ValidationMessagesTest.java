@@ -147,6 +147,16 @@ class ValidationMessagesTest {
     }
 
     @Test
+    void studentLanguageFormNullLevelResolvesByLeafFieldName() {
+        final StudentLanguageForm form = new StudentLanguageForm();
+        form.setLanguage(ar.edu.itba.paw.model.Language.EN);
+
+        final FieldError error = fieldErrorOn(form, "studentLanguageForm", "level");
+
+        assertResolvesInBothLocales(error, "Elegí un nivel.", "Pick a level.");
+    }
+
+    @Test
     void tutorLanguageFormNullLanguageResolvesByLeafFieldName() {
         // Standalone, not nested under TutorPublishForm.languages[i]: proves
         // the plain "NotNull.language" tier resolves regardless of the

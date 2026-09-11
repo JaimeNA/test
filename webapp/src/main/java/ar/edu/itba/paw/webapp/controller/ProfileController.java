@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import java.util.List;
 import java.util.stream.Collectors;
 
 import javax.validation.Valid;
@@ -16,11 +17,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.ModelAndView;
 
+import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.auth.PawUserDetails;
 import ar.edu.itba.paw.webapp.form.ChangePasswordForm;
 import ar.edu.itba.paw.webapp.form.EditProfileForm;
+import ar.edu.itba.paw.webapp.form.StudentLanguageForm;
+import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 
 /**
  * Cuenta del usuario autenticado. Nunca recibe un id por URL: el user editado
@@ -43,7 +50,11 @@ public class ProfileController {
 
     @ModelAttribute(EDIT_FORM_ATTRIBUTE)
     public EditProfileForm editProfileForm(@ModelAttribute("currentUser") final User currentUser) {
-        return EditProfileForm.of(currentUser);
+        final EditProfileForm form = EditProfileForm.of(currentUser);
+        form.setLanguages(userService.getLanguages(currentUser.getUserId()).stream()
+                .map(ProfileController::toLanguageForm)
+                .collect(Collectors.toList()));
+        return form;
     }
 
     // profile.jsp renders both tabs on every request this controller handles,
@@ -52,6 +63,21 @@ public class ProfileController {
     @ModelAttribute(PASSWORD_FORM_ATTRIBUTE)
     public ChangePasswordForm changePasswordForm() {
         return new ChangePasswordForm();
+    }
+
+    @ModelAttribute("allLanguages")
+    public Language[] allLanguages() {
+        return Language.values();
+    }
+
+    @ModelAttribute("allLevels")
+    public ProficiencyLevel[] allLevels() {
+        return ProficiencyLevel.values();
+    }
+
+    @ModelAttribute("maxPhotoBytes")
+    public long maxPhotoBytes() {
+        return ProfilePhotoValidator.MAX_BYTES;
     }
 
     @RequestMapping(method = RequestMethod.GET)
@@ -69,16 +95,24 @@ public class ProfileController {
             return new ModelAndView(VIEW);
         }
 
+        final List<StudentLanguage> languages = form.getLanguages().stream()
+                .map(languageForm -> languageForm.toStudentLanguage(currentUser.getUserId()))
+                .collect(Collectors.toList());
+
         userService.updateProfile(currentUser.getUserId(), form.getName(), form.getDescription(),
-                form.getLocale(), form.getTimezone());
+                form.getLocale(), form.getTimezone(), form.getProfilePhotoBytes(), form.getNativeLanguage(),
+                languages);
 
         // The session's Authentication still carries the pre-edit User until
         // re-login: without this, the next request's currentUser (resolved
         // from the session principal, not re-read from the DB) would show
-        // stale name/description even though the row already changed.
-        refreshSessionPrincipal(new User(currentUser.getUserId(), currentUser.getEmail(), currentUser.getPassword(),
-                form.getName(), form.getDescription(), form.getLocale(), form.getTimezone(),
-                currentUser.getCreatedAt()));
+        // the stale name/photo/native language even though the row already
+        // changed. Re-reading rather than rebuilding the User by hand: the
+        // service alone knows whether it kept the old photo id or stored a
+        // new one.
+        final User updatedUser = userService.findById(currentUser.getUserId())
+                .orElseThrow(() -> new UserNotFoundException(currentUser.getUserId()));
+        refreshSessionPrincipal(updatedUser);
 
         return new ModelAndView("redirect:/profile");
     }
@@ -96,6 +130,14 @@ public class ProfileController {
         userService.changePassword(currentUser.getUserId(), form.getCurrentPassword(), form.getNewPassword());
 
         return new ModelAndView("redirect:/profile");
+    }
+
+    private static StudentLanguageForm toLanguageForm(final StudentLanguage language) {
+        final StudentLanguageForm form = new StudentLanguageForm();
+        form.setLanguage(language.getLanguage());
+        form.setLevel(language.getLevel());
+        form.setGoal(language.getGoal());
+        return form;
     }
 
     private void refreshSessionPrincipal(final User updatedUser) {

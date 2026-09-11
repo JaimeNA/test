@@ -128,6 +128,12 @@ public class UserServiceImpl implements UserService {
         LOGGER.info("Perfil actualizado: userId={}", userId);
     }
 
+    @Transactional(readOnly = true)
+    @Override
+    public List<StudentLanguage> getLanguages(final long userId) {
+        return studentLanguageDao.findByStudentId(userId);
+    }
+
     /** Un idioma repetido en la lista violaria el PK (student_id, language_code) como error crudo de la base. */
     private static void requireNoRepeatedLanguage(final List<StudentLanguage> languages) {
         final Set<Language> seen = new HashSet<>();

@@ -197,6 +197,18 @@ class UserServiceImplTest {
     }
 
     @Test
+    void getLanguagesReturnsWhatStudentLanguageDaoHasForThatStudent() {
+        studentLanguageDao.replaceAll(USER_ID, List.of(
+                new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.B2, "Trabajo remoto")));
+        final UserServiceImpl service = serviceWithFakeDao(new InMemoryUserDao());
+
+        final List<StudentLanguage> languages = service.getLanguages(USER_ID);
+
+        assertEquals(1, languages.size());
+        assertEquals(Language.EN, languages.get(0).getLanguage());
+    }
+
+    @Test
     void updateProfileWithNoNewPhotoKeepsTheExistingOne() {
         final InMemoryUserDao fakeDao = new InMemoryUserDao();
         fakeDao.seed(new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE,

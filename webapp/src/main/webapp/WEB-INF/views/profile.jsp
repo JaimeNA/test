@@ -37,13 +37,38 @@
     <div class="paw-tab-panel" id="profile-panel-account" data-tab-panel="account" role="tabpanel"
          aria-labelledby="profile-tab-account" <c:if test="${tab != 'account'}">hidden</c:if>>
 
-        <form:form method="post" modelAttribute="editProfileForm"
+        <form:form method="post" modelAttribute="editProfileForm" enctype="multipart/form-data"
                     action="${pageContext.request.contextPath}/profile"
                     id="profile-account-form" cssClass="paw-auth-form">
 
             <c:if test="${not empty _csrf}">
                 <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
             </c:if>
+
+            <div class="paw-field">
+                <label class="paw-field-label" for="profile-photo-input"><spring:message code="profile.account.photoLabel" /></label>
+                <div class="paw-photo-upload">
+                    <c:if test="${not empty currentUser.profileImageId}">
+                        <c:set var="currentPhotoUrl" value="/imagenes/${currentUser.profileImageId}" />
+                    </c:if>
+                    <div class="paw-photo-preview" id="profile-photo-preview">
+                        <span class="paw-photo-placeholder" <c:if test="${not empty currentPhotoUrl}">hidden</c:if>>
+                            <spring:message code="profile.account.photoPlaceholder" />
+                        </span>
+                        <img id="profile-photo-preview-img" alt=""
+                             <c:if test="${not empty currentPhotoUrl}">src="<c:url value='${currentPhotoUrl}'/>"</c:if>
+                             <c:if test="${empty currentPhotoUrl}">hidden</c:if>>
+                    </div>
+                    <div class="paw-photo-upload-actions">
+                        <input type="file" id="profile-photo-input" name="profilePhoto"
+                               accept="image/png,image/jpeg,image/webp" data-max-bytes="${maxPhotoBytes}" hidden>
+                        <spring:message var="chooseImageText" code="profile.account.chooseImage" htmlEscape="false" />
+                        <ui:button text="${chooseImageText}" type="ghost" size="sm" htmlType="button" />
+                        <span class="paw-field-hint"><spring:message code="profile.account.photoHint" /></span>
+                        <form:errors path="profilePhoto" element="span" cssClass="paw-field-error" />
+                    </div>
+                </div>
+            </div>
 
             <div class="paw-field">
                 <label class="paw-field-label" for="profile-name"><spring:message code="profile.account.nameLabel" /></label>
@@ -60,6 +85,57 @@
                 <form:textarea path="description" id="profile-description" rows="3" cssClass="paw-input"
                                cssErrorClass="paw-input paw-input-error" placeholder="${descriptionPlaceholder}" />
                 <form:errors path="description" element="span" cssClass="paw-field-error" />
+            </div>
+
+            <spring:message var="nativeLanguageLabel" code="profile.account.nativeLanguageLabel" htmlEscape="false" />
+            <ui:selectField id="profile-native-language" name="nativeLanguage" label="${nativeLanguageLabel}">
+                <spring:message var="emptyOptionText" code="profile.account.nativeLanguageEmptyOption" htmlEscape="false" />
+                <option value=""><c:out value="${emptyOptionText}" /></option>
+                <c:forEach var="lang" items="${allLanguages}">
+                    <spring:message var="langName" code="language.${lang}" htmlEscape="false" />
+                    <spring:message var="langFlag" code="language.${lang}.flag" htmlEscape="false" />
+                    <option value="${lang}" data-flag="<c:out value='${langFlag}'/>"
+                            ${editProfileForm.nativeLanguage eq lang ? 'selected' : ''}><c:out value="${langName}" /></option>
+                </c:forEach>
+            </ui:selectField>
+            <form:errors path="nativeLanguage" element="span" cssClass="paw-field-error" />
+
+            <div class="paw-field">
+                <label class="paw-field-label"><spring:message code="profile.account.languagesLabel" /></label>
+                <div class="paw-lang-toggles">
+                    <c:forEach var="lang" items="${allLanguages}">
+                        <button type="button" class="paw-lang-toggle"
+                                data-lang="${lang}"
+                                data-flag="<spring:message code='language.${lang}.flag'/>"><span class="paw-lang-flag"></span><spring:message code="language.${lang}" /></button>
+                    </c:forEach>
+                </div>
+                <div class="paw-lang-rows" id="profile-lang-rows">
+                    <c:forEach var="lang" items="${allLanguages}">
+                        <spring:message var="langFlag" code="language.${lang}.flag" htmlEscape="false" />
+                        <div class="paw-lang-row" data-lang-row="${lang}" hidden>
+                            <span class="paw-lang-row-name"><span class="paw-lang-flag" style="background-image:url('https://flagcdn.com/w40/<c:out value='${langFlag}'/>.png');"></span><spring:message code="language.${lang}" /></span>
+                            <div class="paw-level-toggles">
+                                <c:forEach var="lvl" items="${allLevels}">
+                                    <button type="button" class="paw-level-toggle"
+                                            data-lang="${lang}"
+                                            data-level="${lvl}">${lvl}</button>
+                                </c:forEach>
+                            </div>
+                            <spring:message var="goalPlaceholder" code="profile.account.goalPlaceholder" htmlEscape="false" />
+                            <input type="text" class="paw-input" data-goal-input data-lang="${lang}"
+                                   placeholder="${goalPlaceholder}" maxlength="500">
+                        </div>
+                    </c:forEach>
+                </div>
+                <form:errors path="languages*" element="span" cssClass="paw-field-error" />
+            </div>
+
+            <div id="profile-lang-dynamic-fields" hidden>
+                <c:forEach var="lang" items="${editProfileForm.languages}" varStatus="s">
+                    <input type="hidden" name="languages[${s.index}].language" value="<c:out value='${lang.language}'/>">
+                    <input type="hidden" name="languages[${s.index}].level" value="<c:out value='${lang.level}'/>">
+                    <input type="hidden" name="languages[${s.index}].goal" value="<c:out value='${lang.goal}'/>">
+                </c:forEach>
             </div>
 
             <%-- locale/timezone round-trip as hidden fields: no editable widget
@@ -150,6 +226,7 @@
 </div>
 
 <script src="<c:url value='/assets/bootstrap/js/bootstrap.bundle.min.js'/>"></script>
+<script src="<c:url value='/assets/js/select.js'/>"></script>
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
 <script src="<c:url value='/assets/js/auth.js'/>"></script>
 <script src="<c:url value='/assets/js/profile.js'/>"></script>

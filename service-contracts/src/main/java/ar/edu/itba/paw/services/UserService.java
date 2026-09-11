@@ -48,6 +48,9 @@ public interface UserService {
     void updateProfile(long userId, String name, String description, String locale, String timezone,
                         byte[] profilePhoto, Language nativeLanguage, List<StudentLanguage> languages);
 
+    /** The languages the given user is learning, in no particular order. */
+    List<StudentLanguage> getLanguages(long userId);
+
     /**
      * Changes the password after checking the current one matches.
      *
