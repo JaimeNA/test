@@ -2,6 +2,16 @@
 -- vacia (PersistenceConfig#dataSourceInitializer). Solo DDL estructural: las
 -- migraciones de datos nunca corren como logica de arranque de la app.
 
+-- images has no FK of its own, so it goes first: users.profile_image_id
+-- (H7.1) references it inline, same as tutor_profiles.profile_image_id below.
+CREATE TABLE IF NOT EXISTS images (
+    image_id BIGSERIAL PRIMARY KEY,
+    content_type VARCHAR(100) NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    bytes BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS users (
     user_id BIGSERIAL PRIMARY KEY,
     email VARCHAR(254) NOT NULL UNIQUE,
@@ -10,6 +20,10 @@ CREATE TABLE IF NOT EXISTS users (
     description TEXT,
     locale VARCHAR(10) NOT NULL DEFAULT 'es',
     timezone VARCHAR(50) NOT NULL DEFAULT 'America/Argentina/Buenos_Aires',
+    -- H7.1: every user's own profile photo, not just a tutor's (tutor_profiles
+    -- keeps its own column too: existing tutor photos are copied over by a
+    -- one-time migration script, never by this startup DDL).
+    profile_image_id BIGINT REFERENCES images(image_id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -17,6 +31,12 @@ CREATE TABLE IF NOT EXISTS users (
 -- column existed. Pure DDL (no data copy), safe to run on every startup
 -- like the CREATE TABLE IF NOT EXISTS above it.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS timezone VARCHAR(50) NOT NULL DEFAULT 'America/Argentina/Buenos_Aires';
+
+-- H7.1: same idempotent-migration pattern as timezone above. The whole
+-- clause (constraint included) is a no-op once the column exists, which is
+-- what keeps this safe to run on every startup: there is no separate
+-- ADD CONSTRAINT statement to fail with "already exists" on a second run.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image_id BIGINT REFERENCES images(image_id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS roles (
     role_id BIGSERIAL PRIMARY KEY,
@@ -29,14 +49,6 @@ CREATE TABLE IF NOT EXISTS user_roles (
     PRIMARY KEY (user_id, role_id),
 	FOREIGN KEY(user_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE,
 	FOREIGN KEY(role_id) REFERENCES roles(role_id) ON UPDATE CASCADE ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS images (
-    image_id BIGSERIAL PRIMARY KEY,
-    content_type VARCHAR(100) NOT NULL,
-    size_bytes INTEGER NOT NULL,
-    bytes BYTEA NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Catalogo de los 48 barrios oficiales de la Ciudad Autonoma de Buenos Aires.

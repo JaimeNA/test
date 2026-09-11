@@ -32,6 +32,14 @@ migración, que es idempotente y no borra datos.
 psql -U paw_app -h localhost -d paw -f persistence/src/main/resources/sql/migration-001-tutor-modality-and-levels.sql
 ```
 
+Si tu base ya tenía tutores publicados de antes de H7.1 (columna `users.profile_image_id`), corré también esta
+migración una sola vez: copia la foto de perfil que cada tutor ya tenía en `tutor_profiles.profile_image_id`
+hacia la columna compartida de `users`, sin tocar ni borrar la de `tutor_profiles`. Es idempotente.
+
+```bash
+psql -U paw_app -h localhost -d paw -f persistence/src/main/resources/sql/migration-004-users-profile-image.sql
+```
+
 ### 2. `application.properties`
 
 La app necesita `webapp/src/main/resources/application.properties` con las credenciales de conexión.
