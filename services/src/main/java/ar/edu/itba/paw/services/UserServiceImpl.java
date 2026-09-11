@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.persistence.UserDao;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
@@ -25,14 +26,18 @@ public class UserServiceImpl implements UserService {
 
     private final EmailService emailService;
 
+    private final RoleService roleService;
+
     @Autowired
     public UserServiceImpl(
         final UserDao userDao,
         final PasswordEncoder passwordEncoder,
-        final EmailService emailService) {
+        final EmailService emailService,
+        final RoleService roleService) {
         this.userDao = userDao;
         this.passwordEncoder = passwordEncoder;
         this.emailService = emailService;
+        this.roleService = roleService;
     }
 
     @Transactional
@@ -40,6 +45,7 @@ public class UserServiceImpl implements UserService {
     public User create(final String email, final String name, String password, final String locale) {
         try {
             final User user = userDao.create(email, name, passwordEncoder.encode(password), locale);
+            roleService.assign(user.getUserId(), Role.STUDENT);
 
             // Send welcome email
             emailService.sendWelcomeEmail(user);
