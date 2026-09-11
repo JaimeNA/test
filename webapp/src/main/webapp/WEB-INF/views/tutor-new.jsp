@@ -7,6 +7,7 @@
 <spring:message var="pageTitle" code="tutor.new.pageTitle" htmlEscape="false" />
 <ui:pageHead title="${pageTitle}" />
 <body class="paw-page">
+<ui:navbar/>
 <div class="paw-container paw-newtutor-page">
 
     <a class="paw-detail-back" href="<c:url value='/'/>"><spring:message code="tutor.new.back" /></a>
@@ -156,5 +157,6 @@
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
 <script src="<c:url value='/assets/js/combobox.js'/>"></script>
 <script src="<c:url value='/assets/js/tutor-new.js'/>"></script>
+<ui:footer/>
 </body>
 </html>

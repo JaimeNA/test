@@ -37,6 +37,7 @@
 
 <ui:pageHead title="${tutor.user.name}" />
 <body class="paw-page">
+<ui:navbar/>
 <div class="paw-container paw-container-wide">
 
     <a class="paw-detail-back" href="<c:url value='/'/>"><spring:message code="tutor.detail.back" /></a>
@@ -213,5 +214,6 @@
 <script src="<c:url value='/assets/js/select.js'/>"></script>
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
 <script src="<c:url value='/assets/js/tutor-detail.js'/>"></script>
+<ui:footer/>
 </body>
 </html>

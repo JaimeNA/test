@@ -17,6 +17,7 @@
 
 <ui:pageHead title="${headingText}" />
 <body class="paw-page">
+<ui:navbar/>
 <div class="paw-container paw-container-wide">
     <div class="paw-detail-notfound">
         <ui:heading level="3" text="${headingText}" />
@@ -24,5 +25,6 @@
         <ui:button text="${backBtnText}" type="primary" href="${pageContext.request.contextPath}/" />
     </div>
 </div>
+<ui:footer/>
 </body>
 </html>

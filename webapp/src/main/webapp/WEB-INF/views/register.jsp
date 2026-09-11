@@ -7,6 +7,7 @@
 <spring:message var="pageTitle" code="register.pageTitle" />
 <ui:pageHead title="${pageTitle}" />
 <body class="paw-page">
+<ui:navbar/>
 <div class="paw-container paw-auth-page paw-auth-page-wide">
 
     <a class="paw-detail-back" href="<c:url value='/'/>"><spring:message code="register.back" /></a>
@@ -107,5 +108,6 @@
 <script src="<c:url value='/assets/bootstrap/js/bootstrap.bundle.min.js'/>"></script>
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
 <script src="<c:url value='/assets/js/auth.js'/>"></script>
+<ui:footer/>
 </body>
 </html>

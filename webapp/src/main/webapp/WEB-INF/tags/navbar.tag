@@ -1,0 +1,40 @@
+<%@ tag language="java" pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
+<%@ taglib prefix="sec" uri="http://www.springframework.org/security/tags" %>
+
+<%-- Site-wide navbar: every screen includes this, once, right after <body>.
+     Auth-aware links render via <sec:authorize>, never a Java-computed
+     boolean, per CLAUDE.md. Active section: a plain path comparison, no
+     Java helper needed for just one entry today. --%>
+<c:set var="isHome" value="${pageContext.request.requestURI == pageContext.request.contextPath.concat('/')}" />
+
+<nav class="paw-navbar">
+    <div class="paw-navbar-inner">
+        <a class="paw-navbar-brand" href="<c:url value='/'/>">
+            <img src="<c:url value='/assets/images/logo.png'/>" alt="" width="28" height="28">
+            <span>Parla</span>
+        </a>
+        <div class="paw-navbar-links">
+            <a class="paw-navbar-link${isHome ? ' paw-navbar-link-active' : ''}" href="<c:url value='/'/>">
+                <spring:message code="nav.home" />
+            </a>
+            <sec:authorize access="isAnonymous()">
+                <a class="paw-navbar-link" href="<c:url value='/login'/>"><spring:message code="nav.login" /></a>
+                <a class="paw-navbar-link" href="<c:url value='/register'/>"><spring:message code="nav.register" /></a>
+            </sec:authorize>
+            <sec:authorize access="isAuthenticated()">
+                <form method="post" action="<c:url value='/logout'/>" class="paw-navbar-logout-form">
+                    <%-- CSRF is off today (T2.2 pending); _csrf won't be in the
+                         request, so this stays empty and harmless until then. --%>
+                    <c:if test="${not empty _csrf}">
+                        <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}">
+                    </c:if>
+                    <button type="submit" class="paw-navbar-link paw-navbar-link-button">
+                        <spring:message code="nav.logout" />
+                    </button>
+                </form>
+            </sec:authorize>
+        </div>
+    </div>
+</nav>

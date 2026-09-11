@@ -5,6 +5,7 @@
 
 <ui:pageHead />
 <body class="paw-page">
+<ui:navbar/>
 <div class="paw-container paw-container-wide">
 
     <header class="paw-header paw-header-split">
@@ -234,5 +235,6 @@
 <script src="<c:url value='/assets/js/combobox.js'/>"></script>
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
 <script src="<c:url value='/assets/js/filtros.js'/>"></script>
+<ui:footer/>
 </body>
 </html>

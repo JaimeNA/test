@@ -1028,3 +1028,72 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 .paw-auth-footer a:hover {
     text-decoration: underline;
 }
+
+/* ---------- Navbar (T4.1) ---------- */
+.paw-navbar {
+    background: var(--paw-surface);
+    border-bottom: 1px solid var(--paw-line);
+}
+
+.paw-navbar-inner {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 14px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+}
+
+.paw-navbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--paw-font-serif);
+    font-size: 20px;
+    color: var(--paw-ink);
+    text-decoration: none;
+}
+
+.paw-navbar-brand img { border-radius: 6px; }
+
+.paw-navbar-links {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.paw-navbar-link {
+    font-family: var(--paw-font-sans);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--paw-ink-soft);
+    text-decoration: none;
+}
+
+.paw-navbar-link:hover { color: var(--paw-ink); }
+
+.paw-navbar-link-active {
+    color: var(--paw-teal);
+    font-weight: 600;
+}
+
+.paw-navbar-logout-form { margin: 0; }
+
+.paw-navbar-link-button {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+}
+
+/* ---------- Footer (T4.1) ---------- */
+.paw-footer {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px 32px 48px;
+    font-family: var(--paw-font-mono);
+    font-size: 12px;
+    color: var(--paw-muted);
+    text-align: center;
+}
