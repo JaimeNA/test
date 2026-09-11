@@ -51,7 +51,11 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
                 .tokenValiditySeconds((int) TimeUnit.DAYS.toSeconds(15))
             .and().logout()
                 .logoutUrl("/logout")
-                .logoutSuccessUrl("/login")
+                // "?logout" (not plain "/login") so login.jsp's
+                // param.logout check has something to find: login.jsp
+                // already had a ready success banner that this URL never
+                // triggered.
+                .logoutSuccessUrl("/login?logout")
             .and().exceptionHandling()
                 .accessDeniedPage("/403")
             .and().csrf().disable();

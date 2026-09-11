@@ -19,12 +19,17 @@
         <p class="paw-subtitle"><spring:message code="login.subtitle" /></p>
     </header>
 
-    <c:if test="${not empty param.error}">
+    <%-- Spring Security's default failure URL is "/login?error" with no
+         value, so the "error" request parameter is present but an empty
+         string: JSTL's empty operator treats "" as empty too, so
+         "not empty param.error" was always false and this alert never
+         rendered. Check presence (!= null), not emptiness. --%>
+    <c:if test="${param.error != null}">
         <div class="paw-alert paw-alert-error" role="alert">
             <spring:message code="login.error" />
         </div>
     </c:if>
-    <c:if test="${not empty param.logout}">
+    <c:if test="${param.logout != null}">
         <div class="paw-alert paw-alert-success" role="status">
             <spring:message code="login.logoutSuccess" />
         </div>
@@ -85,7 +90,6 @@
     </p>
 </div>
 
-<script src="<c:url value='/assets/bootstrap/js/bootstrap.bundle.min.js'/>"></script>
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
 <script src="<c:url value='/assets/js/auth.js'/>"></script>
 <ui:footer/>

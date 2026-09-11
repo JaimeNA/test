@@ -25,7 +25,9 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.NeighborhoodService;
+import ar.edu.itba.paw.services.RoleService;
 import ar.edu.itba.paw.services.TutorService;
+import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 import ar.edu.itba.paw.webapp.form.TutorProfileForm;
 import ar.edu.itba.paw.webapp.form.TutorSearchForm;
@@ -42,15 +44,21 @@ public class TutorController {
     private final TutorDetailView tutorDetailView;
     private final LanguageNameMatcher languageNameMatcher;
     private final NeighborhoodService neighborhoodService;
+    private final RoleService roleService;
+    private final SessionPrincipalRefresher sessionPrincipalRefresher;
 
     @Autowired
     public TutorController(final TutorService tutorService, final TutorDetailView tutorDetailView,
                            final LanguageNameMatcher languageNameMatcher,
-                           final NeighborhoodService neighborhoodService) {
+                           final NeighborhoodService neighborhoodService,
+                           final RoleService roleService,
+                           final SessionPrincipalRefresher sessionPrincipalRefresher) {
         this.tutorService = tutorService;
         this.tutorDetailView = tutorDetailView;
         this.languageNameMatcher = languageNameMatcher;
         this.neighborhoodService = neighborhoodService;
+        this.roleService = roleService;
+        this.sessionPrincipalRefresher = sessionPrincipalRefresher;
     }
 
     @ModelAttribute("allLanguages")
@@ -131,6 +139,14 @@ public class TutorController {
         }
 
         final Tutor tutor = tutorService.publish(currentUser.getUserId(), form.toPublication());
+
+        // Without this the session keeps ROLE_STUDENT-only authorities until
+        // the next login: hasRole('ROLE_TUTOR') in navbar.tag would still be
+        // false, so the dropdown keeps offering "Publicar mi perfil de
+        // tutor" to a user who just became one, and clicking it again would
+        // crash on the tutor_profiles primary key (AlreadyTutorException
+        // above exists as a backstop, not as the fix for that).
+        sessionPrincipalRefresher.refresh(currentUser, roleService.findByUser(currentUser.getUserId()));
 
         redirectAttributes.addFlashAttribute("publishedTutorId", tutor.getId());
         redirectAttributes.addFlashAttribute("publishedTutorName", form.getName());

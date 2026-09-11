@@ -35,6 +35,7 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.persistence.RoleDao;
 import ar.edu.itba.paw.persistence.TutorDao;
+import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
@@ -258,6 +259,22 @@ class TutorServiceImplTest {
         when(userService.findById(USER_ID)).thenReturn(Optional.empty());
 
         assertThrows(UserNotFoundException.class, () -> tutorService.publish(USER_ID, publication()));
+    }
+
+    // Regression test: tutor_profiles.tutor_id is the user's own id (no
+    // surrogate), so publishing twice used to reach the DAO and crash with a
+    // DuplicateKeyException (500) instead of a domain error the webapp could
+    // map to a friendly redirect. See AlreadyTutorException.
+    @Test
+    void publishFallaSiElUsuarioYaTieneUnPerfilDeTutor() {
+        when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
+        when(tutorDao.findPublishedById(USER_ID))
+                .thenReturn(Optional.of(Tutor.builder(USER_ID).published(true).build()));
+
+        final AlreadyTutorException thrown = assertThrows(AlreadyTutorException.class,
+                () -> tutorService.publish(USER_ID, publication()));
+
+        assertEquals(USER_ID, thrown.getUserId());
     }
 
     @Test

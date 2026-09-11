@@ -6,9 +6,6 @@ import java.util.stream.Collectors;
 import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -23,7 +20,7 @@ import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.services.UserService;
-import ar.edu.itba.paw.webapp.auth.PawUserDetails;
+import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.webapp.form.ChangePasswordForm;
 import ar.edu.itba.paw.webapp.form.EditProfileForm;
 import ar.edu.itba.paw.webapp.form.StudentLanguageForm;
@@ -42,10 +39,13 @@ public class ProfileController {
     private static final String PASSWORD_FORM_ATTRIBUTE = "changePasswordForm";
 
     private final UserService userService;
+    private final SessionPrincipalRefresher sessionPrincipalRefresher;
 
     @Autowired
-    public ProfileController(final UserService userService) {
+    public ProfileController(final UserService userService,
+                              final SessionPrincipalRefresher sessionPrincipalRefresher) {
         this.userService = userService;
+        this.sessionPrincipalRefresher = sessionPrincipalRefresher;
     }
 
     @ModelAttribute(EDIT_FORM_ATTRIBUTE)
@@ -65,24 +65,34 @@ public class ProfileController {
         return new ChangePasswordForm();
     }
 
-    @ModelAttribute("allLanguages")
-    public Language[] allLanguages() {
+    // Plain methods, not class-level @ModelAttribute: those run on every
+    // request the controller handles, including updateProfile/changePassword
+    // on their happy path, where Spring's RedirectView would otherwise expose
+    // these arrays/primitive as ?allLanguages=EN&allLanguages=PT&... query
+    // params on the redirect:/profile it returns. Added to the model only by
+    // the three branches below that actually render VIEW.
+    private static Language[] allLanguages() {
         return Language.values();
     }
 
-    @ModelAttribute("allLevels")
-    public ProficiencyLevel[] allLevels() {
+    private static ProficiencyLevel[] allLevels() {
         return ProficiencyLevel.values();
     }
 
-    @ModelAttribute("maxPhotoBytes")
-    public long maxPhotoBytes() {
+    private static long maxPhotoBytes() {
         return ProfilePhotoValidator.MAX_BYTES;
+    }
+
+    private static ModelAndView viewWithCatalogs() {
+        return new ModelAndView(VIEW)
+                .addObject("allLanguages", allLanguages())
+                .addObject("allLevels", allLevels())
+                .addObject("maxPhotoBytes", maxPhotoBytes());
     }
 
     @RequestMapping(method = RequestMethod.GET)
     public ModelAndView profile() {
-        return new ModelAndView(VIEW);
+        return viewWithCatalogs();
     }
 
     @PostMapping
@@ -92,7 +102,7 @@ public class ProfileController {
             @ModelAttribute("currentUser") final User currentUser
     ) {
         if (errors.hasErrors()) {
-            return new ModelAndView(VIEW);
+            return viewWithCatalogs();
         }
 
         final List<StudentLanguage> languages = form.getLanguages().stream()
@@ -112,7 +122,7 @@ public class ProfileController {
         // new one.
         final User updatedUser = userService.findById(currentUser.getUserId())
                 .orElseThrow(() -> new UserNotFoundException(currentUser.getUserId()));
-        refreshSessionPrincipal(updatedUser);
+        sessionPrincipalRefresher.refresh(updatedUser);
 
         return new ModelAndView("redirect:/profile");
     }
@@ -124,7 +134,7 @@ public class ProfileController {
             @ModelAttribute("currentUser") final User currentUser
     ) {
         if (errors.hasErrors()) {
-            return new ModelAndView(VIEW).addObject("activeTab", "password");
+            return viewWithCatalogs().addObject("activeTab", "password");
         }
 
         userService.changePassword(currentUser.getUserId(), form.getCurrentPassword(), form.getNewPassword());
@@ -138,14 +148,5 @@ public class ProfileController {
         form.setLevel(language.getLevel());
         form.setGoal(language.getGoal());
         return form;
-    }
-
-    private void refreshSessionPrincipal(final User updatedUser) {
-        final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        final PawUserDetails oldPrincipal = (PawUserDetails) authentication.getPrincipal();
-        final PawUserDetails newPrincipal = new PawUserDetails(updatedUser, oldPrincipal.getAuthorities().stream()
-                .map(Object::toString).collect(Collectors.toList()));
-        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                newPrincipal, authentication.getCredentials(), newPrincipal.getAuthorities()));
     }
 }

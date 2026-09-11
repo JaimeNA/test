@@ -20,7 +20,9 @@ import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.services.NeighborhoodService;
+import ar.edu.itba.paw.services.RoleService;
 import ar.edu.itba.paw.services.TutorService;
+import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.webapp.form.TutorProfileForm;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -75,9 +77,13 @@ class TutorControllerTest {
     @Mock
     private NeighborhoodService neighborhoodService;
 
+    @Mock
+    private RoleService roleService;
+
     private final FakeTutorService tutorService = new FakeTutorService();
     private final TutorController controller =
-            new TutorController(tutorService, tutorDetailView, languageNameMatcher, neighborhoodService);
+            new TutorController(tutorService, tutorDetailView, languageNameMatcher, neighborhoodService,
+                    roleService, new SessionPrincipalRefresher());
 
     private static Tutor tutor() {
         return Tutor.builder(TUTOR_ID).user(CURRENT_USER).presentation("Clases.")

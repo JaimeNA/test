@@ -18,6 +18,7 @@ import ar.edu.itba.paw.model.TutorPublication;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
+import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
@@ -59,6 +60,12 @@ public class TutorServiceImpl implements TutorService {
     public Tutor publish(final long userId, final TutorPublication publication) {
         final User user = userService.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException(userId));
+        // tutor_profiles.tutor_id is the user's own id (1:1, no surrogate),
+        // so a second publish would otherwise reach the DAO and blow up on
+        // the primary key: catch it here as the domain rule it actually is.
+        if (tutorDao.findPublishedById(userId).isPresent()) {
+            throw new AlreadyTutorException(userId);
+        }
         roleService.assign(user.getUserId(), Role.TUTOR);
 
         final Long profileImageId = publication.hasProfilePhoto()

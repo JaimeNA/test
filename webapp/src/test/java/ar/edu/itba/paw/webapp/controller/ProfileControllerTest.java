@@ -20,6 +20,7 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.auth.PawUserDetails;
+import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.webapp.form.ChangePasswordForm;
 import ar.edu.itba.paw.webapp.form.EditProfileForm;
 import ar.edu.itba.paw.webapp.form.StudentLanguageForm;
@@ -117,7 +118,8 @@ class ProfileControllerTest {
     }
 
     private final FakeUserService userService = new FakeUserService();
-    private final ProfileController controller = new ProfileController(userService);
+    private final ProfileController controller =
+            new ProfileController(userService, new SessionPrincipalRefresher());
 
     @AfterEach
     void clearSecurityContext() {
