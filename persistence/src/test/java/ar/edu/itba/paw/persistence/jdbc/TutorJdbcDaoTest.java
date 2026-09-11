@@ -162,6 +162,93 @@ class TutorJdbcDaoTest {
     }
 
     @Test
+    void updateProfileReemplazaPresentacionModalidadYBarrio() {
+        tutorDao.createProfile(owner(), "Titular viejo", "Presentacion vieja", true,
+                (short) 60, EnumSet.of(Modality.PRESENCIAL), BELGRANO, null);
+
+        tutorDao.updateProfile(tutorId, "Titular nuevo", "Presentacion nueva",
+                EnumSet.of(Modality.VIRTUAL), PALERMO, null);
+
+        final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
+                "SELECT headline, presentation, neighborhood_id FROM tutor_profiles WHERE tutor_id = ?", tutorId);
+        assertEquals("Titular nuevo", row.get("headline"));
+        assertEquals("Presentacion nueva", row.get("presentation"));
+        assertEquals(PALERMO.getId(), ((Number) row.get("neighborhood_id")).longValue());
+
+        final List<String> modalities = jdbcTemplate.getJdbcOperations().queryForList(
+                "SELECT modality FROM tutor_modalities WHERE tutor_id = ?", String.class, tutorId);
+        assertEquals(Collections.singletonList("VIRTUAL"), modalities);
+    }
+
+    @Test
+    void updateLanguagesReemplazaAtomicamenteLosIdiomasOfrecidos() {
+        tutorDao.createProfile(owner(), null, "Mi presentacion", true,
+                (short) 60, EnumSet.of(Modality.VIRTUAL), null, null);
+        tutorDao.createLanguages(tutorId, Collections.singletonList(
+                new LanguageOffer(Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2)),
+                new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY);
+
+        tutorDao.updateLanguages(tutorId, Collections.singletonList(
+                new LanguageOffer(Language.DE, ProficiencyLevel.B1, ProficiencyLevel.B2)),
+                new BigDecimal("9000"), TutorLanguage.DEFAULT_CURRENCY);
+
+        final List<String> codes = jdbcTemplate.getJdbcOperations().queryForList(
+                "SELECT language_code FROM tutor_languages WHERE tutor_id = ?", String.class, tutorId);
+        assertEquals(Collections.singletonList("de"), codes);
+    }
+
+    @Test
+    void updateAvailabilityNoBorraFilasReferenciadasPorUnaReservaExistente() {
+        tutorDao.createProfile(owner(), null, "Mi presentacion", true,
+                (short) 60, EnumSet.of(Modality.VIRTUAL), null, null);
+        tutorDao.createAvailability(tutorId, Collections.singletonList(
+                new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(9, 30))));
+        final long oldAvailabilityId = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT availability_id FROM availability_rules WHERE tutor_id = ?", Long.class, tutorId);
+        final long studentId = insertUser("student-avail@example.com", "Student");
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO reservations (tutor_id, student_id, language_code, availability_id, time_start, "
+                + "time_end, state, price, currency) VALUES (?, ?, 'en', ?, ?, ?, 'CONFIRMED', ?, ?)",
+                tutorId, studentId, oldAvailabilityId,
+                Timestamp.valueOf("2026-01-05 08:00:00"), Timestamp.valueOf("2026-01-05 09:00:00"),
+                new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY);
+
+        // Would throw a FK violation (ON DELETE RESTRICT from reservations)
+        // if this replaced availability_rules with a DELETE instead of
+        // expiring the old rows.
+        tutorDao.updateAvailability(tutorId, Collections.singletonList(
+                new WeeklyTimeRange(TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0))));
+
+        final int stillThere = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM availability_rules WHERE availability_id = ?", Integer.class,
+                oldAvailabilityId);
+        assertEquals(1, stillThere);
+    }
+
+    @Test
+    void updateAvailabilityMakesTheNewRangeCurrentlyAvailable() {
+        // The old range stays current through today too (valid_until is set
+        // to CURRENT_DATE, never a day the row's own valid_from could be
+        // after — see EXPIRE_AVAILABILITY): the change takes effect without
+        // ever violating the valid_until >= valid_from check. From tomorrow
+        // on only the new range remains current; today, this only proves
+        // the new one already is.
+        tutorDao.createProfile(owner(), null, "Mi presentacion", true,
+                (short) 60, EnumSet.of(Modality.VIRTUAL), null, null);
+        tutorDao.createAvailability(tutorId, Collections.singletonList(
+                new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(9, 30))));
+
+        tutorDao.updateAvailability(tutorId, Collections.singletonList(
+                new WeeklyTimeRange(TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0))));
+
+        final List<Short> currentWeekdays = jdbcTemplate.getJdbcOperations().queryForList(
+                "SELECT weekday FROM availability_rules a WHERE a.tutor_id = ? AND "
+                + TutorJdbcDao.CURRENT_AVAILABILITY,
+                Short.class, tutorId);
+        assertTrue(currentWeekdays.contains(TUESDAY));
+    }
+
+    @Test
     void searchIgnoraLosPerfilesNoPublicados() {
         final long visible = tutorWith("carla@example.com", "Carla Diaz", true, Modality.VIRTUAL, "en");
         tutorWith("borrador@example.com", "Borrador", false, Modality.VIRTUAL, "en");

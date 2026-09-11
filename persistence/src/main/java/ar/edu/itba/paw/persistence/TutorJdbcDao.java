@@ -46,6 +46,28 @@ public class TutorJdbcDao implements TutorDao {
             "INSERT INTO availability_rules (tutor_id, weekday, time_start, time_end) "
             + "VALUES (:tutorId, :weekday, :timeStart, :timeEnd)";
 
+    private static final String UPDATE_PROFILE =
+            "UPDATE tutor_profiles SET headline = :headline, presentation = :presentation, "
+            + "neighborhood_id = :neighborhoodId, profile_image_id = :profileImageId WHERE tutor_id = :tutorId";
+
+    private static final String DELETE_MODALITIES = "DELETE FROM tutor_modalities WHERE tutor_id = :tutorId";
+
+    private static final String DELETE_LANGUAGES = "DELETE FROM tutor_languages WHERE tutor_id = :tutorId";
+
+    /**
+     * Expira las franjas vigentes hoy inclusive (nunca las borra:
+     * reservations las referencia con ON DELETE RESTRICT). CURRENT_DATE es
+     * siempre >= valid_from de una fila vigente, asi que nunca viola el
+     * CHECK (valid_until >= valid_from) — a diferencia de "ayer", que lo
+     * violaria si la franja se creo hoy mismo. Consecuencia aceptada: el
+     * dia del cambio, la agenda vieja y la nueva estan ambas vigentes;
+     * desde manana, solo la nueva. "Vigentes" es valid_until IS NULL: una
+     * franja ya expirada por una edicion anterior no se toca de nuevo.
+     */
+    private static final String EXPIRE_AVAILABILITY =
+            "UPDATE availability_rules SET valid_until = CURRENT_DATE "
+            + "WHERE tutor_id = :tutorId AND valid_until IS NULL";
+
     /**
      * Perfil + usuario dueno del perfil + una fila por idioma; el extractor
      * agrupa. offers_virtual/offers_presencial son subqueries escalares (no
@@ -178,6 +200,43 @@ public class TutorJdbcDao implements TutorDao {
 
     @Override
     public void createAvailability(final long tutorId, final List<WeeklyTimeRange> ranges) {
+        insertAvailabilityBatch(tutorId, ranges);
+    }
+
+    @Override
+    public void updateProfile(final long tutorId, final String headline, final String presentation,
+                              final Set<Modality> modalities, final Neighborhood neighborhood,
+                              final Long profileImageId) {
+        jdbcTemplate.update(UPDATE_PROFILE, new MapSqlParameterSource()
+                .addValue("headline", headline)
+                .addValue("presentation", presentation)
+                .addValue("neighborhoodId", neighborhood == null ? null : neighborhood.getId())
+                .addValue("profileImageId", profileImageId)
+                .addValue("tutorId", tutorId));
+
+        jdbcTemplate.update(DELETE_MODALITIES, new MapSqlParameterSource("tutorId", tutorId));
+        final SqlParameterSource[] batch = modalities.stream()
+                .map(modality -> new MapSqlParameterSource()
+                        .addValue("tutorId", tutorId)
+                        .addValue("modality", modality.name()))
+                .toArray(SqlParameterSource[]::new);
+        jdbcTemplate.batchUpdate(INSERT_MODALITY, batch);
+    }
+
+    @Override
+    public void updateLanguages(final long tutorId, final List<LanguageOffer> offers, final BigDecimal hourlyRate,
+                                final String currency) {
+        jdbcTemplate.update(DELETE_LANGUAGES, new MapSqlParameterSource("tutorId", tutorId));
+        createLanguages(tutorId, offers, hourlyRate, currency);
+    }
+
+    @Override
+    public void updateAvailability(final long tutorId, final List<WeeklyTimeRange> ranges) {
+        jdbcTemplate.update(EXPIRE_AVAILABILITY, new MapSqlParameterSource("tutorId", tutorId));
+        insertAvailabilityBatch(tutorId, ranges);
+    }
+
+    private void insertAvailabilityBatch(final long tutorId, final List<WeeklyTimeRange> ranges) {
         if (ranges.isEmpty()) {
             return;
         }
