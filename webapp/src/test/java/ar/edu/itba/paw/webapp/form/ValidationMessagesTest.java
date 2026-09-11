@@ -111,6 +111,42 @@ class ValidationMessagesTest {
     }
 
     @Test
+    void changePasswordFormMismatchedPasswordsResolvesViaFieldMatch() {
+        final ChangePasswordForm form = new ChangePasswordForm();
+        form.setCurrentPassword("Current1A");
+        form.setNewPassword("Abcdefg1");
+        form.setConfirmNewPassword("Different1A");
+
+        final FieldError error = fieldErrorOn(form, "changePasswordForm", "confirmNewPassword");
+
+        assertResolvesInBothLocales(error, "Las contraseñas no coinciden.", "Passwords do not match.");
+    }
+
+    @Test
+    void changePasswordFormBlankCurrentPasswordResolvesByItsOwnField() {
+        final ChangePasswordForm form = new ChangePasswordForm();
+        form.setNewPassword("Abcdefg1");
+        form.setConfirmNewPassword("Abcdefg1");
+
+        final FieldError error = fieldErrorOn(form, "changePasswordForm", "currentPassword");
+
+        assertResolvesInBothLocales(error,
+                "Ingresá tu contraseña actual.", "Enter your current password.");
+    }
+
+    @Test
+    void editProfileFormBlankNameResolvesQualifiedByForm() {
+        final EditProfileForm form = new EditProfileForm();
+        form.setLocale("es");
+        form.setTimezone("America/Argentina/Buenos_Aires");
+
+        final FieldError error = fieldErrorOn(form, "editProfileForm", "name");
+
+        assertResolvesInBothLocales(error,
+                "Ingresá tu nombre y apellido.", "Enter your first and last name.");
+    }
+
+    @Test
     void tutorLanguageFormNullLanguageResolvesByLeafFieldName() {
         // Standalone, not nested under TutorPublishForm.languages[i]: proves
         // the plain "NotNull.language" tier resolves regardless of the

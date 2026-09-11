@@ -9,6 +9,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import ar.edu.itba.paw.model.exceptions.ImageNotFoundException;
+import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationRejectedException;
@@ -60,6 +61,19 @@ public class GlobalExceptionHandler {
     public ModelAndView reservationRejected(final ReservationRejectedException e,
                                             final RedirectAttributes redirectAttributes) {
         return ReservationRedirect.rejected(e.getTutorId(), e.getRejection(), redirectAttributes);
+    }
+
+    /**
+     * The current password given in {@code /profile/password} did not match:
+     * the student goes back to the account page, which shows the password
+     * tab with the error. Flash attribute, not a query param, per CLAUDE.md
+     * (never build query strings, and PRG keeps a refresh from re-checking it).
+     */
+    @ExceptionHandler(IncorrectPasswordException.class)
+    public ModelAndView currentPasswordIncorrect(final IncorrectPasswordException e,
+                                                  final RedirectAttributes redirectAttributes) {
+        redirectAttributes.addFlashAttribute("passwordError", true);
+        return new ModelAndView("redirect:/profile");
     }
 
     @ExceptionHandler(ReservationNotFoundException.class)
