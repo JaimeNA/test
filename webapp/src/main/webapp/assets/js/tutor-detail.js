@@ -19,12 +19,16 @@
   var P = window.Parla;
 
   var panel = document.querySelector("[data-tutor-panel]");
+  // Absent for a tutor viewing their own profile: the JSP does not render
+  // the booking grid or the enrollment modal at all in that case (a tutor
+  // cannot book a class with themselves, enforced server-side too).
+  if (!panel) return;
+
   var grid = panel.querySelector(".paw-slotgrid");
   var selectionLabel = panel.querySelector("[data-selection-label]");
   var enrollBtn = panel.querySelector(".paw-tutor-selection-bar .paw-btn");
   var tutor = {
     name: panel.dataset.tutorName,
-    email: panel.dataset.tutorEmail,
     hourlyRate: Number(panel.dataset.hourlyRate),
     place: panel.dataset.place
   };
@@ -37,9 +41,7 @@
   var text = {
     noSelection: panel.dataset.textNoSelection,
     selection: panel.dataset.textSelection,
-    summary: panel.dataset.textSummary,
-    emailHint: panel.dataset.textEmailHint,
-    emailHintInvalid: panel.dataset.textEmailHintInvalid
+    summary: panel.dataset.textSummary
   };
 
   function cellKey(cell) { return P.slotKey(Number(cell.dataset.day), Number(cell.dataset.slot)); }
@@ -146,21 +148,9 @@
   // ---- enrollment modal ----------------------------------------------------
   var enrollModal = new bootstrap.Modal(document.getElementById("modal-enroll"));
   var $summary = document.getElementById("enroll-summary");
-  var $email = document.getElementById("enroll-email");
-  var $emailHint = document.getElementById("enroll-email-hint");
-  var $name = document.getElementById("enroll-name");
   var $confirm = document.getElementById("enroll-confirm");
   var $start = document.getElementById("enroll-start");
   var $end = document.getElementById("enroll-end");
-
-  function updateEmailState() {
-    var ok = P.validMail($email.value);
-    var empty = !$email.value;
-    $email.classList.toggle("paw-input-error", !empty && !ok);
-    $emailHint.textContent = empty || ok ? text.emailHint : text.emailHintInvalid;
-    $confirm.disabled = !ok;
-  }
-  $email.addEventListener("input", updateEmailState);
 
   /** Computes the next calendar date for a weekday (Mon=0..Sun=6). */
   function getNextDateForWeekday(weekday) {
@@ -212,7 +202,7 @@
     $summary.textContent = P.format(text.summary, [
       tutor.name, dayName(sel.day), P.timeOf(sel.from), P.timeOf(sel.to + 1), P.money(total)
     ]);
-    updateEmailState();
+    $confirm.disabled = false;
     enrollModal.show();
   }
 
@@ -224,7 +214,6 @@
     $start.value = toIsoDateTime(targetDate, sel.from);
     $end.value = toIsoDateTime(targetDate, sel.to + 1);
 
-    $email.value = ""; $name.value = "";
     showEnrollModal();
   });
 

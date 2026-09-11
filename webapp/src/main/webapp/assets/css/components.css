@@ -400,9 +400,6 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 
 /* ---------- "Class booking" page ---------- */
 .paw-container-wide { max-width: 1240px; padding: 44px 48px 96px; gap: 26px; }
-.paw-header-split { flex-direction: row; justify-content: space-between; align-items: flex-end; gap: 32px; }
-.paw-header-titles { display: flex; flex-direction: column; gap: 8px; }
-.paw-header-titles .paw-h1 { font-size: 52px; letter-spacing: -0.015em; }
 
 .paw-btn-outline {
     background: transparent;
@@ -1160,6 +1157,55 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 }
 
 .paw-tab-panel[hidden] { display: none; }
+
+/* ---------- "Mis clases" tab: /profile and /tutor/profile/edit ---------- */
+.paw-myclasses-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.paw-myclasses-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--paw-line);
+    border-radius: 10px;
+    background: var(--paw-surface);
+}
+
+.paw-myclasses-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    font-size: 14px;
+    color: var(--paw-ink-soft);
+}
+
+.paw-myclasses-with { color: var(--paw-ink); font-weight: 600; }
+.paw-myclasses-with a { color: inherit; }
+
+.paw-myclasses-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.paw-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
+.paw-badge-PENDING { background: #fbeecd; color: var(--paw-orange-dark); }
+.paw-badge-CONFIRMED { background: #e2ede9; color: var(--paw-teal-dark); }
 
 /* ---------- Footer (T4.1) ---------- */
 .paw-footer {

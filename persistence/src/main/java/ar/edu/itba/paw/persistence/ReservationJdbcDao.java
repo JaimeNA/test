@@ -20,6 +20,7 @@ import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Reservation;
+import ar.edu.itba.paw.model.ReservationWithCounterpart;
 
 @Repository
 public class ReservationJdbcDao implements ReservationDao {
@@ -41,6 +42,23 @@ public class ReservationJdbcDao implements ReservationDao {
             "SELECT reservation_id, tutor_id, student_id, language_code, availability_id, "
             + "time_start, time_end, state, price, currency, created_at, cancelled_at "
             + "FROM reservations WHERE student_id = :studentId ORDER BY time_start DESC";
+
+    // "r." prefix on every reservation column: both queries below join
+    // "users" under a second alias, so the reservation columns need to be
+    // disambiguated from that second table too.
+    private static final String SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME =
+            "SELECT r.reservation_id, r.tutor_id, r.student_id, r.language_code, r.availability_id, "
+            + "r.time_start, r.time_end, r.state, r.price, r.currency, r.created_at, r.cancelled_at, "
+            + "t.name AS counterpart_name "
+            + "FROM reservations r JOIN users t ON t.user_id = r.tutor_id "
+            + "WHERE r.student_id = :studentId ORDER BY r.time_start DESC";
+
+    private static final String SELECT_BY_TUTOR_ID_WITH_STUDENT_NAME =
+            "SELECT r.reservation_id, r.tutor_id, r.student_id, r.language_code, r.availability_id, "
+            + "r.time_start, r.time_end, r.state, r.price, r.currency, r.created_at, r.cancelled_at, "
+            + "s.name AS counterpart_name "
+            + "FROM reservations r JOIN users s ON s.user_id = r.student_id "
+            + "WHERE r.tutor_id = :tutorId ORDER BY r.time_start DESC";
 
     private static final String SELECT_ACTIVE_BY_TUTOR_ID =
             "SELECT reservation_id, tutor_id, student_id, language_code, availability_id, "
@@ -83,6 +101,9 @@ public class ReservationJdbcDao implements ReservationDao {
                 timeStart, timeEnd, state, price, currency, createdAt, cancelledAt
         );
     };
+
+    private static final RowMapper<ReservationWithCounterpart> WITH_COUNTERPART_ROW_MAPPER = (rs, rowNum) ->
+            new ReservationWithCounterpart(ROW_MAPPER.mapRow(rs, rowNum), rs.getString("counterpart_name"));
 
     private final SimpleJdbcInsert insert;
     private final NamedParameterJdbcTemplate jdbcTemplate;
@@ -148,6 +169,18 @@ public class ReservationJdbcDao implements ReservationDao {
     }
 
     @Override
+    public List<ReservationWithCounterpart> findByStudentIdWithTutorName(final long studentId) {
+        return jdbcTemplate.query(SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME,
+                new MapSqlParameterSource("studentId", studentId), WITH_COUNTERPART_ROW_MAPPER);
+    }
+
+    @Override
+    public List<ReservationWithCounterpart> findByTutorIdWithStudentName(final long tutorId) {
+        return jdbcTemplate.query(SELECT_BY_TUTOR_ID_WITH_STUDENT_NAME,
+                new MapSqlParameterSource("tutorId", tutorId), WITH_COUNTERPART_ROW_MAPPER);
+    }
+
+    @Override
     public void lockForBooking(final long tutorId) {
         // queryForList: no row for an unknown tutor is fine (the service still
         // throws TutorNotFoundException from its own lookup). FOR UPDATE holds
@@ -158,12 +191,9 @@ public class ReservationJdbcDao implements ReservationDao {
     }
 
     @Override
-    public void cancel(final long reservationId) {
-        final String sql = "UPDATE reservations SET state = 'CANCELLED', cancelled_at = :cancelledAt WHERE reservation_id = :reservationId";
-        final MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("reservationId", reservationId)
-                .addValue("cancelledAt", Timestamp.from(OffsetDateTime.now().toInstant()));
-        jdbcTemplate.update(sql, params);
+    public void delete(final long reservationId) {
+        final String sql = "DELETE FROM reservations WHERE reservation_id = :reservationId";
+        jdbcTemplate.update(sql, new MapSqlParameterSource("reservationId", reservationId));
     }
 
     @Override

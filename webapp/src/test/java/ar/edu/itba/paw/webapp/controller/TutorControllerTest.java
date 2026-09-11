@@ -80,10 +80,15 @@ class TutorControllerTest {
     @Mock
     private RoleService roleService;
 
+    // A plain Mockito.mock(), not @Mock: this field initializer runs before
+    // MockitoExtension injects @Mock fields, and it feeds the constructor
+    // call right below in the same initializer chain.
+    private final MyClassesView myClassesView = org.mockito.Mockito.mock(MyClassesView.class);
+
     private final FakeTutorService tutorService = new FakeTutorService();
     private final TutorController controller =
             new TutorController(tutorService, tutorDetailView, languageNameMatcher, neighborhoodService,
-                    roleService, new SessionPrincipalRefresher());
+                    roleService, new SessionPrincipalRefresher(), myClassesView);
 
     private static Tutor tutor() {
         return Tutor.builder(TUTOR_ID).user(CURRENT_USER).presentation("Clases.")
@@ -102,7 +107,6 @@ class TutorControllerTest {
 
         assertEquals("tutor-edit", mav.getViewName());
         final TutorProfileForm form = (TutorProfileForm) mav.getModel().get("tutorProfileForm");
-        assertEquals("Ana", form.getName());
         assertEquals("Clases.", form.getPresentation());
         // tutor-edit.jsp needs the raw Tutor too (e.g. its existing photo id,
         // which profilePhoto -- an upload-only MultipartFile -- never carries).

@@ -68,9 +68,21 @@ public class TutorServiceImpl implements TutorService {
         }
         roleService.assign(user.getUserId(), Role.TUTOR);
 
-        final Long profileImageId = publication.hasProfilePhoto()
-                ? imageService.store(publication.getProfilePhoto()).getImageId()
-                : null;
+        // A freshly published tutor starts out looking like their account:
+        // same photo, until they upload a different one for the tutor
+        // profile. Without this a brand-new tutor profile showed the
+        // placeholder even though the user already had a photo.
+        //
+        // Not a ternary: Long ?: long (Image.getImageId() returns a
+        // primitive) forces the compiler to unbox the Long branch
+        // unconditionally, and that branch is null exactly when the user
+        // has no account photo either (see updateProfile below).
+        final Long profileImageId;
+        if (publication.hasProfilePhoto()) {
+            profileImageId = imageService.store(publication.getProfilePhoto()).getImageId();
+        } else {
+            profileImageId = user.getProfileImageId();
+        }
 
         final Neighborhood neighborhood = resolveNeighborhood(publication.getEffectiveNeighborhoodId());
 

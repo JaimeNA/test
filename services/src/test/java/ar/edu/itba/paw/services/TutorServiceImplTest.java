@@ -170,7 +170,6 @@ class TutorServiceImplTest {
 
     private static TutorPublication publication() {
         return TutorPublication.builder()
-                .name(NAME)
                 .presentation("Clases de conversación.")
                 .modalities(EnumSet.of(Modality.VIRTUAL))
                 .hourlyRate(new BigDecimal("7000"))
@@ -184,7 +183,6 @@ class TutorServiceImplTest {
 
     private static TutorPublication presencialPublication(final Long neighborhoodId) {
         return TutorPublication.builder()
-                .name(NAME)
                 .presentation("Clases de conversación.")
                 .modalities(EnumSet.of(Modality.PRESENCIAL))
                 .neighborhoodId(neighborhoodId)
@@ -224,10 +222,49 @@ class TutorServiceImplTest {
         assertEquals(999, thrown.getNeighborhoodId());
     }
 
+    /**
+     * A freshly published tutor profile starts out looking like the account:
+     * same photo, until the tutor uploads a different one for it.
+     */
+    @Test
+    void publishDefaultsToTheAccountsPhotoWhenNoneIsUploaded() {
+        final User userWithPhoto = new User(USER_ID, EMAIL, null, NAME, null, "es",
+                "America/Argentina/Buenos_Aires", OffsetDateTime.now(), 42L, null);
+        when(userService.findById(USER_ID)).thenReturn(Optional.of(userWithPhoto));
+        final InMemoryTutorDao fakeDao = new InMemoryTutorDao();
+        final TutorServiceImpl service = serviceWithFakeDao(fakeDao);
+
+        service.publish(USER_ID, publication());
+
+        assertEquals(42L, fakeDao.profile.getProfileImageId());
+    }
+
+    @Test
+    void publishUsesTheUploadedPhotoInsteadOfTheAccountsWhenOneIsGiven() {
+        final User userWithPhoto = new User(USER_ID, EMAIL, null, NAME, null, "es",
+                "America/Argentina/Buenos_Aires", OffsetDateTime.now(), 42L, null);
+        when(userService.findById(USER_ID)).thenReturn(Optional.of(userWithPhoto));
+        final InMemoryTutorDao fakeDao = new InMemoryTutorDao();
+        final TutorServiceImpl service = serviceWithFakeDao(fakeDao);
+        final byte[] photoBytes = {1, 2, 3};
+        when(imageService.store(photoBytes)).thenReturn(new Image(99L, photoBytes, ImageFormat.PNG));
+        final TutorPublication withPhoto = TutorPublication.builder()
+                .presentation("Clases.").modalities(EnumSet.of(Modality.VIRTUAL))
+                .hourlyRate(new BigDecimal("7000"))
+                .languages(Collections.singletonList(new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1)))
+                .availability(Collections.singletonList(new TimeSlot((short) 0, (short) 16)))
+                .profilePhoto(photoBytes)
+                .build();
+
+        service.publish(USER_ID, withPhoto);
+
+        assertEquals(99L, fakeDao.profile.getProfileImageId());
+    }
+
     @Test
     void publishIgnoraElBarrioSiElTutorEsSoloVirtual() {
         final TutorPublication virtualWithNeighborhood = TutorPublication.builder()
-                .name(NAME).presentation("Clases.")
+                .presentation("Clases.")
                 .modalities(EnumSet.of(Modality.VIRTUAL))
                 .neighborhoodId(22L)
                 .hourlyRate(new BigDecimal("7000"))
@@ -366,7 +403,7 @@ class TutorServiceImplTest {
         final TutorServiceImpl service = serviceWithFakeDao(fakeDao);
         final byte[] photoBytes = {1, 2, 3};
         final TutorPublication withPhoto = TutorPublication.builder()
-                .name(NAME).presentation("Clases.").modalities(EnumSet.of(Modality.VIRTUAL))
+                .presentation("Clases.").modalities(EnumSet.of(Modality.VIRTUAL))
                 .hourlyRate(new BigDecimal("7000"))
                 .languages(Collections.singletonList(new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1)))
                 .availability(Collections.singletonList(new TimeSlot((short) 0, (short) 16)))

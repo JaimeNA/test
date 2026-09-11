@@ -9,16 +9,13 @@ public interface EmailService {
 
     void sendWelcomeEmail(User user);
 
-    void sendTutorReservationEmail(
-            User student,
-            User tutor,
-            Reservation reservation);
-
-    void sendStudentReservationEmail(
-            User student,
-            User tutor,
-            Reservation reservation);
-
+    /**
+     * Tells the student their booking request was accepted, with the
+     * tutor's contact details so they can coordinate the class. The only
+     * mail a reservation triggers before this one is a cancellation: booking
+     * itself is silent, the student sees it as PENDING in their "my classes"
+     * tab until the tutor decides.
+     */
     void sendReservationConfirmedStudentEmail(
             User student,
             User tutor,

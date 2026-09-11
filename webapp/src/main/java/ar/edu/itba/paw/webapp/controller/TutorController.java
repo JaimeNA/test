@@ -46,19 +46,22 @@ public class TutorController {
     private final NeighborhoodService neighborhoodService;
     private final RoleService roleService;
     private final SessionPrincipalRefresher sessionPrincipalRefresher;
+    private final MyClassesView myClassesView;
 
     @Autowired
     public TutorController(final TutorService tutorService, final TutorDetailView tutorDetailView,
                            final LanguageNameMatcher languageNameMatcher,
                            final NeighborhoodService neighborhoodService,
                            final RoleService roleService,
-                           final SessionPrincipalRefresher sessionPrincipalRefresher) {
+                           final SessionPrincipalRefresher sessionPrincipalRefresher,
+                           final MyClassesView myClassesView) {
         this.tutorService = tutorService;
         this.tutorDetailView = tutorDetailView;
         this.languageNameMatcher = languageNameMatcher;
         this.neighborhoodService = neighborhoodService;
         this.roleService = roleService;
         this.sessionPrincipalRefresher = sessionPrincipalRefresher;
+        this.myClassesView = myClassesView;
     }
 
     @ModelAttribute("allLanguages")
@@ -149,7 +152,7 @@ public class TutorController {
         sessionPrincipalRefresher.refresh(currentUser, roleService.findByUser(currentUser.getUserId()));
 
         redirectAttributes.addFlashAttribute("publishedTutorId", tutor.getId());
-        redirectAttributes.addFlashAttribute("publishedTutorName", form.getName());
+        redirectAttributes.addFlashAttribute("publishedTutorName", currentUser.getName());
         return new ModelAndView("redirect:/");
     }
 
@@ -165,12 +168,8 @@ public class TutorController {
     @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
     public ModelAndView editTutorProfile(@ModelAttribute("currentUser") final User currentUser) {
         final Tutor tutor = tutorService.getPublishedById(currentUser.getUserId());
-        return new ModelAndView(EDIT_VIEW)
-                .addObject(PROFILE_FORM_ATTRIBUTE, TutorProfileForm.of(tutor))
-                // tutor-edit.jsp needs the raw Tutor too, e.g. its existing
-                // photo id: profilePhoto is an upload-only MultipartFile and
-                // never carries it.
-                .addObject("tutor", tutor);
+        return editView(tutor)
+                .addObject(PROFILE_FORM_ATTRIBUTE, TutorProfileForm.of(tutor));
     }
 
     @RequestMapping(value = "/tutor/profile/edit", method = RequestMethod.POST)
@@ -184,11 +183,23 @@ public class TutorController {
             // Same reason as editTutorProfile: the view reads tutor.profileImageId
             // for the existing photo, which the resubmitted form never carries.
             final Tutor current = tutorService.getPublishedById(currentUser.getUserId());
-            return new ModelAndView(EDIT_VIEW).addObject("tutor", current);
+            return editView(current);
         }
 
         tutorService.updateProfile(currentUser.getUserId(), form.toPublication());
 
         return new ModelAndView("redirect:/tutors/" + currentUser.getUserId());
+    }
+
+    /**
+     * tutor-edit.jsp needs the raw {@link Tutor} too (e.g. its existing photo
+     * id: {@code profilePhoto} is an upload-only {@code MultipartFile} and
+     * never carries it), plus the "my classes" tab (H7.8): same controller,
+     * same view, one more tab — not a separate route.
+     */
+    private ModelAndView editView(final Tutor tutor) {
+        return new ModelAndView(EDIT_VIEW)
+                .addObject("tutor", tutor)
+                .addObject("myClasses", myClassesView.forTutor(tutor.getId()));
     }
 }

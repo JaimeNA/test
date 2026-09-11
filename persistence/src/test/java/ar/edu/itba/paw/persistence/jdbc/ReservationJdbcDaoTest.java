@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Reservation;
+import ar.edu.itba.paw.model.ReservationWithCounterpart;
 import ar.edu.itba.paw.persistence.config.TestPersistenceConfig;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -111,6 +112,42 @@ class ReservationJdbcDaoTest {
 
         final List<Reservation> active = reservationDao.findActiveByTutorId(999_999L);
         assertTrue(active.isEmpty());
+    }
+
+    @Test
+    void findByStudentIdWithTutorNameJoinsTheTutorsName() {
+        insertReservation(utc(10, 0), utc(11, 0), "PENDING");
+
+        final List<ReservationWithCounterpart> rows = reservationDao.findByStudentIdWithTutorName(studentId);
+
+        assertEquals(1, rows.size());
+        assertEquals("Bruno Diaz", rows.get(0).getCounterpartName());
+        assertEquals(studentId, rows.get(0).getReservation().getStudentId());
+    }
+
+    @Test
+    void findByTutorIdWithStudentNameJoinsTheStudentsName() {
+        insertReservation(utc(10, 0), utc(11, 0), "PENDING");
+
+        final List<ReservationWithCounterpart> rows = reservationDao.findByTutorIdWithStudentName(tutorId);
+
+        assertEquals(1, rows.size());
+        assertEquals("Ana Perez", rows.get(0).getCounterpartName());
+        assertEquals(tutorId, rows.get(0).getReservation().getTutorId());
+    }
+
+    /** Cancelling deletes the row outright: no CANCELLED state is ever persisted. */
+    @Test
+    void deleteRemovesTheRow() {
+        insertReservation(utc(10, 0), utc(11, 0), "PENDING");
+        final long reservationId = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT reservation_id FROM reservations WHERE tutor_id = ?", Long.class, tutorId);
+
+        reservationDao.delete(reservationId);
+
+        final Integer count = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM reservations WHERE reservation_id = ?", Integer.class, reservationId);
+        assertEquals(0, count);
     }
 
     // --- fixture helpers (raw SQL only) ---

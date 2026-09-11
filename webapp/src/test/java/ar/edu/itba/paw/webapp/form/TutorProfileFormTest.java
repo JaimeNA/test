@@ -44,7 +44,6 @@ class TutorProfileFormTest {
 
         final TutorProfileForm form = TutorProfileForm.of(tutor);
 
-        assertEquals("Ana Pérez", form.getName());
         assertEquals("Clases de conversación.", form.getPresentation());
         assertEquals(EnumSet.of(Modality.PRESENCIAL), form.getModalities());
         assertEquals(22L, form.getNeighborhoodId());

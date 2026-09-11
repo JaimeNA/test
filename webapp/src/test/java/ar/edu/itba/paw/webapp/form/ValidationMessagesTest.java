@@ -92,18 +92,8 @@ class ValidationMessagesTest {
     }
 
     @Test
-    void tutorProfileFormBlankNameResolvesQualifiedByForm() {
-        final TutorProfileForm form = new TutorProfileForm();
-
-        final FieldError error = fieldErrorOn(form, "tutorProfileForm", "name");
-
-        assertResolvesInBothLocales(error, "Ingresá tu nombre y apellido.", "Enter your first and last name.");
-    }
-
-    @Test
     void tutorProfileFormMissingHourlyRateResolvesViaTheUnqualifiedField() {
         final TutorProfileForm form = new TutorProfileForm();
-        form.setName("Ana");
 
         final FieldError error = fieldErrorOn(form, "tutorProfileForm", "hourlyRate");
 

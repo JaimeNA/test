@@ -21,12 +21,23 @@
     <form:form method="post" modelAttribute="tutorProfileForm" enctype="multipart/form-data"
                id="new-tutor-form" cssClass="paw-newtutor-form">
 
+        <%-- The tutor's name and email always come from the account
+             (currentUser): never a separate, editable field here. The photo
+             defaults to the account's own — pick a new one to override it
+             just for the tutor profile. --%>
         <div class="paw-field">
             <label class="paw-field-label" for="nt-photo-input"><spring:message code="tutor.new.photoLabel" /></label>
             <div class="paw-photo-upload">
+                <c:if test="${not empty currentUser.profileImageId}">
+                    <c:set var="currentPhotoUrl" value="/imagenes/${currentUser.profileImageId}" />
+                </c:if>
                 <div class="paw-photo-preview" id="nt-photo-preview">
-                    <span class="paw-photo-placeholder"><spring:message code="tutor.new.photoPlaceholder" /></span>
-                    <img id="nt-photo-preview-img" alt="" hidden>
+                    <span class="paw-photo-placeholder" <c:if test="${not empty currentPhotoUrl}">hidden</c:if>>
+                        <spring:message code="tutor.new.photoPlaceholder" />
+                    </span>
+                    <img id="nt-photo-preview-img" alt=""
+                         <c:if test="${not empty currentPhotoUrl}">src="<c:url value='${currentPhotoUrl}'/>"</c:if>
+                         <c:if test="${empty currentPhotoUrl}">hidden</c:if>>
                 </div>
                 <div class="paw-photo-upload-actions">
                     <spring:message var="photoTooLargeText" code="tutor.new.photoTooLarge" htmlEscape="false" />
@@ -42,13 +53,6 @@
         </div>
 
         <div class="paw-newtutor-basics">
-            <div class="paw-field">
-                <label class="paw-field-label" for="nt-name"><spring:message code="tutor.new.nameLabel" /></label>
-                <spring:message var="namePlaceholder" code="tutor.new.namePlaceholder" htmlEscape="false" />
-                <form:input path="name" id="nt-name" cssClass="paw-input"
-                            cssErrorClass="paw-input paw-input-error" placeholder="${namePlaceholder}" />
-                <form:errors path="name" element="span" cssClass="paw-field-error" />
-            </div>
             <div class="paw-field">
                 <label class="paw-field-label" for="nt-price"><spring:message code="tutor.new.priceLabel" /></label>
                 <form:input path="hourlyRate" id="nt-price" type="number" min="0" step="0.01"

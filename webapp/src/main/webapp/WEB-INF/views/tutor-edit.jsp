@@ -24,6 +24,24 @@
         <ui:heading level="1" text="${editTutorHeadingText}" />
     </header>
 
+    <%-- Same "which tab starts open is decided server-side" rule as
+         profile.jsp: a failed submit of the edit form has to reopen on
+         "edit", a redirect back from accepting/declining a class on
+         "classes" (H7.8). --%>
+    <c:set var="tab" value="${not empty activeTab ? activeTab : 'edit'}" />
+
+    <div class="paw-tabs" data-tabs role="tablist">
+        <spring:message var="editTabText" code="tutor.edit.tabs.edit" htmlEscape="false" />
+        <spring:message var="classesTabText" code="myclasses.tabLabel" htmlEscape="false" />
+        <button type="button" class="paw-tab" id="tutor-edit-tab-edit" data-tab="edit" role="tab"
+                aria-selected="${tab == 'edit'}" aria-controls="tutor-edit-panel-edit"><c:out value="${editTabText}" /></button>
+        <button type="button" class="paw-tab" id="tutor-edit-tab-classes" data-tab="classes" role="tab"
+                aria-selected="${tab == 'classes'}" aria-controls="tutor-edit-panel-classes"><c:out value="${classesTabText}" /></button>
+    </div>
+
+    <div class="paw-tab-panel" id="tutor-edit-panel-edit" data-tab-panel="edit" role="tabpanel"
+         aria-labelledby="tutor-edit-tab-edit" <c:if test="${tab != 'edit'}">hidden</c:if>>
+
     <form:form method="post" modelAttribute="tutorProfileForm" enctype="multipart/form-data"
                 id="new-tutor-form" cssClass="paw-newtutor-form">
 
@@ -55,13 +73,6 @@
         </div>
 
         <div class="paw-newtutor-basics">
-            <div class="paw-field">
-                <label class="paw-field-label" for="nt-name"><spring:message code="tutor.new.nameLabel" /></label>
-                <spring:message var="namePlaceholder" code="tutor.new.namePlaceholder" htmlEscape="false" />
-                <form:input path="name" id="nt-name" cssClass="paw-input"
-                            cssErrorClass="paw-input paw-input-error" placeholder="${namePlaceholder}" />
-                <form:errors path="name" element="span" cssClass="paw-field-error" />
-            </div>
             <div class="paw-field">
                 <label class="paw-field-label" for="nt-price"><spring:message code="tutor.new.priceLabel" /></label>
                 <form:input path="hourlyRate" id="nt-price" type="number" min="0" step="0.01"
@@ -171,11 +182,73 @@
             <button type="submit" class="paw-btn paw-btn-primary paw-btn-md" id="nt-save"><spring:message code="tutor.edit.saveBtn" /></button>
         </div>
     </form:form>
+    </div>
+
+    <div class="paw-tab-panel" id="tutor-edit-panel-classes" data-tab-panel="classes" role="tabpanel"
+         aria-labelledby="tutor-edit-tab-classes" <c:if test="${tab != 'classes'}">hidden</c:if>>
+
+        <c:if test="${not empty classActionMessageKey}">
+            <div class="paw-form-success" role="status"><spring:message code="${classActionMessageKey}" /></div>
+        </c:if>
+
+        <c:choose>
+            <c:when test="${empty myClasses}">
+                <div class="paw-tutor-empty">
+                    <p><spring:message code="myclasses.empty.tutor" /></p>
+                </div>
+            </c:when>
+            <c:otherwise>
+                <div class="paw-myclasses-list">
+                    <c:forEach var="row" items="${myClasses}">
+                        <div class="paw-myclasses-row">
+                            <div class="paw-myclasses-main">
+                                <span class="paw-myclasses-with">
+                                    <spring:message code="myclasses.withLabel" /> <c:out value="${row.counterpartName}" />
+                                </span>
+                                <span class="paw-myclasses-when"><c:out value="${row.whenText}" /></span>
+                                <span class="paw-myclasses-lang"><spring:message code="language.${row.language}" /></span>
+                                <ui:price amount="${row.price}" />
+                                <span class="paw-badge paw-badge-${row.state}"><spring:message code="myclasses.state.${row.state}" /></span>
+                            </div>
+                            <div class="paw-myclasses-actions">
+                                <c:if test="${row.pending}">
+                                    <form method="post" action="<c:url value='/reservations/${row.reservationId}/confirm'/>">
+                                        <c:if test="${not empty _csrf}">
+                                            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                                        </c:if>
+                                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm"><spring:message code="myclasses.actions.accept" /></button>
+                                    </form>
+                                    <form method="post" action="<c:url value='/reservations/${row.reservationId}/cancel-tutor'/>"
+                                          data-confirm-message="<spring:message code='myclasses.actions.confirmDecline' />">
+                                        <c:if test="${not empty _csrf}">
+                                            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                                        </c:if>
+                                        <button type="submit" class="paw-btn paw-btn-ghost paw-btn-sm"><spring:message code="myclasses.actions.decline" /></button>
+                                    </form>
+                                </c:if>
+                                <c:if test="${row.confirmed}">
+                                    <form method="post" action="<c:url value='/reservations/${row.reservationId}/cancel-tutor'/>"
+                                          data-confirm-message="<spring:message code='myclasses.actions.confirmCancel' />">
+                                        <c:if test="${not empty _csrf}">
+                                            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                                        </c:if>
+                                        <button type="submit" class="paw-btn paw-btn-ghost paw-btn-sm"><spring:message code="myclasses.actions.cancel" /></button>
+                                    </form>
+                                </c:if>
+                            </div>
+                        </div>
+                    </c:forEach>
+                </div>
+            </c:otherwise>
+        </c:choose>
+    </div>
 </div>
 
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
 <script src="<c:url value='/assets/js/combobox.js'/>"></script>
 <script src="<c:url value='/assets/js/tutor-new.js'/>"></script>
+<script src="<c:url value='/assets/js/tabs.js'/>"></script>
+<script src="<c:url value='/assets/js/confirm-submit.js'/>"></script>
 <ui:footer/>
 </body>
 </html>

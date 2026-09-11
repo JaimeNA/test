@@ -3,55 +3,54 @@ package ar.edu.itba.paw.webapp.controller;
 import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import ar.edu.itba.paw.model.Reservation;
-import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
-import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.services.ReservationService;
-import ar.edu.itba.paw.services.TutorService;
-import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 
 @Controller
 public class ReservationController {
 
-    private final TutorService tutorService;
+    /** Flash attribute the "my classes" tabs read to show what just happened. */
+    static final String CLASS_ACTION_MESSAGE_ATTRIBUTE = "classActionMessageKey";
+
+    /** Which tab of /profile or /tutor/profile/edit a redirect back should land on. */
+    private static final String CLASSES_TAB = "classes";
+
     private final ReservationService reservationService;
-    private final UserService userService;
     private final TutorDetailView tutorDetailView;
 
     @Autowired
-    public ReservationController(final TutorService tutorService, final ReservationService reservationService,
-                           final UserService userService, final TutorDetailView tutorDetailView) {
-        this.tutorService = tutorService;
+    public ReservationController(final ReservationService reservationService, final TutorDetailView tutorDetailView) {
         this.reservationService = reservationService;
-        this.userService = userService;
         this.tutorDetailView = tutorDetailView;
     }
 
     /**
-     * Books a class. A form that does not validate is answered by drawing the
-     * tutor page again rather than by a redirect: the student keeps the email,
-     * the name, the language and the run they had picked on the grid, and every
-     * field shows its own error. Whether a well formed span is bookable at all
-     * is decided by the service, and its refusal comes back as a domain
-     * exception that {@link GlobalExceptionHandler} turns into a redirect.
+     * Books a class on behalf of the authenticated student. A form that does
+     * not validate is answered by drawing the tutor page again rather than by
+     * a redirect: the language and the run picked on the grid are kept, and
+     * every field shows its own error. Whether a well formed span is bookable
+     * at all is decided by the service, and its refusal comes back as a
+     * domain exception that {@link GlobalExceptionHandler} turns into a
+     * redirect. No email goes out here: the tutor accepts or declines the
+     * request from their "my classes" tab.
      */
-    @RequestMapping(value = "/tutors/{id:\\d+}/reservar", method = RequestMethod.POST)
+    @PostMapping("/tutors/{id:\\d+}/reservar")
     public ModelAndView reserve(
             @PathVariable("id") final long id,
             @Valid @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm form,
             final BindingResult errors,
-            final RedirectAttributes redirectAttributes
+            final RedirectAttributes redirectAttributes,
+            @ModelAttribute("currentUser") final User currentUser
     ) {
         if (errors.hasErrors()) {
             return tutorDetailView.of(id);
@@ -59,8 +58,7 @@ public class ReservationController {
 
         reservationService.createReservation(
                 id,
-                form.getStudentEmail(),
-                form.getStudentName(),
+                currentUser.getUserId(),
                 form.getLanguage(),
                 form.getStartDateTime(),
                 form.getEndDateTime()
@@ -71,46 +69,56 @@ public class ReservationController {
     }
 
     /**
-     * Confirms a pending reservation (tutor action). Notifies the student by email.
-     * No auth check for now; Spring Security will own this endpoint once authentication is implemented.
+     * Accepts a pending reservation (tutor action). Notifies the student by
+     * email, with the tutor's contact details.
      */
-    @RequestMapping(value = "/reservations/{reservationId:\\d+}/confirm", method = RequestMethod.GET)
+    @PostMapping("/reservations/{reservationId:\\d+}/confirm")
+    @PreAuthorize("hasPermission(#reservationId, 'reservation', 'tutor')")
     public ModelAndView confirmReservation(
-            @PathVariable("reservationId") final long reservationId
+            @PathVariable("reservationId") final long reservationId,
+            final RedirectAttributes redirectAttributes
     ) {
-        return resultView("confirmed", reservationService.confirmReservation(reservationId));
+        reservationService.confirmReservation(reservationId);
+        return toTutorClasses(redirectAttributes, "myclasses.action.confirmed");
     }
 
     /**
-     * Cancels a reservation on behalf of the tutor. Notifies the student by email.
-     * No auth check for now; Spring Security will own this endpoint once authentication is implemented.
+     * Declines or cancels a reservation on behalf of the tutor, whether it
+     * was still pending or already confirmed. Deletes it and notifies the
+     * student by email.
      */
-    @RequestMapping(value = "/reservations/{reservationId:\\d+}/cancel-tutor", method = RequestMethod.GET)
+    @PostMapping("/reservations/{reservationId:\\d+}/cancel-tutor")
+    @PreAuthorize("hasPermission(#reservationId, 'reservation', 'tutor')")
     public ModelAndView cancelByTutor(
-            @PathVariable("reservationId") final long reservationId
+            @PathVariable("reservationId") final long reservationId,
+            final RedirectAttributes redirectAttributes
     ) {
-        return resultView("cancelled", reservationService.cancelByTutor(reservationId));
+        reservationService.cancelByTutor(reservationId);
+        return toTutorClasses(redirectAttributes, "myclasses.action.cancelled");
     }
 
     /**
-     * Cancels a reservation on behalf of the student. Notifies the tutor by email.
-     * No auth check for now; Spring Security will own this endpoint once authentication is implemented.
+     * Cancels a reservation on behalf of the student, regardless of its
+     * state. Deletes it and notifies the tutor by email.
      */
-    @RequestMapping(value = "/reservations/{reservationId:\\d+}/cancel-student", method = RequestMethod.GET)
+    @PostMapping("/reservations/{reservationId:\\d+}/cancel-student")
+    @PreAuthorize("hasPermission(#reservationId, 'reservation', 'student')")
     public ModelAndView cancelByStudent(
-            @PathVariable("reservationId") final long reservationId
+            @PathVariable("reservationId") final long reservationId,
+            final RedirectAttributes redirectAttributes
     ) {
-        return resultView("cancelled", reservationService.cancelByStudent(reservationId));
+        reservationService.cancelByStudent(reservationId);
+        return toClassesTab(redirectAttributes, "/profile", "myclasses.action.cancelled");
     }
 
-    private ModelAndView resultView(final String action, final Reservation reservation) {
-        final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
-        final User student = userService.findById(reservation.getStudentId())
-                .orElseThrow(() -> new ReservationNotFoundException(reservation.getReservationId()));
+    private ModelAndView toTutorClasses(final RedirectAttributes redirectAttributes, final String messageKey) {
+        return toClassesTab(redirectAttributes, "/tutor/profile/edit", messageKey);
+    }
 
-        return new ModelAndView("reservation-result")
-                .addObject("action", action)
-                .addObject("tutorName", tutor.getUser().getName())
-                .addObject("studentName", student.getName());
+    private static ModelAndView toClassesTab(final RedirectAttributes redirectAttributes, final String path,
+                                              final String messageKey) {
+        redirectAttributes.addFlashAttribute(CLASS_ACTION_MESSAGE_ATTRIBUTE, messageKey);
+        redirectAttributes.addFlashAttribute("activeTab", CLASSES_TAB);
+        return new ModelAndView("redirect:" + path);
     }
 }

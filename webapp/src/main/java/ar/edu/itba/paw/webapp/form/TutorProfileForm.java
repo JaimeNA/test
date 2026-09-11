@@ -36,10 +36,6 @@ import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
 @NeighborhoodRequiredWhenPresencial
 public class TutorProfileForm {
 
-    @NotBlank
-    @Size(max = 120)
-    private String name;
-
     @NotNull
     @DecimalMin(value = "0")
     @Digits(integer = 8, fraction = 2)
@@ -72,7 +68,6 @@ public class TutorProfileForm {
     /** Precargado con los valores actuales del perfil ya publicado. */
     public static TutorProfileForm of(final Tutor tutor) {
         final TutorProfileForm form = new TutorProfileForm();
-        form.setName(tutor.getUser().getName());
         form.setHourlyRate(tutor.getHourlyRate());
         form.setModalities(new HashSet<>(tutor.getModalities()));
         form.setNeighborhoodId(tutor.getNeighborhood() == null ? null : tutor.getNeighborhood().getId());
@@ -105,9 +100,6 @@ public class TutorProfileForm {
         return slots;
     }
 
-    public String getName() { return trimmed(name); }
-    public void setName(final String name) { this.name = name; }
-
     public BigDecimal getHourlyRate() { return hourlyRate; }
     public void setHourlyRate(final BigDecimal hourlyRate) { this.hourlyRate = hourlyRate; }
 
@@ -135,7 +127,6 @@ public class TutorProfileForm {
                 .collect(Collectors.toList());
 
         return TutorPublication.builder()
-                .name(getName())
                 .presentation(getPresentation())
                 .modalities(getModalities())
                 .neighborhoodId(getNeighborhoodId())

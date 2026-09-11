@@ -21,8 +21,6 @@ public interface UserService {
 
     Optional<User> findById(long id);
 
-    User getOrCreate(final String email, final String name, final String password, final String locale);
-
     /**
      * Updates just name/description/locale/timezone; the photo, native
      * language and learning languages stay exactly as they were. A thin

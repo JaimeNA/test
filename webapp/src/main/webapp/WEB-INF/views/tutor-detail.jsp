@@ -32,8 +32,11 @@
 <spring:message var="noSelectionText" code="tutor.detail.noSelection" htmlEscape="false" />
 <spring:message var="selectionText" code="tutor.detail.selectionLabel" htmlEscape="false" />
 <spring:message var="summaryText" code="tutor.detail.summary" htmlEscape="false" />
-<spring:message var="emailHintText" code="tutor.detail.emailHint" htmlEscape="false" />
-<spring:message var="emailHintInvalidText" code="tutor.detail.emailHintInvalid" htmlEscape="false" />
+
+<%-- A tutor never books a class with themselves: the server enforces this
+     too (ReservationSelfBookingException), this only keeps the grid from
+     inviting a click that would just be refused. --%>
+<c:set var="isOwnProfile" value="${not empty currentUser and currentUser.userId == tutor.id}" />
 
 <ui:pageHead title="${tutor.user.name}" />
 <body class="paw-page">
@@ -113,16 +116,14 @@
             </p>
         </section>
 
+        <c:if test="${!isOwnProfile}">
         <div class="paw-tutor-panel paw-detail-panel" data-tutor-panel="${tutor.id}"
              data-tutor-name="<c:out value='${tutor.user.name}'/>"
-             data-tutor-email="<c:out value='${tutor.user.email}'/>"
              data-hourly-rate="${tutor.hourlyRate}" data-place="<c:out value='${placeLabel}'/>"
              data-zone-offset="<c:out value='${agendaZoneOffset}'/>"
              data-text-no-selection="<c:out value='${noSelectionText}'/>"
              data-text-selection="<c:out value='${selectionText}'/>"
-             data-text-summary="<c:out value='${summaryText}'/>"
-             data-text-email-hint="<c:out value='${emailHintText}'/>"
-             data-text-email-hint-invalid="<c:out value='${emailHintInvalidText}'/>">
+             data-text-summary="<c:out value='${summaryText}'/>">
             <div class="paw-tutor-panel-head">
                 <h4 class="paw-slotgrid-title"><spring:message code="tutor.detail.gridTitle" /></h4>
                 <div class="paw-slotgrid-legend">
@@ -143,8 +144,10 @@
                 <ui:button text="${enrollBtnText}" type="oncolor" htmlType="button" disabled="${true}" />
             </div>
         </div>
+        </c:if>
     </div>
 
+    <c:if test="${!isOwnProfile}">
     <%-- Modal: confirm the enrollment --%>
     <div class="modal fade" id="modal-enroll" tabindex="-1" aria-labelledby="modal-enroll-label" aria-hidden="true">
         <div class="modal-dialog">
@@ -154,6 +157,9 @@
                      values, so nothing the student typed or picked is lost. --%>
                 <form:form id="enroll-form" modelAttribute="reservationForm" method="post"
                            action="${pageContext.request.contextPath}/tutors/${tutor.id}/reservar">
+                    <c:if test="${not empty _csrf}">
+                        <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                    </c:if>
                     <form:hidden path="startDateTime" id="enroll-start" />
                     <form:hidden path="endDateTime" id="enroll-end" />
                     <div class="modal-header">
@@ -180,21 +186,6 @@
                             </c:forEach>
                         </ui:selectField>
                         <form:errors path="language" element="span" cssClass="paw-field-error" />
-                        <div class="paw-field">
-                            <label class="paw-field-label" for="enroll-email"><spring:message code="tutor.detail.emailLabel" /></label>
-                            <spring:message var="emailPlaceholder" code="tutor.detail.emailPlaceholder" htmlEscape="false" />
-                            <form:input path="studentEmail" id="enroll-email" cssClass="paw-input"
-                                        cssErrorClass="paw-input paw-input-error" placeholder="${emailPlaceholder}" />
-                            <span class="paw-field-hint" id="enroll-email-hint"><c:out value="${emailHintText}" /></span>
-                            <form:errors path="studentEmail" element="span" cssClass="paw-field-error" />
-                        </div>
-                        <div class="paw-field">
-                            <label class="paw-field-label" for="enroll-name"><spring:message code="tutor.detail.nameLabel" /></label>
-                            <spring:message var="namePlaceholder" code="tutor.detail.namePlaceholder" htmlEscape="false" />
-                            <form:input path="studentName" id="enroll-name" cssClass="paw-input"
-                                        cssErrorClass="paw-input paw-input-error" placeholder="${namePlaceholder}" />
-                            <form:errors path="studentName" element="span" cssClass="paw-field-error" />
-                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="paw-btn paw-btn-ghost paw-btn-md" data-bs-dismiss="modal">
@@ -208,11 +199,16 @@
             </div>
         </div>
     </div>
+    </c:if>
 </div>
 
 <script src="<c:url value='/assets/js/select.js'/>"></script>
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
-<script src="<c:url value='/assets/js/tutor-detail.js'/>"></script>
+<%-- tutor-detail.js constructs a bootstrap.Modal at load time (not deferred
+     to DOMContentLoaded like alert.tag's own bootstrap usage), so it has to
+     run after footer.tag has loaded bootstrap.bundle.min.js — the single
+     place every page loads it from (H7.9's navbar dropdown). --%>
 <ui:footer/>
+<script src="<c:url value='/assets/js/tutor-detail.js'/>"></script>
 </body>
 </html>

@@ -15,9 +15,12 @@ import org.springframework.web.servlet.ModelAndView;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.Reservation;
+import ar.edu.itba.paw.model.ReservationWithCounterpart;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
+import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.auth.PawUserDetails;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
@@ -70,11 +73,6 @@ class ProfileControllerTest {
         }
 
         @Override
-        public User getOrCreate(final String email, final String name, final String password, final String locale) {
-            throw new UnsupportedOperationException("not needed by these tests");
-        }
-
-        @Override
         public void updateProfile(final long userId, final String name, final String description,
                                    final String locale, final String timezone) {
             throw new UnsupportedOperationException("the controller only calls the 8-arg overload");
@@ -117,9 +115,69 @@ class ProfileControllerTest {
         }
     }
 
+    /** Only getByStudentIdWithTutorName matters here: MyClassesView's own tests cover the rest. */
+    private static final class EmptyReservationService implements ReservationService {
+        @Override
+        public Reservation createReservation(final long tutorId, final long studentId, final Language language,
+                                              final java.time.OffsetDateTime timeStart, final java.time.OffsetDateTime timeEnd) {
+            throw new UnsupportedOperationException("not needed by these tests");
+        }
+
+        @Override
+        public Reservation getById(final long reservationId) {
+            throw new UnsupportedOperationException("not needed by these tests");
+        }
+
+        @Override
+        public List<Reservation> getByTutorId(final long tutorId) {
+            throw new UnsupportedOperationException("not needed by these tests");
+        }
+
+        @Override
+        public List<Reservation> getActiveByTutorId(final long tutorId) {
+            throw new UnsupportedOperationException("not needed by these tests");
+        }
+
+        @Override
+        public boolean[][] getBookedGridByTutorId(final long tutorId) {
+            throw new UnsupportedOperationException("not needed by these tests");
+        }
+
+        @Override
+        public List<Reservation> getByStudentId(final long studentId) {
+            throw new UnsupportedOperationException("not needed by these tests");
+        }
+
+        @Override
+        public List<ReservationWithCounterpart> getByStudentIdWithTutorName(final long studentId) {
+            return List.of();
+        }
+
+        @Override
+        public List<ReservationWithCounterpart> getByTutorIdWithStudentName(final long tutorId) {
+            throw new UnsupportedOperationException("not needed by these tests");
+        }
+
+        @Override
+        public Reservation cancelByTutor(final long reservationId) {
+            throw new UnsupportedOperationException("not needed by these tests");
+        }
+
+        @Override
+        public Reservation cancelByStudent(final long reservationId) {
+            throw new UnsupportedOperationException("not needed by these tests");
+        }
+
+        @Override
+        public Reservation confirmReservation(final long reservationId) {
+            throw new UnsupportedOperationException("not needed by these tests");
+        }
+    }
+
     private final FakeUserService userService = new FakeUserService();
     private final ProfileController controller =
-            new ProfileController(userService, new SessionPrincipalRefresher());
+            new ProfileController(userService, new SessionPrincipalRefresher(),
+                    new MyClassesView(new EmptyReservationService()));
 
     @AfterEach
     void clearSecurityContext() {

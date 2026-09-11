@@ -28,10 +28,13 @@
     <div class="paw-tabs" data-tabs role="tablist">
         <spring:message var="accountTabText" code="profile.tabs.account" htmlEscape="false" />
         <spring:message var="passwordTabText" code="profile.tabs.password" htmlEscape="false" />
+        <spring:message var="classesTabText" code="myclasses.tabLabel" htmlEscape="false" />
         <button type="button" class="paw-tab" id="profile-tab-account" data-tab="account" role="tab"
                 aria-selected="${tab == 'account'}" aria-controls="profile-panel-account"><c:out value="${accountTabText}" /></button>
         <button type="button" class="paw-tab" id="profile-tab-password" data-tab="password" role="tab"
                 aria-selected="${tab == 'password'}" aria-controls="profile-panel-password"><c:out value="${passwordTabText}" /></button>
+        <button type="button" class="paw-tab" id="profile-tab-classes" data-tab="classes" role="tab"
+                aria-selected="${tab == 'classes'}" aria-controls="profile-panel-classes"><c:out value="${classesTabText}" /></button>
     </div>
 
     <div class="paw-tab-panel" id="profile-panel-account" data-tab-panel="account" role="tabpanel"
@@ -225,11 +228,56 @@
             </div>
         </form:form>
     </div>
+
+    <div class="paw-tab-panel" id="profile-panel-classes" data-tab-panel="classes" role="tabpanel"
+         aria-labelledby="profile-tab-classes" <c:if test="${tab != 'classes'}">hidden</c:if>>
+
+        <c:if test="${not empty classActionMessageKey}">
+            <div class="paw-form-success" role="status"><spring:message code="${classActionMessageKey}" /></div>
+        </c:if>
+
+        <c:choose>
+            <c:when test="${empty myClasses}">
+                <div class="paw-tutor-empty">
+                    <p><spring:message code="myclasses.empty.student" /></p>
+                    <spring:message var="findTutorsText" code="myclasses.empty.student.cta" htmlEscape="false" />
+                    <ui:button text="${findTutorsText}" type="ghost" size="md" href="${pageContext.request.contextPath}/" />
+                </div>
+            </c:when>
+            <c:otherwise>
+                <div class="paw-myclasses-list">
+                    <c:forEach var="row" items="${myClasses}">
+                        <div class="paw-myclasses-row">
+                            <div class="paw-myclasses-main">
+                                <span class="paw-myclasses-with">
+                                    <spring:message code="myclasses.withLabel" />
+                                    <a href="<c:url value='/tutors/${row.counterpartId}'/>"><c:out value="${row.counterpartName}" /></a>
+                                </span>
+                                <span class="paw-myclasses-when"><c:out value="${row.whenText}" /></span>
+                                <span class="paw-myclasses-lang"><spring:message code="language.${row.language}" /></span>
+                                <ui:price amount="${row.price}" />
+                                <span class="paw-badge paw-badge-${row.state}"><spring:message code="myclasses.state.${row.state}" /></span>
+                            </div>
+                            <form method="post" action="<c:url value='/reservations/${row.reservationId}/cancel-student'/>"
+                                  class="paw-myclasses-actions" data-confirm-message="<spring:message code='myclasses.actions.confirmCancel' />">
+                                <c:if test="${not empty _csrf}">
+                                    <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                                </c:if>
+                                <button type="submit" class="paw-btn paw-btn-ghost paw-btn-sm"><spring:message code="myclasses.actions.cancel" /></button>
+                            </form>
+                        </div>
+                    </c:forEach>
+                </div>
+            </c:otherwise>
+        </c:choose>
+    </div>
 </div>
 
 <script src="<c:url value='/assets/js/select.js'/>"></script>
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
 <script src="<c:url value='/assets/js/auth.js'/>"></script>
+<script src="<c:url value='/assets/js/tabs.js'/>"></script>
+<script src="<c:url value='/assets/js/confirm-submit.js'/>"></script>
 <script src="<c:url value='/assets/js/profile.js'/>"></script>
 <ui:footer/>
 </body>

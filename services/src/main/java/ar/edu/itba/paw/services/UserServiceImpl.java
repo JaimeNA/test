@@ -90,12 +90,6 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public User getOrCreate(final String email, final String name, final String password, final String locale) {
-        return findByEmail(email).orElseGet(() -> create(email, name, password, locale));
-    }
-
-    @Transactional
-    @Override
     public void updateProfile(final long userId, final String name, final String description, final String locale,
                                final String timezone) {
         final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));

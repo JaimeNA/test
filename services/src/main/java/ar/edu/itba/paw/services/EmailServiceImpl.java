@@ -6,7 +6,6 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.Locale;
-import java.util.Map;
 
 import javax.mail.MessagingException;
 import javax.mail.internet.MimeMessage;
@@ -36,10 +35,6 @@ public class EmailServiceImpl implements EmailService {
     @Value("${mail.from:${mail.address}}")
     private String mailFrom;
 
-    /** For the links in the mails; never built from the HttpServletRequest. */
-    @Value("${app.base-url}")
-    private String baseUrl;
-
     @Autowired
     private MessageSource messageSource;
 
@@ -67,42 +62,14 @@ public class EmailServiceImpl implements EmailService {
 
     @Async
     @Override
-    public void sendTutorReservationEmail(User student, User tutor, Reservation reservation) {
-        try {
-            // FIXME: Get locale from user
-            final Locale locale = Locale.forLanguageTag("es");
-            final Context context = reservationContext(tutor.getName(), student.getName(), locale, reservation);
-            final String htmlBody = thymeleafTemplateEngine.process("tutor-reservation", context);
-            final String subject = messageSource.getMessage("email.reservation.tutor.title", null, locale);
-
-            sendHtmlMessage(tutor.getEmail(), subject, htmlBody);
-        } catch (MessagingException e) {
-            LOGGER.error("No se pudo enviar el mail de nueva reserva al tutor {}", tutor.getEmail(), e);
-        }
-    }
-
-    @Async
-    @Override
-    public void sendStudentReservationEmail(User student, User tutor, Reservation reservation) {
-        try {
-            // FIXME: Get locale from user
-            final Locale locale = Locale.forLanguageTag("es");
-            final Context context = reservationContext(student.getName(), tutor.getName(), locale, reservation);
-            final String htmlBody = thymeleafTemplateEngine.process("student-reservation", context);
-            final String subject = messageSource.getMessage("email.reservation.student.title", null, locale);
-
-            sendHtmlMessage(student.getEmail(), subject, htmlBody);
-        } catch (MessagingException e) {
-            LOGGER.error("Failed to send booking request email to student {}", student.getEmail(), e);
-        }
-    }
-
-    @Async
-    @Override
     public void sendReservationConfirmedStudentEmail(User student, User tutor, Reservation reservation) {
         try {
             final Locale locale = Locale.forLanguageTag("es");
             final Context context = reservationContext(student.getName(), tutor.getName(), locale, reservation);
+            // The one piece of contact information the domain has for a
+            // tutor: their account email. The student needs it to coordinate
+            // the class once the tutor has accepted.
+            context.setVariable("tutorEmail", tutor.getEmail());
             final String htmlBody = thymeleafTemplateEngine.process("student-confirmed", context);
             final String subject = messageSource.getMessage("email.reservation.confirmed.student.title", null, locale);
 
@@ -142,19 +109,14 @@ public class EmailServiceImpl implements EmailService {
         }
     }
 
-    /** What the two booking mails share: who reads it and who the other party is, is all that changes. */
+    /** What the reservation mails share: who reads it and who the other party is, is all that changes. */
     private Context reservationContext(String recipientName, String otherPartyName, Locale locale, Reservation reservation) {
-        final long id = reservation.getReservationId();
         final Context context = new Context(locale);
         context.setVariable("recipientName", recipientName);
         context.setVariable("otherPartyName", otherPartyName);
         context.setVariable("language", messageSource.getMessage("language." + reservation.getLanguage().name(), null, locale));
         context.setVariable("when", formatWhen(reservation.getTimeStart(), reservation.getTimeEnd(), locale));
         context.setVariable("price", formatPrice(reservation.getPrice(), reservation.getCurrency(), locale));
-        context.setVariable("baseUrl", baseUrl);
-        context.setVariable("confirmUrl",      baseUrl + "/reservations/" + id + "/confirm");
-        context.setVariable("cancelTutorUrl",  baseUrl + "/reservations/" + id + "/cancel-tutor");
-        context.setVariable("cancelStudentUrl", baseUrl + "/reservations/" + id + "/cancel-student");
         return context;
     }
 
@@ -184,12 +146,4 @@ public class EmailServiceImpl implements EmailService {
         helper.setText(htmlBody, true);
         emailSender.send(message);
     }
-
-    private void sendMessageUsingThymeleafTemplate(String to, String subject, String template, Map<String, Object> templateModel, Locale locale) throws MessagingException {
-        final Context thymeleafContext = new Context(locale);
-        thymeleafContext.setVariables(templateModel);
-        final String htmlBody = thymeleafTemplateEngine.process(template, thymeleafContext);
-        sendHtmlMessage(to, subject, htmlBody);
-    }
-
 }

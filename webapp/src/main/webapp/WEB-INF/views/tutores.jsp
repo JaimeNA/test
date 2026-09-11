@@ -8,14 +8,13 @@
 <ui:navbar/>
 <div class="paw-container paw-container-wide">
 
-    <header class="paw-header paw-header-split">
-        <div class="paw-header-titles">
-            <span class="paw-eyebrow"><spring:message code="tutors.eyebrow" /></span>
-            <spring:message var="tutorsHeadingText" code="tutors.title" htmlEscape="false" />
-            <ui:heading level="1" text="${tutorsHeadingText}" />
-        </div>
-        <spring:message var="publishBtnText" code="tutors.publishBtn" htmlEscape="false" />
-        <ui:button text="${publishBtnText}" type="primary" href="${pageContext.request.contextPath}/nuevo-tutor" />
+    <%-- No "publish my tutor profile" CTA here: the only entry point into
+         /nuevo-tutor is the account dropdown (H7.9), so a tutor cannot be
+         invited to publish a second profile from this page too. --%>
+    <header class="paw-header">
+        <span class="paw-eyebrow"><spring:message code="tutors.eyebrow" /></span>
+        <spring:message var="tutorsHeadingText" code="tutors.title" htmlEscape="false" />
+        <ui:heading level="1" text="${tutorsHeadingText}" />
     </header>
 
     <c:if test="${not empty publishedTutorName}">
@@ -180,9 +179,6 @@
                             </c:when>
                             <c:otherwise>
                                 <p><spring:message code="tutors.noTutorsYet" /></p>
-                                <spring:message var="publishBtnText" code="tutors.publishBtn" htmlEscape="false" />
-                                <ui:button text="${publishBtnText}" type="primary" size="md"
-                                           href="${pageContext.request.contextPath}/nuevo-tutor" />
                             </c:otherwise>
                         </c:choose>
                     </div>
