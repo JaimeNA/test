@@ -1,6 +1,9 @@
 package ar.edu.itba.paw.services;
 
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,9 +13,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Role;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.persistence.StudentLanguageDao;
 import ar.edu.itba.paw.persistence.UserDao;
+import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
@@ -30,16 +37,24 @@ public class UserServiceImpl implements UserService {
 
     private final RoleService roleService;
 
+    private final ImageService imageService;
+
+    private final StudentLanguageDao studentLanguageDao;
+
     @Autowired
     public UserServiceImpl(
         final UserDao userDao,
         final PasswordEncoder passwordEncoder,
         final EmailService emailService,
-        final RoleService roleService) {
+        final RoleService roleService,
+        final ImageService imageService,
+        final StudentLanguageDao studentLanguageDao) {
         this.userDao = userDao;
         this.passwordEncoder = passwordEncoder;
         this.emailService = emailService;
         this.roleService = roleService;
+        this.imageService = imageService;
+        this.studentLanguageDao = studentLanguageDao;
     }
 
     @Transactional
@@ -83,9 +98,44 @@ public class UserServiceImpl implements UserService {
     @Override
     public void updateProfile(final long userId, final String name, final String description, final String locale,
                                final String timezone) {
-        userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
-        userDao.update(userId, name, description, locale, timezone);
+        final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        updateProfile(userId, name, description, locale, timezone, null, current.getNativeLanguage(),
+                studentLanguageDao.findByStudentId(userId));
+    }
+
+    @Transactional
+    @Override
+    public void updateProfile(final long userId, final String name, final String description, final String locale,
+                               final String timezone, final byte[] profilePhoto, final Language nativeLanguage,
+                               final List<StudentLanguage> languages) {
+        final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        requireNoRepeatedLanguage(languages);
+
+        // Not a ternary: Long ?: long (Image.getImageId() returns a primitive)
+        // forces the compiler to unbox the Long branch unconditionally, and
+        // that branch is null exactly when there is no existing photo yet.
+        final Long profileImageId;
+        if (profilePhoto == null || profilePhoto.length == 0) {
+            profileImageId = current.getProfileImageId();
+        } else {
+            profileImageId = imageService.store(profilePhoto).getImageId();
+        }
+
+        userDao.update(userId, name, description, locale, timezone, profileImageId,
+                nativeLanguage == null ? null : nativeLanguage.getCode());
+        studentLanguageDao.replaceAll(userId, languages);
+
         LOGGER.info("Perfil actualizado: userId={}", userId);
+    }
+
+    /** Un idioma repetido en la lista violaria el PK (student_id, language_code) como error crudo de la base. */
+    private static void requireNoRepeatedLanguage(final List<StudentLanguage> languages) {
+        final Set<Language> seen = new HashSet<>();
+        for (final StudentLanguage language : languages) {
+            if (!seen.add(language.getLanguage())) {
+                throw new DuplicateStudentLanguageException(language.getLanguage());
+            }
+        }
     }
 
     @Transactional

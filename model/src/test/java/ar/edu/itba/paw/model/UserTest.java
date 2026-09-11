@@ -29,6 +29,23 @@ class UserTest {
     }
 
     @Test
+    void profileImageIdAndNativeLanguageDefaultToNullOnTheShortConstructor() {
+        final User created = user(1L, "es");
+
+        assertEquals(null, created.getProfileImageId());
+        assertEquals(null, created.getNativeLanguage());
+    }
+
+    @Test
+    void profileImageIdAndNativeLanguageReturnWhatWasGiven() {
+        final User user = new User(1L, "u@mail.com", "hash", "Name", null, "es",
+                "America/Argentina/Buenos_Aires", OffsetDateTime.now(), 42L, Language.FR);
+
+        assertEquals(42L, user.getProfileImageId());
+        assertEquals(Language.FR, user.getNativeLanguage());
+    }
+
+    @Test
     void toStringNeverIncludesThePassword() {
         final User user = new User(1L, "u@mail.com", "super-secret-hash", "Name", null, "es",
                 "America/Argentina/Buenos_Aires", OffsetDateTime.now());

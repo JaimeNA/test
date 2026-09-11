@@ -13,6 +13,8 @@ public class User {
     private final String locale;
     private final String timezone;
     private final OffsetDateTime createdAt;
+    private final Long profileImageId;
+    private final Language nativeLanguage;
 
     public User(
             final long userId,
@@ -24,6 +26,21 @@ public class User {
             final String timezone,
             final OffsetDateTime createdAt
     ) {
+        this(userId, email, password, name, description, locale, timezone, createdAt, null, null);
+    }
+
+    public User(
+            final long userId,
+            final String email,
+            final String password,
+            final String name,
+            final String description,
+            final String locale,
+            final String timezone,
+            final OffsetDateTime createdAt,
+            final Long profileImageId,
+            final Language nativeLanguage
+    ) {
         this.userId = userId;
         this.email = email;
         this.password = password;
@@ -32,6 +49,8 @@ public class User {
         this.locale = locale;
         this.timezone = timezone;
         this.createdAt = createdAt;
+        this.profileImageId = profileImageId;
+        this.nativeLanguage = nativeLanguage;
     }
 
     public long getUserId() { return userId; }
@@ -42,6 +61,10 @@ public class User {
     public String getLocale() { return locale; }
     public String getTimezone() { return timezone; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
+    /** Null when the user never uploaded a profile photo. */
+    public Long getProfileImageId() { return profileImageId; }
+    /** Null when the user never said which language they already speak. */
+    public Language getNativeLanguage() { return nativeLanguage; }
 
     @Override
     public boolean equals(Object o) {

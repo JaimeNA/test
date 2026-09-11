@@ -15,15 +15,23 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import ar.edu.itba.paw.model.Image;
+import ar.edu.itba.paw.model.ImageFormat;
+import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Role;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.persistence.RoleDao;
+import ar.edu.itba.paw.persistence.StudentLanguageDao;
 import ar.edu.itba.paw.persistence.UserDao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
@@ -77,20 +85,37 @@ class UserServiceImplTest {
         public Optional<User> findById(final long id) {
             return Optional.ofNullable(usersById.get(id))
                     .map(u -> new User(u.getUserId(), u.getEmail(), passwordsById.get(id), u.getName(),
-                            u.getDescription(), u.getLocale(), u.getTimezone(), u.getCreatedAt()));
+                            u.getDescription(), u.getLocale(), u.getTimezone(), u.getCreatedAt(),
+                            u.getProfileImageId(), u.getNativeLanguage()));
         }
 
         @Override
         public void update(final long userId, final String name, final String description, final String locale,
-                            final String timezone) {
+                            final String timezone, final Long profileImageId, final String nativeLanguageCode) {
             final User current = usersById.get(userId);
+            final Language nativeLanguage = nativeLanguageCode == null ? null : Language.fromCode(nativeLanguageCode);
             usersById.put(userId, new User(current.getUserId(), current.getEmail(), current.getPassword(),
-                    name, description, locale, timezone, current.getCreatedAt()));
+                    name, description, locale, timezone, current.getCreatedAt(), profileImageId, nativeLanguage));
         }
 
         @Override
         public void updatePassword(final long userId, final String passwordHash) {
             passwordsById.put(userId, passwordHash);
+        }
+    }
+
+    /** Same fake-over-mock choice as the DAOs above: real state, no verify(). */
+    private static final class InMemoryStudentLanguageDao implements StudentLanguageDao {
+        private final Map<Long, List<StudentLanguage>> byStudent = new HashMap<>();
+
+        @Override
+        public List<StudentLanguage> findByStudentId(final long studentId) {
+            return new ArrayList<>(byStudent.getOrDefault(studentId, List.of()));
+        }
+
+        @Override
+        public void replaceAll(final long studentId, final List<StudentLanguage> languages) {
+            byStudent.put(studentId, new ArrayList<>(languages));
         }
     }
 
@@ -103,13 +128,19 @@ class UserServiceImplTest {
     @Mock
     private EmailService emailService;
 
+    @Mock
+    private ImageService imageService;
+
     private RoleService roleService;
+    private InMemoryStudentLanguageDao studentLanguageDao;
     private UserServiceImpl userService;
 
     @BeforeEach
     void setUp() {
         roleService = new RoleServiceImpl(new InMemoryRoleDao());
-        userService = new UserServiceImpl(userDao, passwordEncoder, emailService, roleService);
+        studentLanguageDao = new InMemoryStudentLanguageDao();
+        userService = new UserServiceImpl(userDao, passwordEncoder, emailService, roleService, imageService,
+                studentLanguageDao);
     }
 
     private User persistedUser() {
@@ -138,7 +169,8 @@ class UserServiceImplTest {
     }
 
     private UserServiceImpl serviceWithFakeDao(final InMemoryUserDao fakeDao) {
-        return new UserServiceImpl(fakeDao, passwordEncoder, emailService, roleService);
+        return new UserServiceImpl(fakeDao, passwordEncoder, emailService, roleService, imageService,
+                studentLanguageDao);
     }
 
     @Test
@@ -162,6 +194,81 @@ class UserServiceImplTest {
 
         assertThrows(UserNotFoundException.class,
                 () -> service.updateProfile(USER_ID, "New Name", null, "es", "America/Argentina/Buenos_Aires"));
+    }
+
+    @Test
+    void updateProfileWithNoNewPhotoKeepsTheExistingOne() {
+        final InMemoryUserDao fakeDao = new InMemoryUserDao();
+        fakeDao.seed(new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE,
+                "America/Argentina/Buenos_Aires", OffsetDateTime.now(), 7L, null));
+        final UserServiceImpl service = serviceWithFakeDao(fakeDao);
+
+        service.updateProfile(USER_ID, "New Name", null, "en", "Europe/Madrid", null, null, List.of());
+
+        final User updated = fakeDao.findById(USER_ID).orElseThrow(AssertionError::new);
+        assertEquals(7L, updated.getProfileImageId());
+    }
+
+    @Test
+    void updateProfileWithANewPhotoStoresItAndUsesTheNewId() {
+        final InMemoryUserDao fakeDao = new InMemoryUserDao();
+        fakeDao.seed(persistedUser());
+        final UserServiceImpl service = serviceWithFakeDao(fakeDao);
+        final byte[] photoBytes = {1, 2, 3};
+        when(imageService.store(photoBytes)).thenReturn(new Image(99L, photoBytes, ImageFormat.PNG));
+
+        service.updateProfile(USER_ID, NAME, null, LOCALE, "America/Argentina/Buenos_Aires", photoBytes, null,
+                List.of());
+
+        final User updated = fakeDao.findById(USER_ID).orElseThrow(AssertionError::new);
+        assertEquals(99L, updated.getProfileImageId());
+    }
+
+    @Test
+    void updateProfileSetsTheNativeLanguageAndReplacesTheLearningLanguages() {
+        final InMemoryUserDao fakeDao = new InMemoryUserDao();
+        fakeDao.seed(persistedUser());
+        final UserServiceImpl service = serviceWithFakeDao(fakeDao);
+
+        service.updateProfile(USER_ID, NAME, null, LOCALE, "America/Argentina/Buenos_Aires", null, Language.PT,
+                List.of(new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.B2, "Trabajo remoto")));
+
+        final User updated = fakeDao.findById(USER_ID).orElseThrow(AssertionError::new);
+        assertEquals(Language.PT, updated.getNativeLanguage());
+        assertEquals(1, studentLanguageDao.findByStudentId(USER_ID).size());
+        assertEquals(Language.EN, studentLanguageDao.findByStudentId(USER_ID).get(0).getLanguage());
+    }
+
+    @Test
+    void updateProfileRejectsARepeatedLanguage() {
+        final InMemoryUserDao fakeDao = new InMemoryUserDao();
+        fakeDao.seed(persistedUser());
+        final UserServiceImpl service = serviceWithFakeDao(fakeDao);
+        final List<StudentLanguage> repeated = List.of(
+                new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.B2, null),
+                new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.C1, null));
+
+        assertThrows(DuplicateStudentLanguageException.class,
+                () -> service.updateProfile(USER_ID, NAME, null, LOCALE, "America/Argentina/Buenos_Aires", null,
+                        null, repeated));
+        assertTrue(studentLanguageDao.findByStudentId(USER_ID).isEmpty());
+    }
+
+    @Test
+    void theFiveArgOverloadPreservesPhotoNativeLanguageAndLearningLanguages() {
+        final InMemoryUserDao fakeDao = new InMemoryUserDao();
+        fakeDao.seed(new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE,
+                "America/Argentina/Buenos_Aires", OffsetDateTime.now(), 7L, Language.PT));
+        studentLanguageDao.replaceAll(USER_ID, List.of(new StudentLanguage(USER_ID, Language.EN,
+                ProficiencyLevel.B2, "Trabajo remoto")));
+        final UserServiceImpl service = serviceWithFakeDao(fakeDao);
+
+        service.updateProfile(USER_ID, "New Name", null, "es", "America/Argentina/Buenos_Aires");
+
+        final User updated = fakeDao.findById(USER_ID).orElseThrow(AssertionError::new);
+        assertEquals(7L, updated.getProfileImageId());
+        assertEquals(Language.PT, updated.getNativeLanguage());
+        assertEquals(1, studentLanguageDao.findByStudentId(USER_ID).size());
     }
 
     @Test

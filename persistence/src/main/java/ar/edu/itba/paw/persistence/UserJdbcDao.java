@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.persistence;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -16,6 +18,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.SimpleJdbcInsert;
 import org.springframework.stereotype.Repository;
 
+import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.User;
 
 @Repository
@@ -38,8 +41,18 @@ public class UserJdbcDao implements UserDao {
         final String timezone = rs.getString("timezone");
         final Timestamp timestamp = rs.getTimestamp("created_at");
         final OffsetDateTime createdAt = timestamp != null ? timestamp.toInstant().atOffset(ZoneOffset.UTC) : null;
-        return new User(userId, email, password, name, description, locale, timezone, createdAt);
+        final Long profileImageId = nullableLong(rs, "profile_image_id");
+        final String nativeLanguageCode = rs.getString("native_language_code");
+        final Language nativeLanguage = nativeLanguageCode == null ? null : Language.fromCode(nativeLanguageCode);
+        return new User(userId, email, password, name, description, locale, timezone, createdAt,
+                profileImageId, nativeLanguage);
     };
+
+    /** getLong devuelve 0 para un NULL: la foto de perfil es opcional. */
+    private static Long nullableLong(final ResultSet rs, final String column) throws SQLException {
+        final long value = rs.getLong(column);
+        return rs.wasNull() ? null : value;
+    }
 
     private final SimpleJdbcInsert insert;
     private final NamedParameterJdbcTemplate jdbcTemplate;
@@ -72,10 +85,13 @@ public class UserJdbcDao implements UserDao {
         return new User(userId, email, password, name, null, locale, DEFAULT_TIMEZONE, createdAt);
     }
 
+    private static final String SELECT_COLUMNS =
+            "user_id, email, password, name, description, locale, timezone, created_at, "
+            + "profile_image_id, native_language_code";
+
     @Override
     public Optional<User> findByEmail(final String email) {
-        final String sql = "SELECT user_id, email, password, name, description, locale, timezone, created_at "
-                + "FROM users WHERE email = :email";
+        final String sql = "SELECT " + SELECT_COLUMNS + " FROM users WHERE email = :email";
         return jdbcTemplate.query(sql, new MapSqlParameterSource("email", email), ROW_MAPPER)
                 .stream()
                 .findFirst();
@@ -83,8 +99,7 @@ public class UserJdbcDao implements UserDao {
 
     @Override
     public Optional<User> findById(final long id) {
-        final String sql = "SELECT user_id, email, password, name, description, locale, timezone, created_at "
-                + "FROM users WHERE user_id = :userId";
+        final String sql = "SELECT " + SELECT_COLUMNS + " FROM users WHERE user_id = :userId";
         return jdbcTemplate.query(sql, new MapSqlParameterSource("userId", id), ROW_MAPPER)
                 .stream()
                 .findFirst();
@@ -92,14 +107,17 @@ public class UserJdbcDao implements UserDao {
 
     @Override
     public void update(final long userId, final String name, final String description, final String locale,
-                        final String timezone) {
+                        final String timezone, final Long profileImageId, final String nativeLanguageCode) {
         final String sql = "UPDATE users SET name = :name, description = :description, locale = :locale, "
-                + "timezone = :timezone WHERE user_id = :userId";
+                + "timezone = :timezone, profile_image_id = :profileImageId, "
+                + "native_language_code = :nativeLanguageCode WHERE user_id = :userId";
         final MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("name", name)
                 .addValue("description", description)
                 .addValue("locale", locale)
                 .addValue("timezone", timezone)
+                .addValue("profileImageId", profileImageId)
+                .addValue("nativeLanguageCode", nativeLanguageCode)
                 .addValue("userId", userId);
         jdbcTemplate.update(sql, params);
     }

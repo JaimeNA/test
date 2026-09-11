@@ -8,10 +8,12 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.persistence.config.TestPersistenceConfig;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(SpringExtension.class)
@@ -60,7 +62,7 @@ class UserJdbcDaoTest {
     void updateChangesNameDescriptionLocaleAndTimezone() {
         final long id = insertUser("update@test.com");
 
-        userDao.update(id, "New Name", "New bio", "en", "Europe/Madrid");
+        userDao.update(id, "New Name", "New bio", "en", "Europe/Madrid", null, null);
 
         final User updated = userDao.findById(id).orElseThrow(AssertionError::new);
         assertEquals("New Name", updated.getName());
@@ -70,11 +72,37 @@ class UserJdbcDaoTest {
     }
 
     @Test
+    void updateChangesProfileImageIdAndNativeLanguage() {
+        final long id = insertUser("photo@test.com");
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO images (content_type, size_bytes, bytes) VALUES (?, ?, ?)",
+                "image/png", 3, new byte[] {1, 2, 3});
+        final long imageId = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT image_id FROM images WHERE content_type = ?", Long.class, "image/png");
+
+        userDao.update(id, "New Name", null, "es", "America/Argentina/Buenos_Aires", imageId, "FR");
+
+        final User updated = userDao.findById(id).orElseThrow(AssertionError::new);
+        assertEquals(imageId, updated.getProfileImageId());
+        assertEquals(Language.FR, updated.getNativeLanguage());
+    }
+
+    @Test
+    void newUserHasNoProfileImageOrNativeLanguage() {
+        final long id = insertUser("plain@test.com");
+
+        final User found = userDao.findById(id).orElseThrow(AssertionError::new);
+
+        assertNull(found.getProfileImageId());
+        assertNull(found.getNativeLanguage());
+    }
+
+    @Test
     void updateDoesNotTouchThePassword() {
         final long id = insertUser("keeppass@test.com");
         jdbcTemplate.getJdbcOperations().update("UPDATE users SET password = ? WHERE user_id = ?", "original-hash", id);
 
-        userDao.update(id, "New Name", null, "es", "America/Argentina/Buenos_Aires");
+        userDao.update(id, "New Name", null, "es", "America/Argentina/Buenos_Aires", null, null);
 
         final String password = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT password FROM users WHERE user_id = ?", String.class, id);

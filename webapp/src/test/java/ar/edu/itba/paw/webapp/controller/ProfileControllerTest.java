@@ -14,6 +14,8 @@ import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.servlet.ModelAndView;
 
+import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.services.UserService;
@@ -65,6 +67,13 @@ class ProfileControllerTest {
                                    final String locale, final String timezone) {
             this.updateProfileCalledWithUserId = userId;
             this.updateProfileCalledWithName = name;
+        }
+
+        @Override
+        public void updateProfile(final long userId, final String name, final String description,
+                                   final String locale, final String timezone, final byte[] profilePhoto,
+                                   final Language nativeLanguage, final List<StudentLanguage> languages) {
+            throw new UnsupportedOperationException("not needed by these tests");
         }
 
         @Override
