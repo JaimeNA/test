@@ -2,7 +2,6 @@ package ar.edu.itba.paw.webapp.form;
 
 import javax.validation.constraints.Email;
 import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.Size;
 import javax.validation.constraints.Pattern;
 
@@ -18,9 +17,9 @@ public class RegisterForm {
     @Size(max = 100)
     private String name;
 
+    // NotBlank alone: see LoginForm.email for why not also NotEmpty.
     @Email
     @NotBlank
-    @NotEmpty
     @Size(max = 254)
     private String email;
 

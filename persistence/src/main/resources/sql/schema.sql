@@ -9,8 +9,14 @@ CREATE TABLE IF NOT EXISTS users (
     name VARCHAR(120) NOT NULL,
     description TEXT,
     locale VARCHAR(10) NOT NULL DEFAULT 'es',
+    timezone VARCHAR(50) NOT NULL DEFAULT 'America/Argentina/Buenos_Aires',
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- H2.1: idempotent structural migration for databases created before this
+-- column existed. Pure DDL (no data copy), safe to run on every startup
+-- like the CREATE TABLE IF NOT EXISTS above it.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS timezone VARCHAR(50) NOT NULL DEFAULT 'America/Argentina/Buenos_Aires';
 
 CREATE TABLE IF NOT EXISTS roles (
     role_id BIGSERIAL PRIMARY KEY,

@@ -2,7 +2,6 @@ package ar.edu.itba.paw.webapp.form;
 
 import javax.validation.constraints.Email;
 import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.Size;
 import javax.validation.constraints.Pattern;
 
@@ -11,9 +10,11 @@ public class LoginForm {
     // No message="..." on these: the error shows via the Spring-generated
     // code (e.g. NotBlank.email) resolved against messages.properties, same
     // mechanism as ReservationForm/RegisterForm — see T5.3.
+    // @NotBlank alone (no @NotEmpty too): stacking both on the same field
+    // made an empty string violate both at once, and which one Hibernate
+    // reports first isn't deterministic — NotBlank already implies NotEmpty.
     @Email
     @NotBlank
-    @NotEmpty
     @Size(max = 254)
     private String email;
 
