@@ -15,11 +15,11 @@ public class PawUserDetails extends org.springframework.security.core.userdetail
 
     private final User user;
 
-    public PawUserDetails(User user) {
+    public PawUserDetails(User user, List<String> roles) {
         super(
             user.getEmail(),
             user.getPassword(),
-            buildAuthorities(user)
+            buildAuthorities(roles)
         );
         this.user = user;
     }
@@ -51,17 +51,11 @@ public class PawUserDetails extends org.springframework.security.core.userdetail
         return user;
     }
     
-    private static Collection<? extends GrantedAuthority> buildAuthorities(User user) {
-        List<GrantedAuthority> authorities = new ArrayList<>();
-
-        // TODO: Define some roles later. Needs to be discussed
-
-        // authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
-
-        // if (Boolean.TRUE.equals(user.getMod())) {
-        //     authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
-        // }
-
+    private static Collection<? extends GrantedAuthority> buildAuthorities(final List<String> roles) {
+        final List<GrantedAuthority> authorities = new ArrayList<>();
+        for (final String role : roles) {
+            authorities.add(new SimpleGrantedAuthority(role));
+        }
         return authorities;
     }
 }
