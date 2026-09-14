@@ -22,7 +22,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @ComponentScan("ar.edu.itba.paw.webapp.auth")
 public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
 
-    @Value("${auth.rememberme}")
+    @Value("classpath:rememberme.key")
     private String authRemeberMe;
 
     @Autowired
@@ -45,7 +45,7 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
                 .passwordParameter("password")
                 .defaultSuccessUrl("/", false)
             .and().rememberMe()
-                .rememberMeParameter("rememberME")
+                .rememberMeParameter("rememberMe")
                 .userDetailsService(userDetailsService)
                 .key(authRemeberMe)
                 .tokenValiditySeconds((int) TimeUnit.DAYS.toSeconds(15))

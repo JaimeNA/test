@@ -59,7 +59,7 @@ class ReservationServiceImplTest {
     private static final String STUDENT_NAME = "Ana Pérez";
     private static final short MONDAY = 0;
 
-    private static final OffsetDateTime MONDAY_MORNING = atAgendaZone(2026, 9, 14, 9, 0);
+    private static final OffsetDateTime MONDAY_MORNING = atAgendaZone(9999, 7, 12, 9, 0); // Monday 12 of July 9999
 
     @Mock
     private ReservationDao reservationDao;
@@ -166,8 +166,8 @@ class ReservationServiceImplTest {
     void aMalformedOrOutOfAgendaSpanIsRefused(final int startHour, final int startMin,
                                                final int endHour, final int endMin, final String reason) {
         givenTutorWithGapInAgenda();
-        final OffsetDateTime start = atAgendaZone(2026, 9, 14, startHour, startMin);
-        final OffsetDateTime end = atAgendaZone(2026, 9, 14, endHour, endMin);
+        final OffsetDateTime start = atAgendaZone(9999, 9, 14, startHour, startMin);
+        final OffsetDateTime end = atAgendaZone(9999, 9, 14, endHour, endMin);
 
         assertThrows(ReservationOutsideAvailabilityException.class, () -> book(start, end));
     }
@@ -175,8 +175,8 @@ class ReservationServiceImplTest {
     @Test
     void aSpanSpillingIntoTheNextDayIsRefused() {
         givenTutorWithGapInAgenda();
-        final OffsetDateTime start = atAgendaZone(2026, 9, 14, 9, 0);
-        final OffsetDateTime end = atAgendaZone(2026, 9, 15, 9, 0);
+        final OffsetDateTime start = atAgendaZone(9999, 9, 14, 9, 0);
+        final OffsetDateTime end = atAgendaZone(9999, 9, 15, 9, 0);
 
         assertThrows(ReservationOutsideAvailabilityException.class, () -> book(start, end));
     }
