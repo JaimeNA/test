@@ -169,13 +169,13 @@ public class ReservationJdbcDao implements ReservationDao {
     }
 
     @Override
-    public List<ReservationWithCounterpart> findByStudentIdWithTutorName(final long studentId) {
+    public List<ReservationWithCounterpart> findByStudentIdWithTutorName(final long studentId, final int pageSize, final int pageNumber) {
         return jdbcTemplate.query(SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME,
                 new MapSqlParameterSource("studentId", studentId), WITH_COUNTERPART_ROW_MAPPER);
     }
 
     @Override
-    public List<ReservationWithCounterpart> findByTutorIdWithStudentName(final long tutorId) {
+    public List<ReservationWithCounterpart> findByTutorIdWithStudentName(final long tutorId, final int pageSize, final int pageNumber) {
         return jdbcTemplate.query(SELECT_BY_TUTOR_ID_WITH_STUDENT_NAME,
                 new MapSqlParameterSource("tutorId", tutorId), WITH_COUNTERPART_ROW_MAPPER);
     }

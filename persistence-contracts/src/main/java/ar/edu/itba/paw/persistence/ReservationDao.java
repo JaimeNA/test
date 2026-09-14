@@ -28,10 +28,10 @@ public interface ReservationDao {
     List<Reservation> findByStudentId(long studentId);
 
     /** The student's "my classes" tab: joins the tutor's name in one query, no N+1. */
-    List<ReservationWithCounterpart> findByStudentIdWithTutorName(long studentId);
+    List<ReservationWithCounterpart> findByStudentIdWithTutorName(long studentId, final int pageSize, final int pageNumber);
 
     /** The tutor's "my classes" tab: joins the student's name in one query, no N+1. */
-    List<ReservationWithCounterpart> findByTutorIdWithStudentName(long tutorId);
+    List<ReservationWithCounterpart> findByTutorIdWithStudentName(long tutorId, final int pageSize, final int pageNumber);
 
     /** Cancelling a reservation deletes it: a cancelled class is not kept around. */
     void delete(long reservationId);
