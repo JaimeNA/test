@@ -192,8 +192,18 @@ sino en el WebConfig de webapp: es el único lugar del repo donde se define la c
 
 ## Búsqueda y paginación
 
-- Toda pantalla que lista resuelve con **dos queries**: un `COUNT` con los mismos filtros, y la página
-  con `ORDER BY` + `LIMIT/OFFSET`. Nunca se pagina, filtra ni ordena en memoria.
+- **Toda pantalla que lista resuelve con 2 queries**, siempre, tenga o no JOIN la entidad listada:
+  un `COUNT` con los mismos filtros, y la página con la técnica de **"1 + 1 queries"**, en dos pasos:
+  1. Query sin JOIN que trae sólo los `id` que matchean los filtros, con `ORDER BY` + `LIMIT/OFFSET`.
+  2. Segunda query `WHERE id IN (:ids)` (lista bindeada con `NamedParameterJdbcTemplate`, nunca
+     concatenada) que trae las entidades completas —con los JOINs que hagan falta y el `RowMapper`
+     compartido que agrupa el result set (ver "Persistencia (JDBC)")— reordenando el resultado según
+     el orden de ids del paso 1. Esto no es "ordenar en memoria" un dataset (prohibido más abajo): es
+     preservar, para un subconjunto ya acotado por la página, un orden que la query 1 ya resolvió en
+     SQL.
+  Es regla de negocio, no una optimización condicionada a si la entidad tiene relaciones: **ningún**
+  DAO pagina trayendo la entidad completa en una única query con `LIMIT/OFFSET`, la tenga joineada o
+  no. Nunca se pagina, filtra ni ordena en memoria.
 - Los filtros opcionales se arman como SQL dinámico dentro del DAO, agregando cláusulas y parámetros
   según los criterios presentes. La capa web sólo pasa un objeto de criterios tipado.
 - El campo de ordenamiento se valida contra una whitelist (o un enum): nunca se interpola en el SQL un
