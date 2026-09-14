@@ -7,6 +7,9 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.Collections;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import javax.sql.DataSource;
 
@@ -126,6 +129,16 @@ public class TutorJdbcDao implements TutorDao {
             + " JOIN users u ON u.user_id = p.tutor_id"
             + " JOIN tutor_languages l ON l.tutor_id = p.tutor_id"
             + " LEFT JOIN neighborhoods n ON n.neighborhood_id = p.neighborhood_id";
+
+    // For pagination
+    private static final String SEARCH_PAGE_IDS =
+            "SELECT p.tutor_id AS tutor_id, MIN(l.hourly_rate) AS sort_rate,"
+            + " u.name AS sort_name, p.created_at AS sort_created" + FROM_TUTOR_JOINS;
+ 
+    private static final String SEARCH_PAGE_BY_IDS =
+            "SELECT " + SELECT_TUTOR_COLUMNS + FROM_TUTOR_JOINS
+            + " WHERE p.tutor_id IN (:ids)"
+            + " ORDER BY p.tutor_id, l.language_code";
 
     private static final ResultSetExtractor<List<Tutor>> TUTORS_EXTRACTOR = new TutorResultSetExtractor();
 
@@ -256,15 +269,32 @@ public class TutorJdbcDao implements TutorDao {
     public List<Tutor> search(final TutorSearchCriteria criteria) {
         final TutorSearchQuery query = new TutorSearchQuery(criteria);
 
-        final String sql = SEARCH_PAGE_PREFIX
+        // 1 + 1 queries 
+
+        // First query, get ids
+        final String idsSql = SEARCH_PAGE_IDS
                 + query.whereClause()
                 + " GROUP BY p.tutor_id, u.name, p.created_at"
                 + " ORDER BY " + query.groupedOrderBy()
-                + " LIMIT :limit OFFSET :offset"
-                + SEARCH_PAGE_JOINS
-                + " ORDER BY " + query.pagedOrderBy() + ", l.language_code";
-
-        return jdbcTemplate.query(sql, query.pageParams(), TUTORS_EXTRACTOR);
+                + " LIMIT :limit OFFSET :offset";
+ 
+        final List<Long> ids = jdbcTemplate.query(idsSql, query.pageParams(),
+                (rs, rowNum) -> rs.getLong("tutor_id"));
+ 
+        if (ids.isEmpty()) {
+            return Collections.emptyList();
+        }
+        
+        // Second query, get the actual objects
+        final List<Tutor> tutors = jdbcTemplate.query(
+                SEARCH_PAGE_BY_IDS, new MapSqlParameterSource("ids", ids), TUTORS_EXTRACTOR);
+ 
+        final Map<Long, Tutor> tutorsById = tutors.stream()
+                .collect(Collectors.toMap(Tutor::getId, tutor -> tutor));
+ 
+        return ids.stream()
+                .map(tutorsById::get)
+                .collect(Collectors.toList());
     }
 
     @Override

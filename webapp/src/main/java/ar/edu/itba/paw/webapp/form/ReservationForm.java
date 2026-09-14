@@ -8,6 +8,8 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import ar.edu.itba.paw.model.Language;
 
+import ar.edu.itba.paw.webapp.form.validation.MaxTime;
+
 /**
  * Booking request for a class: {@code POST /tutors/{id}/reservar}. The
  * student is always the authenticated principal (never a field on this
@@ -23,6 +25,11 @@ import ar.edu.itba.paw.model.Language;
  * the zone the agenda is painted in into these two hidden fields, so the block
  * the student clicked is the block the service books.</p>
  */
+@MaxTime(
+    start = "startDateTime",
+    end = "endDateTime",
+    maxHours = 3
+)
 public class ReservationForm {
 
     @NotNull
