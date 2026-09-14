@@ -9,3 +9,5 @@
 parla.properties
 # Log files written by logback at runtime (see webapp/src/main/resources/logback.xml).
 logs/
+
+**/rememberme.key
