@@ -1,5 +1,9 @@
 package ar.edu.itba.paw.webapp.config;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -7,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.WebSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -16,14 +21,17 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.util.StreamUtils;
 
 @Configuration
 @EnableWebSecurity
 @ComponentScan("ar.edu.itba.paw.webapp.auth")
 public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
 
+    // Untracked file (see .gitignore): a key in the repo would let anyone
+    // forge remember-me tokens.
     @Value("classpath:rememberme.key")
-    private String authRemeberMe;
+    private Resource rememberMeKey;
 
     @Autowired
     private UserDetailsService userDetailsService;
@@ -47,7 +55,7 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
             .and().rememberMe()
                 .rememberMeParameter("rememberMe")
                 .userDetailsService(userDetailsService)
-                .key(authRemeberMe)
+                .key(readRememberMeKey())
                 .tokenValiditySeconds((int) TimeUnit.DAYS.toSeconds(15))
             .and().logout()
                 .logoutUrl("/logout")
@@ -59,6 +67,14 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
             .and().exceptionHandling()
                 .accessDeniedPage("/403")
             .and().csrf().disable();
+    }
+
+    private String readRememberMeKey() {
+        try (InputStream in = rememberMeKey.getInputStream()) {
+            return StreamUtils.copyToString(in, StandardCharsets.UTF_8).trim();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read remember-me key from " + rememberMeKey.getDescription(), e);
+        }
     }
 
     @Override

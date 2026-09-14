@@ -68,7 +68,20 @@ una, Spring no resuelve el placeholder y el contexto no arranca.
 Si este archivo no existe, o los datos son incorrectos, el contexto de Spring falla al arrancar y
 Jetty responde **503 Service Unavailable** en todas las rutas.
 
-### 3. Datos
+### 3. `rememberme.key`
+
+Spring Security firma las cookies de *remember-me* con una key que se lee de
+`webapp/src/main/resources/rememberme.key`. Tampoco se versiona (está en `.gitignore`): una key pública
+permitiría forjar tokens. Cada quien genera la suya localmente:
+
+```bash
+openssl rand -base64 48 > webapp/src/main/resources/rememberme.key
+```
+
+Sin este archivo el contexto de Spring no arranca. Los tests usan una key dummy versionada en
+`webapp/src/test/resources/rememberme.key`, que pisa a la real sólo en el classpath de test.
+
+### 4. Datos
 
 No hay seed: la base arranca vacía y los tutores se cargan desde la propia app, en
 `http://localhost:8000/nuevo-tutor`. Con la base vacía el listado muestra su estado vacío, con el

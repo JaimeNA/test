@@ -15,7 +15,6 @@ import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.RoleService;
 import ar.edu.itba.paw.services.UserService;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
@@ -36,7 +35,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = WebAuthConfigTest.TestConfig.class)
 @WebAppConfiguration
-@TestPropertySource(properties = "auth.rememberme=test-remember-me-key")
 class WebAuthConfigTest {
 
     @Configuration
