@@ -289,6 +289,9 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-tutor-panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; flex-wrap: wrap; }
 .paw-slotgrid-title { font-size: 16px; font-weight: 600; margin: 0; color: inherit; }
 .paw-slotgrid-legend { display: flex; gap: 16px; font-size: 12px; opacity: 0.85; align-items: center; }
+/* Which clock the grid is on: it is the viewer's, not the tutor's, and that is worth a line */
+.paw-slotgrid-zone { font-size: 12px; opacity: 0.85; margin: 6px 0 0; }
+.paw-slotgrid-zone a { color: inherit; text-decoration: underline; margin-left: 6px; }
 .paw-legend-item { display: flex; align-items: center; gap: 6px; }
 .paw-legend-swatch { width: 11px; height: 11px; display: block; }
 .paw-legend-free { background: rgba(255,255,255,0.85); }

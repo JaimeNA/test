@@ -150,6 +150,34 @@ class ValidationMessagesTest {
                 "Elegí tu zona horaria de la lista.", "Pick your time zone from the list.");
     }
 
+    /** The cap is an attribute of the constraint, so the message reads it instead of repeating the number. */
+    @Test
+    void reservationFormTooLongARunResolvesViaMaxDurationWithTheCapInterpolated() {
+        final ReservationForm form = new ReservationForm();
+        form.setLanguage(ar.edu.itba.paw.model.Language.EN);
+        form.setDate(java.time.LocalDate.of(2026, 9, 14));
+        form.setFromSlot(18);
+        form.setToSlot(18 + ReservationForm.MAX_HOURS * 2 + 1);
+
+        final FieldError error = fieldErrorOn(form, "reservationForm", "toSlot");
+
+        assertResolvesInBothLocales(error,
+                "La clase no puede durar más de 3 horas.", "A class cannot last more than 3 hours.");
+    }
+
+    @Test
+    void reservationFormMissingDateResolvesQualifiedByForm() {
+        final ReservationForm form = new ReservationForm();
+        form.setLanguage(ar.edu.itba.paw.model.Language.EN);
+        form.setFromSlot(18);
+        form.setToSlot(20);
+
+        final FieldError error = fieldErrorOn(form, "reservationForm", "date");
+
+        assertResolvesInBothLocales(error,
+                "Elegí en el calendario el día de la clase.", "Pick on the calendar the day of the class.");
+    }
+
     @Test
     void studentLanguageFormNullLevelResolvesByLeafFieldName() {
         final StudentLanguageForm form = new StudentLanguageForm();

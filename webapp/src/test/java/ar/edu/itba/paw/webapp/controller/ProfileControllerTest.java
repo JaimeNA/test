@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -20,6 +21,7 @@ import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.UserService;
@@ -135,12 +137,7 @@ class ProfileControllerTest {
         }
 
         @Override
-        public List<Reservation> getActiveByTutorId(final long tutorId) {
-            throw new UnsupportedOperationException("not needed by these tests");
-        }
-
-        @Override
-        public boolean[][] getBookedGridByTutorId(final long tutorId) {
+        public WeeklyGrid getBookedGrid(final long tutorId, final ZoneId zone, final LocalDate firstDay) {
             throw new UnsupportedOperationException("not needed by these tests");
         }
 

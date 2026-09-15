@@ -6,12 +6,17 @@
  * the enrollment modal and the submit of the real form to the backend.
  *
  * The selection is always ONE continuous run of blocks. A booking travels as a
- * single start/end pair, so a selection with holes would silently book
- * everything in between; keeping the run continuous is what makes that pair an
- * honest description of what the student picked. Clicking a block somewhere
- * else starts a new selection instead of stretching the current one. The server
- * checks the same span against the tutor's agenda, so a hand-made POST does not
- * get around it either.
+ * single from/to pair on one date, so a selection with holes would silently
+ * book everything in between; keeping the run continuous is what makes that
+ * pair an honest description of what the student picked. Clicking a block
+ * somewhere else starts a new selection instead of stretching the current one.
+ * The server checks the same span against the tutor's agenda, so a hand-made
+ * POST does not get around it either.
+ *
+ * The grid is drawn on the viewer's own clock (the server says which zone that
+ * is, next to the title) and every column carries its date, so this script
+ * never touches Date or time zones: what it submits is the column and the
+ * blocks, and the server turns them into an instant.
  */
 (function () {
   "use strict";
@@ -32,10 +37,6 @@
     hourlyRate: Number(panel.dataset.hourlyRate),
     place: panel.dataset.place
   };
-  // The grid is wall clock in the tutor's agenda; the server tells the page
-  // which offset that is, so the instant submitted is the block that was picked
-  // no matter which zone the browser sits in.
-  var zoneOffset = panel.dataset.zoneOffset;
   // Visible text lives in the message bundles: the JSP hands it over already
   // translated and this script only fills in the placeholders.
   var text = {
@@ -62,9 +63,11 @@
     return P.range(from, to).every(function (slot) { return isBookable(day, slot); });
   }
 
-  function dayName(day) {
-    return grid.querySelector(".paw-slotgrid-day[data-day='" + day + "']").dataset.dayName;
+  function column(day) {
+    return grid.querySelector(".paw-slotgrid-day[data-day='" + day + "']");
   }
+
+  function dayName(day) { return column(day).dataset.dayName; }
 
   var sel = null;       // { day, from, to } - one continuous run, ends included
   var dragState = null; // { day, from, to, onSelection } - the run being drawn
@@ -149,52 +152,21 @@
   var enrollModal = new bootstrap.Modal(document.getElementById("modal-enroll"));
   var $summary = document.getElementById("enroll-summary");
   var $confirm = document.getElementById("enroll-confirm");
-  var $start = document.getElementById("enroll-start");
-  var $end = document.getElementById("enroll-end");
-
-  /** Computes the next calendar date for a weekday (Mon=0..Sun=6). */
-  function getNextDateForWeekday(weekday) {
-    var today = new Date();
-    var currentDay = (today.getDay() + 6) % 7; // Mon=0 .. Sun=6
-    var diff = weekday - currentDay;
-    if (diff <= 0) diff += 7;
-    var target = new Date(today);
-    target.setDate(today.getDate() + diff);
-    return target;
-  }
+  var $date = document.getElementById("enroll-date");
+  var $from = document.getElementById("enroll-from");
+  var $to = document.getElementById("enroll-to");
 
   /**
-   * Formats a slot boundary into an ISO instant in the agenda's zone. The end
-   * of the last block of the day is boundary 48, which is midnight of the day
-   * after.
+   * The run the submitted fields describe, or null when they describe none.
+   * The date names the column it was drawn on: every column carries the date
+   * the server gave it, so no calendar arithmetic happens here.
    */
-  function toIsoDateTime(dateObj, boundary) {
-    var target = new Date(dateObj);
-    target.setDate(target.getDate() + Math.floor(boundary / P.SLOTS_PER_DAY));
-    var slot = boundary % P.SLOTS_PER_DAY;
-    var y = target.getFullYear();
-    var m = String(target.getMonth() + 1).padStart(2, "0");
-    var d = String(target.getDate()).padStart(2, "0");
-    var hh = String(Math.floor(slot / 2)).padStart(2, "0");
-    var mm = slot % 2 ? "30" : "00";
-    return y + "-" + m + "-" + d + "T" + hh + ":" + mm + ":00" + zoneOffset;
-  }
-
-  /** Reads back a boundary pair written by toIsoDateTime, or null if it is not one. */
-  function parseIsoDateTime(value) {
-    var parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value || "");
-    return parts && new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]),
-      Number(parts[4]), Number(parts[5]));
-  }
-
-  /** The run a submitted start/end pair describes, or null when it describes none. */
-  function selectionFrom(startValue, endValue) {
-    var start = parseIsoDateTime(startValue), end = parseIsoDateTime(endValue);
-    if (!start || !end) return null;
-    var from = start.getHours() * 2 + (start.getMinutes() >= 30 ? 1 : 0);
-    var slots = Math.round((end - start) / (P.SLOT_MINUTES * 60000));
-    if (slots < 1 || from + slots > P.SLOTS_PER_DAY) return null;
-    return { day: (start.getDay() + 6) % 7, from: from, to: from + slots - 1 };
+  function selectionFrom(dateValue, fromValue, toValue) {
+    var col = grid.querySelector(".paw-slotgrid-day[data-date='" + dateValue + "']");
+    var from = Number(fromValue), to = Number(toValue);
+    if (!col || !Number.isInteger(from) || !Number.isInteger(to)) return null;
+    if (from < 0 || to <= from || to > P.SLOTS_PER_DAY) return null;
+    return { day: Number(col.dataset.day), from: from, to: to - 1 };
   }
 
   function showEnrollModal() {
@@ -209,18 +181,18 @@
   enrollBtn.addEventListener("click", function () {
     if (!sel) return;
 
-    // Fill the form hidden inputs with the actual dates.
-    var targetDate = getNextDateForWeekday(sel.day);
-    $start.value = toIsoDateTime(targetDate, sel.from);
-    $end.value = toIsoDateTime(targetDate, sel.to + 1);
+    // The run as drawn: the column's date and the block boundaries it spans.
+    $date.value = column(sel.day).dataset.date;
+    $from.value = sel.from;
+    $to.value = sel.to + 1;
 
     showEnrollModal();
   });
 
   // Back from a booking the server turned down: it drew the form again with the
-  // values the student had sent, so the run they had picked is read off that
-  // same pair and the modal reopens on top of the field errors.
-  sel = selectionFrom($start.value, $end.value);
+  // values the student had sent, so the run they had picked is read off those
+  // same fields and the modal reopens on top of the field errors.
+  sel = selectionFrom($date.value, $from.value, $to.value);
   paintGrid();
   if (sel) showEnrollModal();
 })();

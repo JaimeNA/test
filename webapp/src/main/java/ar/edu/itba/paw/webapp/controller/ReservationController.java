@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import java.time.ZoneId;
+
 import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +45,10 @@ public class ReservationController {
      * domain exception that {@link GlobalExceptionHandler} turns into a
      * redirect. No email goes out here: the tutor accepts or declines the
      * request from their "my classes" tab.
+     *
+     * The run travels as blocks of the grid the student saw, which was
+     * painted on their own clock; the zone Spring resolved for the request is
+     * what turns it back into the instant they meant.
      */
     @PostMapping("/tutors/{id:\\d+}/reservar")
     public ModelAndView reserve(
@@ -50,18 +56,19 @@ public class ReservationController {
             @Valid @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm form,
             final BindingResult errors,
             final RedirectAttributes redirectAttributes,
-            @ModelAttribute("currentUser") final User currentUser
+            @ModelAttribute("currentUser") final User currentUser,
+            final ZoneId viewerZone
     ) {
         if (errors.hasErrors()) {
-            return tutorDetailView.of(id);
+            return tutorDetailView.of(id, viewerZone);
         }
 
         reservationService.createReservation(
                 id,
                 currentUser.getUserId(),
                 form.getLanguage(),
-                form.getStartDateTime(),
-                form.getEndDateTime()
+                form.startAt(viewerZone),
+                form.endAt(viewerZone)
         );
 
         redirectAttributes.addFlashAttribute("reservationSuccess", true);

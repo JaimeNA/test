@@ -4,10 +4,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -24,11 +24,16 @@ class TutorTest {
 
     private static final long TUTOR_ID = 7L;
     private static final short MONDAY = 0;
-    private static final short FRIDAY = 4;
+    private static final ZoneId BUENOS_AIRES = ZoneId.of("America/Argentina/Buenos_Aires");
+    private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
 
-    /** Midnight of an ordinary Monday, so weekday arithmetic has nothing special to it. */
+    /** Midnight of an ordinary Monday on the tutor's clock, so weekday arithmetic has nothing special to it. */
     private static final OffsetDateTime A_MONDAY =
-            LocalDate.of(2026, 9, 7).atStartOfDay(TimeSlot.AGENDA_ZONE).toOffsetDateTime();
+            LocalDate.of(2026, 9, 7).atStartOfDay(BUENOS_AIRES).toOffsetDateTime();
+
+    private static User userIn(final ZoneId zone) {
+        return new User(TUTOR_ID, "tutor@mail.com", null, "Bruno", null, "es", zone, OffsetDateTime.now());
+    }
 
     private static Tutor withLanguages(final String... hourlyRates) {
         final List<TutorLanguage> languages = new ArrayList<>();
@@ -40,13 +45,13 @@ class TutorTest {
         return Tutor.builder(TUTOR_ID).languages(languages).build();
     }
 
-    private static Tutor withAvailability(final WeeklyTimeRange... ranges) {
-        return Tutor.builder(TUTOR_ID).availability(Arrays.asList(ranges)).build();
+    private static Tutor withAvailability(final ZoneId zone, final WeeklyTimeRange... ranges) {
+        return Tutor.builder(TUTOR_ID).user(userIn(zone)).availability(Arrays.asList(ranges)).build();
     }
 
-    /** Monday 09:00-10:00 and 14:00-15:00: two runs with a gap between them. */
+    /** Monday 09:00-10:00 and 14:00-15:00 in Buenos Aires: two runs with a gap between them. */
     private static Tutor withGapInAgenda() {
-        return withAvailability(
+        return withAvailability(BUENOS_AIRES,
                 new WeeklyTimeRange(MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0)),
                 new WeeklyTimeRange(MONDAY, LocalTime.of(14, 0), LocalTime.of(15, 0)));
     }
@@ -62,30 +67,8 @@ class TutorTest {
     }
 
     @Test
-    void theAgendaSpansFromTheFirstBusyHourToTheLast() {
-        final Tutor tutor = withAvailability(
-                new WeeklyTimeRange(FRIDAY, LocalTime.of(14, 0), LocalTime.of(18, 30)),
-                new WeeklyTimeRange(MONDAY, LocalTime.of(8, 30), LocalTime.of(11, 0)));
-
-        assertEquals(8, tutor.getAgendaStartHour());
-        // 18:30 does not fit a row that runs 18:00 to 19:00: the agenda reaches 19.
-        assertEquals(19, tutor.getAgendaEndHour());
-    }
-
-    @Test
-    void aRangeEndingOnTheHourDoesNotAddAnExtraRow() {
-        final Tutor tutor = withAvailability(
-                new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(18, 0)));
-
-        assertEquals(18, tutor.getAgendaEndHour());
-    }
-
-    @Test
-    void withNoAvailabilityTheAgendaIsTheWholeDay() {
-        final Tutor tutor = Tutor.builder(TUTOR_ID).availability(Collections.emptyList()).build();
-
-        assertEquals(0, tutor.getAgendaStartHour());
-        assertEquals(24, tutor.getAgendaEndHour());
+    void theAgendaIsWrittenInTheTutorsOwnZone() {
+        assertEquals(MADRID, withAvailability(MADRID).getTimezone());
     }
 
     @Test
@@ -94,12 +77,37 @@ class TutorTest {
     }
 
     /**
+     * The same instant written with another offset is the same block: a
+     * student in Madrid sends Monday 14:00+02:00 for the tutor's 09:00-03:00.
+     */
+    @Test
+    void aSpanIsReadOnTheTutorsClockWhateverOffsetItCarries() {
+        final OffsetDateTime nineInMadridTerms = A_MONDAY.withHour(9).atZoneSameInstant(MADRID).toOffsetDateTime();
+
+        assertTrue(withGapInAgenda().coversSpan(nineInMadridTerms, nineInMadridTerms.plusHours(1)));
+    }
+
+    /**
+     * A tutor in Madrid offering Monday 09:00 on their clock: the same wall
+     * clock in Buenos Aires is a different instant and is not covered.
+     */
+    @Test
+    void aTutorInAnotherZoneCoversTheirOwnNineOClockNotBuenosAiresNine() {
+        final Tutor inMadrid = withAvailability(MADRID,
+                new WeeklyTimeRange(MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0)));
+        final OffsetDateTime nineInMadrid = LocalDate.of(2026, 9, 7).atTime(9, 0).atZone(MADRID).toOffsetDateTime();
+
+        assertTrue(inMadrid.coversSpan(nineInMadrid, nineInMadrid.plusHours(1)));
+        assertFalse(inMadrid.coversSpan(A_MONDAY.withHour(9), A_MONDAY.withHour(10)));
+    }
+
+    /**
      * The last block of the day ends at 24:00, which the grid expresses as
      * midnight of the day after. It is the one span allowed to change date.
      */
     @Test
     void theLastBlockOfTheDayEndingAtMidnightIsCovered() {
-        final Tutor tutor = withAvailability(new WeeklyTimeRange(
+        final Tutor tutor = withAvailability(BUENOS_AIRES, new WeeklyTimeRange(
                 MONDAY, LocalTime.of(23, 0), LocalTime.MAX.truncatedTo(ChronoUnit.SECONDS)));
 
         assertTrue(tutor.coversSpan(A_MONDAY.withHour(23), A_MONDAY.plusDays(1)));
@@ -115,8 +123,8 @@ class TutorTest {
         assertFalse(withGapInAgenda().coversSpan(A_MONDAY.withHour(9), A_MONDAY.withHour(15)));
     }
 
-    // The offset is the agenda's: these spans are the wall clock the student
-    // sees on the grid, written as the instant the browser would send.
+    // The offset is the tutor's: these spans are the wall clock of the agenda,
+    // written as the instant a browser in that same zone would send.
     @CsvSource({
             // start,                   end,                        what is wrong with it
             "2026-09-07T10:00-03:00,    2026-09-07T09:00-03:00,     inverted",
@@ -131,5 +139,17 @@ class TutorTest {
     void aMalformedOrOutOfAgendaSpanIsNotCovered(final OffsetDateTime start, final OffsetDateTime end,
                                                  final String reason) {
         assertFalse(withGapInAgenda().coversSpan(start, end));
+    }
+
+    /** The projection itself is WeeklyGrid's; here only that the agenda is handed over in the tutor's zone. */
+    @Test
+    void agendaForProjectsTheAgendaFromTheTutorsZoneIntoTheViewers() {
+        final WeeklyGrid inMadrid = withGapInAgenda().agendaFor(MADRID, LocalDate.of(2026, 9, 7));
+
+        // Buenos Aires 09:00-10:00 is Madrid 14:00-15:00 in September (UTC-3 vs UTC+2).
+        assertTrue(inMadrid.getCells()[MONDAY][28]);
+        assertTrue(inMadrid.getCells()[MONDAY][29]);
+        assertFalse(inMadrid.getCells()[MONDAY][18]);
+        assertEquals(MADRID, inMadrid.getZone());
     }
 }

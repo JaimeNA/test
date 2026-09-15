@@ -38,7 +38,12 @@ public interface ReservationDao {
 
     void confirm(long reservationId);
 
-    List<Reservation> findActiveByTutorId(long tutorId);
+    /**
+     * The pending or confirmed reservations of a tutor that touch the
+     * {@code [from, to)} window: what the booking grid paints as taken for the
+     * days it shows.
+     */
+    List<Reservation> findActiveByTutorIdBetween(long tutorId, OffsetDateTime from, OffsetDateTime to);
 
     /**
      * Takes a row lock on the tutor for the rest of the current transaction, so

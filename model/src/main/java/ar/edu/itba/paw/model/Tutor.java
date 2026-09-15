@@ -1,7 +1,9 @@
 package ar.edu.itba.paw.model;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Collections;
 import java.util.Comparator;
@@ -23,9 +25,6 @@ public class Tutor {
 
     /** The agenda is marked in 30' blocks, but a class lasts one hour. */
     public static final short DEFAULT_MINUTES_PER_CLASS = 60;
-
-    private static final int DAY_START_HOUR = 0;
-    private static final int DAY_END_HOUR = 24;
 
     private final long id;
     private final User user;
@@ -82,38 +81,42 @@ public class Tutor {
                 .orElse(null);
     }
 
-    /** First hour of the weekly agenda, used to trim the grid in the view. */
-    public int getAgendaStartHour() {
-        return availability.stream()
-                .mapToInt(range -> range.getTimeStart().getHour())
-                .min()
-                .orElse(DAY_START_HOUR);
-    }
-
-    /** Last hour of the weekly agenda (exclusive), rounded up. */
-    public int getAgendaEndHour() {
-        return availability.stream()
-                .mapToInt(Tutor::endHourOf)
-                .max()
-                .orElse(DAY_END_HOUR);
-    }
-
-    /** Availability as the {@code [day][block]} grid the view draws. */
+    /**
+     * The published agenda as the editor draws it: {@code [day][block]} on the
+     * tutor's own wall clock, no dates attached.
+     */
     public boolean[][] getAvailabilityGrid() {
         return WeeklyTimeRange.toSlotGrid(availability);
     }
 
+    /** The zone the agenda is written in: the tutor's own. */
+    public ZoneId getTimezone() {
+        return user.getTimezone();
+    }
+
+    /**
+     * The published agenda as one concrete week reads in another zone: what a
+     * visitor sees on the tutor page, every block shifted to their own clock.
+     */
+    public WeeklyGrid agendaFor(final ZoneId zone, final LocalDate firstDay) {
+        final WeeklyGrid grid = new WeeklyGrid(zone, firstDay);
+        for (final WeeklyTimeRange range : availability) {
+            grid.mark(range, getTimezone());
+        }
+        return grid;
+    }
+
     /**
      * True when the published agenda covers every 30' block of the
-     * {@code [start, end)} span. The view paints this very grid, so what a
+     * {@code [start, end)} span. The view paints this very agenda, so what a
      * student can pick and what the server accepts cannot drift apart: a span
      * that stretches over blocks the tutor never offered is not covered, no
      * matter how the client built it.
      *
      * The span is an instant pair and the agenda is wall clock, so both ends
-     * are read in {@link TimeSlot#AGENDA_ZONE}: the offset the caller happens
-     * to carry (the browser's, the one the database gave back) does not change
-     * which blocks the span lands on.
+     * are read in the tutor's zone: the offset the caller happens to carry
+     * (the viewer's, the one the database gave back) does not change which
+     * blocks the span lands on.
      *
      * A span is refused outright when it is empty or inverted, when it is not
      * aligned to the 30' grid, or when it leaves the day it starts on. Ending
@@ -124,8 +127,8 @@ public class Tutor {
         if (start == null || end == null || !end.isAfter(start)) {
             return false;
         }
-        final ZonedDateTime from = start.atZoneSameInstant(TimeSlot.AGENDA_ZONE);
-        final ZonedDateTime to = end.atZoneSameInstant(TimeSlot.AGENDA_ZONE);
+        final ZonedDateTime from = start.atZoneSameInstant(getTimezone());
+        final ZonedDateTime to = end.atZoneSameInstant(getTimezone());
         if (from.getSecond() != 0 || from.getNano() != 0) {
             return false;
         }
@@ -162,11 +165,6 @@ public class Tutor {
         return end.toLocalDate().equals(start.toLocalDate().plusDays(1)) && minutesOfDay(end) == 0
                 ? TimeSlot.MINUTES_PER_DAY
                 : -1;
-    }
-
-    private static int endHourOf(final WeeklyTimeRange range) {
-        final int hour = range.getTimeEnd().getHour();
-        return range.getTimeEnd().getMinute() == 0 && range.getTimeEnd().getSecond() == 0 ? hour : hour + 1;
     }
 
     public static Builder builder(final long id) {

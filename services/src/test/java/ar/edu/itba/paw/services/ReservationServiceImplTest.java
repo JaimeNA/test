@@ -1,8 +1,10 @@
 package ar.edu.itba.paw.services;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Arrays;
 import java.util.Collections;
@@ -20,10 +22,10 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationRejection;
-import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
@@ -34,6 +36,7 @@ import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
 import ar.edu.itba.paw.persistence.ReservationDao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -44,9 +47,9 @@ import static org.mockito.Mockito.when;
 
 /**
  * The agenda of the tutor under test is Monday 09:00-10:00 and Monday
- * 14:00-15:00: two blocks with a gap between them, which is what makes the
- * difference between "book what I picked" and "book everything in between"
- * visible. 2026-09-14 is a Monday.
+ * 14:00-15:00 on their own clock (Buenos Aires): two blocks with a gap between
+ * them, which is what makes the difference between "book what I picked" and
+ * "book everything in between" visible. 2026-09-14 is a Monday.
  */
 @ExtendWith(MockitoExtension.class)
 class ReservationServiceImplTest {
@@ -58,8 +61,10 @@ class ReservationServiceImplTest {
     private static final String STUDENT_EMAIL = "ana@mail.com";
     private static final String STUDENT_NAME = "Ana Pérez";
     private static final short MONDAY = 0;
+    private static final ZoneId TUTOR_ZONE = ZoneId.of("America/Argentina/Buenos_Aires");
+    private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
 
-    private static final OffsetDateTime MONDAY_MORNING = atAgendaZone(9999, 7, 12, 9, 0); // Monday 12 of July 9999
+    private static final OffsetDateTime MONDAY_MORNING = atTutorZone(9999, 7, 12, 9, 0); // Monday 12 of July 9999
 
     @Mock
     private ReservationDao reservationDao;
@@ -75,17 +80,17 @@ class ReservationServiceImplTest {
 
     private ReservationServiceImpl reservationService;
 
-    /** An instant of a given day/hour/minute, in the zone the agenda is painted in. */
-    private static OffsetDateTime atAgendaZone(final int year, final int month, final int day,
-                                                final int hour, final int minute) {
-        return ZonedDateTime.of(year, month, day, hour, minute, 0, 0, TimeSlot.AGENDA_ZONE).toOffsetDateTime();
+    /** An instant of a given day/hour/minute, on the tutor's own clock. */
+    private static OffsetDateTime atTutorZone(final int year, final int month, final int day,
+                                               final int hour, final int minute) {
+        return ZonedDateTime.of(year, month, day, hour, minute, 0, 0, TUTOR_ZONE).toOffsetDateTime();
     }
 
     private static Tutor tutor() {
         return Tutor.builder(TUTOR_ID)
                 .published(true)
-                .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, "es",
-                        User.DEFAULT_TIMEZONE, OffsetDateTime.now()))
+                .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, "es", TUTOR_ZONE,
+                        OffsetDateTime.now()))
                 .languages(Collections.singletonList(new TutorLanguage(
                         1L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
                         new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY)))
@@ -130,6 +135,22 @@ class ReservationServiceImplTest {
     }
 
     /**
+     * A student in Madrid sees that same Monday 09:00-10:00 block as 14:00-15:00
+     * on their own clock and submits it that way; the instant is the same and
+     * the agenda is read on the tutor's clock, so it is accepted.
+     */
+    @Test
+    void bookingTheSameBlockWrittenInTheStudentsOwnZoneSucceeds() {
+        givenTutorWithGapInAgenda();
+        when(reservationDao.hasOverlappingReservation(anyLong(), any(), any())).thenReturn(false);
+        final OffsetDateTime start = MONDAY_MORNING.atZoneSameInstant(MADRID).toOffsetDateTime();
+
+        final Reservation reservation = book(start, start.plusHours(1));
+
+        assertEquals(RESERVATION_ID, reservation.getReservationId());
+    }
+
+    /**
      * The bug this test pins down: picking 09:00 and 14:00 used to travel as the
      * single span 09:00-15:00 and book the five hours in between, which the
      * tutor never offered.
@@ -166,8 +187,8 @@ class ReservationServiceImplTest {
     void aMalformedOrOutOfAgendaSpanIsRefused(final int startHour, final int startMin,
                                                final int endHour, final int endMin, final String reason) {
         givenTutorWithGapInAgenda();
-        final OffsetDateTime start = atAgendaZone(9999, 9, 14, startHour, startMin);
-        final OffsetDateTime end = atAgendaZone(9999, 9, 14, endHour, endMin);
+        final OffsetDateTime start = atTutorZone(9999, 9, 14, startHour, startMin);
+        final OffsetDateTime end = atTutorZone(9999, 9, 14, endHour, endMin);
 
         assertThrows(ReservationOutsideAvailabilityException.class, () -> book(start, end));
     }
@@ -175,8 +196,8 @@ class ReservationServiceImplTest {
     @Test
     void aSpanSpillingIntoTheNextDayIsRefused() {
         givenTutorWithGapInAgenda();
-        final OffsetDateTime start = atAgendaZone(9999, 9, 14, 9, 0);
-        final OffsetDateTime end = atAgendaZone(9999, 9, 15, 9, 0);
+        final OffsetDateTime start = atTutorZone(9999, 9, 14, 9, 0);
+        final OffsetDateTime end = atTutorZone(9999, 9, 15, 9, 0);
 
         assertThrows(ReservationOutsideAvailabilityException.class, () -> book(start, end));
     }
@@ -208,7 +229,7 @@ class ReservationServiceImplTest {
     @Test
     void aSpanThatStartsInThePastIsRefused() {
         givenTutorWithGapInAgenda();
-        final OffsetDateTime aLongTimeAgo = atAgendaZone(2000, 1, 3, 9, 0);
+        final OffsetDateTime aLongTimeAgo = atTutorZone(2000, 1, 3, 9, 0);
 
         final ReservationRejectedException rejected = assertThrows(
                 ReservationInThePastException.class,
@@ -239,18 +260,36 @@ class ReservationServiceImplTest {
     @Test
     void aReservationEndingAtMidnightMarksItsLastBlockBusy() {
         reservationService = new ReservationServiceImpl(reservationDao, userService, tutorService, emailService);
+        final OffsetDateTime start = atTutorZone(2026, 9, 14, 23, 0);
+        final OffsetDateTime end = atTutorZone(2026, 9, 15, 0, 0);
+        when(reservationDao.findActiveByTutorIdBetween(anyLong(), any(), any()))
+                .thenReturn(List.of(reservation(start, end)));
 
-        final OffsetDateTime start = atAgendaZone(2026, 9, 14, 23, 0);
-        final OffsetDateTime end = atAgendaZone(2026, 9, 15, 0, 0);
-        final Reservation endsAtMidnight = new Reservation(
-                1L, TUTOR_ID, STUDENT_ID, Language.EN, null, start, end, "PENDING",
-                new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
-        when(reservationDao.findActiveByTutorId(TUTOR_ID)).thenReturn(List.of(endsAtMidnight));
-
-        final boolean[][] grid = reservationService.getBookedGridByTutorId(TUTOR_ID);
+        final WeeklyGrid grid = reservationService.getBookedGrid(TUTOR_ID, TUTOR_ZONE, LocalDate.of(2026, 9, 14));
 
         // Monday = row 0; slot 46 = 23:00-23:30, slot 47 = 23:30-00:00.
-        assertTrue(grid[0][46], "23:00-23:30 must be busy");
-        assertTrue(grid[0][47], "23:30-00:00 must be busy");
+        assertTrue(grid.getCells()[0][46], "23:00-23:30 must be busy");
+        assertTrue(grid.getCells()[0][47], "23:30-00:00 must be busy");
+    }
+
+    /** The same taken hour, painted where a viewer in Madrid sees it: four hours later, on their clock. */
+    @Test
+    void theBookedGridIsPaintedInTheViewersZone() {
+        reservationService = new ReservationServiceImpl(reservationDao, userService, tutorService, emailService);
+        final OffsetDateTime start = atTutorZone(2026, 9, 14, 9, 0);
+        when(reservationDao.findActiveByTutorIdBetween(anyLong(), any(), any()))
+                .thenReturn(List.of(reservation(start, start.plusHours(1))));
+
+        final WeeklyGrid grid = reservationService.getBookedGrid(TUTOR_ID, MADRID, LocalDate.of(2026, 9, 14));
+
+        // In September Madrid is UTC+2 and Buenos Aires UTC-3: 09:00 there is 14:00 here (slots 28 and 29).
+        assertTrue(grid.getCells()[0][28]);
+        assertTrue(grid.getCells()[0][29]);
+        assertFalse(grid.getCells()[0][18], "09:00 on the viewer's clock is not the booked hour");
+    }
+
+    private static Reservation reservation(final OffsetDateTime start, final OffsetDateTime end) {
+        return new Reservation(1L, TUTOR_ID, STUDENT_ID, Language.EN, null, start, end, "PENDING",
+                new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
     }
 }

@@ -1,8 +1,9 @@
 package ar.edu.itba.paw.services;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZonedDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -12,12 +13,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Language;
-import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
@@ -134,18 +135,23 @@ public class ReservationServiceImpl implements ReservationService {
         return reservationDao.findByTutorId(tutorId);
     }
 
+    /**
+     * Only the reservations that touch those seven days are fetched: the grid
+     * has dates, so a class three weeks out has no business painting this
+     * week's Monday busy.
+     */
     @Transactional(readOnly = true)
     @Override
-    public List<Reservation> getActiveByTutorId(final long tutorId) {
-        return reservationDao.findActiveByTutorId(tutorId);
+    public WeeklyGrid getBookedGrid(final long tutorId, final ZoneId zone, final LocalDate firstDay) {
+        final WeeklyGrid grid = new WeeklyGrid(zone, firstDay);
+        final List<Reservation> taken = reservationDao.findActiveByTutorIdBetween(
+                tutorId, grid.getStart(), grid.getEnd());
+        for (final Reservation reservation : taken) {
+            grid.mark(reservation.getTimeStart(), reservation.getTimeEnd());
+        }
+        return grid;
     }
 
-    @Transactional(readOnly = true)
-    @Override
-    public boolean[][] getBookedGridByTutorId(long tutorId) {
-        return buildBookedGrid(this.getActiveByTutorId(tutorId));
-    }
-    
     @Transactional(readOnly = true)
     @Override
     public List<Reservation> getByStudentId(final long studentId) {
@@ -218,35 +224,5 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         return reservation;
-    }
-
-    /**
-     * Turns the active reservations into the weekly {@code [day][block]} grid of
-     * 30' blocks the view uses to paint the hours that are already taken.
-     */
-    private static boolean[][] buildBookedGrid(final List<Reservation> reservations) {
-        final int days = TimeSlot.DAYS_PER_WEEK;
-        final int slotsPerDay = TimeSlot.SLOTS_PER_DAY;
-        final int slotMinutes = TimeSlot.SLOT_MINUTES;
-        final boolean[][] grid = new boolean[days][slotsPerDay];
-        for (final Reservation r : reservations) {
-            if (r.getTimeStart() == null || r.getTimeEnd() == null) {
-                continue;
-            }
-            final ZonedDateTime start = r.getTimeStart().atZoneSameInstant(TimeSlot.AGENDA_ZONE);
-            final ZonedDateTime end = r.getTimeEnd().atZoneSameInstant(TimeSlot.AGENDA_ZONE);
-            final int weekday = start.getDayOfWeek().getValue() - 1;
-            final int from = (start.getHour() * 60 + start.getMinute()) / slotMinutes;
-            // A class that ends at 00:00 has its end on the day after its start,
-            // so read that as the end of the start day (1440') instead of 0.
-            final int endMinutes = end.toLocalDate().isAfter(start.toLocalDate())
-                    ? TimeSlot.MINUTES_PER_DAY
-                    : end.getHour() * 60 + end.getMinute();
-            final int to = endMinutes / slotMinutes;
-            for (int slot = from; slot < to && slot < slotsPerDay; slot++) {
-                grid[weekday][slot] = true;
-            }
-        }
-        return grid;
     }
 }

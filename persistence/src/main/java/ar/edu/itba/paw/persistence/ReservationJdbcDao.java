@@ -60,10 +60,11 @@ public class ReservationJdbcDao implements ReservationDao {
             + "FROM reservations r JOIN users s ON s.user_id = r.student_id "
             + "WHERE r.tutor_id = :tutorId ORDER BY r.time_start DESC";
 
-    private static final String SELECT_ACTIVE_BY_TUTOR_ID =
+    private static final String SELECT_ACTIVE_BY_TUTOR_ID_BETWEEN =
             "SELECT reservation_id, tutor_id, student_id, language_code, availability_id, "
             + "time_start, time_end, state, price, currency, created_at, cancelled_at "
-            + "FROM reservations WHERE tutor_id = :tutorId AND state IN ('PENDING', 'CONFIRMED') ORDER BY time_start ASC";
+            + "FROM reservations WHERE tutor_id = :tutorId AND state IN ('PENDING', 'CONFIRMED') "
+            + "AND time_start < :to AND time_end > :from ORDER BY time_start ASC";
 
     private static final String COUNT_OVERLAPPING =
             "SELECT COUNT(*) FROM reservations "
@@ -203,8 +204,13 @@ public class ReservationJdbcDao implements ReservationDao {
     }
 
     @Override
-    public List<Reservation> findActiveByTutorId(final long tutorId) {
-        return jdbcTemplate.query(SELECT_ACTIVE_BY_TUTOR_ID, new MapSqlParameterSource("tutorId", tutorId), ROW_MAPPER);
+    public List<Reservation> findActiveByTutorIdBetween(final long tutorId, final OffsetDateTime from,
+                                                         final OffsetDateTime to) {
+        final MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("tutorId", tutorId)
+                .addValue("from", Timestamp.from(from.toInstant()))
+                .addValue("to", Timestamp.from(to.toInstant()));
+        return jdbcTemplate.query(SELECT_ACTIVE_BY_TUTOR_ID_BETWEEN, params, ROW_MAPPER);
     }
 
     @Override

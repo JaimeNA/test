@@ -1,11 +1,14 @@
 package ar.edu.itba.paw.services;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
+import ar.edu.itba.paw.model.WeeklyGrid;
 
 public interface ReservationService {
 
@@ -15,7 +18,8 @@ public interface ReservationService {
      * their profile page; no email goes out for this step.
      *
      * <p>The span travels as an instant pair. Which blocks of the weekly
-     * agenda it lands on is read in the zone that agenda is wall clock in.</p>
+     * agenda it lands on is read in the tutor's zone, the one that agenda is
+     * wall clock in.</p>
      *
      * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException if the tutor does not exist or is not published.
      * @throws ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException if the span is malformed or
@@ -44,15 +48,11 @@ public interface ReservationService {
     List<Reservation> getByTutorId(long tutorId);
 
     /**
-     * Returns active reservations (pending or confirmed) for a given tutor.
+     * The hours of a tutor already taken by a pending or confirmed
+     * reservation, as the seven days starting on {@code firstDay} read in the
+     * viewer's zone: the layer the booking grid paints as busy.
      */
-    List<Reservation> getActiveByTutorId(long tutorId);
-
-    /**
-     * Returns active reservations (pending or confirmed) in a grid 
-     * for a given tutor.
-     */
-    boolean[][] getBookedGridByTutorId(long tutorId);
+    WeeklyGrid getBookedGrid(long tutorId, ZoneId zone, LocalDate firstDay);
 
     /**
      * Returns all reservations for a given student.

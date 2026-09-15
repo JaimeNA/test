@@ -110,7 +110,37 @@ class ReservationJdbcDaoTest {
     void lockForBookingToleratesAnUnknownTutor() {
         reservationDao.lockForBooking(999_999L);
 
-        final List<Reservation> active = reservationDao.findActiveByTutorId(999_999L);
+        final List<Reservation> active = reservationDao.findActiveByTutorIdBetween(
+                999_999L, utc(0, 0), utc(0, 0).plusDays(7));
+        assertTrue(active.isEmpty());
+    }
+
+    /**
+     * The window is what the booking grid shows: a class outside those days
+     * must not paint them busy, and one that merely touches them must.
+     */
+    @Test
+    void findActiveByTutorIdBetweenKeepsOnlyTheReservationsTouchingTheWindow() {
+        insertReservation(utc(10, 0), utc(11, 0), "PENDING");                          // inside
+        insertReservation(utc(10, 0).plusDays(7), utc(11, 0).plusDays(7), "CONFIRMED"); // a week later
+        insertReservation(utc(23, 0).minusDays(1), utc(1, 0), "CONFIRMED");            // straddles the start
+        insertReservation(utc(12, 0), utc(13, 0), "CANCELLED");                         // inside but cancelled
+
+        final List<Reservation> active = reservationDao.findActiveByTutorIdBetween(
+                tutorId, utc(0, 0), utc(0, 0).plusDays(7));
+
+        assertEquals(2, active.size());
+        assertEquals(utc(23, 0).minusDays(1).toInstant(), active.get(0).getTimeStart().toInstant());
+        assertEquals(utc(10, 0).toInstant(), active.get(1).getTimeStart().toInstant());
+    }
+
+    @Test
+    void findActiveByTutorIdBetweenTreatsAReservationEndingAtTheWindowStartAsOutside() {
+        insertReservation(utc(23, 0).minusDays(1), utc(0, 0), "PENDING");
+
+        final List<Reservation> active = reservationDao.findActiveByTutorIdBetween(
+                tutorId, utc(0, 0), utc(0, 0).plusDays(7));
+
         assertTrue(active.isEmpty());
     }
 

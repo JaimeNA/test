@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.ZoneId;
 import java.util.List;
 
 import ar.edu.itba.paw.model.Language;
@@ -115,14 +116,16 @@ public class TutorController {
     /**
      * The tutor profile. The empty booking form travels with it so the page can
      * bind the enrollment fields; a submission that comes back rejected reaches
-     * the same view with the student's own values in it.
+     * the same view with the student's own values in it. The grid is painted on
+     * the viewer's clock: Spring hands the zone the locale resolver settled on.
      */
     @RequestMapping(value = "/tutors/{id:\\d+}", method = RequestMethod.GET)
     public ModelAndView detail(
             @PathVariable("id") final long id,
-            @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm reservationForm
+            @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm reservationForm,
+            final ZoneId viewerZone
     ) {
-        return tutorDetailView.of(id);
+        return tutorDetailView.of(id, viewerZone);
     }
 
     @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.GET)

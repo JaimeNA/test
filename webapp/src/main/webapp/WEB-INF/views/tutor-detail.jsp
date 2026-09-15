@@ -2,6 +2,7 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
+<%@ taglib prefix="sec" uri="http://www.springframework.org/security/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 
 <c:choose>
@@ -98,7 +99,7 @@
                     <div class="paw-detail-meta-row">
                         <span class="paw-detail-meta-k"><spring:message code="tutor.detail.agenda" /></span>
                         <span>
-                            <c:if test="${tutor.agendaStartHour < 10}">0</c:if>${tutor.agendaStartHour}:00–<c:if test="${tutor.agendaEndHour < 10}">0</c:if>${tutor.agendaEndHour}:00
+                            <c:if test="${availability.startHour < 10}">0</c:if>${availability.startHour}:00–<c:if test="${availability.endHour < 10}">0</c:if>${availability.endHour}:00
                         </span>
                     </div>
                 </div>
@@ -120,7 +121,6 @@
         <div class="paw-tutor-panel paw-detail-panel" data-tutor-panel="${tutor.id}"
              data-tutor-name="<c:out value='${tutor.user.name}'/>"
              data-hourly-rate="${tutor.hourlyRate}" data-place="<c:out value='${placeLabel}'/>"
-             data-zone-offset="<c:out value='${agendaZoneOffset}'/>"
              data-text-no-selection="<c:out value='${noSelectionText}'/>"
              data-text-selection="<c:out value='${selectionText}'/>"
              data-text-summary="<c:out value='${summaryText}'/>">
@@ -132,9 +132,19 @@
                     <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-sel"></span><spring:message code="tutor.detail.legendSelection" /></span>
                 </div>
             </div>
-            <ui:calendarGrid gridId="detail-grid" mode="view" tutor="${tutor}"
-                             bookedGrid="${bookedGrid}" startHour="${tutor.agendaStartHour}"
-                             endHour="${tutor.agendaEndHour}" />
+            <%-- The grid is on the viewer's clock, not the tutor's: say which, and
+                 where to change it, or a 13:00 class the tutor announced as 15:00
+                 reads like a bug. --%>
+            <spring:message var="zoneLabelText" code="tutor.detail.zoneLabel" arguments="${availability.zone}" htmlEscape="false" />
+            <p class="paw-slotgrid-zone">
+                <c:out value="${zoneLabelText}" />
+                <sec:authorize access="isAuthenticated()">
+                    <a href="<c:url value='/profile'/>"><spring:message code="tutor.detail.zoneChange" /></a>
+                </sec:authorize>
+            </p>
+            <ui:calendarGrid gridId="detail-grid" mode="view" availability="${availability}"
+                             booked="${booked}" startHour="${availability.startHour}"
+                             endHour="${availability.endHour}" />
             <div class="paw-tutor-selection-bar">
                 <div class="paw-tutor-selection-label">
                     <span class="paw-eyebrow"><spring:message code="tutor.detail.selectionEyebrow" /></span>
@@ -160,8 +170,12 @@
                     <c:if test="${not empty _csrf}">
                         <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
                     </c:if>
-                    <form:hidden path="startDateTime" id="enroll-start" />
-                    <form:hidden path="endDateTime" id="enroll-end" />
+                    <%-- The run as drawn: the date of its column and its block
+                         boundaries. tutor-detail.js fills them from the
+                         selection and reads them back after a rejected submit. --%>
+                    <form:hidden path="date" id="enroll-date" />
+                    <form:hidden path="fromSlot" id="enroll-from" />
+                    <form:hidden path="toSlot" id="enroll-to" />
                     <div class="modal-header">
                         <h3 class="modal-title paw-modal-title" id="modal-enroll-label">
                             <spring:message code="tutor.detail.modalTitle" />
@@ -171,8 +185,9 @@
                     </div>
                     <div class="modal-body paw-modal-body">
                         <p class="paw-modal-summary" id="enroll-summary"></p>
-                        <form:errors path="startDateTime" element="span" cssClass="paw-field-error" />
-                        <form:errors path="endDateTime" element="span" cssClass="paw-field-error" />
+                        <form:errors path="date" element="span" cssClass="paw-field-error" />
+                        <form:errors path="fromSlot" element="span" cssClass="paw-field-error" />
+                        <form:errors path="toSlot" element="span" cssClass="paw-field-error" />
                         <spring:message var="enrollLangLabel" code="tutor.detail.languageLabel" htmlEscape="false" />
                         <ui:selectField id="enroll-language" name="language" label="${enrollLangLabel}">
                             <c:forEach var="lang" items="${tutor.languages}">
