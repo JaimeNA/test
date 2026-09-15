@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
@@ -27,10 +28,6 @@ public class UserJdbcDao implements UserDao {
     private static final String TABLE = "users";
     private static final String ID_COLUMN = "user_id";
 
-    // Matches the DEFAULT in schema.sql: create() doesn't put "timezone" in
-    // the insert map, so this is what the DB actually assigns the new row.
-    private static final String DEFAULT_TIMEZONE = "America/Argentina/Buenos_Aires";
-
     private static final RowMapper<User> ROW_MAPPER = (rs, rowNum) -> {
         final long userId = rs.getLong("user_id");
         final String email = rs.getString("email");
@@ -38,7 +35,7 @@ public class UserJdbcDao implements UserDao {
         final String name = rs.getString("name");
         final String description = rs.getString("description");
         final String locale = rs.getString("locale");
-        final String timezone = rs.getString("timezone");
+        final ZoneId timezone = ZoneId.of(rs.getString("timezone"));
         final Timestamp timestamp = rs.getTimestamp("created_at");
         final OffsetDateTime createdAt = timestamp != null ? timestamp.toInstant().atOffset(ZoneOffset.UTC) : null;
         final Long profileImageId = nullableLong(rs, "profile_image_id");
@@ -48,7 +45,7 @@ public class UserJdbcDao implements UserDao {
                 profileImageId, nativeLanguage);
     };
 
-    /** getLong devuelve 0 para un NULL: la foto de perfil es opcional. */
+    /** getLong returns 0 for a NULL: the profile photo is optional. */
     private static Long nullableLong(final ResultSet rs, final String column) throws SQLException {
         final long value = rs.getLong(column);
         return rs.wasNull() ? null : value;
@@ -77,12 +74,12 @@ public class UserJdbcDao implements UserDao {
         // SimpleJdbcInsert (no .usingColumns() restriction) targets every
         // non-generated table column and binds NULL for any missing from
         // this map — a DB-side DEFAULT never gets the chance to apply.
-        values.put("timezone", DEFAULT_TIMEZONE);
+        values.put("timezone", User.DEFAULT_TIMEZONE.getId());
         values.put("created_at", Timestamp.from(createdAt.toInstant()));
 
         final long userId = insert.executeAndReturnKey(values).longValue();
 
-        return new User(userId, email, password, name, null, locale, DEFAULT_TIMEZONE, createdAt);
+        return new User(userId, email, password, name, null, locale, User.DEFAULT_TIMEZONE, createdAt);
     }
 
     private static final String SELECT_COLUMNS =
@@ -107,7 +104,7 @@ public class UserJdbcDao implements UserDao {
 
     @Override
     public void update(final long userId, final String name, final String description, final String locale,
-                        final String timezone, final Long profileImageId, final String nativeLanguageCode) {
+                        final ZoneId timezone, final Long profileImageId, final String nativeLanguageCode) {
         final String sql = "UPDATE users SET name = :name, description = :description, locale = :locale, "
                 + "timezone = :timezone, profile_image_id = :profileImageId, "
                 + "native_language_code = :nativeLanguageCode WHERE user_id = :userId";
@@ -115,7 +112,7 @@ public class UserJdbcDao implements UserDao {
                 .addValue("name", name)
                 .addValue("description", description)
                 .addValue("locale", locale)
-                .addValue("timezone", timezone)
+                .addValue("timezone", timezone.getId())
                 .addValue("profileImageId", profileImageId)
                 .addValue("nativeLanguageCode", nativeLanguageCode)
                 .addValue("userId", userId);

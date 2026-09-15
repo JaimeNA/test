@@ -17,7 +17,7 @@ class CurrentUserAdviceTest {
     @Test
     void returnsTheUnderlyingUserWhenLoggedIn() {
         final User user = new User(1L, "ana@mail.com", "hash", "Ana", null, "es",
-                "America/Argentina/Buenos_Aires", OffsetDateTime.now());
+                User.DEFAULT_TIMEZONE, OffsetDateTime.now());
         final PawUserDetails principal = new PawUserDetails(user, java.util.List.of());
 
         assertEquals(user, advice.currentUser(principal));

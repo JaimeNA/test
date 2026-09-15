@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.model;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 
 import org.junit.jupiter.api.Test;
 
@@ -10,19 +11,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UserTest {
 
-    private static User user(final long id, final String timezone) {
+    private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
+
+    private static User user(final long id, final ZoneId timezone) {
         return new User(id, "u@mail.com", "hash", "Name", null, "es", timezone, OffsetDateTime.now());
     }
 
     @Test
     void getTimezoneReturnsWhatWasGiven() {
-        assertEquals("Europe/Madrid", user(1L, "Europe/Madrid").getTimezone());
+        assertEquals(MADRID, user(1L, MADRID).getTimezone());
     }
 
     @Test
     void equalsIgnoresTimezoneAndComparesOnlyById() {
-        final User buenosAires = user(1L, "America/Argentina/Buenos_Aires");
-        final User madrid = user(1L, "Europe/Madrid");
+        final User buenosAires = user(1L, User.DEFAULT_TIMEZONE);
+        final User madrid = user(1L, MADRID);
 
         assertTrue(buenosAires.equals(madrid));
         assertEquals(buenosAires.hashCode(), madrid.hashCode());
@@ -30,7 +33,7 @@ class UserTest {
 
     @Test
     void profileImageIdAndNativeLanguageDefaultToNullOnTheShortConstructor() {
-        final User created = user(1L, "es");
+        final User created = user(1L, User.DEFAULT_TIMEZONE);
 
         assertEquals(null, created.getProfileImageId());
         assertEquals(null, created.getNativeLanguage());
@@ -39,7 +42,7 @@ class UserTest {
     @Test
     void profileImageIdAndNativeLanguageReturnWhatWasGiven() {
         final User user = new User(1L, "u@mail.com", "hash", "Name", null, "es",
-                "America/Argentina/Buenos_Aires", OffsetDateTime.now(), 42L, Language.FR);
+                User.DEFAULT_TIMEZONE, OffsetDateTime.now(), 42L, Language.FR);
 
         assertEquals(42L, user.getProfileImageId());
         assertEquals(Language.FR, user.getNativeLanguage());
@@ -48,7 +51,7 @@ class UserTest {
     @Test
     void toStringNeverIncludesThePassword() {
         final User user = new User(1L, "u@mail.com", "super-secret-hash", "Name", null, "es",
-                "America/Argentina/Buenos_Aires", OffsetDateTime.now());
+                User.DEFAULT_TIMEZONE, OffsetDateTime.now());
 
         assertFalse(user.toString().contains("super-secret-hash"));
     }

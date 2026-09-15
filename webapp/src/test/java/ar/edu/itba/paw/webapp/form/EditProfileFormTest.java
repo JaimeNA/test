@@ -15,21 +15,21 @@ class EditProfileFormTest {
     @Test
     void ofPrefillsEveryFieldFromTheGivenUser() {
         final User user = new User(1L, "ana@mail.com", "hash", "Ana Pérez", "Me gusta enseñar", "es",
-                "America/Argentina/Buenos_Aires", OffsetDateTime.now(), null, Language.FR);
+                User.DEFAULT_TIMEZONE, OffsetDateTime.now(), null, Language.FR);
 
         final EditProfileForm form = EditProfileForm.of(user);
 
         assertEquals("Ana Pérez", form.getName());
         assertEquals("Me gusta enseñar", form.getDescription());
         assertEquals("es", form.getLocale());
-        assertEquals("America/Argentina/Buenos_Aires", form.getTimezone());
+        assertEquals(User.DEFAULT_TIMEZONE, form.getTimezone());
         assertEquals(Language.FR, form.getNativeLanguage());
     }
 
     @Test
     void ofLeavesNativeLanguageNullWhenTheUserNeverSetOne() {
         final User user = new User(1L, "ana@mail.com", "hash", "Ana", null, "es",
-                "America/Argentina/Buenos_Aires", OffsetDateTime.now());
+                User.DEFAULT_TIMEZONE, OffsetDateTime.now());
 
         assertNull(EditProfileForm.of(user).getNativeLanguage());
     }

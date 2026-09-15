@@ -143,10 +143,24 @@
                 </c:forEach>
             </div>
 
-            <%-- locale/timezone round-trip as hidden fields: no editable widget
-                 yet (H5.2 adds a real IANA picker), so nothing dead shows here. --%>
+            <%-- The clock every hour on the site is shown in, and the one a
+                 tutor's agenda is written in. A typeable list: there are some
+                 four hundred regions and nobody scrolls to Pacific/Auckland. --%>
+            <spring:message var="timezoneLabel" code="profile.account.timezoneLabel" htmlEscape="false" />
+            <spring:message var="timezonePlaceholder" code="profile.account.timezonePlaceholder" htmlEscape="false" />
+            <spring:message var="timezoneNoResults" code="profile.account.timezoneNoResults" htmlEscape="false" />
+            <ui:comboBoxField id="profile-timezone" name="timezone" label="${timezoneLabel}"
+                              placeholder="${timezonePlaceholder}" noResultsText="${timezoneNoResults}">
+                <c:forEach var="zone" items="${allTimezones}">
+                    <option value="<c:out value='${zone}'/>" <c:if test="${editProfileForm.timezone == zone}">selected</c:if>><c:out value="${zone}" /></option>
+                </c:forEach>
+            </ui:comboBoxField>
+            <span class="paw-field-hint"><spring:message code="profile.account.timezoneHint" /></span>
+            <form:errors path="timezone" element="span" cssClass="paw-field-error" />
+
+            <%-- locale round-trips as a hidden field: no editable widget yet,
+                 so nothing dead shows here. --%>
             <form:hidden path="locale" />
-            <form:hidden path="timezone" />
 
             <div class="paw-newtutor-footer">
                 <spring:message var="cancelBtnText" code="profile.account.cancelBtn" htmlEscape="false" />
@@ -274,6 +288,7 @@
 </div>
 
 <script src="<c:url value='/assets/js/select.js'/>"></script>
+<script src="<c:url value='/assets/js/combobox.js'/>"></script>
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
 <script src="<c:url value='/assets/js/auth.js'/>"></script>
 <script src="<c:url value='/assets/js/tabs.js'/>"></script>

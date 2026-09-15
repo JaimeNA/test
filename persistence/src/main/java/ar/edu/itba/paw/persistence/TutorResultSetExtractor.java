@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -25,12 +26,12 @@ import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
 
 /**
- * Agrupa en memoria el result set del JOIN perfil-usuario-idiomas: una fila por
- * idioma se convierte en un {@link Tutor} con su lista. Se agrupa aca y no con
- * una subquery por tutor, que seria un N+1 disfrazado.
+ * Groups the profile-user-languages JOIN result set in memory: one row per
+ * language becomes one {@link Tutor} with its list. Grouped here rather than
+ * with a subquery per tutor, which would be an N+1 in disguise.
  *
- * El orden de los tutores es el que trajo la query: la paginacion y el
- * ORDER BY los resuelve el SQL.
+ * The tutors keep the order the query returned them in: pagination and the
+ * ORDER BY are the SQL's job.
  */
 final class TutorResultSetExtractor implements ResultSetExtractor<List<Tutor>> {
 
@@ -56,7 +57,7 @@ final class TutorResultSetExtractor implements ResultSetExtractor<List<Tutor>> {
     private static Tutor.Builder mapProfile(final ResultSet rs, final long tutorId) throws SQLException {
         return Tutor.builder(tutorId)
                 .user(new User(tutorId, rs.getString("email"), null, rs.getString("name"),
-                        null, rs.getString("locale"), rs.getString("user_timezone"),
+                        null, rs.getString("locale"), ZoneId.of(rs.getString("user_timezone")),
                         offsetOf(rs.getTimestamp("user_created_at"))))
                 .headline(rs.getString("headline"))
                 .presentation(rs.getString("presentation"))
@@ -92,13 +93,14 @@ final class TutorResultSetExtractor implements ResultSetExtractor<List<Tutor>> {
                 rs.getString("currency").trim());
     }
 
-    /** getLong devolveria 0 para un NULL: la foto de perfil es opcional. */
+    /** getLong would return 0 for a NULL: the profile photo is optional. */
     private static Long nullableLong(final ResultSet rs, final String column) throws SQLException {
         final long value = rs.getLong(column);
         return rs.wasNull() ? null : value;
     }
 
+    /** Read as the instant it is; the offset it is shown with is the viewer's business, not the server's. */
     private static OffsetDateTime offsetOf(final Timestamp timestamp) {
-        return OffsetDateTime.ofInstant(timestamp.toInstant(), ZoneId.systemDefault());
+        return timestamp.toInstant().atOffset(ZoneOffset.UTC);
     }
 }

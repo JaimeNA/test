@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services;
 
+import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -67,11 +68,11 @@ public class UserServiceImpl implements UserService {
             // Send welcome email
             emailService.sendWelcomeEmail(user);
 
-            LOGGER.info("Usuario creado: id={}", user.getUserId());
+            LOGGER.info("User created: id={}", user.getUserId());
             return user;
         } catch (final DuplicateKeyException e) {
-            // El unique de email es la unica fuente de verdad: consultarlo antes
-            // de insertar dejaria una ventana de carrera entre el chequeo y el insert.
+            // The unique index on email is the only source of truth: checking it
+            // before inserting would leave a race window between the check and the insert.
             throw new EmailAlreadyRegisteredException(email);
         }
     }
@@ -91,7 +92,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public void updateProfile(final long userId, final String name, final String description, final String locale,
-                               final String timezone) {
+                               final ZoneId timezone) {
         final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
         updateProfile(userId, name, description, locale, timezone, null, current.getNativeLanguage(),
                 studentLanguageDao.findByStudentId(userId));
@@ -100,7 +101,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public void updateProfile(final long userId, final String name, final String description, final String locale,
-                               final String timezone, final byte[] profilePhoto, final Language nativeLanguage,
+                               final ZoneId timezone, final byte[] profilePhoto, final Language nativeLanguage,
                                final List<StudentLanguage> languages) {
         final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
         requireNoRepeatedLanguage(languages);
@@ -119,7 +120,7 @@ public class UserServiceImpl implements UserService {
                 nativeLanguage == null ? null : nativeLanguage.getCode());
         studentLanguageDao.replaceAll(userId, languages);
 
-        LOGGER.info("Perfil actualizado: userId={}", userId);
+        LOGGER.info("Profile updated: userId={}", userId);
     }
 
     @Transactional(readOnly = true)
@@ -128,7 +129,7 @@ public class UserServiceImpl implements UserService {
         return studentLanguageDao.findByStudentId(userId);
     }
 
-    /** Un idioma repetido en la lista violaria el PK (student_id, language_code) como error crudo de la base. */
+    /** A language repeated in the list would violate the (student_id, language_code) PK as a raw database error. */
     private static void requireNoRepeatedLanguage(final List<StudentLanguage> languages) {
         final Set<Language> seen = new HashSet<>();
         for (final StudentLanguage language : languages) {
@@ -146,7 +147,7 @@ public class UserServiceImpl implements UserService {
             throw new IncorrectPasswordException(userId);
         }
         userDao.updatePassword(userId, passwordEncoder.encode(newPassword));
-        LOGGER.info("Contraseña cambiada: userId={}", userId);
+        LOGGER.info("Password changed: userId={}", userId);
     }
 }
 

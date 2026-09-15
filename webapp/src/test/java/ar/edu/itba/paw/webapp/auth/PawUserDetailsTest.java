@@ -15,7 +15,7 @@ class PawUserDetailsTest {
 
     private static User user() {
         return new User(1L, "student@mail.com", "hash", "Ana", null, "es",
-                "America/Argentina/Buenos_Aires", OffsetDateTime.now());
+                User.DEFAULT_TIMEZONE, OffsetDateTime.now());
     }
 
     @Test

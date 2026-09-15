@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.controller;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -38,7 +39,7 @@ class ProfileControllerTest {
 
     private static final long USER_ID = 1L;
     private static final User CURRENT_USER = new User(USER_ID, "ana@mail.com", "hash", "Ana", "bio", "es",
-            "America/Argentina/Buenos_Aires", OffsetDateTime.now());
+            User.DEFAULT_TIMEZONE, OffsetDateTime.now());
 
     /**
      * Same fake-over-mock choice as UserServiceImplTest: real state, no
@@ -74,13 +75,13 @@ class ProfileControllerTest {
 
         @Override
         public void updateProfile(final long userId, final String name, final String description,
-                                   final String locale, final String timezone) {
+                                   final String locale, final ZoneId timezone) {
             throw new UnsupportedOperationException("the controller only calls the 8-arg overload");
         }
 
         @Override
         public void updateProfile(final long userId, final String name, final String description,
-                                   final String locale, final String timezone, final byte[] profilePhoto,
+                                   final String locale, final ZoneId timezone, final byte[] profilePhoto,
                                    final Language nativeLanguage, final List<StudentLanguage> languages) {
             this.updateProfileCalled = true;
             this.updateProfileCalledWithPhoto = profilePhoto;

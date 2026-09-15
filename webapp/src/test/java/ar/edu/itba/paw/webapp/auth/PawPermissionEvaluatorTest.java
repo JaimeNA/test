@@ -33,7 +33,7 @@ class PawPermissionEvaluatorTest {
 
     private static Authentication authenticationFor(final long userId) {
         final User user = new User(userId, "u" + userId + "@mail.com", "hash", "Name", null, "es",
-                "America/Argentina/Buenos_Aires", OffsetDateTime.now());
+                User.DEFAULT_TIMEZONE, OffsetDateTime.now());
         return new UsernamePasswordAuthenticationToken(new PawUserDetails(user, java.util.List.of()), null);
     }
 

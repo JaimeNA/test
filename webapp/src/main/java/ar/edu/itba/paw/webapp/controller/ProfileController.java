@@ -25,10 +25,11 @@ import ar.edu.itba.paw.webapp.form.ChangePasswordForm;
 import ar.edu.itba.paw.webapp.form.EditProfileForm;
 import ar.edu.itba.paw.webapp.form.StudentLanguageForm;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
+import ar.edu.itba.paw.webapp.i18n.TimeZones;
 
 /**
- * Cuenta del usuario autenticado. Nunca recibe un id por URL: el user editado
- * es siempre el principal, resuelto por {@link CurrentUserAdvice}.
+ * The authenticated user's account. It never takes an id from the URL: the
+ * user being edited is always the principal, resolved by {@link CurrentUserAdvice}.
  */
 @Controller
 @RequestMapping("/profile")
@@ -86,10 +87,15 @@ public class ProfileController {
         return ProfilePhotoValidator.MAX_BYTES;
     }
 
+    private static List<String> allTimezones() {
+        return TimeZones.regionIds();
+    }
+
     private ModelAndView viewWithCatalogs(final User currentUser) {
         return new ModelAndView(VIEW)
                 .addObject("allLanguages", allLanguages())
                 .addObject("allLevels", allLevels())
+                .addObject("allTimezones", allTimezones())
                 .addObject("maxPhotoBytes", maxPhotoBytes())
                 .addObject("myClasses", myClassesView.forStudent(currentUser.getUserId()));
     }

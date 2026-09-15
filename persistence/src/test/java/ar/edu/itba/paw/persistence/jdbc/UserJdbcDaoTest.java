@@ -8,6 +8,8 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.ZoneId;
+
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.persistence.config.TestPersistenceConfig;
@@ -62,13 +64,15 @@ class UserJdbcDaoTest {
     void updateChangesNameDescriptionLocaleAndTimezone() {
         final long id = insertUser("update@test.com");
 
-        userDao.update(id, "New Name", "New bio", "en", "Europe/Madrid", null, null);
+        userDao.update(id, "New Name", "New bio", "en", ZoneId.of("Europe/Madrid"), null, null);
 
         final User updated = userDao.findById(id).orElseThrow(AssertionError::new);
         assertEquals("New Name", updated.getName());
         assertEquals("New bio", updated.getDescription());
         assertEquals("en", updated.getLocale());
-        assertEquals("Europe/Madrid", updated.getTimezone());
+        assertEquals(ZoneId.of("Europe/Madrid"), updated.getTimezone());
+        assertEquals("Europe/Madrid", jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT timezone FROM users WHERE user_id = ?", String.class, id));
     }
 
     @Test
@@ -80,7 +84,7 @@ class UserJdbcDaoTest {
         final long imageId = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT image_id FROM images WHERE content_type = ?", Long.class, "image/png");
 
-        userDao.update(id, "New Name", null, "es", "America/Argentina/Buenos_Aires", imageId, "FR");
+        userDao.update(id, "New Name", null, "es", User.DEFAULT_TIMEZONE, imageId, "FR");
 
         final User updated = userDao.findById(id).orElseThrow(AssertionError::new);
         assertEquals(imageId, updated.getProfileImageId());
@@ -102,7 +106,7 @@ class UserJdbcDaoTest {
         final long id = insertUser("keeppass@test.com");
         jdbcTemplate.getJdbcOperations().update("UPDATE users SET password = ? WHERE user_id = ?", "original-hash", id);
 
-        userDao.update(id, "New Name", null, "es", "America/Argentina/Buenos_Aires", null, null);
+        userDao.update(id, "New Name", null, "es", User.DEFAULT_TIMEZONE, null, null);
 
         final String password = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT password FROM users WHERE user_id = ?", String.class, id);

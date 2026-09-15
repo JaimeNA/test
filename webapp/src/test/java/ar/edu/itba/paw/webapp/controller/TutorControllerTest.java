@@ -34,7 +34,7 @@ class TutorControllerTest {
 
     private static final long TUTOR_ID = 7L;
     private static final User CURRENT_USER = new User(TUTOR_ID, "ana@mail.com", "hash", "Ana", null, "es",
-            "America/Argentina/Buenos_Aires", OffsetDateTime.now());
+            User.DEFAULT_TIMEZONE, OffsetDateTime.now());
 
     /** Same fake-over-mock choice as TutorServiceImplTest: real state, no verify(). */
     private static final class FakeTutorService implements TutorService {

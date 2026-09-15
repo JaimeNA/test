@@ -39,7 +39,7 @@ class PawUserDetailsServiceTest {
     void loadsTheUserWithTheirRolesAsAuthorities() {
         detailsService = new PawUserDetailsService(userService, roleService);
         final User user = new User(USER_ID, EMAIL, "hash", "Ana", null, "es",
-                "America/Argentina/Buenos_Aires", OffsetDateTime.now());
+                User.DEFAULT_TIMEZONE, OffsetDateTime.now());
         when(userService.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         when(roleService.findByUser(USER_ID)).thenReturn(List.of("ROLE_STUDENT"));
 

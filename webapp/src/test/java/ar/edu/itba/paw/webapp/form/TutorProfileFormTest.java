@@ -27,7 +27,7 @@ class TutorProfileFormTest {
 
     private static User user() {
         return new User(1L, "ana@mail.com", "hash", "Ana Pérez", null, "es",
-                "America/Argentina/Buenos_Aires", OffsetDateTime.now());
+                User.DEFAULT_TIMEZONE, OffsetDateTime.now());
     }
 
     @Test

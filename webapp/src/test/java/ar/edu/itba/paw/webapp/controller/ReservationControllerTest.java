@@ -31,7 +31,7 @@ class ReservationControllerTest {
     private static final long TUTOR_ID = 7L;
     private static final long RESERVATION_ID = 100L;
     private static final User CURRENT_USER = new User(21L, "ana@mail.com", "hash", "Ana", null, "es",
-            "America/Argentina/Buenos_Aires", OffsetDateTime.now());
+            User.DEFAULT_TIMEZONE, OffsetDateTime.now());
 
     /** Same fake-over-mock choice as TutorControllerTest: real state, no verify(). */
     private static final class FakeReservationService implements ReservationService {

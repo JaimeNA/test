@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -91,7 +92,7 @@ class UserServiceImplTest {
 
         @Override
         public void update(final long userId, final String name, final String description, final String locale,
-                            final String timezone, final Long profileImageId, final String nativeLanguageCode) {
+                            final ZoneId timezone, final Long profileImageId, final String nativeLanguageCode) {
             final User current = usersById.get(userId);
             final Language nativeLanguage = nativeLanguageCode == null ? null : Language.fromCode(nativeLanguageCode);
             usersById.put(userId, new User(current.getUserId(), current.getEmail(), current.getPassword(),
@@ -144,7 +145,7 @@ class UserServiceImplTest {
     }
 
     private User persistedUser() {
-        return new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, "America/Argentina/Buenos_Aires",
+        return new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
                 OffsetDateTime.now());
     }
 
@@ -179,13 +180,13 @@ class UserServiceImplTest {
         fakeDao.seed(persistedUser());
         final UserServiceImpl service = serviceWithFakeDao(fakeDao);
 
-        service.updateProfile(USER_ID, "New Name", "New bio", "en", "Europe/Madrid");
+        service.updateProfile(USER_ID, "New Name", "New bio", "en", ZoneId.of("Europe/Madrid"));
 
         final User updated = fakeDao.findById(USER_ID).orElseThrow(AssertionError::new);
         assertEquals("New Name", updated.getName());
         assertEquals("New bio", updated.getDescription());
         assertEquals("en", updated.getLocale());
-        assertEquals("Europe/Madrid", updated.getTimezone());
+        assertEquals(ZoneId.of("Europe/Madrid"), updated.getTimezone());
     }
 
     @Test
@@ -193,7 +194,7 @@ class UserServiceImplTest {
         final UserServiceImpl service = serviceWithFakeDao(new InMemoryUserDao());
 
         assertThrows(UserNotFoundException.class,
-                () -> service.updateProfile(USER_ID, "New Name", null, "es", "America/Argentina/Buenos_Aires"));
+                () -> service.updateProfile(USER_ID, "New Name", null, "es", User.DEFAULT_TIMEZONE));
     }
 
     @Test
@@ -212,10 +213,10 @@ class UserServiceImplTest {
     void updateProfileWithNoNewPhotoKeepsTheExistingOne() {
         final InMemoryUserDao fakeDao = new InMemoryUserDao();
         fakeDao.seed(new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE,
-                "America/Argentina/Buenos_Aires", OffsetDateTime.now(), 7L, null));
+                User.DEFAULT_TIMEZONE, OffsetDateTime.now(), 7L, null));
         final UserServiceImpl service = serviceWithFakeDao(fakeDao);
 
-        service.updateProfile(USER_ID, "New Name", null, "en", "Europe/Madrid", null, null, List.of());
+        service.updateProfile(USER_ID, "New Name", null, "en", ZoneId.of("Europe/Madrid"), null, null, List.of());
 
         final User updated = fakeDao.findById(USER_ID).orElseThrow(AssertionError::new);
         assertEquals(7L, updated.getProfileImageId());
@@ -229,7 +230,7 @@ class UserServiceImplTest {
         final byte[] photoBytes = {1, 2, 3};
         when(imageService.store(photoBytes)).thenReturn(new Image(99L, photoBytes, ImageFormat.PNG));
 
-        service.updateProfile(USER_ID, NAME, null, LOCALE, "America/Argentina/Buenos_Aires", photoBytes, null,
+        service.updateProfile(USER_ID, NAME, null, LOCALE, User.DEFAULT_TIMEZONE, photoBytes, null,
                 List.of());
 
         final User updated = fakeDao.findById(USER_ID).orElseThrow(AssertionError::new);
@@ -242,7 +243,7 @@ class UserServiceImplTest {
         fakeDao.seed(persistedUser());
         final UserServiceImpl service = serviceWithFakeDao(fakeDao);
 
-        service.updateProfile(USER_ID, NAME, null, LOCALE, "America/Argentina/Buenos_Aires", null, Language.PT,
+        service.updateProfile(USER_ID, NAME, null, LOCALE, User.DEFAULT_TIMEZONE, null, Language.PT,
                 List.of(new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.B2, "Trabajo remoto")));
 
         final User updated = fakeDao.findById(USER_ID).orElseThrow(AssertionError::new);
@@ -261,7 +262,7 @@ class UserServiceImplTest {
                 new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.C1, null));
 
         assertThrows(DuplicateStudentLanguageException.class,
-                () -> service.updateProfile(USER_ID, NAME, null, LOCALE, "America/Argentina/Buenos_Aires", null,
+                () -> service.updateProfile(USER_ID, NAME, null, LOCALE, User.DEFAULT_TIMEZONE, null,
                         null, repeated));
         assertTrue(studentLanguageDao.findByStudentId(USER_ID).isEmpty());
     }
@@ -270,12 +271,12 @@ class UserServiceImplTest {
     void theFiveArgOverloadPreservesPhotoNativeLanguageAndLearningLanguages() {
         final InMemoryUserDao fakeDao = new InMemoryUserDao();
         fakeDao.seed(new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE,
-                "America/Argentina/Buenos_Aires", OffsetDateTime.now(), 7L, Language.PT));
+                User.DEFAULT_TIMEZONE, OffsetDateTime.now(), 7L, Language.PT));
         studentLanguageDao.replaceAll(USER_ID, List.of(new StudentLanguage(USER_ID, Language.EN,
                 ProficiencyLevel.B2, "Trabajo remoto")));
         final UserServiceImpl service = serviceWithFakeDao(fakeDao);
 
-        service.updateProfile(USER_ID, "New Name", null, "es", "America/Argentina/Buenos_Aires");
+        service.updateProfile(USER_ID, "New Name", null, "es", User.DEFAULT_TIMEZONE);
 
         final User updated = fakeDao.findById(USER_ID).orElseThrow(AssertionError::new);
         assertEquals(7L, updated.getProfileImageId());

@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services;
 
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,7 +30,7 @@ public interface UserService {
      *
      * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
      */
-    void updateProfile(long userId, String name, String description, String locale, String timezone);
+    void updateProfile(long userId, String name, String description, String locale, ZoneId timezone);
 
     /**
      * Updates the full editable profile in one transaction: the basic
@@ -43,7 +44,7 @@ public interface UserService {
      * @throws ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException
      *         if the same language appears more than once in {@code languages}.
      */
-    void updateProfile(long userId, String name, String description, String locale, String timezone,
+    void updateProfile(long userId, String name, String description, String locale, ZoneId timezone,
                         byte[] profilePhoto, Language nativeLanguage, List<StudentLanguage> languages);
 
     /** The languages the given user is learning, in no particular order. */

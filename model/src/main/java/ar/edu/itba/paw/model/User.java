@@ -1,9 +1,17 @@
 package ar.edu.itba.paw.model;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.Objects;
 
 public class User {
+
+    /**
+     * The zone a user is assumed to live in until they say otherwise: what a
+     * new account gets, and the clock an anonymous visitor reads the site in.
+     * Mirrors the column default of {@code users.timezone}.
+     */
+    public static final ZoneId DEFAULT_TIMEZONE = ZoneId.of("America/Argentina/Buenos_Aires");
 
     private final long userId;
     private final String email;
@@ -11,7 +19,7 @@ public class User {
     private final String name;
     private final String description;
     private final String locale;
-    private final String timezone;
+    private final ZoneId timezone;
     private final OffsetDateTime createdAt;
     private final Long profileImageId;
     private final Language nativeLanguage;
@@ -23,7 +31,7 @@ public class User {
             final String name,
             final String description,
             final String locale,
-            final String timezone,
+            final ZoneId timezone,
             final OffsetDateTime createdAt
     ) {
         this(userId, email, password, name, description, locale, timezone, createdAt, null, null);
@@ -36,7 +44,7 @@ public class User {
             final String name,
             final String description,
             final String locale,
-            final String timezone,
+            final ZoneId timezone,
             final OffsetDateTime createdAt,
             final Long profileImageId,
             final Language nativeLanguage
@@ -59,7 +67,8 @@ public class User {
     public String getName() { return name; }
     public String getDescription() { return description; }
     public String getLocale() { return locale; }
-    public String getTimezone() { return timezone; }
+    /** The zone this user reads every date and time in; a tutor writes their agenda in it. */
+    public ZoneId getTimezone() { return timezone; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     /** Null when the user never uploaded a profile photo. */
     public Long getProfileImageId() { return profileImageId; }
@@ -78,7 +87,7 @@ public class User {
         return Objects.hash(userId);
     }
 
-    /** Sin password ni hash: este toString termina en los logs. */
+    /** No password nor hash: this toString ends up in the logs. */
     @Override
     public String toString() {
         return "User{id=" + userId + ", email=" + email + "}";

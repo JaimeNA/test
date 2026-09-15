@@ -196,7 +196,7 @@ class TutorServiceImplTest {
     }
 
     private static User user() {
-        return new User(USER_ID, EMAIL, null, NAME, null, "es", "America/Argentina/Buenos_Aires",
+        return new User(USER_ID, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE,
                 OffsetDateTime.now());
     }
 
@@ -229,7 +229,7 @@ class TutorServiceImplTest {
     @Test
     void publishDefaultsToTheAccountsPhotoWhenNoneIsUploaded() {
         final User userWithPhoto = new User(USER_ID, EMAIL, null, NAME, null, "es",
-                "America/Argentina/Buenos_Aires", OffsetDateTime.now(), 42L, null);
+                User.DEFAULT_TIMEZONE, OffsetDateTime.now(), 42L, null);
         when(userService.findById(USER_ID)).thenReturn(Optional.of(userWithPhoto));
         final InMemoryTutorDao fakeDao = new InMemoryTutorDao();
         final TutorServiceImpl service = serviceWithFakeDao(fakeDao);
@@ -242,7 +242,7 @@ class TutorServiceImplTest {
     @Test
     void publishUsesTheUploadedPhotoInsteadOfTheAccountsWhenOneIsGiven() {
         final User userWithPhoto = new User(USER_ID, EMAIL, null, NAME, null, "es",
-                "America/Argentina/Buenos_Aires", OffsetDateTime.now(), 42L, null);
+                User.DEFAULT_TIMEZONE, OffsetDateTime.now(), 42L, null);
         when(userService.findById(USER_ID)).thenReturn(Optional.of(userWithPhoto));
         final InMemoryTutorDao fakeDao = new InMemoryTutorDao();
         final TutorServiceImpl service = serviceWithFakeDao(fakeDao);

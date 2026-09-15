@@ -128,12 +128,26 @@ class ValidationMessagesTest {
     void editProfileFormBlankNameResolvesQualifiedByForm() {
         final EditProfileForm form = new EditProfileForm();
         form.setLocale("es");
-        form.setTimezone("America/Argentina/Buenos_Aires");
+        form.setTimezone(ar.edu.itba.paw.model.User.DEFAULT_TIMEZONE);
 
         final FieldError error = fieldErrorOn(form, "editProfileForm", "name");
 
         assertResolvesInBothLocales(error,
                 "Ingresá tu nombre y apellido.", "Enter your first and last name.");
+    }
+
+    /** A fixed offset binds to a ZoneId, so the region check is what keeps it out of the profile. */
+    @Test
+    void editProfileFormNonRegionTimezoneResolvesViaRegionTimeZone() {
+        final EditProfileForm form = new EditProfileForm();
+        form.setName("Ana");
+        form.setLocale("es");
+        form.setTimezone(java.time.ZoneId.of("+03:00"));
+
+        final FieldError error = fieldErrorOn(form, "editProfileForm", "timezone");
+
+        assertResolvesInBothLocales(error,
+                "Elegí tu zona horaria de la lista.", "Pick your time zone from the list.");
     }
 
     @Test
