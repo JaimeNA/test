@@ -24,16 +24,6 @@ public class TimeSlot {
     public static final int SLOTS_PER_DAY = MINUTES_PER_DAY / SLOT_MINUTES;
     public static final int DAYS_PER_WEEK = 7;
 
-    /**
-     * The zone the weekly agenda is wall clock in. Everything that happens at a
-     * point in time (a reservation, the moment a profile was created) travels as
-     * an {@link java.time.OffsetDateTime}; turning one of those into a block of
-     * this grid, or a block back into an instant, goes through this zone.
-     *
-     * TODO: read it from the tutor's profile, once it carries one.
-     */
-    public static final ZoneId AGENDA_ZONE = ZoneId.of("America/Argentina/Buenos_Aires");
-
     private final short weekday;
     private final short index;
 

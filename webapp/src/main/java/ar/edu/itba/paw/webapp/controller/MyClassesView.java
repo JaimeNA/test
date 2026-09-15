@@ -15,21 +15,17 @@ import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
-import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.services.ReservationService;
 
 /**
  * Builds the rows the "my classes" tabs show, for both sides of a
  * reservation. One place for the join-backed lookups and the date
  * formatting, so neither {@link ProfileController} nor {@link TutorController}
- * repeats it.
+ * repeats it. Dates come out in the locale and the zone the request resolved
+ * to: the reader's own, as everywhere else on the site.
  */
 @Component
 class MyClassesView {
-
-    /** Same zone the booking grid is painted in, since {@code H5.5} (a separate
-     *  student-facing zone) is not implemented yet. */
-    private static final ZoneId DISPLAY_ZONE = TimeSlot.AGENDA_ZONE;
 
     private final ReservationService reservationService;
 
@@ -67,8 +63,9 @@ class MyClassesView {
 
     private static String formatWhen(final OffsetDateTime start, final OffsetDateTime end) {
         final Locale locale = LocaleContextHolder.getLocale();
-        final ZonedDateTime startInZone = start.atZoneSameInstant(DISPLAY_ZONE);
-        final ZonedDateTime endInZone = end.atZoneSameInstant(DISPLAY_ZONE);
+        final ZoneId zone = LocaleContextHolder.getTimeZone().toZoneId();
+        final ZonedDateTime startInZone = start.atZoneSameInstant(zone);
+        final ZonedDateTime endInZone = end.atZoneSameInstant(zone);
         final DateTimeFormatter dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale);
         final DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("HH:mm", locale);
 

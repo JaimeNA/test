@@ -153,6 +153,8 @@
                     <span class="paw-newtutor-avail-count" id="nt-avail-count"><spring:message code="tutor.new.hoursSelected" arguments="0" /></span>
                 </div>
             </div>
+            <spring:message var="agendaZoneText" code="tutor.new.agendaZoneHint" arguments="${currentUser.timezone}" htmlEscape="false" />
+            <p class="paw-slotgrid-zone"><c:out value="${agendaZoneText}" /></p>
             <ui:calendarGrid gridId="edit-new" mode="edit" startHour="0" endHour="24" />
             <form:errors path="availability" element="span" cssClass="paw-field-error" />
         </div>
@@ -198,6 +200,8 @@
                 </div>
             </c:when>
             <c:otherwise>
+                <spring:message var="classesZoneText" code="myclasses.zoneLabel" arguments="${currentUser.timezone}" htmlEscape="false" />
+                <p class="paw-field-hint"><c:out value="${classesZoneText}" /></p>
                 <div class="paw-myclasses-list">
                     <c:forEach var="row" items="${myClasses}">
                         <div class="paw-myclasses-row">

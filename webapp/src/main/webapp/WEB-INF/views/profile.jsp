@@ -259,6 +259,8 @@
                 </div>
             </c:when>
             <c:otherwise>
+                <spring:message var="classesZoneText" code="myclasses.zoneLabel" arguments="${currentUser.timezone}" htmlEscape="false" />
+                <p class="paw-field-hint"><c:out value="${classesZoneText}" /></p>
                 <div class="paw-myclasses-list">
                     <c:forEach var="row" items="${myClasses}">
                         <div class="paw-myclasses-row">

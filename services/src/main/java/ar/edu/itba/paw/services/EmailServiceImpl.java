@@ -3,6 +3,8 @@ package ar.edu.itba.paw.services;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.Locale;
@@ -24,9 +26,13 @@ import org.thymeleaf.context.Context;
 import org.thymeleaf.spring5.SpringTemplateEngine;
 
 import ar.edu.itba.paw.model.Reservation;
-import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.User;
 
+/**
+ * Every mail is written for its recipient: in the locale and the time zone
+ * saved on their profile, never in whatever the request that triggered it
+ * carried (these run on the async executor, where there is no request).
+ */
 @Service
 public class EmailServiceImpl implements EmailService {
 
@@ -43,20 +49,19 @@ public class EmailServiceImpl implements EmailService {
 
     @Autowired
     private SpringTemplateEngine thymeleafTemplateEngine;
-    
+
     @Async
     @Override
     public void sendWelcomeEmail(User user) {
         try {
-            // FIXME: Get locale from user
-            Context thymeleafContext = new Context(Locale.forLanguageTag("es"));
+            final Context thymeleafContext = new Context(localeOf(user));
             thymeleafContext.setVariable("recipientName", user.getName());
-            String htmlBody = thymeleafTemplateEngine.process("welcome", thymeleafContext);
+            final String htmlBody = thymeleafTemplateEngine.process("welcome", thymeleafContext);
             final String subject = messageSource.getMessage("email.welcome.title", null, thymeleafContext.getLocale());
-            
+
             sendHtmlMessage(user.getEmail(), subject, htmlBody);
         } catch (MessagingException e) {
-            
+            LOGGER.error("Failed to send welcome email to {}", user.getEmail(), e);
         }
     }
 
@@ -64,14 +69,14 @@ public class EmailServiceImpl implements EmailService {
     @Override
     public void sendReservationConfirmedStudentEmail(User student, User tutor, Reservation reservation) {
         try {
-            final Locale locale = Locale.forLanguageTag("es");
-            final Context context = reservationContext(student.getName(), tutor.getName(), locale, reservation);
+            final Context context = reservationContext(student, tutor.getName(), reservation);
             // The one piece of contact information the domain has for a
             // tutor: their account email. The student needs it to coordinate
             // the class once the tutor has accepted.
             context.setVariable("tutorEmail", tutor.getEmail());
             final String htmlBody = thymeleafTemplateEngine.process("student-confirmed", context);
-            final String subject = messageSource.getMessage("email.reservation.confirmed.student.title", null, locale);
+            final String subject = messageSource.getMessage("email.reservation.confirmed.student.title", null,
+                    context.getLocale());
 
             sendHtmlMessage(student.getEmail(), subject, htmlBody);
         } catch (MessagingException e) {
@@ -83,10 +88,10 @@ public class EmailServiceImpl implements EmailService {
     @Override
     public void sendReservationCancelledStudentEmail(User student, User tutor, Reservation reservation) {
         try {
-            final Locale locale = Locale.forLanguageTag("es");
-            final Context context = reservationContext(student.getName(), tutor.getName(), locale, reservation);
+            final Context context = reservationContext(student, tutor.getName(), reservation);
             final String htmlBody = thymeleafTemplateEngine.process("student-cancelled", context);
-            final String subject = messageSource.getMessage("email.reservation.cancelled.student.title", null, locale);
+            final String subject = messageSource.getMessage("email.reservation.cancelled.student.title", null,
+                    context.getLocale());
 
             sendHtmlMessage(student.getEmail(), subject, htmlBody);
         } catch (MessagingException e) {
@@ -98,10 +103,10 @@ public class EmailServiceImpl implements EmailService {
     @Override
     public void sendReservationCancelledTutorEmail(User student, User tutor, Reservation reservation) {
         try {
-            final Locale locale = Locale.forLanguageTag("es");
-            final Context context = reservationContext(tutor.getName(), student.getName(), locale, reservation);
+            final Context context = reservationContext(tutor, student.getName(), reservation);
             final String htmlBody = thymeleafTemplateEngine.process("tutor-cancelled", context);
-            final String subject = messageSource.getMessage("email.reservation.cancelled.tutor.title", null, locale);
+            final String subject = messageSource.getMessage("email.reservation.cancelled.tutor.title", null,
+                    context.getLocale());
 
             sendHtmlMessage(tutor.getEmail(), subject, htmlBody);
         } catch (MessagingException e) {
@@ -110,24 +115,31 @@ public class EmailServiceImpl implements EmailService {
     }
 
     /** What the reservation mails share: who reads it and who the other party is, is all that changes. */
-    private Context reservationContext(String recipientName, String otherPartyName, Locale locale, Reservation reservation) {
+    private Context reservationContext(User recipient, String otherPartyName, Reservation reservation) {
+        final Locale locale = localeOf(recipient);
         final Context context = new Context(locale);
-        context.setVariable("recipientName", recipientName);
+        context.setVariable("recipientName", recipient.getName());
         context.setVariable("otherPartyName", otherPartyName);
         context.setVariable("language", messageSource.getMessage("language." + reservation.getLanguage().name(), null, locale));
-        context.setVariable("when", formatWhen(reservation.getTimeStart(), reservation.getTimeEnd(), locale));
+        context.setVariable("when", formatWhen(reservation.getTimeStart(), reservation.getTimeEnd(), locale,
+                recipient.getTimezone()));
         context.setVariable("price", formatPrice(reservation.getPrice(), reservation.getCurrency(), locale));
         return context;
     }
 
-    /** The same zone the booking grid is painted in: the agenda's. */
-    private static String formatWhen(OffsetDateTime start, OffsetDateTime end, Locale locale) {
-        final OffsetDateTime startInZone = start.atZoneSameInstant(TimeSlot.AGENDA_ZONE).toOffsetDateTime();
-        final OffsetDateTime endInZone = end.atZoneSameInstant(TimeSlot.AGENDA_ZONE).toOffsetDateTime();
+    private static Locale localeOf(User user) {
+        return Locale.forLanguageTag(user.getLocale());
+    }
+
+    /** The class on the recipient's own clock, the zone spelled out so a tutor and a student never argue about it. */
+    private static String formatWhen(OffsetDateTime start, OffsetDateTime end, Locale locale, ZoneId zone) {
+        final ZonedDateTime startInZone = start.atZoneSameInstant(zone);
+        final ZonedDateTime endInZone = end.atZoneSameInstant(zone);
         final DateTimeFormatter dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale);
         final DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("HH:mm", locale);
 
-        return startInZone.format(dateFmt) + ", " + startInZone.format(timeFmt) + " - " + endInZone.format(timeFmt);
+        return startInZone.format(dateFmt) + ", " + startInZone.format(timeFmt) + " - " + endInZone.format(timeFmt)
+                + " (" + zone.getId() + ")";
     }
 
     private static String formatPrice(BigDecimal price, String currency, Locale locale) {
