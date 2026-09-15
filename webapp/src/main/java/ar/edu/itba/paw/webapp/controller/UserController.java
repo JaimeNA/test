@@ -12,6 +12,8 @@ import org.springframework.web.servlet.ModelAndView;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.ZoneId;
+
 import javax.servlet.http.HttpServletRequest;
 import javax.validation.Valid;
 
@@ -47,10 +49,16 @@ public class UserController {
         return mv;
     }
 
+    /**
+     * The new account starts in the zone the visitor was browsing in (the one
+     * their browser reported, resolved by the locale resolver), so the site
+     * keeps showing them the clock they already saw.
+     */
     @RequestMapping(value = "/register", method = RequestMethod.POST)
     public ModelAndView createUser(
             @Valid @ModelAttribute RegisterForm form,
-            final BindingResult errors) {
+            final BindingResult errors,
+            final ZoneId viewerZone) {
 
         if (errors.hasErrors()) {
             return new ModelAndView("register");
@@ -63,7 +71,8 @@ public class UserController {
                     form.getEmail(),
                     form.getName(),
                     form.getPassword(),
-                    "es");
+                    "es",
+                    viewerZone);
 
         return new ModelAndView("redirect:/login");
     }

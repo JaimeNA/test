@@ -73,7 +73,8 @@ class UserServiceImplTest {
         }
 
         @Override
-        public User create(final String email, final String name, final String password, final String locale) {
+        public User create(final String email, final String name, final String password, final String locale,
+                           final ZoneId timezone) {
             throw new UnsupportedOperationException("not needed by these tests");
         }
 
@@ -152,20 +153,33 @@ class UserServiceImplTest {
     @Test
     void createGrantsRoleStudentToTheNewUser() {
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
-        when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE)).thenReturn(persistedUser());
+        when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE)).thenReturn(persistedUser());
 
-        final User created = userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE);
+        final User created = userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE);
 
         assertTrue(roleService.findByUser(created.getUserId()).contains(Role.STUDENT));
+    }
+
+    /** The account is created in the zone the visitor signed up in, not in the default. */
+    @Test
+    void createKeepsTheZoneTheVisitorSignedUpIn() {
+        final ZoneId madrid = ZoneId.of("Europe/Madrid");
+        when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
+        when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, madrid)).thenReturn(
+                new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, madrid, OffsetDateTime.now()));
+
+        final User created = userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, madrid);
+
+        assertEquals(madrid, created.getTimezone());
     }
 
     @Test
     void createStillThrowsOnDuplicateEmailAndGrantsNoRole() {
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
-        when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE)).thenThrow(new DuplicateKeyException("dup"));
+        when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE)).thenThrow(new DuplicateKeyException("dup"));
 
         assertThrows(EmailAlreadyRegisteredException.class,
-                () -> userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE));
+                () -> userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE));
         assertEquals(List.of(), roleService.findByUser(USER_ID));
     }
 

@@ -38,12 +38,22 @@ class UserJdbcDaoTest {
 
     @Test
     void createInsertsAndReturnsTheNewUser() {
-        final User created = userDao.create("new@test.com", "Ana", "hashed-pw", "es");
+        final User created = userDao.create("new@test.com", "Ana", "hashed-pw", "es", User.DEFAULT_TIMEZONE);
 
         assertEquals("new@test.com", created.getEmail());
         final String storedPassword = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT password FROM users WHERE user_id = ?", String.class, created.getUserId());
         assertEquals("hashed-pw", storedPassword);
+    }
+
+    /** The zone a visitor signed up in is what the row gets, not the column default. */
+    @Test
+    void createStoresTheGivenTimezone() {
+        final User created = userDao.create("madrid@test.com", "Ana", "hashed-pw", "es", ZoneId.of("Europe/Madrid"));
+
+        assertEquals(ZoneId.of("Europe/Madrid"), created.getTimezone());
+        assertEquals("Europe/Madrid", jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT timezone FROM users WHERE user_id = ?", String.class, created.getUserId()));
     }
 
     @Test

@@ -9,11 +9,11 @@ import ar.edu.itba.paw.model.User;
 public interface UserDao {
 
     /**
-     * Registers a user. The email is unique: if it already exists the insert
-     * fails with {@code DuplicateKeyException} instead of querying first
-     * (avoids the "look up, then insert" TOCTOU).
+     * Registers a user in the given locale and time zone. The email is unique:
+     * if it already exists the insert fails with {@code DuplicateKeyException}
+     * instead of querying first (avoids the "look up, then insert" TOCTOU).
      */
-    User create(String email, String name, String password, String locale);
+    User create(String email, String name, String password, String locale, ZoneId timezone);
 
     Optional<User> findByEmail(String email);
 

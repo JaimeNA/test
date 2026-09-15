@@ -60,9 +60,10 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public User create(final String email, final String name, String password, final String locale) {
+    public User create(final String email, final String name, String password, final String locale,
+                       final ZoneId timezone) {
         try {
-            final User user = userDao.create(email, name, passwordEncoder.encode(password), locale);
+            final User user = userDao.create(email, name, passwordEncoder.encode(password), locale, timezone);
             roleService.assign(user.getUserId(), Role.STUDENT);
 
             // Send welcome email

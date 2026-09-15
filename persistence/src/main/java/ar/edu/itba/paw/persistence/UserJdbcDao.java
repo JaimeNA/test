@@ -63,7 +63,8 @@ public class UserJdbcDao implements UserDao {
     }
 
     @Override
-    public User create(final String email, final String name, final String password, final String locale) {
+    public User create(final String email, final String name, final String password, final String locale,
+                       final ZoneId timezone) {
         final OffsetDateTime createdAt = OffsetDateTime.now();
 
         final Map<String, Object> values = new HashMap<>();
@@ -71,15 +72,12 @@ public class UserJdbcDao implements UserDao {
         values.put("name", name);
         values.put("password", password);
         values.put("locale", locale);
-        // SimpleJdbcInsert (no .usingColumns() restriction) targets every
-        // non-generated table column and binds NULL for any missing from
-        // this map — a DB-side DEFAULT never gets the chance to apply.
-        values.put("timezone", User.DEFAULT_TIMEZONE.getId());
+        values.put("timezone", timezone.getId());
         values.put("created_at", Timestamp.from(createdAt.toInstant()));
 
         final long userId = insert.executeAndReturnKey(values).longValue();
 
-        return new User(userId, email, password, name, null, locale, User.DEFAULT_TIMEZONE, createdAt);
+        return new User(userId, email, password, name, null, locale, timezone, createdAt);
     }
 
     private static final String SELECT_COLUMNS =

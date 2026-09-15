@@ -11,12 +11,14 @@ import ar.edu.itba.paw.model.User;
 public interface UserService {
 
     /**
-     * Da de alta un usuario.
+     * Registers a user. The time zone is the one the visitor was browsing in
+     * when they signed up, so the site keeps showing them the clock they
+     * already saw; they can change it on their profile.
      *
      * @throws ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException
-     *         si ya hay una cuenta con ese email.
+     *         if there is already an account with that email.
      */
-    User create(String email, String name, String password, String locale);
+    User create(String email, String name, String password, String locale, ZoneId timezone);
 
     Optional<User> findByEmail(String email);
 

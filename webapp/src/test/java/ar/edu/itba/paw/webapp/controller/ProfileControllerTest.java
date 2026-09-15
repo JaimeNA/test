@@ -61,7 +61,8 @@ class ProfileControllerTest {
         private boolean changePasswordCalled;
 
         @Override
-        public User create(final String email, final String name, final String password, final String locale) {
+        public User create(final String email, final String name, final String password, final String locale,
+                           final ZoneId timezone) {
             throw new UnsupportedOperationException("not needed by these tests");
         }
 
