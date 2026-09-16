@@ -56,5 +56,7 @@ public interface UserService {
      * @throws ar.edu.itba.paw.model.exceptions.IncorrectPasswordException if currentPassword doesn't match.
      */
     void changePassword(long userId, String currentPassword, String newPassword);
+    
+    Boolean isPasswordEmpty(User usr);
 }
 

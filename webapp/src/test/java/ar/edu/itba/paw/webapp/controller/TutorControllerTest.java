@@ -22,6 +22,7 @@ import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.services.NeighborhoodService;
 import ar.edu.itba.paw.services.RoleService;
 import ar.edu.itba.paw.services.TutorService;
+import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.webapp.form.TutorProfileForm;
 
@@ -80,6 +81,9 @@ class TutorControllerTest {
     @Mock
     private RoleService roleService;
 
+    @Mock
+    private UserService userService;
+
     // A plain Mockito.mock(), not @Mock: this field initializer runs before
     // MockitoExtension injects @Mock fields, and it feeds the constructor
     // call right below in the same initializer chain.
@@ -88,7 +92,7 @@ class TutorControllerTest {
     private final FakeTutorService tutorService = new FakeTutorService();
     private final TutorController controller =
             new TutorController(tutorService, tutorDetailView, languageNameMatcher, neighborhoodService,
-                    roleService, new SessionPrincipalRefresher(), myClassesView);
+                    roleService, userService, new SessionPrincipalRefresher(), myClassesView);
 
     private static Tutor tutor() {
         return Tutor.builder(TUTOR_ID).user(CURRENT_USER).presentation("Clases.")

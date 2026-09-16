@@ -27,6 +27,7 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.NeighborhoodService;
 import ar.edu.itba.paw.services.RoleService;
 import ar.edu.itba.paw.services.TutorService;
+import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 import ar.edu.itba.paw.webapp.form.TutorProfileForm;
@@ -41,6 +42,7 @@ public class TutorController {
     private static final String PROFILE_FORM_ATTRIBUTE = "tutorProfileForm";
 
     private final TutorService tutorService;
+    private final UserService userService;
     private final TutorDetailView tutorDetailView;
     private final LanguageNameMatcher languageNameMatcher;
     private final NeighborhoodService neighborhoodService;
@@ -53,9 +55,11 @@ public class TutorController {
                            final LanguageNameMatcher languageNameMatcher,
                            final NeighborhoodService neighborhoodService,
                            final RoleService roleService,
+                           final UserService userService,
                            final SessionPrincipalRefresher sessionPrincipalRefresher,
                            final MyClassesView myClassesView) {
         this.tutorService = tutorService;
+        this.userService = userService;
         this.tutorDetailView = tutorDetailView;
         this.languageNameMatcher = languageNameMatcher;
         this.neighborhoodService = neighborhoodService;
@@ -105,11 +109,24 @@ public class TutorController {
     }
 
     @RequestMapping("/")
-    public ModelAndView tutorList(@ModelAttribute("searchForm") final TutorSearchForm searchForm) {
+    public ModelAndView tutorList(
+        @ModelAttribute("searchForm") final TutorSearchForm searchForm,
+        @ModelAttribute("currentUser") final User currentUser) {
+
         final Language queryLanguage = languageNameMatcher.match(searchForm.getQ()).orElse(null);
         final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria(queryLanguage));
 
-        return new ModelAndView("tutores").addObject("tutors", tutors);
+        ModelAndView mav = new ModelAndView("tutores");
+        // If password was never changed, tell the user
+		if (currentUser != null && userService.isPasswordEmpty(currentUser)) {
+			mav.addObject("changePsswdModal", true);
+		} else {
+			mav.addObject("changePsswdModal", false);
+		}
+
+        mav.addObject("tutors", tutors);
+
+        return mav;
     }
 
     /**
