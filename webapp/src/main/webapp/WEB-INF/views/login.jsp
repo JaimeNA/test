@@ -11,9 +11,8 @@
 <div class="paw-container">
 <div class="paw-auth-wrap">
 
-    <a class="paw-detail-back" href="<c:url value='/'/>"><spring:message code="login.back" /></a>
-
     <div class="paw-auth-card">
+    <a class="paw-auth-back" href="<c:url value='/'/>"><spring:message code="login.back" /></a>
     <header class="paw-header">
         <span class="paw-eyebrow"><spring:message code="login.eyebrow" /></span>
         <spring:message var="loginHeadingText" code="login.heading" />

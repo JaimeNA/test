@@ -899,6 +899,23 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     padding: 40px 44px;
 }
 
+/* Back link inside the auth card: secondary navigation, not a call to
+   action, so it reads as a quiet "breadcrumb" above the title rather than
+   a button floating in the whitespace above the card. */
+.paw-auth-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 20px;
+    font-family: var(--paw-font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--paw-muted);
+    text-decoration: none;
+}
+.paw-auth-back::before { content: "\2190"; font-size: 14px; }
+.paw-auth-back:hover { color: var(--paw-teal); }
+
 .paw-subtitle {
     color: var(--paw-muted);
     font-size: 0.95rem;
@@ -1084,11 +1101,6 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 }
 
 .paw-navbar-link:hover { color: var(--paw-ink); }
-
-.paw-navbar-link-active {
-    color: var(--paw-teal);
-    font-weight: 600;
-}
 
 .paw-navbar-logout-form { margin: 0; }
 

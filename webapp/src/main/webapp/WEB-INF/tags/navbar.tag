@@ -15,7 +15,6 @@
      in components.css. currentUser comes from CurrentUserAdvice, a
      @ControllerAdvice model attribute on every request, so it is always
      available here regardless of which controller rendered the page. --%>
-<c:set var="isHome" value="${pageContext.request.requestURI == pageContext.request.contextPath.concat('/')}" />
 
 <nav class="paw-navbar">
     <div class="paw-navbar-inner">
@@ -24,9 +23,6 @@
             <span>Parla</span>
         </a>
         <div class="paw-navbar-links">
-            <a class="paw-navbar-link${isHome ? ' paw-navbar-link-active' : ''}" href="<c:url value='/'/>">
-                <spring:message code="nav.home" />
-            </a>
             <sec:authorize access="isAnonymous()">
                 <a class="paw-navbar-link" href="<c:url value='/login'/>"><spring:message code="nav.login" /></a>
                 <a class="paw-navbar-link" href="<c:url value='/register'/>"><spring:message code="nav.register" /></a>
