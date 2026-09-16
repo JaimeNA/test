@@ -219,7 +219,7 @@ public class ReservationServiceImpl implements ReservationService {
             // tutor's contact details so they can coordinate the class.
             final User student = userService.findById(reservation.getStudentId())
                     .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-            final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
+            final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());//TODO hacer q chequee exception
             emailService.sendReservationConfirmedStudentEmail(student, tutor.getUser(), reservation);
         }
 
