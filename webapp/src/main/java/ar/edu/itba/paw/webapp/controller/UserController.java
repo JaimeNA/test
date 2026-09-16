@@ -3,6 +3,8 @@ package ar.edu.itba.paw.webapp.controller;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
@@ -25,16 +27,18 @@ import ar.edu.itba.paw.model.User;
 
 @Controller
 public class UserController {
- 
+
     private static final Logger LOGGER = LoggerFactory.getLogger(UserController.class);
 
     private final UserService userService;
- 
+    private final UserDetailsService userDetailsService;
+
     @Autowired
-    public UserController(final UserService userService) {
+    public UserController(final UserService userService, final UserDetailsService userDetailsService) {
         this.userService = userService;
+        this.userDetailsService = userDetailsService;
     }
- 
+
     @RequestMapping(value = "/login")
     public ModelAndView login() {
         ModelAndView mv = new ModelAndView("login");
@@ -58,7 +62,8 @@ public class UserController {
     public ModelAndView createUser(
             @Valid @ModelAttribute RegisterForm form,
             final BindingResult errors,
-            final ZoneId viewerZone) {
+            final ZoneId viewerZone,
+            final HttpServletRequest request) {
 
         if (errors.hasErrors()) {
             return new ModelAndView("register");
@@ -74,7 +79,27 @@ public class UserController {
                     "es",
                     viewerZone);
 
-        return new ModelAndView("redirect:/login");
+        logInAfterRegistration(user, request);
+
+        return new ModelAndView("redirect:/");
+    }
+
+    /**
+     * Registering counts as logging in: build the session Authentication
+     * ourselves instead of bouncing the new user to /login. The session id is
+     * rotated first so a session fixed before registration (e.g. planted by
+     * an attacker via a shared link) can't ride along as an authenticated one.
+     */
+    private void logInAfterRegistration(final User user, final HttpServletRequest request) {
+        request.getSession();
+        request.changeSessionId();
+
+        final UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
+        final UsernamePasswordAuthenticationToken authentication =
+                new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+        authentication.setDetails(new WebAuthenticationDetails(request));
+
+        SecurityContextHolder.getContext().setAuthentication(authentication);
     }
 }
  
