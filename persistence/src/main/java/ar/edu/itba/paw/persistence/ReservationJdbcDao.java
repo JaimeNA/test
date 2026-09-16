@@ -8,6 +8,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Collections;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import javax.sql.DataSource;
 
@@ -46,19 +49,31 @@ public class ReservationJdbcDao implements ReservationDao {
     // "r." prefix on every reservation column: both queries below join
     // "users" under a second alias, so the reservation columns need to be
     // disambiguated from that second table too.
-    private static final String SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME =
+    private static final String SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME_IDS =
+			"SELECT r.reservation_id "
+			+ "FROM reservations r "
+			+ "WHERE r.student_id = :studentId ORDER BY r.time_start DESC"
+			+ " LIMIT :limit OFFSET :offset";
+
+    private static final String SELECT_BY_RESERVATION_ID_WITH_TUTOR_NAME =
             "SELECT r.reservation_id, r.tutor_id, r.student_id, r.language_code, r.availability_id, "
             + "r.time_start, r.time_end, r.state, r.price, r.currency, r.created_at, r.cancelled_at, "
             + "t.name AS counterpart_name "
             + "FROM reservations r JOIN users t ON t.user_id = r.tutor_id "
-            + "WHERE r.student_id = :studentId ORDER BY r.time_start DESC";
+            + "WHERE r.reservation_id IN (:reservationIds)";
 
-    private static final String SELECT_BY_TUTOR_ID_WITH_STUDENT_NAME =
+    private static final String SELECT_BY_TUTOR_ID_WITH_TUTOR_NAME_IDS =
+			"SELECT r.reservation_id "
+			+ "FROM reservations r "
+			+ "WHERE r.tutor_id = :tutorId ORDER BY r.time_start DESC"
+			+ " LIMIT :limit OFFSET :offset";
+
+    private static final String SELECT_BY_RESERVATION_ID_WITH_STUDENT_NAME =
             "SELECT r.reservation_id, r.tutor_id, r.student_id, r.language_code, r.availability_id, "
             + "r.time_start, r.time_end, r.state, r.price, r.currency, r.created_at, r.cancelled_at, "
             + "s.name AS counterpart_name "
             + "FROM reservations r JOIN users s ON s.user_id = r.student_id "
-            + "WHERE r.tutor_id = :tutorId ORDER BY r.time_start DESC";
+            + "WHERE r.reservation_id IN (:reservationIds)";
 
     private static final String SELECT_ACTIVE_BY_TUTOR_ID =
             "SELECT reservation_id, tutor_id, student_id, language_code, availability_id, "
@@ -170,14 +185,56 @@ public class ReservationJdbcDao implements ReservationDao {
 
     @Override
     public List<ReservationWithCounterpart> findByStudentIdWithTutorName(final long studentId, final int pageSize, final int pageNumber) {
-        return jdbcTemplate.query(SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME,
-                new MapSqlParameterSource("studentId", studentId), WITH_COUNTERPART_ROW_MAPPER);
+
+        List<Long> reservationIds = jdbcTemplate.query(SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME_IDS, 
+                new MapSqlParameterSource()
+					.addValue("studentId", studentId)
+					.addValue("limit", pageSize)
+					.addValue("offset", (pageNumber - 1) * pageSize),
+				(rs, rowNum) -> rs.getLong("reservation_id"));
+
+        if (reservationIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // Second query, get the actual objects
+        final List<ReservationWithCounterpart> reservations = jdbcTemplate.query(
+                SELECT_BY_RESERVATION_ID_WITH_TUTOR_NAME, 
+				new MapSqlParameterSource("reservationIds", reservationIds), WITH_COUNTERPART_ROW_MAPPER);
+ 
+        final Map<Long, ReservationWithCounterpart> reservationWithCounterpartById = reservations.stream()
+                .collect(Collectors.toMap(r -> r.getReservation().getReservationId(), reservation -> reservation));
+ 
+        return reservationIds.stream()
+                .map(reservationWithCounterpartById::get)
+                .collect(Collectors.toList());
     }
 
     @Override
     public List<ReservationWithCounterpart> findByTutorIdWithStudentName(final long tutorId, final int pageSize, final int pageNumber) {
-        return jdbcTemplate.query(SELECT_BY_TUTOR_ID_WITH_STUDENT_NAME,
-                new MapSqlParameterSource("tutorId", tutorId), WITH_COUNTERPART_ROW_MAPPER);
+        
+        List<Long> reservationIds = jdbcTemplate.query(SELECT_BY_TUTOR_ID_WITH_TUTOR_NAME_IDS, 
+                new MapSqlParameterSource()
+					.addValue("tutorId", tutorId)
+					.addValue("limit", pageSize)
+					.addValue("offset", (pageNumber - 1) * pageSize),
+				(rs, rowNum) -> rs.getLong("reservation_id"));
+
+        if (reservationIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // Second query, get the actual objects
+        final List<ReservationWithCounterpart> reservations = jdbcTemplate.query(
+                SELECT_BY_RESERVATION_ID_WITH_STUDENT_NAME, 
+				new MapSqlParameterSource("reservationIds", reservationIds), WITH_COUNTERPART_ROW_MAPPER);
+ 
+        final Map<Long, ReservationWithCounterpart> reservationWithCounterpartById = reservations.stream()
+                .collect(Collectors.toMap(r -> r.getReservation().getReservationId(), reservation -> reservation));
+ 
+        return reservationIds.stream()
+                .map(reservationWithCounterpartById::get)
+                .collect(Collectors.toList());
     }
 
     @Override

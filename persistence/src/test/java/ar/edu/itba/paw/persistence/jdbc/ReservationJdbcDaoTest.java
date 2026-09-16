@@ -118,7 +118,7 @@ class ReservationJdbcDaoTest {
     void findByStudentIdWithTutorNameJoinsTheTutorsName() {
         insertReservation(utc(10, 0), utc(11, 0), "PENDING");
 
-        final List<ReservationWithCounterpart> rows = reservationDao.findByStudentIdWithTutorName(studentId);
+        final List<ReservationWithCounterpart> rows = reservationDao.findByStudentIdWithTutorName(studentId, 1, 1);
 
         assertEquals(1, rows.size());
         assertEquals("Bruno Diaz", rows.get(0).getCounterpartName());
@@ -129,7 +129,7 @@ class ReservationJdbcDaoTest {
     void findByTutorIdWithStudentNameJoinsTheStudentsName() {
         insertReservation(utc(10, 0), utc(11, 0), "PENDING");
 
-        final List<ReservationWithCounterpart> rows = reservationDao.findByTutorIdWithStudentName(tutorId);
+        final List<ReservationWithCounterpart> rows = reservationDao.findByTutorIdWithStudentName(tutorId, 1, 1);
 
         assertEquals(1, rows.size());
         assertEquals("Ana Perez", rows.get(0).getCounterpartName());
