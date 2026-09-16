@@ -289,6 +289,13 @@ sino en el WebConfig de webapp: es el único lugar del repo donde se define la c
 
 ## Tests
 
+- **Alcance: sólo `persistence` y `services` se testean.** `webapp` (controllers, forms, validators,
+  filtros, configuración de seguridad, JSP) no tiene tests propios en esta entrega. No se agregan
+  `@WebMvcTest`, `MockMvc` ni tests de integración end-to-end sobre la capa web.
+- **Formato AAA obligatorio**: todo `@Test` se estructura en tres bloques secuenciales, separados por
+  una línea en blanco y comentados como tales — `// Arrange`, `// Act`, `// Assert`. Arrange prepara
+  datos y colaboradores; Act ejecuta **una sola** llamada al método bajo prueba; Assert verifica el
+  resultado. Nada de lógica de negocio ni llamadas adicionales mezcladas en el bloque Act.
 - **Services**: unitarios puros, mockeando DAOs y services colaboradores. Se testea el comportamiento
   expuesto: valor devuelto, estado, excepciones lanzadas. Prohibido `Mockito.verify()`,
   `doAnswer` + `AtomicReference`/`AtomicBoolean` para capturar interacciones, y reflection sobre la
