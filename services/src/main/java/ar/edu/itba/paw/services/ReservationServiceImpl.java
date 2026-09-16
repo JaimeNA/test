@@ -161,13 +161,13 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional(readOnly = true)
     @Override
     public List<ReservationWithCounterpart> getByStudentIdWithTutorName(final long studentId) {
-        return reservationDao.findByStudentIdWithTutorName(studentId);
+        return reservationDao.findByStudentIdWithTutorName(studentId, 1, 1);
     }
 
     @Transactional(readOnly = true)
     @Override
     public List<ReservationWithCounterpart> getByTutorIdWithStudentName(final long tutorId) {
-        return reservationDao.findByTutorIdWithStudentName(tutorId);
+        return reservationDao.findByTutorIdWithStudentName(tutorId, 1, 1);
     }
 
     /**

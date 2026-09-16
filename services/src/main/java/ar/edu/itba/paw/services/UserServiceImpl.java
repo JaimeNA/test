@@ -150,5 +150,11 @@ public class UserServiceImpl implements UserService {
         userDao.updatePassword(userId, passwordEncoder.encode(newPassword));
         LOGGER.info("Password changed: userId={}", userId);
     }
+
+	@Override
+    public Boolean isPasswordEmpty(User usr) {
+        return passwordEncoder.matches("", usr.getPassword());
+    }
+
 }
 

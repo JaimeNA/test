@@ -117,6 +117,11 @@ class ProfileControllerTest {
                 throw changePasswordFailsWith;
             }
         }
+
+        @Override
+        public Boolean isPasswordEmpty(User usr) {
+            return false;
+        }
     }
 
     /** Only getByStudentIdWithTutorName matters here: MyClassesView's own tests cover the rest. */
