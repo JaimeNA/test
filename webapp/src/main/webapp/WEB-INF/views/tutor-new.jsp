@@ -10,7 +10,7 @@
 <ui:navbar/>
 <div class="paw-container paw-newtutor-page">
 
-    <a class="paw-detail-back" href="<c:url value='/'/>"><spring:message code="tutor.new.back" /></a>
+    <a class="paw-back-link" href="<c:url value='/'/>"><spring:message code="tutor.new.back" /></a>
 
     <header class="paw-header">
         <span class="paw-eyebrow"><spring:message code="tutor.new.eyebrow" /></span>

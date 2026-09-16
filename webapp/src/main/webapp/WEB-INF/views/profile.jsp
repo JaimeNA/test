@@ -17,7 +17,7 @@
 <ui:navbar/>
 <div class="paw-container">
 
-    <a class="paw-detail-back" href="<c:url value='/'/>"><spring:message code="profile.back" /></a>
+    <a class="paw-back-link" href="<c:url value='/'/>"><spring:message code="profile.back" /></a>
 
     <header class="paw-header">
         <span class="paw-eyebrow"><spring:message code="profile.eyebrow" /></span>

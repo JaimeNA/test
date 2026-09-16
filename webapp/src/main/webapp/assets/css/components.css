@@ -899,21 +899,31 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     padding: 40px 44px;
 }
 
-/* Back link inside the auth card: secondary navigation, not a call to
-   action, so it reads as a quiet "breadcrumb" above the title rather than
-   a button floating in the whitespace above the card. */
+/* Quiet "back" link used above a page header or inside the auth card:
+   secondary navigation, not a call to action, so it reads as a breadcrumb
+   rather than a button floating in the whitespace above the content.
+   .paw-back-link is the page-header variant (a flex child of .paw-container,
+   so it needs align-self to not get stretched full width); .paw-auth-back is
+   the same look for inside .paw-auth-card, which is not a flex container and
+   needs its own bottom margin instead. Kept as the pill-button
+   .paw-detail-back only on the tutor-detail page (H8.x), where it floats
+   directly on the page background above the header, not a boxed layout. */
+.paw-back-link,
 .paw-auth-back {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    margin-bottom: 20px;
     font-family: var(--paw-font-sans);
     font-size: 13px;
     font-weight: 600;
     color: var(--paw-muted);
     text-decoration: none;
 }
+.paw-back-link { align-self: flex-start; }
+.paw-auth-back { margin-bottom: 20px; }
+.paw-back-link::before,
 .paw-auth-back::before { content: "\2190"; font-size: 14px; }
+.paw-back-link:hover,
 .paw-auth-back:hover { color: var(--paw-teal); }
 
 .paw-subtitle {

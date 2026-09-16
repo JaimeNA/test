@@ -16,7 +16,7 @@
 <ui:navbar/>
 <div class="paw-container paw-newtutor-page">
 
-    <a class="paw-detail-back" href="<c:url value='/tutors/${currentUser.userId}'/>"><spring:message code="tutor.edit.back" /></a>
+    <a class="paw-back-link" href="<c:url value='/tutors/${currentUser.userId}'/>"><spring:message code="tutor.edit.back" /></a>
 
     <header class="paw-header">
         <span class="paw-eyebrow"><spring:message code="tutor.edit.eyebrow" /></span>
