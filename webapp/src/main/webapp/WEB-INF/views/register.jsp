@@ -8,10 +8,12 @@
 <ui:pageHead title="${pageTitle}" />
 <body class="paw-page">
 <ui:navbar/>
-<div class="paw-container paw-auth-page paw-auth-page-wide">
+<div class="paw-container">
+<div class="paw-auth-wrap">
 
     <a class="paw-detail-back" href="<c:url value='/'/>"><spring:message code="register.back" /></a>
 
+    <div class="paw-auth-card">
     <header class="paw-header">
         <span class="paw-eyebrow"><spring:message code="register.eyebrow" /></span>
         <spring:message var="registerHeadingText" code="register.heading" />
@@ -25,25 +27,25 @@
 
         <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
 
-        <div class="paw-field">
-            <label class="paw-field-label" for="reg-name"><spring:message code="register.name.label" /></label>
-            <spring:message var="namePlaceholder" code="register.name.placeholder" />
-            <form:input path="name" id="reg-name" cssClass="paw-input"
-                        cssErrorClass="paw-input paw-input-error" placeholder="${namePlaceholder}"
-                        autocomplete="name" />
-            <form:errors path="name" element="span" cssClass="paw-field-error" />
-        </div>
+        <div class="paw-form-grid">
+            <div class="paw-field">
+                <label class="paw-field-label" for="reg-name"><spring:message code="register.name.label" /></label>
+                <spring:message var="namePlaceholder" code="register.name.placeholder" />
+                <form:input path="name" id="reg-name" cssClass="paw-input"
+                            cssErrorClass="paw-input paw-input-error" placeholder="${namePlaceholder}"
+                            autocomplete="name" />
+                <form:errors path="name" element="span" cssClass="paw-field-error" />
+            </div>
 
-        <div class="paw-field">
-            <label class="paw-field-label" for="reg-email"><spring:message code="register.email.label" /></label>
-            <spring:message var="emailPlaceholder" code="register.email.placeholder" />
-            <form:input path="email" id="reg-email" type="email" cssClass="paw-input"
-                        cssErrorClass="paw-input paw-input-error" placeholder="${emailPlaceholder}"
-                        autocomplete="email" />
-            <form:errors path="email" element="span" cssClass="paw-field-error" />
-        </div>
+            <div class="paw-field">
+                <label class="paw-field-label" for="reg-email"><spring:message code="register.email.label" /></label>
+                <spring:message var="emailPlaceholder" code="register.email.placeholder" />
+                <form:input path="email" id="reg-email" type="email" cssClass="paw-input"
+                            cssErrorClass="paw-input paw-input-error" placeholder="${emailPlaceholder}"
+                            autocomplete="email" />
+                <form:errors path="email" element="span" cssClass="paw-field-error" />
+            </div>
 
-        <div class="paw-newtutor-basics">
             <div class="paw-field">
                 <label class="paw-field-label" for="reg-password"><spring:message code="register.password.label" /></label>
                 <div class="paw-password-wrap">
@@ -77,17 +79,17 @@
                 </div>
                 <form:errors path="confirmPassword" element="span" cssClass="paw-field-error" />
             </div>
-        </div>
 
-        <hr class="paw-divider" />
-        <p class="paw-field-hint paw-extra-heading"><spring:message code="register.extraData.heading" /></p>
+            <hr class="paw-divider paw-form-span" />
+            <p class="paw-field-hint paw-extra-heading paw-form-span"><spring:message code="register.extraData.heading" /></p>
 
-        <div class="paw-field">
-            <label class="paw-field-label" for="reg-description"><spring:message code="register.description.label" /></label>
-            <spring:message var="descriptionPlaceholder" code="register.description.placeholder" />
-            <form:input path="description" id="reg-description" cssClass="paw-input"
-                        cssErrorClass="paw-input paw-input-error" placeholder="${descriptionPlaceholder}" />
-            <form:errors path="description" element="span" cssClass="paw-field-error" />
+            <div class="paw-field paw-form-span">
+                <label class="paw-field-label" for="reg-description"><spring:message code="register.description.label" /></label>
+                <spring:message var="descriptionPlaceholder" code="register.description.placeholder" />
+                <form:input path="description" id="reg-description" cssClass="paw-input"
+                            cssErrorClass="paw-input paw-input-error" placeholder="${descriptionPlaceholder}" />
+                <form:errors path="description" element="span" cssClass="paw-field-error" />
+            </div>
         </div>
 
         <div class="paw-newtutor-footer">
@@ -103,6 +105,8 @@
         <spring:message code="register.alreadyHasAccount" />
         <a href="<c:url value='/login'/>"><spring:message code="register.loginLink" /></a>
     </p>
+    </div>
+</div>
 </div>
 
 <script src="<c:url value='/assets/js/parla.js'/>"></script>

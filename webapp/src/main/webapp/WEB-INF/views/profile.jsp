@@ -15,7 +15,7 @@
 <ui:pageHead title="${pageTitle}" />
 <body class="paw-page">
 <ui:navbar/>
-<div class="paw-container paw-auth-page">
+<div class="paw-container">
 
     <a class="paw-detail-back" href="<c:url value='/'/>"><spring:message code="profile.back" /></a>
 
@@ -48,7 +48,8 @@
                 <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
             </c:if>
 
-            <div class="paw-field">
+            <div class="paw-form-grid">
+            <div class="paw-field paw-form-span">
                 <label class="paw-field-label" for="profile-photo-input"><spring:message code="profile.account.photoLabel" /></label>
                 <div class="paw-photo-upload">
                     <c:if test="${not empty currentUser.profileImageId}">
@@ -84,7 +85,22 @@
                 <form:errors path="name" element="span" cssClass="paw-field-error" />
             </div>
 
-            <div class="paw-field">
+            <div>
+                <spring:message var="nativeLanguageLabel" code="profile.account.nativeLanguageLabel" htmlEscape="false" />
+                <ui:selectField id="profile-native-language" name="nativeLanguage" label="${nativeLanguageLabel}">
+                    <spring:message var="emptyOptionText" code="profile.account.nativeLanguageEmptyOption" htmlEscape="false" />
+                    <option value=""><c:out value="${emptyOptionText}" /></option>
+                    <c:forEach var="lang" items="${allLanguages}">
+                        <spring:message var="langName" code="language.${lang}" htmlEscape="false" />
+                        <spring:message var="langFlag" code="language.${lang}.flag" htmlEscape="false" />
+                        <option value="${lang}" data-flag="<c:out value='${langFlag}'/>"
+                                ${editProfileForm.nativeLanguage eq lang ? 'selected' : ''}><c:out value="${langName}" /></option>
+                    </c:forEach>
+                </ui:selectField>
+                <form:errors path="nativeLanguage" element="span" cssClass="paw-field-error" />
+            </div>
+
+            <div class="paw-field paw-form-span">
                 <label class="paw-field-label" for="profile-description"><spring:message code="profile.account.descriptionLabel" /></label>
                 <spring:message var="descriptionPlaceholder" code="profile.account.descriptionPlaceholder" htmlEscape="false" />
                 <form:textarea path="description" id="profile-description" rows="3" cssClass="paw-input"
@@ -92,20 +108,7 @@
                 <form:errors path="description" element="span" cssClass="paw-field-error" />
             </div>
 
-            <spring:message var="nativeLanguageLabel" code="profile.account.nativeLanguageLabel" htmlEscape="false" />
-            <ui:selectField id="profile-native-language" name="nativeLanguage" label="${nativeLanguageLabel}">
-                <spring:message var="emptyOptionText" code="profile.account.nativeLanguageEmptyOption" htmlEscape="false" />
-                <option value=""><c:out value="${emptyOptionText}" /></option>
-                <c:forEach var="lang" items="${allLanguages}">
-                    <spring:message var="langName" code="language.${lang}" htmlEscape="false" />
-                    <spring:message var="langFlag" code="language.${lang}.flag" htmlEscape="false" />
-                    <option value="${lang}" data-flag="<c:out value='${langFlag}'/>"
-                            ${editProfileForm.nativeLanguage eq lang ? 'selected' : ''}><c:out value="${langName}" /></option>
-                </c:forEach>
-            </ui:selectField>
-            <form:errors path="nativeLanguage" element="span" cssClass="paw-field-error" />
-
-            <div class="paw-field">
+            <div class="paw-field paw-form-span">
                 <label class="paw-field-label"><spring:message code="profile.account.languagesLabel" /></label>
                 <div class="paw-lang-toggles">
                     <c:forEach var="lang" items="${allLanguages}">
@@ -146,28 +149,31 @@
             <%-- The clock every hour on the site is shown in, and the one a
                  tutor's agenda is written in. A typeable list: there are some
                  four hundred regions and nobody scrolls to Pacific/Auckland. --%>
-            <spring:message var="timezoneLabel" code="profile.account.timezoneLabel" htmlEscape="false" />
-            <spring:message var="timezonePlaceholder" code="profile.account.timezonePlaceholder" htmlEscape="false" />
-            <spring:message var="timezoneNoResults" code="profile.account.timezoneNoResults" htmlEscape="false" />
-            <ui:comboBoxField id="profile-timezone" name="timezone" label="${timezoneLabel}"
-                              placeholder="${timezonePlaceholder}" noResultsText="${timezoneNoResults}">
-                <c:forEach var="zone" items="${allTimezones}">
-                    <option value="<c:out value='${zone}'/>" <c:if test="${editProfileForm.timezone == zone}">selected</c:if>><c:out value="${zone}" /></option>
-                </c:forEach>
-            </ui:comboBoxField>
-            <span class="paw-field-hint"><spring:message code="profile.account.timezoneHint" /></span>
-            <form:errors path="timezone" element="span" cssClass="paw-field-error" />
+            <div>
+                <spring:message var="timezoneLabel" code="profile.account.timezoneLabel" htmlEscape="false" />
+                <spring:message var="timezonePlaceholder" code="profile.account.timezonePlaceholder" htmlEscape="false" />
+                <spring:message var="timezoneNoResults" code="profile.account.timezoneNoResults" htmlEscape="false" />
+                <ui:comboBoxField id="profile-timezone" name="timezone" label="${timezoneLabel}"
+                                  placeholder="${timezonePlaceholder}" noResultsText="${timezoneNoResults}">
+                    <c:forEach var="zone" items="${allTimezones}">
+                        <option value="<c:out value='${zone}'/>" <c:if test="${editProfileForm.timezone == zone}">selected</c:if>><c:out value="${zone}" /></option>
+                    </c:forEach>
+                </ui:comboBoxField>
+                <span class="paw-field-hint"><spring:message code="profile.account.timezoneHint" /></span>
+                <form:errors path="timezone" element="span" cssClass="paw-field-error" />
+            </div>
 
             <%-- locale round-trips as a hidden field: no editable widget yet,
                  so nothing dead shows here. --%>
             <form:hidden path="locale" />
 
-            <div class="paw-newtutor-footer">
+            <div class="paw-newtutor-footer paw-form-span">
                 <spring:message var="cancelBtnText" code="profile.account.cancelBtn" htmlEscape="false" />
                 <ui:button text="${cancelBtnText}" type="ghost" size="md" href="${pageContext.request.contextPath}/" />
                 <button type="submit" class="paw-btn paw-btn-primary paw-btn-md" id="profile-account-save">
                     <spring:message code="profile.account.saveBtn" />
                 </button>
+            </div>
             </div>
         </form:form>
     </div>
@@ -190,7 +196,8 @@
             <spring:message var="showPasswordAria" code="login.password.show.ariaLabel" htmlEscape="false" />
             <spring:message var="hidePasswordAria" code="login.password.hide.ariaLabel" htmlEscape="false" />
 
-            <div class="paw-field">
+            <div class="paw-form-grid paw-form-grid-narrow">
+            <div class="paw-field paw-form-span">
                 <label class="paw-field-label" for="profile-current-password"><spring:message code="profile.password.currentLabel" /></label>
                 <div class="paw-password-wrap">
                     <form:password path="currentPassword" id="profile-current-password" cssClass="paw-input"
@@ -233,12 +240,13 @@
                 <form:errors path="confirmNewPassword" element="span" cssClass="paw-field-error" />
             </div>
 
-            <div class="paw-newtutor-footer">
+            <div class="paw-newtutor-footer paw-form-span">
                 <spring:message var="passwordCancelBtnText" code="profile.password.cancelBtn" htmlEscape="false" />
                 <ui:button text="${passwordCancelBtnText}" type="ghost" size="md" href="${pageContext.request.contextPath}/" />
                 <button type="submit" class="paw-btn paw-btn-primary paw-btn-md" id="profile-password-save">
                     <spring:message code="profile.password.saveBtn" />
                 </button>
+            </div>
             </div>
         </form:form>
     </div>

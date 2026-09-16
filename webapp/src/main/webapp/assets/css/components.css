@@ -18,6 +18,12 @@
     --paw-font-sans: 'Archivo', Helvetica, sans-serif;
     --paw-font-serif: 'Instrument Serif', Georgia, serif;
     --paw-font-mono: 'JetBrains Mono', monospace;
+
+    /* page-level layout: one width system shared by container, navbar and footer */
+    --paw-page-max: 1440px;
+    --paw-page-pad: clamp(16px, 4vw, 56px);
+    --paw-form-max: 640px;
+    --paw-prose-max: 72ch;
 }
 
 body.paw-page {
@@ -28,12 +34,14 @@ body.paw-page {
 }
 
 .paw-container {
-    max-width: 1100px;
+    width: 100%;
+    max-width: var(--paw-page-max);
     margin: 0 auto;
-    padding: 48px 32px 96px;
+    padding: 40px var(--paw-page-pad) 96px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 26px;
+    box-sizing: border-box;
 }
 
 .paw-header {
@@ -215,7 +223,6 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-form { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; }
 
 /* ---------- Tutor card ---------- */
-.paw-tutor-list { display: flex; flex-direction: column; gap: 14px; }
 .paw-tutor-wrap { display: flex; flex-direction: column; }
 .paw-tutor-card {
     display: flex;
@@ -245,33 +252,13 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 }
 .paw-tutor-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .paw-tutor-card .paw-heading { color: inherit; font-size: 30px; line-height: 1.05; }
-.paw-tutor-description { margin: 0; font-size: 14px; line-height: 1.55; opacity: 0.85; text-wrap: pretty; }
 
-.paw-tutor-langs { display: flex; flex-wrap: wrap; gap: 8px; }
 .paw-lang-chip { display: flex; align-items: center; gap: 8px; border: 1px solid rgba(244,241,234,0.55); padding: 5px 10px; font-size: 12px; }
 .paw-lang-flag { width: 20px; height: 14px; flex: none; display: block; border-radius: 1px; background-size: cover; background-position: center; background-color: rgba(244,241,234,0.25); }
 .paw-lang-name { font-weight: 600; }
 .paw-lang-levels { opacity: 0.75; font-family: var(--paw-font-mono); font-size: 11px; }
 
-.paw-tutor-card-foot {
-    margin-top: auto;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 16px;
-    flex-wrap: wrap;
-    border-top: 1px solid rgba(244,241,234,0.25);
-    padding-top: 16px;
-}
-.paw-tutor-meta { display: flex; flex-direction: column; gap: 3px; }
 .paw-tutor-modality { font-size: 14px; opacity: 0.85; }
-.paw-tutor-hours { font-family: var(--paw-font-mono); font-size: 14px; opacity: 0.7; }
-.paw-tutor-next { font-size: 14px; opacity: 0.7; }
-.paw-tutor-next .paw-date { color: inherit; font-size: inherit; font-weight: inherit; }
-.paw-tutor-foot-right { display: flex; align-items: flex-end; gap: 22px; }
-.paw-tutor-toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; opacity: 0.9; }
-.paw-tutor-chevron { display: inline-block; font-size: 9px; transition: transform 0.2s ease; }
-.paw-tutor-card[aria-expanded="true"] .paw-tutor-chevron { transform: rotate(180deg); }
 .paw-tutor-card .paw-price { color: inherit; font-size: 26px; }
 .paw-tutor-card .paw-price-suffix { color: inherit; opacity: 0.85; }
 
@@ -370,16 +357,16 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 
 .paw-alert {
     padding: 0.75rem 1rem;
-    border-radius: var(--paw-radius-md, 8px);
+    border-radius: 10px;
     font-size: 0.9rem;
     margin-bottom: 1rem;
     border: 1px solid transparent;
 }
- 
+
 .paw-alert-error {
-    background-color: var(--paw-color-danger-bg, #fef2f2);
-    border-color: var(--paw-color-danger-border, #fecaca);
-    color: var(--paw-color-danger-text, #b91c1c);
+    background-color: #fdf3ec;
+    border-color: var(--paw-orange);
+    color: var(--paw-orange-dark);
 }
 
 .paw-alert-success .modal-content {
@@ -402,6 +389,8 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 }
 
 /* ---------- "Class booking" page ---------- */
+/* Tutor listing page (tutores.jsp): kept at its original, narrower cap by
+   request — the rest of the site uses the fluid .paw-page-max container. */
 .paw-container-wide { max-width: 1240px; padding: 44px 48px 96px; gap: 26px; }
 
 .paw-btn-outline {
@@ -535,9 +524,14 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-mail-body { margin: 0; font-size: 14px; line-height: 1.6; color: var(--paw-ink-soft); white-space: pre-line; }
 .paw-mail-note { font-size: 12px; color: var(--paw-muted); }
 
+/* ---------- Reusable 2-column form grid (register, profile, tutor forms) ---------- */
+.paw-form-grid { display: grid; grid-template-columns: 1fr; gap: 20px 24px; }
+@media (min-width: 640px) { .paw-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.paw-form-span { grid-column: 1 / -1; }
+.paw-form-grid-narrow { max-width: 960px; }
+
 /* ---------- Tutor sign-up: languages, modality, availability ---------- */
 .paw-newtutor-form { display: flex; flex-direction: column; gap: 22px; }
-.paw-newtutor-basics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 
 .paw-photo-upload { display: flex; align-items: center; gap: 16px; }
 .paw-photo-preview {
@@ -564,6 +558,7 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-lang-row[hidden] { display: none; }
 .paw-lang-row-name { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; min-width: 130px; }
 .paw-lang-row .paw-lang-flag { background-color: transparent; }
+.paw-lang-row [data-goal-input] { flex: 1 1 240px; min-width: 160px; }
 .paw-level-toggles { display: flex; flex-wrap: wrap; gap: 6px; }
 /* levels as a contiguous range: ends in full teal, middle ones lighter, hover = preview */
 .paw-level-toggle-mid { background: var(--paw-teal-light); border-color: var(--paw-teal-light); color: var(--paw-surface); }
@@ -693,13 +688,16 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     gap: 12px;
 }
 .paw-detail-section-title { font-family: var(--paw-font-serif); font-weight: 400; font-size: 22px; margin: 0; color: inherit; }
-.paw-detail-description { margin: 0; font-size: 16px; line-height: 1.7; color: var(--paw-cream); opacity: 0.92; overflow-wrap: anywhere; }
+.paw-detail-description { margin: 0; max-width: var(--paw-prose-max); font-size: 16px; line-height: 1.7; color: var(--paw-cream); opacity: 0.92; overflow-wrap: anywhere; }
 
 /* the calendar block reuses .paw-tutor-panel (same teal, same grid),
    only that here it is not collapsed */
 .paw-detail-panel { border-radius: 16px; border-top: 0; }
 
 .paw-detail-error {
+    max-width: 720px;
+    width: 100%;
+    margin: 0 auto;
     background: var(--paw-surface);
     border: 1px dashed var(--paw-border-strong);
     border-radius: 16px;
@@ -710,6 +708,7 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     flex-direction: column;
     gap: 14px;
     align-items: center;
+    box-sizing: border-box;
 }
 
 /* ============================================================
@@ -879,21 +878,33 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 
 .paw-form-success { background: #eef4f2; border-left: 4px solid var(--paw-teal); padding: 14px 18px; font-size: 14px; color: var(--paw-teal-dark); }
 
-.paw-auth-page {
-    max-width: 480px;
+/* Auth pages (login/register): a centered card inside the normal-width
+   .paw-container. .paw-auth-wrap centers the back-link/card/footer as a
+   unit; .paw-auth-card is the surface the form sits on. */
+.paw-auth-wrap {
+    width: 100%;
+    max-width: var(--paw-form-max);
     margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
- 
-.paw-auth-page-wide {
-    max-width: 640px;
+
+.paw-auth-card {
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--paw-surface);
+    border: 1px solid var(--paw-line);
+    border-radius: 16px;
+    padding: 40px 44px;
 }
- 
+
 .paw-subtitle {
-    color: var(--paw-color-text-muted, #6b7280);
+    color: var(--paw-muted);
     font-size: 0.95rem;
     margin-top: 0.25rem;
 }
- 
+
 .paw-auth-form {
     display: flex;
     flex-direction: column;
@@ -924,18 +935,18 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     height: 2rem;
     border: none;
     background: transparent;
-    color: var(--paw-color-text-muted, #6b7280);
+    color: var(--paw-muted);
     cursor: pointer;
-    border-radius: var(--paw-radius-sm, 6px);
+    border-radius: 6px;
 }
- 
+
 .paw-password-toggle:hover {
-    background-color: var(--paw-color-surface-hover, #f3f4f6);
-    color: var(--paw-color-text, #111827);
+    background-color: var(--paw-cream);
+    color: var(--paw-ink);
 }
- 
+
 .paw-password-toggle:focus-visible {
-    outline: 2px solid var(--paw-color-primary, #2563eb);
+    outline: 2px solid var(--paw-teal);
     outline-offset: 2px;
 }
 
@@ -977,49 +988,49 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     align-items: center;
     gap: 0.5rem;
     font-size: 0.9rem;
-    color: var(--paw-color-text, #111827);
+    color: var(--paw-ink);
     cursor: pointer;
 }
- 
+
 .paw-checkbox {
     width: 1rem;
     height: 1rem;
-    accent-color: var(--paw-color-primary, #2563eb);
+    accent-color: var(--paw-teal);
 }
- 
+
 .paw-inline-link {
     font-size: 0.9rem;
-    color: var(--paw-color-primary, #2563eb);
+    color: var(--paw-teal);
     text-decoration: none;
 }
- 
+
 .paw-inline-link:hover {
     text-decoration: underline;
 }
- 
+
 /* Register: extra-data section divider */
- 
+
 .paw-divider {
     border: none;
-    border-top: 1px solid var(--paw-color-border, #e5e7eb);
+    border-top: 1px solid var(--paw-line);
     margin: 1.5rem 0 1rem;
 }
- 
+
 .paw-extra-heading {
     margin-bottom: 1rem;
 }
- 
+
 /* Footer link under the form ("No account? Register" / "Already have one? Log in") */
- 
+
 .paw-auth-footer {
     text-align: center;
     margin-top: 1.5rem;
     font-size: 0.9rem;
-    color: var(--paw-color-text-muted, #6b7280);
+    color: var(--paw-muted);
 }
- 
+
 .paw-auth-footer a {
-    color: var(--paw-color-primary, #2563eb);
+    color: var(--paw-teal);
     font-weight: 600;
     text-decoration: none;
     margin-left: 0.25rem;
@@ -1036,13 +1047,14 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 }
 
 .paw-navbar-inner {
-    max-width: 1100px;
+    max-width: var(--paw-page-max);
     margin: 0 auto;
-    padding: 14px 32px;
+    padding: 14px var(--paw-page-pad);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 24px;
+    box-sizing: border-box;
 }
 
 .paw-navbar-brand {
@@ -1189,6 +1201,11 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     color: var(--paw-ink-soft);
 }
 
+@media (min-width: 900px) {
+    .paw-myclasses-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+    .paw-myclasses-main { display: grid; grid-template-columns: 2fr 2fr 1fr auto auto; align-items: center; }
+}
+
 .paw-myclasses-with { color: var(--paw-ink); font-weight: 600; }
 .paw-myclasses-with a { color: inherit; }
 
@@ -1212,11 +1229,12 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 
 /* ---------- Footer (T4.1) ---------- */
 .paw-footer {
-    max-width: 1100px;
+    max-width: var(--paw-page-max);
     margin: 0 auto;
-    padding: 24px 32px 48px;
+    padding: 24px var(--paw-page-pad) 48px;
     font-family: var(--paw-font-mono);
     font-size: 12px;
     color: var(--paw-muted);
     text-align: center;
+    box-sizing: border-box;
 }

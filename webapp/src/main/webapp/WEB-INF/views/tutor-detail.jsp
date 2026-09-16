@@ -42,7 +42,7 @@
 <ui:pageHead title="${tutor.user.name}" />
 <body class="paw-page">
 <ui:navbar/>
-<div class="paw-container paw-container-wide">
+<div class="paw-container">
 
     <a class="paw-detail-back" href="<c:url value='/'/>"><spring:message code="tutor.detail.back" /></a>
 

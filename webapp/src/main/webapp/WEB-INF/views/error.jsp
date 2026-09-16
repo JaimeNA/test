@@ -6,7 +6,7 @@
 <ui:pageHead title="${pageTitle}" />
 <body class="paw-page">
 <ui:navbar/>
-<div class="paw-container paw-container-wide">
+<div class="paw-container">
     <div class="paw-detail-error">
         <ui:heading level="1" text="${errorCode}" />
         <spring:message var="headingText" code="${errorMessageCode}" htmlEscape="false" />

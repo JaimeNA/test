@@ -8,10 +8,12 @@
 <ui:pageHead title="${pageTitle}" />
 <body class="paw-page">
 <ui:navbar/>
-<div class="paw-container paw-auth-page">
+<div class="paw-container">
+<div class="paw-auth-wrap">
 
     <a class="paw-detail-back" href="<c:url value='/'/>"><spring:message code="login.back" /></a>
 
+    <div class="paw-auth-card">
     <header class="paw-header">
         <span class="paw-eyebrow"><spring:message code="login.eyebrow" /></span>
         <spring:message var="loginHeadingText" code="login.heading" />
@@ -88,6 +90,8 @@
         <spring:message code="login.noAccount" />
         <a href="<c:url value='/register'/>"><spring:message code="login.registerLink" /></a>
     </p>
+    </div>
+</div>
 </div>
 
 <script src="<c:url value='/assets/js/parla.js'/>"></script>

@@ -20,7 +20,7 @@
 <nav class="paw-navbar">
     <div class="paw-navbar-inner">
         <a class="paw-navbar-brand" href="<c:url value='/'/>">
-            <img src="<c:url value='/assets/images/logo.png'/>" alt="" width="28" height="28">
+            <img src="<c:url value='/assets/images/logo.svg'/>" alt="" width="32" height="32">
             <span>Parla</span>
         </a>
         <div class="paw-navbar-links">

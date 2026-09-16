@@ -52,13 +52,11 @@
             </div>
         </div>
 
-        <div class="paw-newtutor-basics">
-            <div class="paw-field">
-                <label class="paw-field-label" for="nt-price"><spring:message code="tutor.new.priceLabel" /></label>
-                <form:input path="hourlyRate" id="nt-price" type="number" min="0" step="0.01"
-                            cssClass="paw-input" cssErrorClass="paw-input paw-input-error" />
-                <form:errors path="hourlyRate" element="span" cssClass="paw-field-error" />
-            </div>
+        <div class="paw-field">
+            <label class="paw-field-label" for="nt-price"><spring:message code="tutor.new.priceLabel" /></label>
+            <form:input path="hourlyRate" id="nt-price" type="number" min="0" step="0.01"
+                        cssClass="paw-input" cssErrorClass="paw-input paw-input-error" />
+            <form:errors path="hourlyRate" element="span" cssClass="paw-field-error" />
         </div>
 
         <div class="paw-field">
