@@ -45,6 +45,7 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
                 .antMatchers(HttpMethod.GET, "/", "/tutors/**", "/imagenes/**").permitAll()
                 .antMatchers("/login").anonymous()
                 .antMatchers("/register").anonymous()
+                .antMatchers(HttpMethod.GET, "/classes").authenticated()
                 .antMatchers("/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             .and().formLogin()
