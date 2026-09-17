@@ -1,8 +1,5 @@
 package ar.edu.itba.paw.persistence;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -19,6 +16,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import ar.edu.itba.paw.persistence.config.TestPersistenceConfig;
 
@@ -26,10 +25,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Two callers of the tutor row lock that {@code ReservationJdbcDao.lockForBooking}
- * takes must not run at the same time: the second one blocks until the first
- * transaction ends. This is the deterministic proof that the overlap check and
- * the insert in the booking service cannot interleave.
+ * Two callers of {@link ReservationJdbcDao#lockForBooking} must not run at
+ * the same time: the second one blocks until the first transaction ends.
+ * This is the deterministic proof that the overlap check and the insert in
+ * the booking service cannot interleave.
+ *
+ * <p>This test invokes {@code lockForBooking} twice on purpose: the two
+ * concurrent calls to the same method are the behaviour under test, not
+ * setup. Each worker runs it inside its own {@link TransactionTemplate},
+ * which is how the lock is held and released in production.</p>
  *
  * <p>Not {@code @Transactional}: the two worker threads use their own JDBC
  * connections and need to see committed rows, so the fixture is committed and
@@ -39,8 +43,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ContextConfiguration(classes = TestPersistenceConfig.class)
 class ReservationLockConcurrencyTest {
 
-    private static final String LOCK_SQL =
-            "SELECT tutor_id FROM tutor_profiles WHERE tutor_id = ? FOR UPDATE";
+    @Autowired
+    private ReservationJdbcDao reservationDao;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Autowired
     private DataSource dataSource;
@@ -68,37 +75,32 @@ class ReservationLockConcurrencyTest {
     @Test
     void aSecondLockForBookingWaitsForTheFirstTransactionToEnd() throws Exception {
         final ExecutorService pool = Executors.newFixedThreadPool(2);
+        final TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         final CountDownLatch firstHoldsLock = new CountDownLatch(1);
         final CountDownLatch firstMayCommit = new CountDownLatch(1);
         final CountDownLatch secondAboutToTry = new CountDownLatch(1);
 
-        final Future<?> first = pool.submit(() -> {
-            try (Connection c = dataSource.getConnection()) {
-                c.setAutoCommit(false);
-                lock(c);
-                firstHoldsLock.countDown();
-                firstMayCommit.await();
-                c.commit();
-            }
+        final Future<?> first = pool.submit(() -> transaction.execute(status -> {
+            reservationDao.lockForBooking(tutorId);
+            firstHoldsLock.countDown();
+            awaitQuietly(firstMayCommit);
             return null;
-        });
+        }));
 
         final Future<?> second = pool.submit(() -> {
-            firstHoldsLock.await();
-            try (Connection c = dataSource.getConnection()) {
-                c.setAutoCommit(false);
+            awaitQuietly(firstHoldsLock);
+            return transaction.execute(status -> {
                 secondAboutToTry.countDown();
-                lock(c);            // blocks here until `first` commits
-                c.commit();
-            }
-            return null;
+                reservationDao.lockForBooking(tutorId);   // blocks here until `first` commits
+                return null;
+            });
         });
 
         // The second caller has started its FOR UPDATE and the first still holds
         // the lock, so the second one must not have finished.
         assertTrue(secondAboutToTry.await(2, TimeUnit.SECONDS), "second thread never started");
         Thread.sleep(300);
-        assertFalse(second.isDone(), "second FOR UPDATE returned while the first still held the lock");
+        assertFalse(second.isDone(), "second lockForBooking returned while the first still held the lock");
 
         firstMayCommit.countDown();
         first.get(2, TimeUnit.SECONDS);
@@ -107,12 +109,12 @@ class ReservationLockConcurrencyTest {
         pool.shutdownNow();
     }
 
-    private void lock(final Connection c) throws Exception {
-        try (PreparedStatement ps = c.prepareStatement(LOCK_SQL)) {
-            ps.setLong(1, tutorId);
-            try (ResultSet rs = ps.executeQuery()) {
-                rs.next();
-            }
+    private static void awaitQuietly(final CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
         }
     }
 }

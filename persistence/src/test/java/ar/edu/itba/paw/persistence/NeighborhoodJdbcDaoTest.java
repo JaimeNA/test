@@ -2,12 +2,14 @@ package ar.edu.itba.paw.persistence;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,14 +32,11 @@ class NeighborhoodJdbcDaoTest {
     @Autowired
     private NeighborhoodJdbcDao neighborhoodDao;
 
-    @Autowired
-    private NamedParameterJdbcTemplate jdbcTemplate;
-
     @Test
-    void findAllTraeLos48BarriosOrdenadosPorNombre() {
+    void findAllReturnsTheWholeCatalogOrderedByName() {
         final List<Neighborhood> all = neighborhoodDao.findAll();
-        final List<String> names = all.stream().map(Neighborhood::getName).collect(Collectors.toList());
 
+        final List<String> names = all.stream().map(Neighborhood::getName).collect(Collectors.toList());
         assertEquals(TOTAL_NEIGHBORHOODS, all.size());
         assertEquals(TOTAL_NEIGHBORHOODS, names.stream().distinct().count());
         assertEquals("Agronomía", names.get(0));
@@ -47,25 +46,19 @@ class NeighborhoodJdbcDaoTest {
     }
 
     @Test
-    void findAllNoInsertaBarriosDuplicadosEnCadaArranque() {
-        // schema.sql runs on every startup; the seed must stay idempotent.
-        final int rows = jdbcTemplate.getJdbcOperations().queryForObject(
-                "SELECT COUNT(*) FROM neighborhoods", Integer.class);
+    void findByIdReturnsTheCatalogNeighborhood() {
+        final Optional<Neighborhood> found = neighborhoodDao.findById(22);
 
-        assertEquals(TOTAL_NEIGHBORHOODS, rows);
-    }
-
-    @Test
-    void findByIdDevuelveElBarrioDelCatalogo() {
-        final Neighborhood palermo = neighborhoodDao.findById(22).orElseThrow(AssertionError::new);
-
+        final Neighborhood palermo = found.orElseThrow(AssertionError::new);
         assertEquals(22, palermo.getId());
         assertEquals("Palermo", palermo.getName());
     }
 
-    @Test
-    void findByIdVacioParaUnIdFueraDelCatalogo() {
-        assertFalse(neighborhoodDao.findById(999).isPresent());
-        assertTrue(neighborhoodDao.findById(0).isEmpty());
+    @ParameterizedTest
+    @ValueSource(longs = {999, 0})
+    void findByIdIsEmptyForAnIdOutsideTheCatalog(final long id) {
+        final Optional<Neighborhood> found = neighborhoodDao.findById(id);
+
+        assertFalse(found.isPresent());
     }
 }

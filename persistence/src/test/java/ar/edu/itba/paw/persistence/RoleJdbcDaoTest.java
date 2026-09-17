@@ -1,0 +1,102 @@
+package ar.edu.itba.paw.persistence;
+
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.transaction.annotation.Transactional;
+
+import ar.edu.itba.paw.model.Role;
+import ar.edu.itba.paw.persistence.config.TestPersistenceConfig;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Setup and verification go through raw SQL: every test makes exactly one
+ * call to the DAO, the one its name promises.
+ */
+@ExtendWith(SpringExtension.class)
+@ContextConfiguration(classes = TestPersistenceConfig.class)
+@Transactional
+class RoleJdbcDaoTest {
+
+    private static final String EMAIL = "student@test.com";
+
+    @Autowired
+    private RoleJdbcDao roleDao;
+
+    @Autowired
+    private NamedParameterJdbcTemplate jdbcTemplate;
+
+    private long userId;
+
+    @BeforeEach
+    void insertUser() {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO users (email, name, locale) VALUES (?, ?, ?)", EMAIL, "Name", "es");
+        userId = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT user_id FROM users WHERE email = ?", Long.class, EMAIL);
+    }
+
+    @Test
+    void findByUserIsEmptyForAUserWithNoRoles() {
+        final List<String> roles = roleDao.findByUser(userId);
+
+        assertTrue(roles.isEmpty());
+    }
+
+    @Test
+    void findByUserReturnsEveryRoleTheUserHolds() {
+        insertRole(Role.STUDENT);
+        insertRole(Role.TUTOR);
+
+        final List<String> roles = roleDao.findByUser(userId);
+
+        assertEquals(2, roles.size());
+        assertTrue(roles.containsAll(List.of(Role.STUDENT, Role.TUTOR)));
+    }
+
+    @Test
+    void assignGrantsTheRoleToTheUser() {
+        roleDao.assign(userId, Role.STUDENT);
+
+        assertEquals(List.of(Role.STUDENT), storedRoles());
+    }
+
+    @Test
+    void assignTwiceDoesNotDuplicateTheRow() {
+        insertRole(Role.STUDENT);
+
+        roleDao.assign(userId, Role.STUDENT);
+
+        assertEquals(List.of(Role.STUDENT), storedRoles());
+    }
+
+    @Test
+    void assignASecondRoleKeepsTheFirst() {
+        insertRole(Role.STUDENT);
+
+        roleDao.assign(userId, Role.TUTOR);
+
+        assertEquals(List.of(Role.STUDENT, Role.TUTOR), storedRoles());
+    }
+
+    private void insertRole(final String roleName) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO user_roles (user_id, role_id) SELECT ?, role_id FROM roles WHERE role_name = ?",
+                userId, roleName);
+    }
+
+    private List<String> storedRoles() {
+        return jdbcTemplate.getJdbcOperations().queryForList(
+                "SELECT r.role_name FROM user_roles ur JOIN roles r ON r.role_id = ur.role_id "
+                + "WHERE ur.user_id = ? ORDER BY r.role_name",
+                String.class, userId);
+    }
+}
