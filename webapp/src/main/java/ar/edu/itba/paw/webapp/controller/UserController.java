@@ -11,9 +11,6 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.ModelAndView;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.time.ZoneId;
 
 import javax.servlet.http.HttpServletRequest;
@@ -27,8 +24,6 @@ import ar.edu.itba.paw.model.User;
 
 @Controller
 public class UserController {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(UserController.class);
 
     private final UserService userService;
     private final UserDetailsService userDetailsService;
@@ -68,8 +63,6 @@ public class UserController {
         if (errors.hasErrors()) {
             return new ModelAndView("register");
         }
-
-        LOGGER.debug("About to attempt register email {}", form.getEmail());
 
         // TODO: Get locale from browser
         final User user = userService.create(
