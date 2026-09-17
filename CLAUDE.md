@@ -296,13 +296,33 @@ sino en el WebConfig de webapp: es el único lugar del repo donde se define la c
   una línea en blanco y comentados como tales — `// Arrange`, `// Act`, `// Assert`. Arrange prepara
   datos y colaboradores; Act ejecuta **una sola** llamada al método bajo prueba; Assert verifica el
   resultado. Nada de lógica de negocio ni llamadas adicionales mezcladas en el bloque Act.
-- **Services**: unitarios puros, mockeando DAOs y services colaboradores. Se testea el comportamiento
-  expuesto: valor devuelto, estado, excepciones lanzadas. Prohibido `Mockito.verify()`,
-  `doAnswer` + `AtomicReference`/`AtomicBoolean` para capturar interacciones, y reflection sobre la
-  implementación: todo eso testea implementación, no comportamiento.
-- **Persistencia**: el setup se hace con SQL directo y la verificación consulta el estado real de las
-  tablas. Nunca usar métodos del propio DAO (ni de otros DAOs) para preparar o verificar un test: un
-  test tiene un único motivo de fallo.
+- **Services**: unitarios puros. Un test de service ejercita **un único service, el que está bajo
+  prueba, y sólo la operación que se testea**. Todo colaborador (su DAO y cualquier otro service) es
+  un mock de Mockito: nunca se instancia ni se invoca un segundo service real para preparar datos o
+  verificar resultados. Además, en todo el test hay **una sola llamada a un método de service**: la
+  del método bajo prueba. Si se testea `bookingService.cancel(id)`, esa es la única invocación a un
+  service del test; ni `bookingService.create(...)` para armar el estado previo, ni
+  `bookingService.findById(...)` para verificarlo (para eso están los stubs del DAO y el valor
+  devuelto). Es lo que garantiza que el test sea realmente unitario. Si el test necesita "un usuario
+  existente", eso es `when(userDao.findById(...)).thenReturn(...)`, no una llamada a
+  `userService.create(...)`. Se testea
+  el comportamiento expuesto: valor devuelto, estado, excepciones lanzadas. Prohibido
+  `Mockito.verify()`, `doAnswer` + `AtomicReference`/`AtomicBoolean` para capturar interacciones, y
+  reflection sobre la implementación: todo eso testea implementación, no comportamiento.
+- **Persistencia**: en todo el test hay **una sola llamada a un método de DAO**, la del método bajo
+  prueba (esa es la única línea del bloque Act). Si se testea `bookingDao.cancel(id)`, esa es la única
+  invocación a un DAO del test: ni `bookingDao.create(...)` para armar el estado previo, ni
+  `bookingDao.findById(...)` para verificarlo, ni `userDao.create(...)` para tener el usuario que la
+  reserva necesita. Todo lo que haga falta de antemano (un usuario, un tutor, una reserva) se inserta
+  con SQL directo vía `JdbcTemplate`, y la verificación consulta el estado real de las tablas con SQL
+  (`JdbcTestUtils.countRowsInTableWhere`, `queryForObject`). Es lo que garantiza que el test sea
+  realmente unitario y tenga un único motivo de fallo.
+- **Prohibido escribir implementaciones propias de las clases bajo prueba o de sus colaboradores**
+  (subclases, clases anónimas, stubs "a mano" de DAOs o services, fakes in-memory). El test corre
+  contra la implementación productiva real y los dobles son exclusivamente mocks de Mockito. Un test
+  que arma su propia versión privada de la clase no prueba nada del producto: **error conceptual
+  grave** marcado por la cátedra. Todo test que lo haga se elimina y se reescribe desde cero; no se
+  parchea.
 - Los tests ejercitan el **mismo código productivo**: prohibido partir un DAO en una variante para
   tests y otra para producción. Las queries que usan features de Postgres necesitan tests que
   realmente las ejecuten.
