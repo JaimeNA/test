@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -78,6 +79,7 @@ class ReservationServiceImplTest {
     @Mock
     private EmailService emailService;
 
+    @InjectMocks
     private ReservationServiceImpl reservationService;
 
     /** An instant of a given day/hour/minute, on the tutor's own clock. */
@@ -117,7 +119,6 @@ class ReservationServiceImplTest {
                         User.DEFAULT_TIMEZONE, OffsetDateTime.now())));
         lenient().when(reservationDao.create(anyLong(), anyLong(), any(), any(), any(), any(), any(), anyString()))
                 .thenReturn(persisted());
-        reservationService = new ReservationServiceImpl(reservationDao, userService, tutorService, emailService);
     }
 
     private Reservation book(final OffsetDateTime start, final OffsetDateTime end) {
@@ -259,7 +260,6 @@ class ReservationServiceImplTest {
      */
     @Test
     void aReservationEndingAtMidnightMarksItsLastBlockBusy() {
-        reservationService = new ReservationServiceImpl(reservationDao, userService, tutorService, emailService);
         final OffsetDateTime start = atTutorZone(2026, 9, 14, 23, 0);
         final OffsetDateTime end = atTutorZone(2026, 9, 15, 0, 0);
         when(reservationDao.findActiveByTutorIdBetween(anyLong(), any(), any()))
@@ -275,7 +275,6 @@ class ReservationServiceImplTest {
     /** The same taken hour, painted where a viewer in Madrid sees it: four hours later, on their clock. */
     @Test
     void theBookedGridIsPaintedInTheViewersZone() {
-        reservationService = new ReservationServiceImpl(reservationDao, userService, tutorService, emailService);
         final OffsetDateTime start = atTutorZone(2026, 9, 14, 9, 0);
         when(reservationDao.findActiveByTutorIdBetween(anyLong(), any(), any()))
                 .thenReturn(List.of(reservation(start, start.plusHours(1))));

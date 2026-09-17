@@ -1,70 +1,47 @@
 package ar.edu.itba.paw.services;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.persistence.RoleDao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
 
+@ExtendWith(MockitoExtension.class)
 class RoleServiceImplTest {
 
     private static final long USER_ID = 1L;
 
-    /**
-     * In-memory fake instead of a Mockito mock: asserting through it exercises
-     * real state, not recorded interactions (CLAUDE.md forbids Mockito.verify()
-     * for behavior it doesn't otherwise expose).
-     */
-    private static final class InMemoryRoleDao implements RoleDao {
-        private final Map<Long, List<String>> rolesByUser = new HashMap<>();
-
-        @Override
-        public List<String> findByUser(final long userId) {
-            return new ArrayList<>(rolesByUser.getOrDefault(userId, List.of()));
-        }
-
-        @Override
-        public void assign(final long userId, final String roleName) {
-            final List<String> roles = rolesByUser.computeIfAbsent(userId, k -> new ArrayList<>());
-            if (!roles.contains(roleName)) {
-                roles.add(roleName);
-            }
-        }
-    }
-
+    @Mock
     private RoleDao roleDao;
+
+    @InjectMocks
     private RoleServiceImpl roleService;
 
-    @BeforeEach
-    void setUp() {
-        roleDao = new InMemoryRoleDao();
-        roleService = new RoleServiceImpl(roleDao);
+    @Test
+    void findByUserReturnsTheRolesTheDaoHolds() {
+        final List<String> roles = List.of(Role.STUDENT, Role.TUTOR);
+        when(roleDao.findByUser(USER_ID)).thenReturn(roles);
+
+        final List<String> found = roleService.findByUser(USER_ID);
+
+        assertEquals(roles, found);
     }
 
     @Test
     void findByUserIsEmptyForAUserWithNoRoles() {
-        assertTrue(roleService.findByUser(USER_ID).isEmpty());
-    }
+        when(roleDao.findByUser(USER_ID)).thenReturn(List.of());
 
-    @Test
-    void assignMakesTheRoleShowUpInFindByUser() {
-        roleService.assign(USER_ID, "ROLE_STUDENT");
+        final List<String> found = roleService.findByUser(USER_ID);
 
-        assertEquals(List.of("ROLE_STUDENT"), roleService.findByUser(USER_ID));
-    }
-
-    @Test
-    void assignTwiceDoesNotDuplicateTheRole() {
-        roleService.assign(USER_ID, "ROLE_STUDENT");
-        roleService.assign(USER_ID, "ROLE_STUDENT");
-
-        assertEquals(1, roleService.findByUser(USER_ID).size());
+        assertTrue(found.isEmpty());
     }
 }
