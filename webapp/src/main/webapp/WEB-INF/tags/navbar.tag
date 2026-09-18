@@ -38,11 +38,11 @@
                            <c:if test="${section == '/classes' and param.tab == 'TUTOR'}">aria-current="page"</c:if>
                            href="<c:url value='/classes?tab=TUTOR'/>"><spring:message code="nav.myStudents" /></a>
                     </sec:authorize>
-                </sec:authorize>
-                <sec:authorize access="!hasRole('ROLE_TUTOR')">
-                    <a class="paw-navbar-link <c:if test="${section == '/nuevo-tutor'}">paw-navbar-link-active</c:if>"
-                       <c:if test="${section == '/nuevo-tutor'}">aria-current="page"</c:if>
-                       href="<c:url value='/nuevo-tutor'/>"><spring:message code="nav.becomeTutor" /></a>
+                    <sec:authorize access="!hasRole('ROLE_TUTOR')">
+                        <a class="paw-navbar-link <c:if test="${section == '/nuevo-tutor'}">paw-navbar-link-active</c:if>"
+                           <c:if test="${section == '/nuevo-tutor'}">aria-current="page"</c:if>
+                           href="<c:url value='/nuevo-tutor'/>"><spring:message code="nav.becomeTutor" /></a>
+                    </sec:authorize>
                 </sec:authorize>
             </div>
             <sec:authorize access="isAnonymous()">
