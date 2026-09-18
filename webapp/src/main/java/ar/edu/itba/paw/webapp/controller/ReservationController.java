@@ -21,11 +21,8 @@ import ar.edu.itba.paw.webapp.form.ReservationForm;
 @Controller
 public class ReservationController {
 
-    /** Flash attribute the "my classes" tabs read to show what just happened. */
+    /** Flash attribute the classes screen reads to show what just happened. */
     static final String CLASS_ACTION_MESSAGE_ATTRIBUTE = "classActionMessageKey";
-
-    /** Which tab of /profile or /tutor/profile/edit a redirect back should land on. */
-    private static final String CLASSES_TAB = "classes";
 
     private final ReservationService reservationService;
     private final TutorDetailView tutorDetailView;
@@ -115,17 +112,23 @@ public class ReservationController {
             final RedirectAttributes redirectAttributes
     ) {
         reservationService.cancelByStudent(reservationId);
-        return toClassesTab(redirectAttributes, "/profile", "myclasses.action.cancelled");
+        return toClassesTab(redirectAttributes, ClassesTab.STUDENT, "myclasses.action.cancelled");
     }
 
-    private ModelAndView toTutorClasses(final RedirectAttributes redirectAttributes, final String messageKey) {
-        return toClassesTab(redirectAttributes, "/tutor/profile/edit", messageKey);
+    private static ModelAndView toTutorClasses(final RedirectAttributes redirectAttributes, final String messageKey) {
+        return toClassesTab(redirectAttributes, ClassesTab.TUTOR, messageKey);
     }
 
-    private static ModelAndView toClassesTab(final RedirectAttributes redirectAttributes, final String path,
+    /**
+     * Back to the side of the classes screen the action was taken from: a
+     * tutor who just accepted a class keeps looking at the classes booked with
+     * them, not at the ones they booked themselves. The tab travels in the URL
+     * (not as a flash attribute) so that reloading the page, or sharing it,
+     * still lands on the same side.
+     */
+    private static ModelAndView toClassesTab(final RedirectAttributes redirectAttributes, final ClassesTab tab,
                                               final String messageKey) {
         redirectAttributes.addFlashAttribute(CLASS_ACTION_MESSAGE_ATTRIBUTE, messageKey);
-        redirectAttributes.addFlashAttribute("activeTab", CLASSES_TAB);
-        return new ModelAndView("redirect:" + path);
+        return new ModelAndView("redirect:/classes?tab=" + tab);
     }
 }

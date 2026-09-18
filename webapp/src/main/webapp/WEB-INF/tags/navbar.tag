@@ -6,8 +6,9 @@
 
 <%-- Site-wide navbar: every screen includes this, once, right after <body>.
      Auth-aware links render via <sec:authorize>, never a Java-computed
-     boolean, per CLAUDE.md. Active section: a plain path comparison, no
-     Java helper needed for just one entry today.
+     boolean, per CLAUDE.md. Active section: a plain path comparison against
+     servletPath, which is the path the dispatcher matched (web.xml maps it
+     at "/"), so no controller has to tell the navbar where it is.
 
      The account dropdown (H7.9) opens/closes via Bootstrap's own
      data-bs-toggle="dropdown" (bootstrap.bundle.min.js is already loaded on
@@ -16,12 +17,26 @@
      @ControllerAdvice model attribute on every request, so it is always
      available here regardless of which controller rendered the page. --%>
 
+<c:set var="section" value="${pageContext.request.servletPath}" />
+
 <nav class="paw-navbar">
     <div class="paw-navbar-inner">
-        <a class="paw-navbar-brand" href="<c:url value='/'/>">
-            <img src="<c:url value='/assets/images/logo.svg'/>" alt="" width="32" height="32">
-            <span>Parla</span>
-        </a>
+        <div class="paw-navbar-start">
+            <a class="paw-navbar-brand" href="<c:url value='/'/>">
+                <img src="<c:url value='/assets/images/logo.svg'/>" alt="" width="32" height="32">
+                <span>Parla</span>
+            </a>
+            <div class="paw-navbar-sections">
+                <a class="paw-navbar-link <c:if test="${section == '/'}">paw-navbar-link-active</c:if>"
+                   <c:if test="${section == '/'}">aria-current="page"</c:if>
+                   href="<c:url value='/'/>"><spring:message code="nav.tutors" /></a>
+                <sec:authorize access="isAuthenticated()">
+                    <a class="paw-navbar-link <c:if test="${section == '/classes'}">paw-navbar-link-active</c:if>"
+                       <c:if test="${section == '/classes'}">aria-current="page"</c:if>
+                       href="<c:url value='/classes'/>"><spring:message code="nav.classes" /></a>
+                </sec:authorize>
+            </div>
+        </div>
         <div class="paw-navbar-links">
             <sec:authorize access="isAnonymous()">
                 <a class="paw-navbar-link" href="<c:url value='/login'/>"><spring:message code="nav.login" /></a>

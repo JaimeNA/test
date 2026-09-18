@@ -50,7 +50,6 @@ public class TutorController {
     private final NeighborhoodService neighborhoodService;
     private final RoleService roleService;
     private final SessionPrincipalRefresher sessionPrincipalRefresher;
-    private final MyClassesView myClassesView;
 
     @Autowired
     public TutorController(final TutorService tutorService, final TutorDetailView tutorDetailView,
@@ -58,8 +57,7 @@ public class TutorController {
                            final NeighborhoodService neighborhoodService,
                            final RoleService roleService,
                            final UserService userService,
-                           final SessionPrincipalRefresher sessionPrincipalRefresher,
-                           final MyClassesView myClassesView) {
+                           final SessionPrincipalRefresher sessionPrincipalRefresher) {
         this.tutorService = tutorService;
         this.userService = userService;
         this.tutorDetailView = tutorDetailView;
@@ -67,7 +65,6 @@ public class TutorController {
         this.neighborhoodService = neighborhoodService;
         this.roleService = roleService;
         this.sessionPrincipalRefresher = sessionPrincipalRefresher;
-        this.myClassesView = myClassesView;
     }
 
     @ModelAttribute("allLanguages")
@@ -232,12 +229,10 @@ public class TutorController {
     /**
      * tutor-edit.jsp needs the raw {@link Tutor} too (e.g. its existing photo
      * id: {@code profilePhoto} is an upload-only {@code MultipartFile} and
-     * never carries it), plus the "my classes" tab (H7.8): same controller,
-     * same view, one more tab — not a separate route.
+     * never carries it).
      */
     private ModelAndView editView(final Tutor tutor) {
         return new ModelAndView(EDIT_VIEW)
-                .addObject("tutor", tutor)
-                .addObject("myClasses", myClassesView.forTutor(tutor.getId()));
+                .addObject("tutor", tutor);
     }
 }

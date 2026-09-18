@@ -41,15 +41,12 @@ public class ProfileController {
 
     private final UserService userService;
     private final SessionPrincipalRefresher sessionPrincipalRefresher;
-    private final MyClassesView myClassesView;
 
     @Autowired
     public ProfileController(final UserService userService,
-                              final SessionPrincipalRefresher sessionPrincipalRefresher,
-                              final MyClassesView myClassesView) {
+                              final SessionPrincipalRefresher sessionPrincipalRefresher) {
         this.userService = userService;
         this.sessionPrincipalRefresher = sessionPrincipalRefresher;
-        this.myClassesView = myClassesView;
     }
 
     @ModelAttribute(EDIT_FORM_ATTRIBUTE)
@@ -91,18 +88,17 @@ public class ProfileController {
         return TimeZones.regionIds();
     }
 
-    private ModelAndView viewWithCatalogs(final User currentUser) {
+    private ModelAndView viewWithCatalogs() {
         return new ModelAndView(VIEW)
                 .addObject("allLanguages", allLanguages())
                 .addObject("allLevels", allLevels())
                 .addObject("allTimezones", allTimezones())
-                .addObject("maxPhotoBytes", maxPhotoBytes())
-                .addObject("myClasses", myClassesView.forStudent(currentUser.getUserId()));
+                .addObject("maxPhotoBytes", maxPhotoBytes());
     }
 
     @RequestMapping(method = RequestMethod.GET)
-    public ModelAndView profile(@ModelAttribute("currentUser") final User currentUser) {
-        return viewWithCatalogs(currentUser);
+    public ModelAndView profile() {
+        return viewWithCatalogs();
     }
 
     @PostMapping
@@ -112,7 +108,7 @@ public class ProfileController {
             @ModelAttribute("currentUser") final User currentUser
     ) {
         if (errors.hasErrors()) {
-            return viewWithCatalogs(currentUser);
+            return viewWithCatalogs();
         }
 
         final List<StudentLanguage> languages = form.getLanguages().stream()
@@ -144,7 +140,7 @@ public class ProfileController {
             @ModelAttribute("currentUser") final User currentUser
     ) {
         if (errors.hasErrors()) {
-            return viewWithCatalogs(currentUser).addObject("activeTab", "password");
+            return viewWithCatalogs().addObject("activeTab", "password");
         }
 
         userService.changePassword(currentUser.getUserId(), form.getCurrentPassword(), form.getNewPassword());

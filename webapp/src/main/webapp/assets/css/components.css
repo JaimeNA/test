@@ -1096,6 +1096,19 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 
 .paw-navbar-brand img { border-radius: 6px; }
 
+.paw-navbar-start {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    min-width: 0;
+}
+
+.paw-navbar-sections {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
 .paw-navbar-links {
     display: flex;
     align-items: center;
@@ -1111,6 +1124,11 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 }
 
 .paw-navbar-link:hover { color: var(--paw-ink); }
+
+.paw-navbar-link-active {
+    color: var(--paw-ink);
+    font-weight: 600;
+}
 
 .paw-navbar-logout-form { margin: 0; }
 

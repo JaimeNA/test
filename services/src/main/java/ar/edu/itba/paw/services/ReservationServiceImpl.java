@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
@@ -32,6 +33,9 @@ import ar.edu.itba.paw.persistence.ReservationDao;
 public class ReservationServiceImpl implements ReservationService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservationServiceImpl.class);
+
+    /** Pages are 1-based, as {@link Page#getPage()} counts them. */
+    private static final int FIRST_PAGE = 1;
 
     private final ReservationDao reservationDao;
     private final UserService userService;
@@ -158,16 +162,21 @@ public class ReservationServiceImpl implements ReservationService {
         return reservationDao.findByStudentId(studentId);
     }
 
+    /**
+     * The first page of them: the screen that lists these has no pagination
+     * controls yet, so asking for one page's worth is as far as it can show.
+     */
     @Transactional(readOnly = true)
     @Override
     public List<ReservationWithCounterpart> getByStudentIdWithTutorName(final long studentId) {
-        return reservationDao.findByStudentIdWithTutorName(studentId, 1, 1);
+        return reservationDao.findByStudentIdWithTutorName(studentId, Page.DEFAULT_PAGE_SIZE, FIRST_PAGE);
     }
 
+    /** Same as {@link #getByStudentIdWithTutorName(long)}, from the tutor's side. */
     @Transactional(readOnly = true)
     @Override
     public List<ReservationWithCounterpart> getByTutorIdWithStudentName(final long tutorId) {
-        return reservationDao.findByTutorIdWithStudentName(tutorId, 1, 1);
+        return reservationDao.findByTutorIdWithStudentName(tutorId, Page.DEFAULT_PAGE_SIZE, FIRST_PAGE);
     }
 
     /**

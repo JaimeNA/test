@@ -1,0 +1,98 @@
+<%@ tag language="java" pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
+<%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
+<%@ attribute name="rows" required="true" rtexprvalue="true" type="java.util.List"
+             description="las clases a listar, ya resueltas con el nombre de la otra parte" %>
+<%@ attribute name="tutorSide" required="false" rtexprvalue="true" type="java.lang.Boolean"
+             description="true para el lado del tutor (acepta y deniega), false/ausente para el del alumno" %>
+
+<%-- Las dos caras de una reserva se ven igual y se accionan distinto: el
+     alumno solo cancela, el tutor acepta, deniega o cancela. Un solo markup
+     parametrizado, no dos listas casi idénticas en dos vistas (CLAUDE.md). --%>
+
+<c:choose>
+    <c:when test="${empty rows}">
+        <div class="paw-tutor-empty">
+            <c:choose>
+                <c:when test="${tutorSide}">
+                    <p><spring:message code="myclasses.empty.tutor" /></p>
+                </c:when>
+                <c:otherwise>
+                    <p><spring:message code="myclasses.empty.student" /></p>
+                    <spring:message var="findTutorsText" code="myclasses.empty.student.cta" htmlEscape="false" />
+                    <ui:button text="${findTutorsText}" type="ghost" size="md" href="${pageContext.request.contextPath}/" />
+                </c:otherwise>
+            </c:choose>
+        </div>
+    </c:when>
+    <c:otherwise>
+        <spring:message var="classesZoneText" code="myclasses.zoneLabel" arguments="${currentUser.timezone}" htmlEscape="false" />
+        <p class="paw-field-hint"><c:out value="${classesZoneText}" /></p>
+
+        <div class="paw-myclasses-list">
+            <c:forEach var="row" items="${rows}">
+                <div class="paw-myclasses-row">
+                    <div class="paw-myclasses-main">
+                        <span class="paw-myclasses-with">
+                            <spring:message code="myclasses.withLabel" />
+                            <%-- Un tutor tiene página pública a la que linkear; un alumno no. --%>
+                            <c:choose>
+                                <c:when test="${tutorSide}">
+                                    <c:out value="${row.counterpartName}" />
+                                </c:when>
+                                <c:otherwise>
+                                    <a href="<c:url value='/tutors/${row.counterpartId}'/>"><c:out value="${row.counterpartName}" /></a>
+                                </c:otherwise>
+                            </c:choose>
+                        </span>
+                        <span class="paw-myclasses-when"><c:out value="${row.whenText}" /></span>
+                        <span class="paw-myclasses-lang"><spring:message code="language.${row.language}" /></span>
+                        <ui:price amount="${row.price}" />
+                        <span class="paw-badge paw-badge-${row.state}"><spring:message code="myclasses.state.${row.state}" /></span>
+                    </div>
+
+                    <div class="paw-myclasses-actions">
+                        <c:choose>
+                            <c:when test="${tutorSide}">
+                                <c:if test="${row.pending}">
+                                    <form method="post" action="<c:url value='/reservations/${row.reservationId}/confirm'/>">
+                                        <c:if test="${not empty _csrf}">
+                                            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                                        </c:if>
+                                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm"><spring:message code="myclasses.actions.accept" /></button>
+                                    </form>
+                                    <form method="post" action="<c:url value='/reservations/${row.reservationId}/cancel-tutor'/>"
+                                          data-confirm-message="<spring:message code='myclasses.actions.confirmDecline' />">
+                                        <c:if test="${not empty _csrf}">
+                                            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                                        </c:if>
+                                        <button type="submit" class="paw-btn paw-btn-ghost paw-btn-sm"><spring:message code="myclasses.actions.decline" /></button>
+                                    </form>
+                                </c:if>
+                                <c:if test="${row.confirmed}">
+                                    <form method="post" action="<c:url value='/reservations/${row.reservationId}/cancel-tutor'/>"
+                                          data-confirm-message="<spring:message code='myclasses.actions.confirmCancel' />">
+                                        <c:if test="${not empty _csrf}">
+                                            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                                        </c:if>
+                                        <button type="submit" class="paw-btn paw-btn-ghost paw-btn-sm"><spring:message code="myclasses.actions.cancel" /></button>
+                                    </form>
+                                </c:if>
+                            </c:when>
+                            <c:otherwise>
+                                <form method="post" action="<c:url value='/reservations/${row.reservationId}/cancel-student'/>"
+                                      data-confirm-message="<spring:message code='myclasses.actions.confirmCancel' />">
+                                    <c:if test="${not empty _csrf}">
+                                        <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                                    </c:if>
+                                    <button type="submit" class="paw-btn paw-btn-ghost paw-btn-sm"><spring:message code="myclasses.actions.cancel" /></button>
+                                </form>
+                            </c:otherwise>
+                        </c:choose>
+                    </div>
+                </div>
+            </c:forEach>
+        </div>
+    </c:otherwise>
+</c:choose>
