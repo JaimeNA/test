@@ -1,9 +1,13 @@
 package ar.edu.itba.paw.model;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 
 public class Reservation {
+
+    private static final long MINUTES_PER_HOUR = 60;
 
     private final Long reservationId;
     private final Long tutorId;
@@ -78,8 +82,20 @@ public class Reservation {
         return state;
     }
 
+    /** The hourly rate the tutor offered for this language when the class was booked. */
     public BigDecimal getPrice() {
         return price;
+    }
+
+    /**
+     * What the class costs: the hourly rate times the hours booked. The agenda
+     * is marked in half-hour blocks, so the span is measured in minutes and
+     * scaled back to hours instead of counting whole hours.
+     */
+    public BigDecimal getTotalPrice() {
+        final long minutes = Duration.between(timeStart, timeEnd).toMinutes();
+        return price.multiply(BigDecimal.valueOf(minutes))
+                .divide(BigDecimal.valueOf(MINUTES_PER_HOUR), 2, RoundingMode.HALF_UP);
     }
 
     public String getCurrency() {

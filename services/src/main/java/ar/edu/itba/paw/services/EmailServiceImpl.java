@@ -124,6 +124,7 @@ public class EmailServiceImpl implements EmailService {
         context.setVariable("when", formatWhen(reservation.getTimeStart(), reservation.getTimeEnd(), locale,
                 recipient.getTimezone()));
         context.setVariable("price", formatPrice(reservation.getPrice(), reservation.getCurrency(), locale));
+        context.setVariable("totalPrice", formatPrice(reservation.getTotalPrice(), reservation.getCurrency(), locale));
         return context;
     }
 
