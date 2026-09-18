@@ -1,5 +1,6 @@
 <%@ tag language="java" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <%@ attribute name="rows" required="true" rtexprvalue="true" type="java.util.List"
@@ -48,7 +49,16 @@
                         </span>
                         <span class="paw-myclasses-when"><c:out value="${row.whenText}" /></span>
                         <span class="paw-myclasses-lang"><spring:message code="language.${row.language}" /></span>
-                        <ui:price amount="${row.price}" />
+                        <%-- The student pays (and the tutor earns) rate x hours, not the rate the
+                             tutor's page advertises: the breakdown says where the total comes from. --%>
+                        <span class="paw-myclasses-price">
+                            <ui:price amount="${row.totalPrice}" />
+                            <fmt:formatNumber var="hourlyRateText" value="${row.hourlyRate}" pattern="#,##0" />
+                            <fmt:formatNumber var="hoursText" value="${row.hours}" maxFractionDigits="1" />
+                            <span class="paw-myclasses-price-detail">
+                                <spring:message code="myclasses.priceBreakdown" arguments="${hourlyRateText}|${hoursText}" argumentSeparator="|" />
+                            </span>
+                        </span>
                         <span class="paw-badge paw-badge-${row.state}"><spring:message code="myclasses.state.${row.state}" /></span>
                     </div>
 

@@ -57,6 +57,8 @@ class MyClassesView {
                 reservation.getLanguage(),
                 formatWhen(reservation.getTimeStart(), reservation.getTimeEnd()),
                 reservation.getPrice(),
+                reservation.getHours(),
+                reservation.getTotalPrice(),
                 reservation.getCurrency(),
                 reservation.getState());
     }

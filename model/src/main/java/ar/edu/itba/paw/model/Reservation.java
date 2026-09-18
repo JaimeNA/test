@@ -88,14 +88,18 @@ public class Reservation {
     }
 
     /**
-     * What the class costs: the hourly rate times the hours booked. The agenda
-     * is marked in half-hour blocks, so the span is measured in minutes and
-     * scaled back to hours instead of counting whole hours.
+     * How long the class lasts, in hours. The agenda is marked in half-hour
+     * blocks, so the span is measured in minutes and scaled back to hours
+     * (1.5, not 1) instead of counting whole hours.
      */
-    public BigDecimal getTotalPrice() {
+    public BigDecimal getHours() {
         final long minutes = Duration.between(timeStart, timeEnd).toMinutes();
-        return price.multiply(BigDecimal.valueOf(minutes))
-                .divide(BigDecimal.valueOf(MINUTES_PER_HOUR), 2, RoundingMode.HALF_UP);
+        return BigDecimal.valueOf(minutes).divide(BigDecimal.valueOf(MINUTES_PER_HOUR), 2, RoundingMode.HALF_UP);
+    }
+
+    /** What the class costs: the hourly rate times the hours booked. */
+    public BigDecimal getTotalPrice() {
+        return price.multiply(getHours()).setScale(2, RoundingMode.HALF_UP);
     }
 
     public String getCurrency() {
