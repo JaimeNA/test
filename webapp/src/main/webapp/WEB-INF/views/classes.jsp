@@ -47,6 +47,14 @@
         </c:otherwise>
     </c:choose>
 
+    <%-- One dialog for every destructive action on the page: the JS fills
+         its body with the submitting form's data-confirm-message. --%>
+    <spring:message var="confirmTitle" code="myclasses.actions.confirmTitle" htmlEscape="false" />
+    <spring:message var="confirmYes" code="myclasses.actions.confirmYes" htmlEscape="false" />
+    <spring:message var="confirmNo" code="myclasses.actions.confirmNo" htmlEscape="false" />
+    <ui:alert id="confirm-dialog" title="${confirmTitle}" text="" type="info"
+              confirmText="${confirmYes}" cancelText="${confirmNo}" />
+
 </div>
 
 <script src="<c:url value='/assets/js/confirm-submit.js'/>"></script>
