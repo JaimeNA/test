@@ -20,6 +20,7 @@ import ar.edu.itba.paw.services.UserService;
 
 import ar.edu.itba.paw.webapp.form.RegisterForm;
 import ar.edu.itba.paw.webapp.form.LoginForm;
+import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import ar.edu.itba.paw.model.User;
 
 @Controller
@@ -32,6 +33,12 @@ public class UserController {
     public UserController(final UserService userService, final UserDetailsService userDetailsService) {
         this.userService = userService;
         this.userDetailsService = userDetailsService;
+    }
+
+    /** Exposes the photo upload limit to every view this controller renders (register). */
+    @ModelAttribute("maxPhotoBytes")
+    public long maxPhotoBytes() {
+        return ProfilePhotoValidator.MAX_BYTES;
     }
 
     @RequestMapping(value = "/login")
@@ -66,11 +73,16 @@ public class UserController {
 
         // TODO: Get locale from browser
         final User user = userService.create(
-                    form.getEmail(),
-                    form.getName(),
-                    form.getPassword(),
-                    "es",
-                    viewerZone);
+                form.getEmail(),
+                form.getName(),
+                form.getPassword(),
+                "es",
+                viewerZone);
+
+        final byte[] photoBytes = form.getProfilePhotoBytes();
+        if (photoBytes != null) {
+            userService.updateProfilePhoto(user.getUserId(), photoBytes);
+        }
 
         logInAfterRegistration(user, request);
 
@@ -88,11 +100,10 @@ public class UserController {
         request.changeSessionId();
 
         final UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
-        final UsernamePasswordAuthenticationToken authentication =
-                new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+        final UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(userDetails,
+                null, userDetails.getAuthorities());
         authentication.setDetails(new WebAuthenticationDetails(request));
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
     }
 }
- 

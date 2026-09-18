@@ -4,7 +4,7 @@
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 
-<spring:message var="pageTitle" code="login.pageTitle" />
+<spring:message var="pageTitle" code="login.pageTitle" htmlEscape="false" />
 <ui:pageHead title="${pageTitle}" />
 <body class="paw-page">
 <ui:navbar/>
@@ -15,7 +15,7 @@
     <a class="paw-auth-back" href="<c:url value='/'/>"><spring:message code="login.to.home" /></a>
     <header class="paw-header">
         <span class="paw-eyebrow"><spring:message code="login.eyebrow" /></span>
-        <spring:message var="loginHeadingText" code="login.heading" />
+        <spring:message var="loginHeadingText" code="login.heading" htmlEscape="false" />
         <ui:heading level="1" text="${loginHeadingText}" />
         <p class="paw-subtitle"><spring:message code="login.subtitle" /></p>
     </header>

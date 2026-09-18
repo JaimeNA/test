@@ -1,11 +1,17 @@
 package ar.edu.itba.paw.webapp.form;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+
 import javax.validation.constraints.Email;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.Size;
 import javax.validation.constraints.Pattern;
 
+import org.springframework.web.multipart.MultipartFile;
+
 import ar.edu.itba.paw.webapp.form.validation.FieldMatch;
+import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
 
 // No message="..." anywhere here: every error shows via the Spring-generated
 // code (e.g. NotBlank.registerForm.name, FieldMatch.confirmPassword) resolved
@@ -34,7 +40,11 @@ public class RegisterForm {
     @Size(max = 500)
     private String description;
 
-    public RegisterForm() {}
+    @ProfilePhoto
+    private MultipartFile profilePhoto;
+
+    public RegisterForm() {
+    }
 
     public String getName() {
         return name;
@@ -74,5 +84,25 @@ public class RegisterForm {
 
     public void setDescription(final String description) {
         this.description = description;
+    }
+
+    public MultipartFile getProfilePhoto() {
+        return profilePhoto;
+    }
+
+    public void setProfilePhoto(final MultipartFile profilePhoto) {
+        this.profilePhoto = profilePhoto;
+    }
+
+    /** Returns the uploaded photo bytes, or {@code null} if no file was uploaded. */
+    public byte[] getProfilePhotoBytes() {
+        if (profilePhoto == null || profilePhoto.isEmpty()) {
+            return null;
+        }
+        try {
+            return profilePhoto.getBytes();
+        } catch (final IOException e) {
+            throw new UncheckedIOException("Could not read uploaded profile photo", e);
+        }
     }
 }
