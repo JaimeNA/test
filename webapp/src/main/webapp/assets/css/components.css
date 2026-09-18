@@ -296,6 +296,9 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-slotgrid-cell-sel { background: var(--paw-teal-light); }
 .paw-slotgrid-cell-drag { background: #c05621; box-shadow: none; }
 .paw-slotgrid-cell-free:hover { box-shadow: 0 0 0 1px #16150f inset; }
+/* the tutor on their own page: the agenda is shown but nothing is selectable */
+.paw-tutor-panel-readonly .paw-slotgrid-cell { cursor: default; }
+.paw-tutor-panel-readonly .paw-slotgrid-cell-free:hover { box-shadow: none; }
 /* mode=edit (tutor sign-up): light background, "on" = marked as available */
 .paw-slotgrid[data-mode="edit"] .paw-slotgrid-cell-off { background: #f0ece2; }
 .paw-slotgrid[data-mode="edit"] .paw-slotgrid-cell-off:hover { background: #e6e0d2; }

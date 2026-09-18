@@ -24,9 +24,10 @@
   var P = window.Parla;
 
   var panel = document.querySelector("[data-tutor-panel]");
-  // Absent for a tutor viewing their own profile: the JSP does not render
-  // the booking grid or the enrollment modal at all in that case (a tutor
-  // cannot book a class with themselves, enforced server-side too).
+  // Absent for a tutor viewing their own profile: the JSP draws the agenda
+  // but without this hook, the selection bar or the enrollment modal, so
+  // nothing here applies (a tutor cannot book a class with themselves,
+  // enforced server-side too).
   if (!panel) return;
 
   var grid = panel.querySelector(".paw-slotgrid");

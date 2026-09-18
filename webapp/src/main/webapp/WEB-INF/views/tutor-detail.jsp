@@ -35,8 +35,10 @@
 <spring:message var="summaryText" code="tutor.detail.summary" htmlEscape="false" />
 
 <%-- A tutor never books a class with themselves: the server enforces this
-     too (ReservationSelfBookingException), this only keeps the grid from
-     inviting a click that would just be refused. --%>
+     too (ReservationSelfBookingException). On their own page the agenda is
+     still drawn, so they see the week as students do, but without the
+     selection hook, the booking bar or the modal: the grid is read-only and
+     a notice says why. --%>
 <c:set var="isOwnProfile" value="${not empty currentUser and currentUser.userId == tutor.id}" />
 
 <ui:pageHead title="${tutor.user.name}" />
@@ -117,19 +119,31 @@
             </p>
         </section>
 
-        <c:if test="${!isOwnProfile}">
-        <div class="paw-tutor-panel paw-detail-panel" data-tutor-panel="${tutor.id}"
+        <%-- data-tutor-panel is what tutor-detail.js attaches to: it (and the
+             data the script reads) is left out on the tutor's own page, so
+             the grid stays a plain drawing. --%>
+        <div class="paw-tutor-panel paw-detail-panel${isOwnProfile ? ' paw-tutor-panel-readonly' : ''}"
+             <c:if test="${!isOwnProfile}">
+             data-tutor-panel="${tutor.id}"
              data-tutor-name="<c:out value='${tutor.user.name}'/>"
              data-hourly-rate="${tutor.hourlyRate}" data-place="<c:out value='${placeLabel}'/>"
              data-text-no-selection="<c:out value='${noSelectionText}'/>"
              data-text-selection="<c:out value='${selectionText}'/>"
-             data-text-summary="<c:out value='${summaryText}'/>">
+             data-text-summary="<c:out value='${summaryText}'/>"
+             </c:if>>
             <div class="paw-tutor-panel-head">
-                <h4 class="paw-slotgrid-title"><spring:message code="tutor.detail.gridTitle" /></h4>
+                <h4 class="paw-slotgrid-title">
+                    <c:choose>
+                        <c:when test="${isOwnProfile}"><spring:message code="tutor.detail.ownGridTitle" /></c:when>
+                        <c:otherwise><spring:message code="tutor.detail.gridTitle" /></c:otherwise>
+                    </c:choose>
+                </h4>
                 <div class="paw-slotgrid-legend">
                     <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-free"></span><spring:message code="tutor.detail.legendFree" /></span>
                     <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-busy"></span><spring:message code="tutor.detail.legendBusy" /></span>
-                    <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-sel"></span><spring:message code="tutor.detail.legendSelection" /></span>
+                    <c:if test="${!isOwnProfile}">
+                        <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-sel"></span><spring:message code="tutor.detail.legendSelection" /></span>
+                    </c:if>
                 </div>
             </div>
             <%-- The grid is on the viewer's clock, not the tutor's: say which, and
@@ -145,16 +159,30 @@
             <ui:calendarGrid gridId="detail-grid" mode="view" availability="${availability}"
                              booked="${booked}" startHour="${availability.startHour}"
                              endHour="${availability.endHour}" />
-            <div class="paw-tutor-selection-bar">
-                <div class="paw-tutor-selection-label">
-                    <span class="paw-eyebrow"><spring:message code="tutor.detail.selectionEyebrow" /></span>
-                    <span data-selection-label><c:out value="${noSelectionText}" /></span>
-                </div>
-                <spring:message var="enrollBtnText" code="tutor.detail.enrollBtn" htmlEscape="false" />
-                <ui:button text="${enrollBtnText}" type="oncolor" htmlType="button" disabled="${true}" />
-            </div>
+            <c:choose>
+                <c:when test="${isOwnProfile}">
+                    <div class="paw-tutor-selection-bar" role="note">
+                        <div class="paw-tutor-selection-label">
+                            <span class="paw-eyebrow"><spring:message code="tutor.detail.ownProfileEyebrow" /></span>
+                            <span><spring:message code="tutor.detail.ownProfileNotice" /></span>
+                        </div>
+                        <spring:message var="ownProfileEditText" code="tutor.detail.ownProfileEdit" htmlEscape="false" />
+                        <c:url var="editProfileUrl" value="/tutor/profile/edit" />
+                        <ui:button text="${ownProfileEditText}" type="oncolor" href="${editProfileUrl}" />
+                    </div>
+                </c:when>
+                <c:otherwise>
+                    <div class="paw-tutor-selection-bar">
+                        <div class="paw-tutor-selection-label">
+                            <span class="paw-eyebrow"><spring:message code="tutor.detail.selectionEyebrow" /></span>
+                            <span data-selection-label><c:out value="${noSelectionText}" /></span>
+                        </div>
+                        <spring:message var="enrollBtnText" code="tutor.detail.enrollBtn" htmlEscape="false" />
+                        <ui:button text="${enrollBtnText}" type="oncolor" htmlType="button" disabled="${true}" />
+                    </div>
+                </c:otherwise>
+            </c:choose>
         </div>
-        </c:if>
     </div>
 
     <c:if test="${!isOwnProfile}">
