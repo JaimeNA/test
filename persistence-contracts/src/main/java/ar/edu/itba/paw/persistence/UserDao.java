@@ -27,6 +27,13 @@ public interface UserDao {
     void update(long userId, String name, String description, String locale, ZoneId timezone,
                 Long profileImageId, String nativeLanguageCode);
 
+    /**
+     * Replaces only the profile photo. Every flow that uploads one (the
+     * account page, publishing or editing a tutor profile) lands here: a
+     * user has a single photo, whatever page they changed it from.
+     */
+    void updateProfileImage(long userId, long profileImageId);
+
     /** Updates only the password hash. */
     void updatePassword(long userId, String passwordHash);
 }

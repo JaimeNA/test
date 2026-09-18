@@ -135,6 +135,24 @@ class UserJdbcDaoTest {
     }
 
     @Test
+    void updateProfileImageReplacesOnlyThePhoto() {
+        final long id = insertUser("newphoto@test.com");
+        final long oldImageId = insertImage();
+        final long newImageId = insertImage();
+        jdbcTemplate.getJdbcOperations().update(
+                "UPDATE users SET profile_image_id = ?, name = ?, native_language_code = ? WHERE user_id = ?",
+                oldImageId, "Keep Me", "fr", id);
+
+        userDao.updateProfileImage(id, newImageId);
+
+        final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
+                "SELECT profile_image_id, name, native_language_code FROM users WHERE user_id = ?", id);
+        assertEquals(newImageId, ((Number) row.get("profile_image_id")).longValue());
+        assertEquals("Keep Me", row.get("name"));
+        assertEquals("fr", row.get("native_language_code"));
+    }
+
+    @Test
     void updateDoesNotTouchThePassword() {
         final long id = insertUser("keeppass@test.com");
         jdbcTemplate.getJdbcOperations().update("UPDATE users SET password = ? WHERE user_id = ?", "original-hash", id);

@@ -14,8 +14,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import ar.edu.itba.paw.model.Image;
-import ar.edu.itba.paw.model.ImageFormat;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
@@ -42,6 +40,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.when;
 
 /**
@@ -57,8 +56,7 @@ class TutorServiceImplTest {
     private static final long USER_ID = 42L;
     private static final String EMAIL = "ana@mail.com";
     private static final String NAME = "Ana Pérez";
-    private static final long ACCOUNT_PHOTO_ID = 42L;
-    private static final long UPLOADED_PHOTO_ID = 99L;
+    private static final long PHOTO_ID = 42L;
     private static final long UNKNOWN_NEIGHBORHOOD_ID = 999L;
     private static final Neighborhood PALERMO = new Neighborhood(22, "Palermo");
 
@@ -67,9 +65,6 @@ class TutorServiceImplTest {
 
     @Mock
     private UserService userService;
-
-    @Mock
-    private ImageService imageService;
 
     @Mock
     private NeighborhoodService neighborhoodService;
@@ -110,7 +105,7 @@ class TutorServiceImplTest {
 
     private static User userWithPhoto() {
         return new User(USER_ID, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(),
-                ACCOUNT_PHOTO_ID, null);
+                PHOTO_ID, null);
     }
 
     private static Tutor publishedTutor() {
@@ -122,7 +117,7 @@ class TutorServiceImplTest {
         final Tutor created = publishedTutor();
         when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
         when(neighborhoodService.findById(PALERMO.getId())).thenReturn(Optional.of(PALERMO));
-        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), eq(PALERMO), any()))
+        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), eq(PALERMO)))
                 .thenReturn(created);
 
         final Tutor published = tutorService.publish(USER_ID, presencialPublication(PALERMO.getId()));
@@ -141,29 +136,37 @@ class TutorServiceImplTest {
         assertEquals(UNKNOWN_NEIGHBORHOOD_ID, thrown.getNeighborhoodId());
     }
 
-    /** A freshly published tutor profile starts out looking like the account: same photo. */
+    /**
+     * One photo per user: the upload goes to the account, and the profile is
+     * created for the user as they read after that (the one carrying the photo),
+     * not for the pre-upload snapshot. userService.updateProfilePhoto is stubbed
+     * on the exact bytes: under STRICT_STUBS an unused stub fails the test.
+     */
     @Test
-    void publishDefaultsToTheAccountsPhotoWhenNoneIsUploaded() {
+    void publishStoresTheUploadedPhotoOnTheAccountAndCreatesTheProfileForTheUpdatedUser() {
         final Tutor created = publishedTutor();
-        when(userService.findById(USER_ID)).thenReturn(Optional.of(userWithPhoto()));
-        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), any(), eq(ACCOUNT_PHOTO_ID)))
+        final byte[] photoBytes = {1, 2, 3};
+        final User updatedUser = userWithPhoto();
+        when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
+        when(userService.updateProfilePhoto(USER_ID, photoBytes)).thenReturn(updatedUser);
+        when(tutorDao.createProfile(same(updatedUser), any(), any(), anyBoolean(), anyShort(), any(), any()))
                 .thenReturn(created);
 
-        final Tutor published = tutorService.publish(USER_ID, publication());
+        final Tutor published = tutorService.publish(USER_ID, publicationWithPhoto(photoBytes));
 
         assertEquals(created, published);
     }
 
+    /** No upload, no photo change: updateProfilePhoto is not stubbed, so a call would return null and fail below. */
     @Test
-    void publishUsesTheUploadedPhotoInsteadOfTheAccountsWhenOneIsGiven() {
+    void publishLeavesTheAccountsPhotoAloneWhenNoneIsUploaded() {
         final Tutor created = publishedTutor();
-        final byte[] photoBytes = {1, 2, 3};
-        when(userService.findById(USER_ID)).thenReturn(Optional.of(userWithPhoto()));
-        when(imageService.store(photoBytes)).thenReturn(new Image(UPLOADED_PHOTO_ID, photoBytes, ImageFormat.PNG));
-        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), any(), eq(UPLOADED_PHOTO_ID)))
+        final User user = userWithPhoto();
+        when(userService.findById(USER_ID)).thenReturn(Optional.of(user));
+        when(tutorDao.createProfile(same(user), any(), any(), anyBoolean(), anyShort(), any(), any()))
                 .thenReturn(created);
 
-        final Tutor published = tutorService.publish(USER_ID, publicationWithPhoto(photoBytes));
+        final Tutor published = tutorService.publish(USER_ID, publication());
 
         assertEquals(created, published);
     }
@@ -173,7 +176,7 @@ class TutorServiceImplTest {
     void publishIgnoresTheNeighborhoodForAVirtualOnlyTutor() {
         final Tutor created = publishedTutor();
         when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
-        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), isNull(), any()))
+        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), isNull()))
                 .thenReturn(created);
 
         final Tutor published = tutorService.publish(USER_ID,
@@ -269,13 +272,17 @@ class TutorServiceImplTest {
         assertEquals(existing, updated);
     }
 
-    /** imageService.store is stubbed on the exact bytes: under STRICT_STUBS an unused stub fails the test. */
+    /**
+     * The new photo lands on the account, not on the tutor row.
+     * userService.updateProfilePhoto is stubbed on the exact bytes: under
+     * STRICT_STUBS an unused stub fails the test.
+     */
     @Test
-    void updateProfileStoresTheNewPhotoWhenOneIsGiven() {
+    void updateProfileStoresTheNewPhotoOnTheAccountWhenOneIsGiven() {
         final Tutor existing = publishedTutor();
         final byte[] photoBytes = {1, 2, 3};
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(existing));
-        when(imageService.store(photoBytes)).thenReturn(new Image(UPLOADED_PHOTO_ID, photoBytes, ImageFormat.PNG));
+        when(userService.updateProfilePhoto(USER_ID, photoBytes)).thenReturn(userWithPhoto());
 
         final Tutor updated = tutorService.updateProfile(USER_ID, publicationWithPhoto(photoBytes));
 

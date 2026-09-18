@@ -125,4 +125,13 @@ public class UserJdbcDao implements UserDao {
                 .addValue("userId", userId);
         jdbcTemplate.update(sql, params);
     }
+
+    @Override
+    public void updateProfileImage(final long userId, final long profileImageId) {
+        final String sql = "UPDATE users SET profile_image_id = :profileImageId WHERE user_id = :userId";
+        final MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("profileImageId", profileImageId)
+                .addValue("userId", userId);
+        jdbcTemplate.update(sql, params);
+    }
 }

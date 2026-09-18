@@ -40,17 +40,14 @@ public class TutorServiceImpl implements TutorService {
 
     private final TutorDao tutorDao;
     private final UserService userService;
-    private final ImageService imageService;
     private final NeighborhoodService neighborhoodService;
     private final RoleService roleService;
 
     @Autowired
     public TutorServiceImpl(final TutorDao tutorDao, final UserService userService,
-                            final ImageService imageService, final NeighborhoodService neighborhoodService,
-                            final RoleService roleService) {
+                            final NeighborhoodService neighborhoodService, final RoleService roleService) {
         this.tutorDao = tutorDao;
         this.userService = userService;
-        this.imageService = imageService;
         this.neighborhoodService = neighborhoodService;
         this.roleService = roleService;
     }
@@ -58,7 +55,7 @@ public class TutorServiceImpl implements TutorService {
     @Transactional
     @Override
     public Tutor publish(final long userId, final TutorPublication publication) {
-        final User user = userService.findById(userId)
+        User user = userService.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException(userId));
         // tutor_profiles.tutor_id is the user's own id (1:1, no surrogate),
         // so a second publish would otherwise reach the DAO and blow up on
@@ -68,20 +65,11 @@ public class TutorServiceImpl implements TutorService {
         }
         roleService.assign(user.getUserId(), Role.TUTOR);
 
-        // A freshly published tutor starts out looking like their account:
-        // same photo, until they upload a different one for the tutor
-        // profile. Without this a brand-new tutor profile showed the
-        // placeholder even though the user already had a photo.
-        //
-        // Not a ternary: Long ?: long (Image.getImageId() returns a
-        // primitive) forces the compiler to unbox the Long branch
-        // unconditionally, and that branch is null exactly when the user
-        // has no account photo either (see updateProfile below).
-        final Long profileImageId;
+        // One photo per user: a photo uploaded while publishing becomes the
+        // account's photo, which is the one the tutor page shows. Without an
+        // upload the profile simply shows whatever photo the account has.
         if (publication.hasProfilePhoto()) {
-            profileImageId = imageService.store(publication.getProfilePhoto()).getImageId();
-        } else {
-            profileImageId = user.getProfileImageId();
+            user = userService.updateProfilePhoto(userId, publication.getProfilePhoto());
         }
 
         final Neighborhood neighborhood = resolveNeighborhood(publication.getEffectiveNeighborhoodId());
@@ -93,8 +81,7 @@ public class TutorServiceImpl implements TutorService {
                 PUBLISHED_ON_CREATION,
                 Tutor.DEFAULT_MINUTES_PER_CLASS,
                 publication.getModalities(),
-                neighborhood,
-                profileImageId);
+                neighborhood);
 
         tutorDao.createLanguages(tutor.getId(), publication.getLanguages(),
                 publication.getHourlyRate(), TutorLanguage.DEFAULT_CURRENCY);
@@ -145,19 +132,13 @@ public class TutorServiceImpl implements TutorService {
 
         final Neighborhood neighborhood = resolveNeighborhood(publication.getEffectiveNeighborhoodId());
 
-        // Not a ternary: Long ?: long (Image.getImageId() returns a
-        // primitive) forces the compiler to unbox the Long branch
-        // unconditionally, and that branch is null exactly when the tutor
-        // never had a photo before.
-        final Long profileImageId;
+        // Same photo as the account (see publish): a blank file input keeps it.
         if (publication.hasProfilePhoto()) {
-            profileImageId = imageService.store(publication.getProfilePhoto()).getImageId();
-        } else {
-            profileImageId = current.getProfileImageId();
+            userService.updateProfilePhoto(tutorId, publication.getProfilePhoto());
         }
 
         tutorDao.updateProfile(tutorId, current.getHeadline(), publication.getPresentation(),
-                publication.getModalities(), neighborhood, profileImageId);
+                publication.getModalities(), neighborhood);
 
         tutorDao.updateLanguages(tutorId, publication.getLanguages(), publication.getHourlyRate(),
                 TutorLanguage.DEFAULT_CURRENCY);

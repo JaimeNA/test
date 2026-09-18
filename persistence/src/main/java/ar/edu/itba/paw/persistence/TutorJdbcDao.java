@@ -35,8 +35,8 @@ public class TutorJdbcDao implements TutorDao {
 
     private static final String INSERT_PROFILE =
             "INSERT INTO tutor_profiles "
-            + "(tutor_id, headline, presentation, published, minutes_per_class, neighborhood_id, profile_image_id, created_at) "
-            + "VALUES (:tutorId, :headline, :presentation, :published, :minutesPerClass, :neighborhoodId, :profileImageId, :createdAt)";
+            + "(tutor_id, headline, presentation, published, minutes_per_class, neighborhood_id, created_at) "
+            + "VALUES (:tutorId, :headline, :presentation, :published, :minutesPerClass, :neighborhoodId, :createdAt)";
 
     private static final String INSERT_MODALITY =
             "INSERT INTO tutor_modalities (tutor_id, modality) VALUES (:tutorId, :modality)";
@@ -51,7 +51,7 @@ public class TutorJdbcDao implements TutorDao {
 
     private static final String UPDATE_PROFILE =
             "UPDATE tutor_profiles SET headline = :headline, presentation = :presentation, "
-            + "neighborhood_id = :neighborhoodId, profile_image_id = :profileImageId WHERE tutor_id = :tutorId";
+            + "neighborhood_id = :neighborhoodId WHERE tutor_id = :tutorId";
 
     private static final String DELETE_MODALITIES = "DELETE FROM tutor_modalities WHERE tutor_id = :tutorId";
 
@@ -83,8 +83,9 @@ public class TutorJdbcDao implements TutorDao {
             + "EXISTS (SELECT 1 FROM tutor_modalities tm WHERE tm.tutor_id = p.tutor_id AND tm.modality = 'VIRTUAL') AS offers_virtual, "
             + "EXISTS (SELECT 1 FROM tutor_modalities tm WHERE tm.tutor_id = p.tutor_id AND tm.modality = 'PRESENCIAL') AS offers_presencial, "
             + "n.neighborhood_id AS neighborhood_id, n.name AS neighborhood_name, "
-            + "p.profile_image_id AS profile_image_id, p.created_at AS profile_created_at, "
+            + "p.created_at AS profile_created_at, "
             + "u.email AS email, u.name AS name, u.locale AS locale, u.timezone AS user_timezone, "
+            + "u.profile_image_id AS profile_image_id, "
             + "u.created_at AS user_created_at, "
             + "l.tutor_language_id AS tutor_language_id, l.language_code AS language_code, "
             + "l.min_level AS min_level, l.max_level AS max_level, l.hourly_rate AS hourly_rate, l.currency AS currency";
@@ -158,7 +159,7 @@ public class TutorJdbcDao implements TutorDao {
     @Override
     public Tutor createProfile(final User user, final String headline, final String presentation,
                                final boolean published, final short minutesPerClass, final Set<Modality> modalities,
-                               final Neighborhood neighborhood, final Long profileImageId) {
+                               final Neighborhood neighborhood) {
         final OffsetDateTime createdAt = OffsetDateTime.now();
 
         jdbcTemplate.update(INSERT_PROFILE, new MapSqlParameterSource()
@@ -168,7 +169,6 @@ public class TutorJdbcDao implements TutorDao {
                 .addValue("published", published)
                 .addValue("minutesPerClass", minutesPerClass)
                 .addValue("neighborhoodId", neighborhood == null ? null : neighborhood.getId())
-                .addValue("profileImageId", profileImageId)
                 .addValue("createdAt", Timestamp.from(createdAt.toInstant())));
 
         final SqlParameterSource[] modalityBatch = modalities.stream()
@@ -186,7 +186,6 @@ public class TutorJdbcDao implements TutorDao {
                 .minutesPerClass(minutesPerClass)
                 .modalities(modalities)
                 .neighborhood(neighborhood)
-                .profileImageId(profileImageId)
                 .createdAt(createdAt)
                 .build();
     }
@@ -218,13 +217,11 @@ public class TutorJdbcDao implements TutorDao {
 
     @Override
     public void updateProfile(final long tutorId, final String headline, final String presentation,
-                              final Set<Modality> modalities, final Neighborhood neighborhood,
-                              final Long profileImageId) {
+                              final Set<Modality> modalities, final Neighborhood neighborhood) {
         jdbcTemplate.update(UPDATE_PROFILE, new MapSqlParameterSource()
                 .addValue("headline", headline)
                 .addValue("presentation", presentation)
                 .addValue("neighborhoodId", neighborhood == null ? null : neighborhood.getId())
-                .addValue("profileImageId", profileImageId)
                 .addValue("tutorId", tutorId));
 
         jdbcTemplate.update(DELETE_MODALITIES, new MapSqlParameterSource("tutorId", tutorId));
@@ -324,7 +321,6 @@ public class TutorJdbcDao implements TutorDao {
                 .minutesPerClass(tutor.getMinutesPerClass())
                 .modalities(tutor.getModalities())
                 .neighborhood(tutor.getNeighborhood())
-                .profileImageId(tutor.getProfileImageId())
                 .createdAt(tutor.getCreatedAt())
                 .languages(tutor.getLanguages())
                 .availability(jdbcTemplate.query(SELECT_AVAILABILITY, params, AVAILABILITY_MAPPER))

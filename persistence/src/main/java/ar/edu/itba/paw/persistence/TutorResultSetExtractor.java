@@ -58,14 +58,14 @@ final class TutorResultSetExtractor implements ResultSetExtractor<List<Tutor>> {
         return Tutor.builder(tutorId)
                 .user(new User(tutorId, rs.getString("email"), null, rs.getString("name"),
                         null, rs.getString("locale"), ZoneId.of(rs.getString("user_timezone")),
-                        offsetOf(rs.getTimestamp("user_created_at"))))
+                        offsetOf(rs.getTimestamp("user_created_at")),
+                        nullableLong(rs, "profile_image_id"), null))
                 .headline(rs.getString("headline"))
                 .presentation(rs.getString("presentation"))
                 .published(rs.getBoolean("published"))
                 .minutesPerClass(rs.getShort("minutes_per_class"))
                 .modalities(modalitiesOf(rs))
                 .neighborhood(neighborhoodOf(rs))
-                .profileImageId(nullableLong(rs, "profile_image_id"))
                 .createdAt(offsetOf(rs.getTimestamp("profile_created_at")));
     }
 

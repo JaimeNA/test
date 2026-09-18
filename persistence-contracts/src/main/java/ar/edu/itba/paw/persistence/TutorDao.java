@@ -28,8 +28,7 @@ public interface TutorDao {
      * con {@code users}.
      */
     Tutor createProfile(User user, String headline, String presentation, boolean published,
-                        short minutesPerClass, Set<Modality> modalities, Neighborhood neighborhood,
-                        Long profileImageId);
+                        short minutesPerClass, Set<Modality> modalities, Neighborhood neighborhood);
 
     /** Inserta todos los idiomas del tutor en una sola sentencia batch. */
     void createLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
@@ -38,13 +37,13 @@ public interface TutorDao {
     void createAvailability(long tutorId, List<WeeklyTimeRange> ranges);
 
     /**
-     * Reemplaza presentacion, modalidades, barrio y foto de un perfil ya
+     * Reemplaza presentacion, modalidades y barrio de un perfil ya
      * publicado. Las modalidades se reemplazan atomicamente (DELETE +
      * INSERT batch de {@code tutor_modalities}): nada las referencia desde
      * afuera, asi que borrarlas es seguro.
      */
     void updateProfile(long tutorId, String headline, String presentation, Set<Modality> modalities,
-                       Neighborhood neighborhood, Long profileImageId);
+                       Neighborhood neighborhood);
 
     /**
      * Reemplazo atomico (DELETE + INSERT batch) de los idiomas ofrecidos.

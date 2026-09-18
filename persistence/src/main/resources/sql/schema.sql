@@ -3,7 +3,7 @@
 -- migraciones de datos nunca corren como logica de arranque de la app.
 
 -- images has no FK of its own, so it goes first: users.profile_image_id
--- (H7.1) references it inline, same as tutor_profiles.profile_image_id below.
+-- (H7.1) references it inline.
 CREATE TABLE IF NOT EXISTS images (
     image_id BIGSERIAL PRIMARY KEY,
     content_type VARCHAR(100) NOT NULL,
@@ -20,9 +20,9 @@ CREATE TABLE IF NOT EXISTS users (
     description TEXT,
     locale VARCHAR(10) NOT NULL DEFAULT 'es',
     timezone VARCHAR(50) NOT NULL DEFAULT 'America/Argentina/Buenos_Aires',
-    -- H7.1: every user's own profile photo, not just a tutor's (tutor_profiles
-    -- keeps its own column too: existing tutor photos are copied over by a
-    -- one-time migration script, never by this startup DDL).
+    -- H7.1: the user's one and only profile photo, shown on their account and
+    -- on their tutor page alike (tutor_profiles used to carry a second copy:
+    -- migration-005 folds it into this column and drops it).
     profile_image_id BIGINT REFERENCES images(image_id) ON DELETE SET NULL,
     -- H7.2: the language the student already speaks natively. No FK, same
     -- pattern as tutor_languages.language_code below: the Language enum is
@@ -77,11 +77,9 @@ CREATE TABLE IF NOT EXISTS tutor_profiles (
     -- Solo tiene sentido si el tutor ofrece la modalidad PRESENCIAL (ver
     -- tutor_modalities): un solo barrio, aunque de ambas modalidades.
     neighborhood_id BIGINT,
-    profile_image_id BIGINT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 	FOREIGN KEY(tutor_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE,
-	FOREIGN KEY(neighborhood_id) REFERENCES neighborhoods(neighborhood_id) ON DELETE RESTRICT,
-	FOREIGN KEY(profile_image_id) REFERENCES images(image_id) ON DELETE SET NULL
+	FOREIGN KEY(neighborhood_id) REFERENCES neighborhoods(neighborhood_id) ON DELETE RESTRICT
 );
 
 -- Un tutor puede dar clases virtuales, presenciales o las dos: una fila por

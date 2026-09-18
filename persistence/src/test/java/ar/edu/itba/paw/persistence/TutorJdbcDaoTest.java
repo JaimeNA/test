@@ -90,10 +90,10 @@ class TutorJdbcDaoTest {
     @Test
     void createProfileStoresTheProfileWithItsNeighborhood() {
         final Tutor tutor = tutorDao.createProfile(owner(), "Headline", "My presentation", true,
-                (short) 60, EnumSet.of(Modality.PRESENCIAL), BELGRANO, null);
+                (short) 60, EnumSet.of(Modality.PRESENCIAL), BELGRANO);
 
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
-                "SELECT headline, presentation, published, minutes_per_class, neighborhood_id, profile_image_id "
+                "SELECT headline, presentation, published, minutes_per_class, neighborhood_id "
                 + "FROM tutor_profiles WHERE tutor_id = ?", tutorId);
         assertEquals(tutorId, tutor.getId());
         assertEquals("Headline", row.get("headline"));
@@ -102,13 +102,12 @@ class TutorJdbcDaoTest {
         assertEquals(60, ((Number) row.get("minutes_per_class")).intValue());
         assertEquals(BELGRANO.getId(), ((Number) row.get("neighborhood_id")).longValue());
         assertEquals(BELGRANO, tutor.getNeighborhood());
-        assertNull(row.get("profile_image_id"));
     }
 
     @Test
     void createProfileStoresANullNeighborhoodForAVirtualTutor() {
         tutorDao.createProfile(owner(), null, "My presentation", true,
-                (short) 60, EnumSet.of(Modality.VIRTUAL), null, null);
+                (short) 60, EnumSet.of(Modality.VIRTUAL), null);
 
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT neighborhood_id FROM tutor_profiles WHERE tutor_id = ?", tutorId);
@@ -118,7 +117,7 @@ class TutorJdbcDaoTest {
     @Test
     void createProfileInsertsEveryOfferedModality() {
         tutorDao.createProfile(owner(), null, "My presentation", true,
-                (short) 60, EnumSet.of(Modality.VIRTUAL, Modality.PRESENCIAL), BELGRANO, null);
+                (short) 60, EnumSet.of(Modality.VIRTUAL, Modality.PRESENCIAL), BELGRANO);
 
         assertEquals(Arrays.asList("PRESENCIAL", "VIRTUAL"), storedModalities());
     }
@@ -170,7 +169,7 @@ class TutorJdbcDaoTest {
         insertProfile(tutorId, "Old headline", "Old presentation", true, Modality.PRESENCIAL, BELGRANO.getId(), JANUARY);
 
         tutorDao.updateProfile(tutorId, "New headline", "New presentation",
-                EnumSet.of(Modality.VIRTUAL), PALERMO, null);
+                EnumSet.of(Modality.VIRTUAL), PALERMO);
 
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT headline, presentation, neighborhood_id FROM tutor_profiles WHERE tutor_id = ?", tutorId);
@@ -558,6 +557,24 @@ class TutorJdbcDaoTest {
         assertEquals(Collections.singletonList(
                         new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(11, 0))),
                 tutor.getAvailability());
+    }
+
+    /** One photo per user: the tutor page shows the photo on the users row, there is no tutor-side copy. */
+    @Test
+    void findPublishedByIdCarriesTheUsersProfilePhoto() {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO images (content_type, size_bytes, bytes) VALUES (?, ?, ?)",
+                "image/png", 3, new byte[] {1, 2, 3});
+        final long imageId = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT MAX(image_id) FROM images", Long.class);
+        jdbcTemplate.getJdbcOperations().update(
+                "UPDATE users SET profile_image_id = ? WHERE user_id = ?", imageId, tutorId);
+        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(tutorId, "en", "B1", "C2", "9000");
+
+        final Optional<Tutor> found = tutorDao.findPublishedById(tutorId);
+
+        assertEquals(imageId, found.orElseThrow(AssertionError::new).getProfileImageId());
     }
 
     @Test

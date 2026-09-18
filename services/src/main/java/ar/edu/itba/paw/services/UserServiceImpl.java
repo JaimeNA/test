@@ -124,6 +124,19 @@ public class UserServiceImpl implements UserService {
         LOGGER.info("Profile updated: userId={}", userId);
     }
 
+    @Transactional
+    @Override
+    public User updateProfilePhoto(final long userId, final byte[] profilePhoto) {
+        userDao.updateProfileImage(userId, imageService.store(profilePhoto).getImageId());
+        // Re-read instead of rebuilding by hand: an unknown id updates no row,
+        // and the empty result is what turns that into the domain error (and
+        // rolls the orphan image back with it).
+        final User updated = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+
+        LOGGER.info("Profile photo updated: userId={}", userId);
+        return updated;
+    }
+
     @Transactional(readOnly = true)
     @Override
     public List<StudentLanguage> getLanguages(final long userId) {

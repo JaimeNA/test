@@ -13,6 +13,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import ar.edu.itba.paw.model.Image;
+import ar.edu.itba.paw.model.ImageFormat;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.StudentLanguage;
@@ -38,6 +40,7 @@ class UserServiceImplTest {
     private static final String HASHED_PASSWORD = "hashed";
     private static final String LOCALE = "es";
     private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
+    private static final long PHOTO_ID = 7L;
 
     @Mock
     private UserDao userDao;
@@ -107,6 +110,37 @@ class UserServiceImplTest {
 
         final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
                 () -> userService.updateProfile(USER_ID, "New Name", null, LOCALE, User.DEFAULT_TIMEZONE));
+
+        assertEquals(USER_ID, thrown.getUserId().longValue());
+    }
+
+    /**
+     * imageService.store is stubbed on the exact bytes: under STRICT_STUBS an
+     * unused stub fails the test, so the photo is stored before the row is
+     * re-read; and the User returned is the re-read one.
+     */
+    @Test
+    void updateProfilePhotoStoresThePhotoAndReturnsTheReloadedUser() {
+        final byte[] photoBytes = {1, 2, 3};
+        final User reloaded = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
+                OffsetDateTime.now(), PHOTO_ID, null);
+        when(imageService.store(photoBytes)).thenReturn(new Image(PHOTO_ID, photoBytes, ImageFormat.PNG));
+        when(userDao.findById(USER_ID)).thenReturn(Optional.of(reloaded));
+
+        final User updated = userService.updateProfilePhoto(USER_ID, photoBytes);
+
+        assertEquals(reloaded, updated);
+        assertEquals(PHOTO_ID, updated.getProfileImageId());
+    }
+
+    @Test
+    void updateProfilePhotoThrowsWhenTheUserDoesNotExist() {
+        final byte[] photoBytes = {1, 2, 3};
+        when(imageService.store(photoBytes)).thenReturn(new Image(PHOTO_ID, photoBytes, ImageFormat.PNG));
+        when(userDao.findById(USER_ID)).thenReturn(Optional.empty());
+
+        final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
+                () -> userService.updateProfilePhoto(USER_ID, photoBytes));
 
         assertEquals(USER_ID, thrown.getUserId().longValue());
     }

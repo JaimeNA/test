@@ -25,6 +25,7 @@ import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.services.NeighborhoodService;
 import ar.edu.itba.paw.services.RoleService;
 import ar.edu.itba.paw.services.TutorService;
@@ -168,8 +169,10 @@ public class TutorController {
         // false, so the dropdown keeps offering "Publicar mi perfil de
         // tutor" to a user who just became one, and clicking it again would
         // crash on the tutor_profiles primary key (AlreadyTutorException
-        // above exists as a backstop, not as the fix for that).
-        sessionPrincipalRefresher.refresh(currentUser, roleService.findByUser(currentUser.getUserId()));
+        // above exists as a backstop, not as the fix for that). The User is
+        // re-read too: a photo uploaded here is the account's photo now.
+        sessionPrincipalRefresher.refresh(reloadCurrentUser(currentUser),
+                roleService.findByUser(currentUser.getUserId()));
 
         redirectAttributes.addFlashAttribute("publishedTutorId", tutor.getId());
         redirectAttributes.addFlashAttribute("publishedTutorName", currentUser.getName());
@@ -208,7 +211,22 @@ public class TutorController {
 
         tutorService.updateProfile(currentUser.getUserId(), form.toPublication());
 
+        // The photo is the account's: without this, /profile (which reads
+        // currentUser off the session principal) would keep showing the old
+        // one until re-login.
+        sessionPrincipalRefresher.refresh(reloadCurrentUser(currentUser));
+
         return new ModelAndView("redirect:/tutors/" + currentUser.getUserId());
+    }
+
+    /**
+     * The current user as the database now has them. Re-read rather than
+     * rebuilt by hand: only the service knows whether the request stored a new
+     * photo id or kept the old one.
+     */
+    private User reloadCurrentUser(final User currentUser) {
+        return userService.findById(currentUser.getUserId())
+                .orElseThrow(() -> new UserNotFoundException(currentUser.getUserId()));
     }
 
     /**

@@ -34,7 +34,6 @@ public class Tutor {
     private final short minutesPerClass;
     private final Set<Modality> modalities;
     private final Neighborhood neighborhood;
-    private final Long profileImageId;
     private final OffsetDateTime createdAt;
     private final List<TutorLanguage> languages;
     private final List<WeeklyTimeRange> availability;
@@ -48,7 +47,6 @@ public class Tutor {
         this.minutesPerClass = builder.minutesPerClass;
         this.modalities = Collections.unmodifiableSet(builder.modalities);
         this.neighborhood = builder.neighborhood;
-        this.profileImageId = builder.profileImageId;
         this.createdAt = builder.createdAt;
         this.languages = Collections.unmodifiableList(builder.languages);
         this.availability = Collections.unmodifiableList(builder.availability);
@@ -65,7 +63,8 @@ public class Tutor {
     public boolean isPresencial() { return modalities.contains(Modality.PRESENCIAL); }
     /** Where the tutor teaches in person; {@code null} when they only teach online. */
     public Neighborhood getNeighborhood() { return neighborhood; }
-    public Long getProfileImageId() { return profileImageId; }
+    /** One photo per user: the tutor page shows the account's photo, null if they never uploaded one. */
+    public Long getProfileImageId() { return user.getProfileImageId(); }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public List<TutorLanguage> getLanguages() { return languages; }
     public List<WeeklyTimeRange> getAvailability() { return availability; }
@@ -198,7 +197,6 @@ public class Tutor {
         private short minutesPerClass = DEFAULT_MINUTES_PER_CLASS;
         private Set<Modality> modalities = EnumSet.of(Modality.VIRTUAL);
         private Neighborhood neighborhood;
-        private Long profileImageId;
         private OffsetDateTime createdAt;
         private List<TutorLanguage> languages = Collections.emptyList();
         private List<WeeklyTimeRange> availability = Collections.emptyList();
@@ -214,7 +212,6 @@ public class Tutor {
         public Builder minutesPerClass(final short minutesPerClass) { this.minutesPerClass = minutesPerClass; return this; }
         public Builder modalities(final Set<Modality> modalities) { this.modalities = modalities; return this; }
         public Builder neighborhood(final Neighborhood neighborhood) { this.neighborhood = neighborhood; return this; }
-        public Builder profileImageId(final Long profileImageId) { this.profileImageId = profileImageId; return this; }
         public Builder createdAt(final OffsetDateTime createdAt) { this.createdAt = createdAt; return this; }
         public Builder languages(final List<TutorLanguage> languages) { this.languages = languages; return this; }
         public Builder availability(final List<WeeklyTimeRange> availability) { this.availability = availability; return this; }

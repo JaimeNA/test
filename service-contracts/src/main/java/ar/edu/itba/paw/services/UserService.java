@@ -49,6 +49,17 @@ public interface UserService {
     void updateProfile(long userId, String name, String description, String locale, ZoneId timezone,
                         byte[] profilePhoto, Language nativeLanguage, List<StudentLanguage> languages);
 
+    /**
+     * Stores {@code profilePhoto} and makes it the user's one profile photo,
+     * the same one their account page and their tutor page show. Returns the
+     * user as they now read from the database.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
+     * @throws ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException
+     *         if the bytes are not an image the site accepts.
+     */
+    User updateProfilePhoto(long userId, byte[] profilePhoto);
+
     /** The languages the given user is learning, in no particular order. */
     List<StudentLanguage> getLanguages(long userId);
 

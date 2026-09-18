@@ -12,8 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * H7.1: users.profile_image_id exists, is nullable (defaults to null: most
- * users never upload a photo), points at images like
- * tutor_profiles.profile_image_id already does, and clears itself instead of
+ * users never upload a photo), is the one place a profile photo lives
+ * (tutor_profiles has no copy of its own), and clears itself instead of
  * blocking a delete when the image goes away (ON DELETE SET NULL).
  */
 @ExtendWith(SpringExtension.class)
