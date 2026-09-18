@@ -23,7 +23,7 @@
                                 <ui:heading level="1" text="${newTutorHeadingText}" />
                             </header>
 
-                            <form:form method="post" modelAttribute="tutorProfileForm" enctype="multipart/form-data"
+                            <form:form method="post" modelAttribute="tutorProfileForm"
                                 id="new-tutor-form" cssClass="paw-newtutor-form">
 
 
