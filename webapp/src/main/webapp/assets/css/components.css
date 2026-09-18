@@ -776,6 +776,7 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 .paw-select-value { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .paw-select-caret { font-size: 9px; opacity: 0.55; transition: transform 0.2s ease; flex: none; }
 .paw-select[data-open="true"] .paw-select-caret { transform: rotate(180deg); }
+#modal-enroll .paw-select-caret { font-size: 16px; }
 
 .paw-select-panel {
     position: absolute;
