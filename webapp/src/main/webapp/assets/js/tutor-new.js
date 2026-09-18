@@ -32,38 +32,6 @@
   // Modalidades tildadas (VIRTUAL, PRESENCIAL o las dos).
   var selectedModalities = new Set();
 
-  // ---- foto (preview en memoria) ----------------------------------
-  // $photoInput only exists on tutor-edit.jsp (photo upload was removed from
-  // tutor-new.jsp: the photo is set during registration instead).
-  var $photoInput = document.getElementById("nt-photo-input");
-  if ($photoInput) {
-    var $photoImg = document.getElementById("nt-photo-preview-img");
-    var $photoPlaceholder = document.querySelector("#nt-photo-preview .paw-photo-placeholder");
-    var maxPhotoBytes = Number($photoInput.dataset.maxBytes) || 0;
-
-    document.querySelector(".paw-photo-upload-actions .paw-btn").addEventListener("click", function () {
-      $photoInput.click();
-    });
-    $photoInput.addEventListener("change", function () {
-      var file = $photoInput.files[0];
-      if (!file) return;
-      // Aviso temprano; el tamaño y el formato los valida igual el server.
-      if (maxPhotoBytes && file.size > maxPhotoBytes) {
-        window.alert($photoInput.dataset.oversizeMessage);
-        $photoInput.value = "";
-        return;
-      }
-      var reader = new FileReader();
-      reader.onload = function () {
-        $photoImg.src = reader.result;
-        $photoImg.hidden = false;
-        if ($photoPlaceholder) { $photoPlaceholder.hidden = true; }
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-
   // ---- rango horario ---------------------------------------------
   function fillHourOptions(select, values, labelFor) {
     select.innerHTML = "";

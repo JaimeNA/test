@@ -24,35 +24,8 @@
         <ui:heading level="1" text="${editTutorHeadingText}" />
     </header>
 
-    <form:form method="post" modelAttribute="tutorProfileForm" enctype="multipart/form-data"
+    <form:form method="post" modelAttribute="tutorProfileForm"
                 id="new-tutor-form" cssClass="paw-newtutor-form">
-
-        <div class="paw-field">
-            <label class="paw-field-label" for="nt-photo-input"><spring:message code="tutor.new.photoLabel" /></label>
-            <div class="paw-photo-upload">
-                <c:if test="${not empty tutor.profileImageId}">
-                    <c:set var="currentPhotoUrl" value="/imagenes/${tutor.profileImageId}" />
-                </c:if>
-                <div class="paw-photo-preview" id="nt-photo-preview">
-                    <span class="paw-photo-placeholder" <c:if test="${not empty currentPhotoUrl}">hidden</c:if>>
-                        <spring:message code="tutor.new.photoPlaceholder" />
-                    </span>
-                    <img id="nt-photo-preview-img" alt=""
-                         <c:if test="${not empty currentPhotoUrl}">src="<c:url value='${currentPhotoUrl}'/>"</c:if>
-                         <c:if test="${empty currentPhotoUrl}">hidden</c:if>>
-                </div>
-                <div class="paw-photo-upload-actions">
-                    <spring:message var="photoTooLargeText" code="tutor.new.photoTooLarge" htmlEscape="false" />
-                    <input type="file" id="nt-photo-input" name="profilePhoto"
-                           accept="image/png,image/jpeg,image/webp" data-max-bytes="${maxPhotoBytes}"
-                           data-oversize-message="<c:out value='${photoTooLargeText}'/>" hidden>
-                    <spring:message var="chooseImageText" code="tutor.new.chooseImage" htmlEscape="false" />
-                    <ui:button text="${chooseImageText}" type="ghost" size="sm" htmlType="button" />
-                    <span class="paw-field-hint"><spring:message code="tutor.new.photoHint" /></span>
-                    <form:errors path="profilePhoto" element="span" cssClass="paw-field-error" />
-                </div>
-            </div>
-        </div>
 
         <div class="paw-field">
             <label class="paw-field-label" for="nt-price"><spring:message code="tutor.new.priceLabel" /></label>
