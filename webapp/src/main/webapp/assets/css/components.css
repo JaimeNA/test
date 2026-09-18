@@ -53,6 +53,26 @@ body.paw-page {
     margin-bottom: 12px;
 }
 
+.paw-header-row {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.paw-header-title {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.paw-header-action {
+    display: flex;
+    align-items: center;
+}
+
 .paw-eyebrow {
     font-family: var(--paw-font-mono);
     font-size: 12px;

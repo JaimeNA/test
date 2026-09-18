@@ -18,9 +18,20 @@
 <div class="paw-container">
 
     <header class="paw-header">
-        <span class="paw-eyebrow"><spring:message code="${titleKey}" /></span>
-        <spring:message var="classesHeadingText" code="${titleKey}" htmlEscape="false" />
-        <ui:heading level="1" text="${classesHeadingText}" />
+        <div class="paw-header-row">
+            <div class="paw-header-title">
+                <span class="paw-eyebrow"><spring:message code="${titleKey}" /></span>
+                <spring:message var="classesHeadingText" code="${titleKey}" htmlEscape="false" />
+                <ui:heading level="1" text="${classesHeadingText}" />
+            </div>
+            <c:if test="${activeTab == 'TUTOR' and isTutor}">
+                <div class="paw-header-action">
+                    <spring:message var="editAnnouncementText" code="classes.tutor.editAnnouncement" htmlEscape="false" />
+                    <c:url var="editTutorUrl" value="/tutor/profile/edit" />
+                    <ui:button text="${editAnnouncementText}" type="primary" size="md" href="${editTutorUrl}" />
+                </div>
+            </c:if>
+        </div>
     </header>
 
     <c:if test="${not empty classActionMessageKey}">
