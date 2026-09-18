@@ -60,13 +60,17 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public User create(final String email, final String name, String password, final String locale,
-                       final ZoneId timezone) {
+    public User create(final String email, final String name, final String password, final String locale,
+                       final ZoneId timezone, final byte[] profilePhoto) {
+        // Stored first so the user row is born pointing at its photo: no
+        // second UPDATE, and a duplicate email below rolls the orphan image
+        // back with the rest of the transaction.
+        final Long profileImageId = profilePhoto == null ? null : imageService.store(profilePhoto).getImageId();
         try {
-            final User user = userDao.create(email, name, passwordEncoder.encode(password), locale, timezone);
+            final User user = userDao.create(email, name, passwordEncoder.encode(password), locale, timezone,
+                    profileImageId);
             roleService.assign(user.getUserId(), Role.STUDENT);
 
-            // Send welcome email
             emailService.sendWelcomeEmail(user);
 
             LOGGER.info("User created: id={}", user.getUserId());

@@ -64,7 +64,7 @@ public class UserJdbcDao implements UserDao {
 
     @Override
     public User create(final String email, final String name, final String password, final String locale,
-                       final ZoneId timezone) {
+                       final ZoneId timezone, final Long profileImageId) {
         final OffsetDateTime createdAt = OffsetDateTime.now();
 
         final Map<String, Object> values = new HashMap<>();
@@ -74,10 +74,11 @@ public class UserJdbcDao implements UserDao {
         values.put("locale", locale);
         values.put("timezone", timezone.getId());
         values.put("created_at", Timestamp.from(createdAt.toInstant()));
+        values.put("profile_image_id", profileImageId);
 
         final long userId = insert.executeAndReturnKey(values).longValue();
 
-        return new User(userId, email, password, name, null, locale, timezone, createdAt);
+        return new User(userId, email, password, name, null, locale, timezone, createdAt, profileImageId, null);
     }
 
     private static final String SELECT_COLUMNS =

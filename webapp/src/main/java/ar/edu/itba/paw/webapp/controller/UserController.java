@@ -77,12 +77,8 @@ public class UserController {
                 form.getName(),
                 form.getPassword(),
                 "es",
-                viewerZone);
-
-        final byte[] photoBytes = form.getProfilePhotoBytes();
-        if (photoBytes != null) {
-            userService.updateProfilePhoto(user.getUserId(), photoBytes);
-        }
+                viewerZone,
+                form.getProfilePhotoBytes());
 
         logInAfterRegistration(user, request);
 

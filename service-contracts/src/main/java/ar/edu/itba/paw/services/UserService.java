@@ -13,12 +13,16 @@ public interface UserService {
     /**
      * Registers a user. The time zone is the one the visitor was browsing in
      * when they signed up, so the site keeps showing them the clock they
-     * already saw; they can change it on their profile.
+     * already saw; they can change it on their profile. {@code profilePhoto}
+     * may be null (nothing uploaded); when present it is stored and becomes
+     * the account's photo as part of the same registration.
      *
      * @throws ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException
      *         if there is already an account with that email.
+     * @throws ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException
+     *         if the bytes are not an image the site accepts.
      */
-    User create(String email, String name, String password, String locale, ZoneId timezone);
+    User create(String email, String name, String password, String locale, ZoneId timezone, byte[] profilePhoto);
 
     Optional<User> findByEmail(String email);
 

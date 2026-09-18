@@ -73,9 +73,9 @@ class UserServiceImplTest {
     void createHashesThePasswordAndReturnsThePersistedUser() {
         final User persisted = persistedUser();
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
-        when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE)).thenReturn(persisted);
+        when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE, null)).thenReturn(persisted);
 
-        final User created = userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE);
+        final User created = userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE, null);
 
         assertEquals(persisted, created);
     }
@@ -84,10 +84,10 @@ class UserServiceImplTest {
     @Test
     void createKeepsTheZoneTheVisitorSignedUpIn() {
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
-        when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, MADRID)).thenReturn(
+        when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, MADRID, null)).thenReturn(
                 new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, MADRID, OffsetDateTime.now()));
 
-        final User created = userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, MADRID);
+        final User created = userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, MADRID, null);
 
         assertEquals(MADRID, created.getTimezone());
     }
@@ -95,11 +95,11 @@ class UserServiceImplTest {
     @Test
     void createThrowsWhenTheEmailIsAlreadyRegistered() {
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
-        when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE))
+        when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE, null))
                 .thenThrow(new DuplicateKeyException("dup"));
 
         final EmailAlreadyRegisteredException thrown = assertThrows(EmailAlreadyRegisteredException.class,
-                () -> userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE));
+                () -> userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE, null));
 
         assertEquals(EMAIL, thrown.getEmail());
     }

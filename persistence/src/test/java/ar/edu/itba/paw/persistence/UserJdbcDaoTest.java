@@ -39,7 +39,7 @@ class UserJdbcDaoTest {
 
     @Test
     void createInsertsAndReturnsTheNewUser() {
-        final User created = userDao.create("new@test.com", "Ana", "hashed-pw", "es", User.DEFAULT_TIMEZONE);
+        final User created = userDao.create("new@test.com", "Ana", "hashed-pw", "es", User.DEFAULT_TIMEZONE, null);
 
         assertEquals("new@test.com", created.getEmail());
         final String storedPassword = jdbcTemplate.getJdbcOperations().queryForObject(
@@ -50,7 +50,7 @@ class UserJdbcDaoTest {
     /** The zone a visitor signed up in is what the row gets, not the column default. */
     @Test
     void createStoresTheGivenTimezone() {
-        final User created = userDao.create("madrid@test.com", "Ana", "hashed-pw", "es", MADRID);
+        final User created = userDao.create("madrid@test.com", "Ana", "hashed-pw", "es", MADRID, null);
 
         assertEquals(MADRID, created.getTimezone());
         assertEquals("Europe/Madrid", jdbcTemplate.getJdbcOperations().queryForObject(
