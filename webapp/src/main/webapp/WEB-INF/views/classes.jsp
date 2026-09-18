@@ -11,16 +11,17 @@
      quedarse mirando una página vacía. --%>
 <sec:authorize access="hasRole('ROLE_TUTOR')" var="isTutor" />
 <c:set var="activeTab" value="${isTutor and tab == 'TUTOR' ? 'TUTOR' : 'STUDENT'}" />
+<c:set var="titleKey" value="${activeTab == 'TUTOR' ? 'classes.pageTitle.tutor' : 'classes.pageTitle.student'}" />
 
-<spring:message var="pageTitle" code="classes.pageTitle" htmlEscape="false" />
+<spring:message var="pageTitle" code="${titleKey}" htmlEscape="false" />
 <ui:pageHead title="${pageTitle}" />
 <body class="paw-page">
 <ui:navbar/>
 <div class="paw-container">
 
     <header class="paw-header">
-        <span class="paw-eyebrow"><spring:message code="classes.eyebrow" /></span>
-        <spring:message var="classesHeadingText" code="classes.heading" htmlEscape="false" />
+        <span class="paw-eyebrow"><spring:message code="${titleKey}" /></span>
+        <spring:message var="classesHeadingText" code="${titleKey}" htmlEscape="false" />
         <ui:heading level="1" text="${classesHeadingText}" />
     </header>
 
@@ -33,8 +34,10 @@
             <spring:message var="studentTabText" code="classes.tabs.student" htmlEscape="false" />
             <spring:message var="tutorTabText" code="classes.tabs.tutor" htmlEscape="false" />
             <button type="button" class="paw-tab" id="classes-tab-student" data-tab="STUDENT" role="tab"
+                    data-tab-title="${studentTabText}"
                     aria-selected="${activeTab == 'STUDENT'}" aria-controls="classes-panel-student"><c:out value="${studentTabText}" /></button>
             <button type="button" class="paw-tab" id="classes-tab-tutor" data-tab="TUTOR" role="tab"
+                    data-tab-title="${tutorTabText}"
                     aria-selected="${activeTab == 'TUTOR'}" aria-controls="classes-panel-tutor"><c:out value="${tutorTabText}" /></button>
         </div>
     </c:if>

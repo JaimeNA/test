@@ -8,7 +8,22 @@
     // flashes the wrong tab). This script only wires click-to-switch.
     function activateTab(tabs, panels, name) {
         tabs.forEach(function (tab) {
-            tab.setAttribute('aria-selected', String(tab.getAttribute('data-tab') === name));
+            var isMatch = tab.getAttribute('data-tab') === name;
+            tab.setAttribute('aria-selected', String(isMatch));
+            if (isMatch) {
+                var newTitle = tab.getAttribute('data-tab-title');
+                if (newTitle) {
+                    var heading = document.querySelector('.paw-header h1');
+                    if (heading) {
+                        heading.textContent = newTitle;
+                    }
+                    var eyebrow = document.querySelector('.paw-header .paw-eyebrow');
+                    if (eyebrow) {
+                        eyebrow.textContent = newTitle;
+                    }
+                    document.title = newTitle + ' · Parla';
+                }
+            }
         });
         panels.forEach(function (panel) {
             panel.hidden = panel.getAttribute('data-tab-panel') !== name;

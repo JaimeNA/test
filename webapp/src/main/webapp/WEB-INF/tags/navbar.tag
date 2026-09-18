@@ -26,18 +26,25 @@
                 <img src="<c:url value='/assets/images/logo.svg'/>" alt="" width="32" height="32">
                 <span>Parla</span>
             </a>
-            <div class="paw-navbar-sections">
-                <a class="paw-navbar-link <c:if test="${section == '/'}">paw-navbar-link-active</c:if>"
-                   <c:if test="${section == '/'}">aria-current="page"</c:if>
-                   href="<c:url value='/'/>"><spring:message code="nav.tutors" /></a>
-                <sec:authorize access="isAuthenticated()">
-                    <a class="paw-navbar-link <c:if test="${section == '/classes'}">paw-navbar-link-active</c:if>"
-                       <c:if test="${section == '/classes'}">aria-current="page"</c:if>
-                       href="<c:url value='/classes'/>"><spring:message code="nav.classes" /></a>
-                </sec:authorize>
-            </div>
         </div>
         <div class="paw-navbar-links">
+            <div class="paw-navbar-sections">
+                <sec:authorize access="isAuthenticated()">
+                    <a class="paw-navbar-link <c:if test="${section == '/classes' and param.tab != 'TUTOR'}">paw-navbar-link-active</c:if>"
+                       <c:if test="${section == '/classes' and param.tab != 'TUTOR'}">aria-current="page"</c:if>
+                       href="<c:url value='/classes?tab=STUDENT'/>"><spring:message code="nav.myTutors" /></a>
+                    <sec:authorize access="hasRole('ROLE_TUTOR')">
+                        <a class="paw-navbar-link <c:if test="${section == '/classes' and param.tab == 'TUTOR'}">paw-navbar-link-active</c:if>"
+                           <c:if test="${section == '/classes' and param.tab == 'TUTOR'}">aria-current="page"</c:if>
+                           href="<c:url value='/classes?tab=TUTOR'/>"><spring:message code="nav.myStudents" /></a>
+                    </sec:authorize>
+                </sec:authorize>
+                <sec:authorize access="!hasRole('ROLE_TUTOR')">
+                    <a class="paw-navbar-link <c:if test="${section == '/nuevo-tutor'}">paw-navbar-link-active</c:if>"
+                       <c:if test="${section == '/nuevo-tutor'}">aria-current="page"</c:if>
+                       href="<c:url value='/nuevo-tutor'/>"><spring:message code="nav.becomeTutor" /></a>
+                </sec:authorize>
+            </div>
             <sec:authorize access="isAnonymous()">
                 <a class="paw-navbar-link" href="<c:url value='/login'/>"><spring:message code="nav.login" /></a>
                 <a class="paw-navbar-link" href="<c:url value='/register'/>"><spring:message code="nav.register" /></a>
@@ -62,14 +69,6 @@
                     <ul class="dropdown-menu dropdown-menu-end paw-navbar-dropdown">
                         <li>
                             <a class="dropdown-item" href="<c:url value='/profile'/>"><spring:message code="nav.myProfile" /></a>
-                        </li>
-                        <li>
-                            <sec:authorize access="hasRole('ROLE_TUTOR')">
-                                <a class="dropdown-item" href="<c:url value='/tutor/profile/edit'/>"><spring:message code="nav.myTutorProfile" /></a>
-                            </sec:authorize>
-                            <sec:authorize access="!hasRole('ROLE_TUTOR')">
-                                <a class="dropdown-item" href="<c:url value='/nuevo-tutor'/>"><spring:message code="tutors.publishBtn" /></a>
-                            </sec:authorize>
                         </li>
                         <li>
                             <form method="post" action="<c:url value='/logout'/>" class="paw-navbar-logout-form">
