@@ -115,14 +115,7 @@ public class TutorController {
         final Language queryLanguage = languageNameMatcher.match(searchForm.getQ()).orElse(null);
         final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria(queryLanguage));
 
-        ModelAndView mav = new ModelAndView("tutores");
-        // If password was never changed, tell the user
-		if (currentUser != null && userService.isPasswordEmpty(currentUser)) {
-			mav.addObject("changePsswdModal", true);
-		} else {
-			mav.addObject("changePsswdModal", false);
-		}
-
+        final ModelAndView mav = new ModelAndView("tutores");
         mav.addObject("tutors", tutors);
 
         return mav;

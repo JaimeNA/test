@@ -168,10 +168,5 @@ public class UserServiceImpl implements UserService {
         LOGGER.info("Password changed: userId={}", userId);
     }
 
-	@Override
-    public Boolean isPasswordEmpty(User usr) {
-        return passwordEncoder.matches("", usr.getPassword());
-    }
-
 }
 

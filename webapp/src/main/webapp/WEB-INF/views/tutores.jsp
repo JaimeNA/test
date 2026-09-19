@@ -8,17 +8,6 @@
 <ui:navbar/>
 <div class="paw-container paw-container-wide">
 
-    <!-- Tell user to change its password -->
-    <c:if test="${changePsswdModal}">
-        <spring:message code="tutors.changePassword.title" var="psswdTitle" />
-        <spring:message code="tutors.changePassword.text" var="psswdText" />
-        <ui:alert 
-            id="psswd" 
-            title="${psswdTitle}" 
-            text="${psswdText}" 
-            show="true"/>
-    </c:if>
-
     <%-- No "publish my tutor profile" CTA here: the only entry point into
          /nuevo-tutor is the account dropdown (H7.9), so a tutor cannot be
          invited to publish a second profile from this page too. --%>

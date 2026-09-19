@@ -75,6 +75,11 @@ public class User {
     /** Null when the user never said which language they already speak. */
     public Language getNativeLanguage() { return nativeLanguage; }
 
+    /** False for a user created without a password (silent signup). Today always true: UserServiceImpl.create() always encodes one. */
+    public boolean hasPassword() {
+        return password != null;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
