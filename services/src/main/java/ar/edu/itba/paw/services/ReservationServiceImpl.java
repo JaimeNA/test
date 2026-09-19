@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.Collections;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -34,9 +35,6 @@ import ar.edu.itba.paw.persistence.ReservationDao;
 public class ReservationServiceImpl implements ReservationService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservationServiceImpl.class);
-
-    /** Pages are 1-based, as {@link Page#getPage()} counts them. */
-    private static final int FIRST_PAGE = 1;
 
     private final ReservationDao reservationDao;
     private final UserService userService;
@@ -163,21 +161,25 @@ public class ReservationServiceImpl implements ReservationService {
         return reservationDao.findByStudentId(studentId);
     }
 
-    /**
-     * The first page of them: the screen that lists these has no pagination
-     * controls yet, so asking for one page's worth is as far as it can show.
-     */
     @Transactional(readOnly = true)
     @Override
-    public List<ReservationWithCounterpart> getByStudentIdWithTutorName(final long studentId) {
-        return reservationDao.findByStudentIdWithTutorName(studentId, Page.DEFAULT_PAGE_SIZE, FIRST_PAGE);
+    public Page<ReservationWithCounterpart> getByStudentIdWithTutorName(final long studentId, final int page, final int pageSize) {
+        final int totalItems = reservationDao.countByStudentId(studentId);
+        final List<ReservationWithCounterpart> items = totalItems == 0
+                ? Collections.emptyList()
+                : reservationDao.findByStudentIdWithTutorName(studentId, page, pageSize);
+        return new Page<>(items, page, pageSize, totalItems);
     }
 
-    /** Same as {@link #getByStudentIdWithTutorName(long)}, from the tutor's side. */
+    /** Same as {@link #getByStudentIdWithTutorName(long, int, int)}, from the tutor's side. */
     @Transactional(readOnly = true)
     @Override
-    public List<ReservationWithCounterpart> getByTutorIdWithStudentName(final long tutorId) {
-        return reservationDao.findByTutorIdWithStudentName(tutorId, Page.DEFAULT_PAGE_SIZE, FIRST_PAGE);
+    public Page<ReservationWithCounterpart> getByTutorIdWithStudentName(final long tutorId, final int page, final int pageSize) {
+        final int totalItems = reservationDao.countByTutorId(tutorId);
+        final List<ReservationWithCounterpart> items = totalItems == 0
+                ? Collections.emptyList()
+                : reservationDao.findByTutorIdWithStudentName(tutorId, page, pageSize);
+        return new Page<>(items, page, pageSize, totalItems);
     }
 
     /**

@@ -36,14 +36,16 @@ class MyClassesView {
 
     /** The student's tab: every class they booked, most recent first, tutor's name attached. */
     List<ReservationRow> forStudent(final long studentId) {
-        return reservationService.getByStudentIdWithTutorName(studentId).stream()
+        return reservationService.getByStudentIdWithTutorName(studentId, 1, ar.edu.itba.paw.model.Page.DEFAULT_PAGE_SIZE)
+                .getItems().stream()
                 .map(row -> toRow(row, row.getReservation().getTutorId()))
                 .collect(Collectors.toList());
     }
 
     /** The tutor's tab: every class booked with them, student's name attached. */
     List<ReservationRow> forTutor(final long tutorId) {
-        return reservationService.getByTutorIdWithStudentName(tutorId).stream()
+        return reservationService.getByTutorIdWithStudentName(tutorId, 1, ar.edu.itba.paw.model.Page.DEFAULT_PAGE_SIZE)
+                .getItems().stream()
                 .map(row -> toRow(row, row.getReservation().getStudentId()))
                 .collect(Collectors.toList());
     }
