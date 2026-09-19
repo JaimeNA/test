@@ -7,6 +7,12 @@
              description="the classes to list, each a ReservationWithCounterpart" %>
 <%@ attribute name="tutorSide" required="false" rtexprvalue="true" type="java.lang.Boolean"
              description="true for the tutor's side (accepts/declines), false/absent for the student's" %>
+<%@ attribute name="totalItems" required="true" rtexprvalue="true" type="java.lang.Integer"
+             description="total reservations across all pages, to tell an out-of-range page from a genuinely empty list" %>
+<%@ attribute name="form" required="true" rtexprvalue="true" type="ar.edu.itba.paw.webapp.form.ClassesPageForm"
+             description="needed to build the 'go to first page' link" %>
+<%@ attribute name="tab" required="true" rtexprvalue="true"
+             description="STUDENT or TUTOR: which tab the 'go to first page' link should land on" %>
 
 <%-- Both sides of a reservation look alike and act differently: the student
      only cancels, the tutor accepts, declines or cancels. One parametrized
@@ -16,6 +22,15 @@
     <c:when test="${empty rows}">
         <div class="paw-tutor-empty">
             <c:choose>
+                <%-- Real data exists, this page just doesn't have any of it: an
+                     out-of-range page number is not the same as "no classes". --%>
+                <c:when test="${totalItems > 0}">
+                    <spring:message var="emptyPageText" code="myclasses.emptyPage" arguments="${totalItems}" htmlEscape="false" />
+                    <p><c:out value="${emptyPageText}" /></p>
+                    <spring:message var="goToFirstPageText" code="myclasses.goToFirstPage" htmlEscape="false" />
+                    <ui:button text="${goToFirstPageText}" type="ghost" size="md"
+                               href="<ui:classesLink form='${form}' tab='${tab}' page='1'/>" />
+                </c:when>
                 <c:when test="${tutorSide}">
                     <p><spring:message code="myclasses.empty.tutor" /></p>
                 </c:when>

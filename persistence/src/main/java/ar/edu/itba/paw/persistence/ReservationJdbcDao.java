@@ -201,7 +201,7 @@ public class ReservationJdbcDao implements ReservationDao {
                 new MapSqlParameterSource()
 					.addValue("studentId", studentId)
 					.addValue("limit", pageSize)
-					.addValue("offset", (page - 1) * pageSize),
+					.addValue("offset", (long) (page - 1) * pageSize),
 				(rs, rowNum) -> rs.getLong("reservation_id"));
 
         if (reservationIds.isEmpty()) {
@@ -228,7 +228,7 @@ public class ReservationJdbcDao implements ReservationDao {
                 new MapSqlParameterSource()
 					.addValue("tutorId", tutorId)
 					.addValue("limit", pageSize)
-					.addValue("offset", (page - 1) * pageSize),
+					.addValue("offset", (long) (page - 1) * pageSize),
 				(rs, rowNum) -> rs.getLong("reservation_id"));
 
         if (reservationIds.isEmpty()) {

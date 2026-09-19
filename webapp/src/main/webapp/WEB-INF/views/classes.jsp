@@ -42,10 +42,12 @@
 
     <c:choose>
         <c:when test="${activeTab == 'TUTOR' and isTutor}">
-            <ui:classesList rows="${tutorClasses.items}" tutorSide="true" />
+            <ui:classesList rows="${tutorClasses.items}" totalItems="${tutorClasses.totalItems}"
+                            form="${pageForm}" tab="${activeTab}" tutorSide="true" />
         </c:when>
         <c:otherwise>
-            <ui:classesList rows="${studentClasses.items}" />
+            <ui:classesList rows="${studentClasses.items}" totalItems="${studentClasses.totalItems}"
+                            form="${pageForm}" tab="${activeTab}" />
         </c:otherwise>
     </c:choose>
 
