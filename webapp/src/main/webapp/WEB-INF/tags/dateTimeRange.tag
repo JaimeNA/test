@@ -11,7 +11,7 @@
      zone-aware formatting: no date formatting logic in Java (CLAUDE.md —
      formatting to the user's locale is the view's job). dateStyle/timeStyle
      (not a fixed pattern) so AM/PM vs 24h follows the reader's locale. --%>
-<fmt:formatDate var="paw_dtr_date" value="${paw:asDate(from)}" timeZone="${zone}" dateStyle="medium" />
-<fmt:formatDate var="paw_dtr_start" value="${paw:asDate(from)}" timeZone="${zone}" timeStyle="short" />
-<fmt:formatDate var="paw_dtr_end" value="${paw:asDate(to)}" timeZone="${zone}" timeStyle="short" />
+<fmt:formatDate var="paw_dtr_date" value="${paw:asDate(from)}" timeZone="${zone}" type="date" dateStyle="medium" />
+<fmt:formatDate var="paw_dtr_start" value="${paw:asDate(from)}" timeZone="${zone}" type="time" timeStyle="short" />
+<fmt:formatDate var="paw_dtr_end" value="${paw:asDate(to)}" timeZone="${zone}" type="time" timeStyle="short" />
 ${paw_dtr_date}, ${paw_dtr_start} - ${paw_dtr_end}
