@@ -87,6 +87,12 @@ public class ReservationJdbcDao implements ReservationDao {
             + "WHERE tutor_id = :tutorId AND state <> 'CANCELLED' "
             + "AND time_start < :timeEnd AND time_end > :timeStart";
 
+    private static final String COUNT_BY_STUDENT_ID =
+            "SELECT COUNT(*) FROM reservations WHERE student_id = :studentId";
+
+    private static final String COUNT_BY_TUTOR_ID =
+            "SELECT COUNT(*) FROM reservations WHERE tutor_id = :tutorId";
+
     private static final String LOCK_TUTOR_FOR_BOOKING =
             "SELECT tutor_id FROM tutor_profiles WHERE tutor_id = :tutorId FOR UPDATE";
 
@@ -189,13 +195,13 @@ public class ReservationJdbcDao implements ReservationDao {
     }
 
     @Override
-    public List<ReservationWithCounterpart> findByStudentIdWithTutorName(final long studentId, final int pageSize, final int pageNumber) {
+    public List<ReservationWithCounterpart> findByStudentIdWithTutorName(final long studentId, final int page, final int pageSize) {
 
-        List<Long> reservationIds = jdbcTemplate.query(SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME_IDS, 
+        List<Long> reservationIds = jdbcTemplate.query(SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME_IDS,
                 new MapSqlParameterSource()
 					.addValue("studentId", studentId)
 					.addValue("limit", pageSize)
-					.addValue("offset", (pageNumber - 1) * pageSize),
+					.addValue("offset", (page - 1) * pageSize),
 				(rs, rowNum) -> rs.getLong("reservation_id"));
 
         if (reservationIds.isEmpty()) {
@@ -216,13 +222,13 @@ public class ReservationJdbcDao implements ReservationDao {
     }
 
     @Override
-    public List<ReservationWithCounterpart> findByTutorIdWithStudentName(final long tutorId, final int pageSize, final int pageNumber) {
-        
-        List<Long> reservationIds = jdbcTemplate.query(SELECT_BY_TUTOR_ID_WITH_TUTOR_NAME_IDS, 
+    public List<ReservationWithCounterpart> findByTutorIdWithStudentName(final long tutorId, final int page, final int pageSize) {
+
+        List<Long> reservationIds = jdbcTemplate.query(SELECT_BY_TUTOR_ID_WITH_TUTOR_NAME_IDS,
                 new MapSqlParameterSource()
 					.addValue("tutorId", tutorId)
 					.addValue("limit", pageSize)
-					.addValue("offset", (pageNumber - 1) * pageSize),
+					.addValue("offset", (page - 1) * pageSize),
 				(rs, rowNum) -> rs.getLong("reservation_id"));
 
         if (reservationIds.isEmpty()) {
@@ -240,6 +246,18 @@ public class ReservationJdbcDao implements ReservationDao {
         return reservationIds.stream()
                 .map(reservationWithCounterpartById::get)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public int countByStudentId(final long studentId) {
+        return jdbcTemplate.queryForObject(
+                COUNT_BY_STUDENT_ID, new MapSqlParameterSource("studentId", studentId), Integer.class);
+    }
+
+    @Override
+    public int countByTutorId(final long tutorId) {
+        return jdbcTemplate.queryForObject(
+                COUNT_BY_TUTOR_ID, new MapSqlParameterSource("tutorId", tutorId), Integer.class);
     }
 
     @Override

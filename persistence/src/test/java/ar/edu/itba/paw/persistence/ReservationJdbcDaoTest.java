@@ -224,6 +224,68 @@ class ReservationJdbcDaoTest {
     }
 
     @Test
+    void countByStudentIdCountsAllOfTheStudentsReservationsRegardlessOfState() {
+        // Arrange
+        final long otherStudentId = insertUser("other-student@example.com", "Other Student");
+        insertReservation(tutorId, otherStudentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), CONFIRMED);
+
+        // Act
+        final int count = reservationDao.countByStudentId(studentId);
+
+        // Assert
+        assertEquals(2, count);
+    }
+
+    @Test
+    void countByTutorIdCountsAllOfTheTutorsReservationsRegardlessOfState() {
+        // Arrange
+        final long otherTutorId = insertUser("other-tutor@example.com", "Other Tutor");
+        insertTutorProfile(otherTutorId);
+        insertReservation(otherTutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), CONFIRMED);
+
+        // Act
+        final int count = reservationDao.countByTutorId(tutorId);
+
+        // Assert
+        assertEquals(2, count);
+    }
+
+    /** Nothing exercised the OFFSET before this test: page 1 and page 2 with pageSize 1 must not return the same row. */
+    @Test
+    void findByStudentIdWithTutorNamePageTwoSkipsTheNewestReservation() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), PENDING);
+        final long middle = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING); // newest, page 1
+
+        // Act
+        final List<ReservationWithCounterpart> page2 = reservationDao.findByStudentIdWithTutorName(studentId, 2, 1);
+
+        // Assert
+        assertEquals(1, page2.size());
+        assertEquals(middle, page2.get(0).getReservation().getReservationId());
+    }
+
+    @Test
+    void findByTutorIdWithStudentNamePageTwoSkipsTheNewestReservation() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), PENDING);
+        final long middle = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING); // newest, page 1
+
+        // Act
+        final List<ReservationWithCounterpart> page2 = reservationDao.findByTutorIdWithStudentName(tutorId, 2, 1);
+
+        // Assert
+        assertEquals(1, page2.size());
+        assertEquals(middle, page2.get(0).getReservation().getReservationId());
+    }
+
+    @Test
     void confirmChangesTheStateToConfirmed() {
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
