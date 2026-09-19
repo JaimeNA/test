@@ -5,11 +5,13 @@
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 
 <%-- Las clases del usuario, de los dos lados de la reserva. Cada vista
-     (?tab=STUDENT o ?tab=TUTOR) es una pagina independiente sin controles
-     de navegacion interna: el usuario cambia de vista desde la navbar. --%>
+     (?tab=STUDENT o ?tab=TUTOR) es una pagina independiente: el usuario
+     cambia de vista desde la navbar. Cada lado pagina por separado
+     (studentPage/tutorPage): pasar de pagina de un lado no resetea el otro. --%>
 <sec:authorize access="hasRole('ROLE_TUTOR')" var="isTutor" />
 <c:set var="activeTab" value="${isTutor and tab == 'TUTOR' ? 'TUTOR' : 'STUDENT'}" />
 <c:set var="titleKey" value="${activeTab == 'TUTOR' ? 'classes.pageTitle.tutor' : 'classes.pageTitle.student'}" />
+<c:set var="activePage" value="${activeTab == 'TUTOR' ? tutorClasses : studentClasses}" />
 
 <spring:message var="pageTitle" code="${titleKey}" htmlEscape="false" />
 <ui:pageHead title="${pageTitle}" />
@@ -40,12 +42,51 @@
 
     <c:choose>
         <c:when test="${activeTab == 'TUTOR' and isTutor}">
-            <ui:classesList rows="${tutorClasses}" tutorSide="true" />
+            <ui:classesList rows="${tutorClasses.items}" tutorSide="true" />
         </c:when>
         <c:otherwise>
-            <ui:classesList rows="${studentClasses}" />
+            <ui:classesList rows="${studentClasses.items}" />
         </c:otherwise>
     </c:choose>
+
+    <c:if test="${activePage.totalPages > 1}">
+        <spring:message var="paginationAria" code="myclasses.paginationAria" htmlEscape="false" />
+        <nav class="paw-pagination" aria-label="${paginationAria}">
+            <c:choose>
+                <c:when test="${activePage.hasPrevious}">
+                    <a class="paw-btn paw-btn-ghost paw-btn-sm" href="<ui:classesLink form='${pageForm}' tab='${activeTab}' page='${activePage.page - 1}'/>">&#8592; <spring:message code="myclasses.paginationPrev" /></a>
+                </c:when>
+                <c:otherwise>
+                    <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true">&#8592; <spring:message code="myclasses.paginationPrev" /></span>
+                </c:otherwise>
+            </c:choose>
+
+            <span class="paw-pagination-status"><spring:message code="myclasses.paginationStatus" arguments="${activePage.page},${activePage.totalPages}" /></span>
+
+            <c:choose>
+                <c:when test="${activePage.hasNext}">
+                    <a class="paw-btn paw-btn-ghost paw-btn-sm" href="<ui:classesLink form='${pageForm}' tab='${activeTab}' page='${activePage.page + 1}'/>"><spring:message code="myclasses.paginationNext" /> &#8594;</a>
+                </c:when>
+                <c:otherwise>
+                    <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true"><spring:message code="myclasses.paginationNext" /> &#8594;</span>
+                </c:otherwise>
+            </c:choose>
+
+            <span class="paw-pagination-sizes">
+                <spring:message code="myclasses.paginationPerPage" />
+                <c:forEach var="size" items="${pageForm.pageSizeOptions}">
+                    <c:choose>
+                        <c:when test="${size == activePage.pageSize}">
+                            <span class="paw-pagination-size paw-pagination-size-active">${size}</span>
+                        </c:when>
+                        <c:otherwise>
+                            <a class="paw-pagination-size" href="<ui:classesLink form='${pageForm}' tab='${activeTab}' page='1' pageSize='${size}'/>">${size}</a>
+                        </c:otherwise>
+                    </c:choose>
+                </c:forEach>
+            </span>
+        </nav>
+    </c:if>
 
     <%-- One dialog for every destructive action on the page: the JS fills
          its body with the submitting form's data-confirm-message. --%>
