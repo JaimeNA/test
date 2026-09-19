@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Reservation;
+import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
 import ar.edu.itba.paw.persistence.config.TestPersistenceConfig;
 
@@ -88,7 +89,7 @@ class ReservationJdbcDaoTest {
         assertEquals(Language.EN, reservation.getLanguage());
         assertEquals(utc(10, 0).toInstant(), reservation.getTimeStart().toInstant());
         assertEquals(utc(11, 0).toInstant(), reservation.getTimeEnd().toInstant());
-        assertEquals(CONFIRMED, reservation.getState());
+        assertEquals(ReservationState.CONFIRMED, reservation.getState());
         assertEquals(0, PRICE.compareTo(reservation.getPrice()));
         assertEquals(CURRENCY, reservation.getCurrency().trim());
     }

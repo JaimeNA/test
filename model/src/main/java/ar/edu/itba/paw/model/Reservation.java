@@ -16,7 +16,7 @@ public class Reservation {
     private final Long availabilityId;
     private final OffsetDateTime timeStart;
     private final OffsetDateTime timeEnd;
-    private final String state;
+    private final ReservationState state;
     private final BigDecimal price;
     private final String currency;
     private final OffsetDateTime createdAt;
@@ -30,7 +30,7 @@ public class Reservation {
             Long availabilityId,
             OffsetDateTime timeStart,
             OffsetDateTime timeEnd,
-            String state,
+            ReservationState state,
             BigDecimal price,
             String currency,
             OffsetDateTime createdAt,
@@ -78,7 +78,7 @@ public class Reservation {
         return timeEnd;
     }
 
-    public String getState() {
+    public ReservationState getState() {
         return state;
     }
 

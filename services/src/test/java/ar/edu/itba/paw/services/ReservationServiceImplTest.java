@@ -23,6 +23,7 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationRejection;
+import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
@@ -104,7 +105,7 @@ class ReservationServiceImplTest {
 
     private static Reservation persisted() {
         return new Reservation(RESERVATION_ID, TUTOR_ID, STUDENT_ID, Language.EN, null,
-                OffsetDateTime.now(), OffsetDateTime.now(), "PENDING",
+                OffsetDateTime.now(), OffsetDateTime.now(), ReservationState.PENDING,
                 new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
     }
 
@@ -288,7 +289,7 @@ class ReservationServiceImplTest {
     }
 
     private static Reservation reservation(final OffsetDateTime start, final OffsetDateTime end) {
-        return new Reservation(1L, TUTOR_ID, STUDENT_ID, Language.EN, null, start, end, "PENDING",
+        return new Reservation(1L, TUTOR_ID, STUDENT_ID, Language.EN, null, start, end, ReservationState.PENDING,
                 new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
     }
 }

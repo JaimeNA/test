@@ -60,7 +60,7 @@ class MyClassesView {
                 reservation.getHours(),
                 reservation.getTotalPrice(),
                 reservation.getCurrency(),
-                reservation.getState());
+                reservation.getState().name());
     }
 
     private static String formatWhen(final OffsetDateTime start, final OffsetDateTime end) {

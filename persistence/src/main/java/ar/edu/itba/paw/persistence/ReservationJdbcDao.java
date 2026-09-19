@@ -23,6 +23,7 @@ import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Reservation;
+import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
 
 @Repository
@@ -89,6 +90,9 @@ public class ReservationJdbcDao implements ReservationDao {
     private static final String LOCK_TUTOR_FOR_BOOKING =
             "SELECT tutor_id FROM tutor_profiles WHERE tutor_id = :tutorId FOR UPDATE";
 
+    private static final String UPDATE_CONFIRM =
+            "UPDATE reservations SET state = :state WHERE reservation_id = :reservationId";
+
     private static final RowMapper<Reservation> ROW_MAPPER = (rs, rowNum) -> {
         final long reservationId = rs.getLong("reservation_id");
         final long tutorId = rs.getLong("tutor_id");
@@ -102,7 +106,7 @@ public class ReservationJdbcDao implements ReservationDao {
         final Timestamp endTs = rs.getTimestamp("time_end");
         final OffsetDateTime timeEnd = endTs != null ? endTs.toInstant().atOffset(ZoneOffset.UTC) : null;
 
-        final String state = rs.getString("state");
+        final ReservationState state = ReservationState.valueOf(rs.getString("state"));
         final BigDecimal price = rs.getBigDecimal("price");
         final String currency = rs.getString("currency");
 
@@ -144,7 +148,7 @@ public class ReservationJdbcDao implements ReservationDao {
             final String currency
     ) {
         final OffsetDateTime createdAt = OffsetDateTime.now();
-        final String state = "PENDING";
+        final ReservationState state = ReservationState.PENDING;
 
         final Map<String, Object> values = new HashMap<>();
         values.put("tutor_id", tutorId);
@@ -153,7 +157,7 @@ public class ReservationJdbcDao implements ReservationDao {
         values.put("availability_id", availabilityId);
         values.put("time_start", Timestamp.from(timeStart.toInstant()));
         values.put("time_end", Timestamp.from(timeEnd.toInstant()));
-        values.put("state", state);
+        values.put("state", state.name());
         values.put("price", price);
         values.put("currency", currency);
         values.put("created_at", Timestamp.from(createdAt.toInstant()));
@@ -256,8 +260,10 @@ public class ReservationJdbcDao implements ReservationDao {
 
     @Override
     public void confirm(final long reservationId) {
-        final String sql = "UPDATE reservations SET state = 'CONFIRMED' WHERE reservation_id = :reservationId";
-        jdbcTemplate.update(sql, new MapSqlParameterSource("reservationId", reservationId));
+        final MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("reservationId", reservationId)
+                .addValue("state", ReservationState.CONFIRMED.name());
+        jdbcTemplate.update(UPDATE_CONFIRM, params);
     }
 
     @Override

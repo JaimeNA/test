@@ -16,6 +16,7 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.Reservation;
+import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
@@ -220,7 +221,7 @@ public class ReservationServiceImpl implements ReservationService {
     public Reservation confirmReservation(final long reservationId) {
         final Reservation reservation = getById(reservationId);
 
-        if (!"CONFIRMED".equals(reservation.getState())) {
+        if (reservation.getState() != ReservationState.CONFIRMED) {
             reservationDao.confirm(reservationId);
             LOGGER.info("Reservation confirmed: id={}", reservationId);
 
