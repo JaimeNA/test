@@ -167,6 +167,11 @@ Reglas de dependencia:
   `INSERT ... ON CONFLICT` de Postgres, no UPDATE-luego-INSERT (race condition TOCTOU).
 - Los métodos `@Async` reciben datos planos (ids, DTOs), nunca objetos cargados dentro de otra
   transacción.
+- `UserService.isPasswordEmpty` chequea un **string vacío**, no un password `null`: existe
+  únicamente para reconocer usuarios migrados de una iteración anterior que quedaron con password
+  vacío, y permitirles loguearse igual. No es un chequeo general de "¿tiene password seteado?" ni
+  reemplaza la validación normal de credenciales. El valor se expone a `TutorController`, que lo usa
+  para decidir si `tutores.jsp` muestra el modal de "cambiá tu password" o no.
 
 ## Persistencia (JDBC)
 
@@ -189,6 +194,15 @@ Reglas de dependencia:
   (perderlos se penaliza con 2 puntos).
 - La configuración de la conexión a la base (DataSource, JdbcTemplate) no vive en persistence, 
 sino en el WebConfig de webapp: es el único lugar del repo donde se define la conexión
+- **Los DAOs no se referencian entre sí**: un DAO nunca invoca a otro DAO. La única razón válida para
+  que la query propia de un DAO toque una tabla ajena es un JOIN para completar una entidad del
+  dominio que compone a otra — por ejemplo, si `Tutor` tiene un `User`, `TutorDao` puede hacer JOIN
+  con `users` para armar el `Tutor` completo. Fuera de ese caso (un filtro, un existence check, o
+  cualquier otro dato de una tabla ajena que no sea para construir la propia entidad), el DAO no la
+  consulta por su cuenta: esa necesidad se resuelve un nivel arriba, en el service, componiendo el
+  resultado de los services/DAOs correspondientes. Y en ningún caso, ni siquiera vía JOIN, un DAO
+  **crea o modifica** filas de una tabla ajena: `UserDao` es el único que escribe `users`, `TutorDao`
+  es el único que escribe `tutors`, cada uno sobre la suya.
 
 ## Búsqueda y paginación
 

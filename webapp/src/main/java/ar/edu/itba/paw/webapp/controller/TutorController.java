@@ -118,6 +118,9 @@ public class TutorController {
         final ModelAndView mav = new ModelAndView("tutores");
         mav.addObject("tutors", tutors);
 
+        // If password was never changed, tell the user
+		mav.addObject("changePsswdModal", userService.isPasswordEmpty(currentUser));
+
         return mav;
     }
 
