@@ -209,6 +209,7 @@ class ReservationJdbcDaoTest {
 
         assertEquals(1, rows.size());
         assertEquals("Bruno Diaz", rows.get(0).getCounterpartName());
+        assertEquals("tutor@example.com", rows.get(0).getCounterpartEmail());
         assertEquals(studentId, rows.get(0).getReservation().getStudentId());
     }
 
@@ -220,6 +221,7 @@ class ReservationJdbcDaoTest {
 
         assertEquals(1, rows.size());
         assertEquals("Ana Perez", rows.get(0).getCounterpartName());
+        assertEquals("student@example.com", rows.get(0).getCounterpartEmail());
         assertEquals(tutorId, rows.get(0).getReservation().getTutorId());
     }
 

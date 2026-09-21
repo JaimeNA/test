@@ -59,7 +59,7 @@ public class ReservationJdbcDao implements ReservationDao {
     private static final String SELECT_BY_RESERVATION_ID_WITH_TUTOR_NAME =
             "SELECT r.reservation_id, r.tutor_id, r.student_id, r.language_code, r.availability_id, "
             + "r.time_start, r.time_end, r.state, r.price, r.currency, r.created_at, r.cancelled_at, "
-            + "t.name AS counterpart_name "
+            + "t.name AS counterpart_name, t.email AS counterpart_email "
             + "FROM reservations r JOIN users t ON t.user_id = r.tutor_id "
             + "WHERE r.reservation_id IN (:reservationIds)";
 
@@ -72,7 +72,7 @@ public class ReservationJdbcDao implements ReservationDao {
     private static final String SELECT_BY_RESERVATION_ID_WITH_STUDENT_NAME =
             "SELECT r.reservation_id, r.tutor_id, r.student_id, r.language_code, r.availability_id, "
             + "r.time_start, r.time_end, r.state, r.price, r.currency, r.created_at, r.cancelled_at, "
-            + "s.name AS counterpart_name "
+            + "s.name AS counterpart_name, s.email AS counterpart_email "
             + "FROM reservations r JOIN users s ON s.user_id = r.student_id "
             + "WHERE r.reservation_id IN (:reservationIds)";
 
@@ -129,7 +129,8 @@ public class ReservationJdbcDao implements ReservationDao {
     };
 
     private static final RowMapper<ReservationWithCounterpart> WITH_COUNTERPART_ROW_MAPPER = (rs, rowNum) ->
-            new ReservationWithCounterpart(ROW_MAPPER.mapRow(rs, rowNum), rs.getString("counterpart_name"));
+            new ReservationWithCounterpart(ROW_MAPPER.mapRow(rs, rowNum), rs.getString("counterpart_name"),
+                    rs.getString("counterpart_email"));
 
     private final SimpleJdbcInsert insert;
     private final NamedParameterJdbcTemplate jdbcTemplate;

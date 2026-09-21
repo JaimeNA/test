@@ -298,7 +298,7 @@ class ReservationServiceImplTest {
     @Test
     void getByStudentIdWithTutorNameReturnsThePageWithTheTotalCount() {
         final List<ReservationWithCounterpart> found = List.of(
-                new ReservationWithCounterpart(persisted(), "Bruno Diaz"));
+                new ReservationWithCounterpart(persisted(), "Bruno Diaz", "tutor@example.com"));
         when(reservationDao.countByStudentId(STUDENT_ID)).thenReturn(5);
         when(reservationDao.findByStudentIdWithTutorName(STUDENT_ID, 2, 1)).thenReturn(found);
 
@@ -325,7 +325,7 @@ class ReservationServiceImplTest {
     @Test
     void getByTutorIdWithStudentNameReturnsThePageWithTheTotalCount() {
         final List<ReservationWithCounterpart> found = List.of(
-                new ReservationWithCounterpart(persisted(), "Ana Perez"));
+                new ReservationWithCounterpart(persisted(), "Ana Perez", "student@example.com"));
         when(reservationDao.countByTutorId(TUTOR_ID)).thenReturn(3);
         when(reservationDao.findByTutorIdWithStudentName(TUTOR_ID, 1, 2)).thenReturn(found);
 

@@ -1,8 +1,8 @@
 package ar.edu.itba.paw.model;
 
 /**
- * A {@link Reservation} together with the name of the other party in it: the
- * tutor's name when read from the student's side, the student's name when
+ * A {@link Reservation} together with the name and email of the other party
+ * in it: the tutor's when read from the student's side, the student's when
  * read from the tutor's side. Resolved with a single JOIN in the DAO query
  * that produces it, never by looking the other user up per row.
  */
@@ -10,10 +10,13 @@ public class ReservationWithCounterpart {
 
     private final Reservation reservation;
     private final String counterpartName;
+    private final String counterpartEmail;
 
-    public ReservationWithCounterpart(final Reservation reservation, final String counterpartName) {
+    public ReservationWithCounterpart(final Reservation reservation, final String counterpartName,
+                                      final String counterpartEmail) {
         this.reservation = reservation;
         this.counterpartName = counterpartName;
+        this.counterpartEmail = counterpartEmail;
     }
 
     public Reservation getReservation() {
@@ -22,5 +25,9 @@ public class ReservationWithCounterpart {
 
     public String getCounterpartName() {
         return counterpartName;
+    }
+
+    public String getCounterpartEmail() {
+        return counterpartEmail;
     }
 }

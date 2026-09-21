@@ -1272,6 +1272,8 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 
 .paw-myclasses-with { color: var(--paw-ink); font-weight: 600; }
 .paw-myclasses-with a { color: inherit; }
+/* Student's email under their name, on the tutor's side only. */
+.paw-myclasses-email { display: block; font-size: 13px; font-weight: 400; color: var(--paw-muted); }
 
 /* Total on top, "rate x hours" as a small line under it. */
 .paw-myclasses-price { display: flex; flex-direction: column; line-height: 1.2; }

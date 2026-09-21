@@ -53,10 +53,12 @@
                     <div class="paw-myclasses-main">
                         <span class="paw-myclasses-with">
                             <spring:message code="myclasses.withLabel" />
-                            <%-- A tutor has a public page to link to; a student does not. --%>
+                            <%-- A tutor has a public page to link to; a student does not, so
+                                 the tutor gets the student's email to reach them instead. --%>
                             <c:choose>
                                 <c:when test="${tutorSide}">
                                     <c:out value="${row.counterpartName}" />
+                                    <a class="paw-myclasses-email" href="mailto:<c:out value='${row.counterpartEmail}' />"><c:out value="${row.counterpartEmail}" /></a>
                                 </c:when>
                                 <c:otherwise>
                                     <a href="<c:url value='/tutors/${counterpartId}'/>"><c:out value="${row.counterpartName}" /></a>
