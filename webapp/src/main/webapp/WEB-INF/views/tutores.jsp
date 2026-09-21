@@ -28,13 +28,6 @@
         <ui:heading level="1" text="${tutorsHeadingText}" />
     </header>
 
-    <c:if test="${not empty publishedTutorName}">
-        <div class="paw-form-success" role="status">
-            <spring:message code="tutors.publishedSuccess" arguments="${publishedTutorName}" />
-            <a href="<c:url value='/tutors/${publishedTutorId}'/>"><spring:message code="tutors.viewMyProfile" /></a>
-        </div>
-    </c:if>
-
     <form method="get" action="<c:url value='/'/>" id="filters-panel">
         <input type="hidden" name="pageSize" value="${searchForm.pageSize}">
         <input type="hidden" name="priceCeiling" id="filter-price-ceiling" value="${searchForm.priceCeiling}">

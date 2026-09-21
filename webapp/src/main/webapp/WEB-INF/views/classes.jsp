@@ -19,6 +19,8 @@
 <ui:navbar/>
 <div class="paw-container">
 
+    <a class="paw-back-link" href="<c:url value='/'/>"><spring:message code="classes.back" /></a>
+
     <header class="paw-header">
         <div class="paw-header-row">
             <div class="paw-header-title">

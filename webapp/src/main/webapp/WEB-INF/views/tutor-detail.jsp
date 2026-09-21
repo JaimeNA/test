@@ -48,6 +48,12 @@
 
     <a class="paw-detail-back" href="<c:url value='/'/>"><spring:message code="tutor.detail.back" /></a>
 
+    <%-- Flash from /nuevo-tutor: the just-published tutor lands on their own page. --%>
+    <c:if test="${tutorPublished}">
+        <spring:message var="publishedSuccessText" code="tutor.detail.publishedSuccess" arguments="${tutor.user.name}" htmlEscape="false" />
+        <div class="paw-form-success" role="status"><c:out value="${publishedSuccessText}" /></div>
+    </c:if>
+
     <c:if test="${reservationSuccess}">
         <spring:message var="resSuccessTitle" code="reservation.success.title" htmlEscape="false" />
         <spring:message var="resSuccessText" code="reservation.success.text" htmlEscape="false" />

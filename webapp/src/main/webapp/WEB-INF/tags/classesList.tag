@@ -53,17 +53,17 @@
                     <div class="paw-myclasses-main">
                         <span class="paw-myclasses-with">
                             <spring:message code="myclasses.withLabel" />
-                            <%-- A tutor has a public page to link to; a student does not, so
-                                 the tutor gets the student's email to reach them instead. --%>
+                            <%-- A tutor has a public page to link to; a student does not.
+                                 Both sides get the other party's email to reach them. --%>
                             <c:choose>
                                 <c:when test="${tutorSide}">
                                     <c:out value="${row.counterpartName}" />
-                                    <a class="paw-myclasses-email" href="mailto:<c:out value='${row.counterpartEmail}' />"><c:out value="${row.counterpartEmail}" /></a>
                                 </c:when>
                                 <c:otherwise>
                                     <a href="<c:url value='/tutors/${counterpartId}'/>"><c:out value="${row.counterpartName}" /></a>
                                 </c:otherwise>
                             </c:choose>
+                            <a class="paw-myclasses-email" href="mailto:<c:out value='${row.counterpartEmail}' />"><c:out value="${row.counterpartEmail}" /></a>
                         </span>
                         <span class="paw-myclasses-when">
                             <ui:dateTimeRange from="${row.reservation.timeStart}" to="${row.reservation.timeEnd}" zone="${currentUser.timezone}" />

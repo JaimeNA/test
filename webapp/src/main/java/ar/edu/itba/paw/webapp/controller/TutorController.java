@@ -125,9 +125,8 @@ public class TutorController {
         // next login: hasRole('ROLE_TUTOR') in navbar.tag would still be false.
         sessionPrincipalRefresher.refresh(tutor.getUser());
 
-        redirectAttributes.addFlashAttribute("publishedTutorId", tutor.getId());
-        redirectAttributes.addFlashAttribute("publishedTutorName", currentUser.getName());
-        return new ModelAndView("redirect:/");
+        redirectAttributes.addFlashAttribute("tutorPublished", true);
+        return new ModelAndView("redirect:/tutors/" + tutor.getId());
     }
 
     /**
