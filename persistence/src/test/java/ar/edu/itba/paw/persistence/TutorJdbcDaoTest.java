@@ -223,11 +223,11 @@ class TutorJdbcDaoTest {
     }
 
     /**
-     * The old range stays current through today too (valid_until is set to
-     * CURRENT_DATE, never a day the row's own valid_from could be after — see
-     * EXPIRE_AVAILABILITY): the change takes effect without ever violating the
-     * valid_until >= valid_from check. From tomorrow on only the new range
-     * remains current; today, this only proves the new one already is.
+     * The old range is retired the same day (valid_until is an exclusive
+     * bound in CURRENT_AVAILABILITY, set to CURRENT_DATE by
+     * EXPIRE_AVAILABILITY — never a day the row's own valid_from could be
+     * after, so it never violates the valid_until >= valid_from check):
+     * only the newly created range remains current today.
      */
     @Test
     void updateAvailabilityMakesTheNewRangeCurrentlyAvailable() {
@@ -242,6 +242,7 @@ class TutorJdbcDaoTest {
                 + TutorJdbcDao.CURRENT_AVAILABILITY,
                 Short.class, tutorId);
         assertTrue(currentWeekdays.contains(TUESDAY));
+        assertFalse(currentWeekdays.contains(MONDAY));
     }
 
     // ---- search / count: published only ----------------------------------

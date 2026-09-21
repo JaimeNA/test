@@ -58,24 +58,24 @@ public class TutorJdbcDao implements TutorDao {
     private static final String DELETE_LANGUAGES = "DELETE FROM tutor_languages WHERE tutor_id = :tutorId";
 
     /**
-     * Expira las franjas vigentes hoy inclusive (nunca las borra:
-     * reservations las referencia con ON DELETE RESTRICT). CURRENT_DATE es
-     * siempre >= valid_from de una fila vigente, asi que nunca viola el
-     * CHECK (valid_until >= valid_from) — a diferencia de "ayer", que lo
-     * violaria si la franja se creo hoy mismo. Consecuencia aceptada: el
-     * dia del cambio, la agenda vieja y la nueva estan ambas vigentes;
-     * desde manana, solo la nueva. "Vigentes" es valid_until IS NULL: una
-     * franja ya expirada por una edicion anterior no se toca de nuevo.
+     * Expires the currently active slots, with valid_until as an exclusive
+     * bound (see CURRENT_AVAILABILITY): the row is never deleted (reservations
+     * references it with ON DELETE RESTRICT), but it stops counting as active
+     * from today onward. CURRENT_DATE is always >= valid_from of an active
+     * row, so it never violates the CHECK (valid_until >= valid_from) —
+     * unlike "yesterday", which would violate it if the slot was created
+     * today. "Active" means valid_until IS NULL: a slot already expired by a
+     * previous edit is not touched again.
      */
     private static final String EXPIRE_AVAILABILITY =
             "UPDATE availability_rules SET valid_until = CURRENT_DATE "
             + "WHERE tutor_id = :tutorId AND valid_until IS NULL";
 
     /**
-     * Perfil + usuario dueno del perfil + una fila por idioma; el extractor
-     * agrupa. offers_virtual/offers_presencial son subqueries escalares (no
-     * joins): un tutor tiene a lo sumo 2 filas en tutor_modalities, asi que
-     * EXISTS por cada valor no multiplica filas contra el join de idiomas.
+     * Profile + the user owning it + one row per language; the extractor
+     * groups them. offers_virtual/offers_presencial are scalar subqueries
+     * (not joins): a tutor has at most 2 rows in tutor_modalities, so an
+     * EXISTS per value does not multiply rows against the languages join.
      */
     private static final String SELECT_TUTOR_COLUMNS =
             "p.tutor_id AS tutor_id, p.headline AS headline, p.presentation AS presentation, "
@@ -101,9 +101,14 @@ public class TutorJdbcDao implements TutorDao {
             + " WHERE p.tutor_id = :tutorId AND p.published = TRUE"
             + " ORDER BY l.language_code";
 
-    /** Franjas vigentes hoy: una regla vencida ya no es disponibilidad. */
+    /**
+     * Slots active today: valid_until is an exclusive bound, so a slot
+     * expired earlier today (see EXPIRE_AVAILABILITY) no longer counts —
+     * if it were >=, removing a time slot in an edit would not show up
+     * until the next day.
+     */
     static final String CURRENT_AVAILABILITY =
-            " a.valid_from <= CURRENT_DATE AND (a.valid_until IS NULL OR a.valid_until >= CURRENT_DATE)";
+            " a.valid_from <= CURRENT_DATE AND (a.valid_until IS NULL OR a.valid_until > CURRENT_DATE)";
 
     private static final String SELECT_AVAILABILITY =
             "SELECT a.weekday AS weekday, a.time_start AS time_start, a.time_end AS time_end"
@@ -115,9 +120,9 @@ public class TutorJdbcDao implements TutorDao {
             "SELECT COUNT(DISTINCT p.tutor_id)" + FROM_TUTOR_JOINS;
 
     /**
-     * Primero la pagina de tutores (agrupada, ordenada y acotada en SQL) y
-     * recien despues el join con los idiomas: joinearlos antes multiplicaria
-     * las filas y el LIMIT dejaria de contar tutores.
+     * The tutor page first (grouped, ordered and bounded in SQL), only then
+     * the join with languages: joining them earlier would multiply the rows
+     * and LIMIT would stop counting tutors.
      */
     private static final String SEARCH_PAGE_PREFIX =
             "SELECT " + SELECT_TUTOR_COLUMNS
@@ -311,7 +316,7 @@ public class TutorJdbcDao implements TutorDao {
                 .map(tutor -> withAvailability(tutor, params));
     }
 
-    /** El mismo perfil, ya con su agenda semanal: la pantalla del tutor la dibuja. */
+    /** The same profile, now with its weekly schedule: the tutor page renders it. */
     private Tutor withAvailability(final Tutor tutor, final SqlParameterSource params) {
         return tutor.toBuilder()
                 .availability(jdbcTemplate.query(SELECT_AVAILABILITY, params, AVAILABILITY_MAPPER))
