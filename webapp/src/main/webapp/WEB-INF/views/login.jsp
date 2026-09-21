@@ -67,17 +67,19 @@
             </div>
             <form:errors path="password" element="span" cssClass="paw-field-error" />
         </div>
-<!--
+
         <div class="paw-field paw-field-inline">
             <label class="paw-checkbox-label" for="login-remember">
                 <form:checkbox path="rememberMe" id="login-remember" cssClass="paw-checkbox" />
                 <spring:message code="login.rememberMe" />
             </label>
+            <!--
             <a class="paw-inline-link" href="<c:url value='/forgot-password'/>">
                 <spring:message code="login.forgotPassword" />
             </a>
+            -->
         </div>
--->
+
         <div class="paw-newtutor-footer">
             <button type="submit" class="paw-btn paw-btn-primary paw-btn-md" id="login-submit">
                 <spring:message code="login.submitBtn" />
