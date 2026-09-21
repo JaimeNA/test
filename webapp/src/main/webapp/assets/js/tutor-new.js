@@ -1,11 +1,11 @@
 /**
- * Pantalla "Publicá tu perfil de tutor" (/nuevo-tutor).
+ * "Publish your tutor profile" screen (/nuevo-tutor).
  *
- * Es un form MVC normal: el alta la resuelve el POST a /nuevo-tutor y la
- * validación es la del server. Lo único que hace este script es manejar los
- * controles que no son inputs (toggles de idioma/nivel/modalidad y la grilla
- * de horarios) y volcarlos a inputs hidden justo antes de enviar. Si el alta
- * falla, el server vuelve a pintar esos hidden y acá se rehidrata el estado.
+ * A regular MVC form: the POST to /nuevo-tutor does the creation and the
+ * validation is the server's. All this script does is drive the controls that
+ * are not inputs (language/level/modality toggles and the availability grid)
+ * and dump them into hidden inputs right before submitting. If the submission
+ * fails, the server repaints those hidden inputs and the state is rehydrated here.
  */
 (function () {
   "use strict";
@@ -18,21 +18,21 @@
   var $endHour = document.getElementById("nt-end-hour");
   var grid = document.querySelector('.paw-slotgrid[data-grid-id="edit-new"]');
 
-  var LEVELS = P.LEVEL_ORDER; // ["A1".."C2"], de menor a mayor
+  var LEVELS = P.LEVEL_ORDER; // ["A1".."C2"], lowest to highest
   var DEFAULT_START_HOUR = 8;
   var DEFAULT_END_HOUR = 22;
 
   var editAvailability = new Set();
 
-  // codigo de idioma -> { anchor: nivel|null, focus: nivel|null }. El rango que
-  // da el tutor es contiguo entre anchor y focus; lo que se envia son sus dos
-  // extremos (minLevel/maxLevel).
+  // language code -> { anchor: level|null, focus: level|null }. The range the
+  // tutor offers is contiguous between anchor and focus; only its two ends
+  // (minLevel/maxLevel) are sent.
   var selectedLangs = {};
 
-  // Modalidades tildadas (VIRTUAL, PRESENCIAL o las dos).
+  // Checked modalities (VIRTUAL, PRESENCIAL or both).
   var selectedModalities = new Set();
 
-  // ---- rango horario ---------------------------------------------
+  // ---- hour range -----------------------------------------------
   function fillHourOptions(select, values, labelFor) {
     select.innerHTML = "";
     values.forEach(function (v) {
@@ -73,7 +73,7 @@
     applyHourRangeVisibility();
   });
 
-  // ---- grilla editable (drag-select) ----------------------------
+  // ---- editable grid (drag-select) ------------------------------
   var dragState = null; // { day, from, to, adding }
 
   function paintEditGrid() {
@@ -118,7 +118,7 @@
     paintEditGrid();
   });
 
-  // ---- idiomas y niveles ---------------------------------------
+  // ---- languages and levels -------------------------------------
   document.querySelectorAll(".paw-lang-toggle[data-flag]").forEach(function (btn) {
     btn.querySelector(".paw-lang-flag").style.backgroundImage = "url('https://flagcdn.com/w40/" + btn.dataset.flag + ".png')";
   });
@@ -178,9 +178,9 @@
     });
   });
 
-  // Rango por dos extremos: 1er click fija un extremo, 2do click el otro y se
-  // rellena el medio (en cualquier orden). Con el rango ya armado, un click
-  // vuelve a empezar. Click sobre el unico nivel elegido lo destilda.
+  // Range by two ends: the 1st click sets one end, the 2nd the other and the
+  // middle fills in (in either order). With a range already built, a click
+  // starts over. Clicking the only chosen level unchecks it.
   document.querySelectorAll(".paw-level-toggle").forEach(function (btn) {
     btn.setAttribute("aria-pressed", "false");
     btn.addEventListener("click", function () {
@@ -200,7 +200,7 @@
     btn.addEventListener("mouseleave", function () { paintLevelRow(btn.dataset.lang); });
   });
 
-  // ---- modalidad: toggle no exclusivo, se puede tildar una o las dos -----
+  // ---- modality: non-exclusive toggle, one or both can be checked --------
   var $modeVirtual = document.getElementById("nt-mode-virtual");
   var $modePresencial = document.getElementById("nt-mode-presencial");
   var $neighborhoodField = document.getElementById("nt-neighborhood-field");
@@ -222,7 +222,7 @@
   $modeVirtual.addEventListener("click", function () { toggleModality("VIRTUAL"); });
   $modePresencial.addEventListener("click", function () { toggleModality("PRESENCIAL"); });
 
-  // ---- estado <-> inputs hidden -------------------------------
+  // ---- state <-> hidden inputs ---------------------------------
   function hiddenInput(name, value) {
     var input = document.createElement("input");
     input.type = "hidden";
@@ -231,7 +231,7 @@
     return input;
   }
 
-  /** Vuelve a armar el estado desde lo que el server repintó tras un error. */
+  /** Rebuilds the state from what the server repainted after an error. */
   function rehydrate() {
     $dynamic.querySelectorAll('input[name="modalities"]').forEach(function (input) {
       if (input.value) selectedModalities.add(input.value);
@@ -278,8 +278,8 @@
       $dynamic.appendChild(hiddenInput("availability", key));
     });
 
-    // Un idioma tildado sin niveles se manda igual, vacío: así el server
-    // responde "elegí el rango" en vez de descartarlo en silencio.
+    // A checked language with no levels is sent anyway, empty: that way the
+    // server answers "pick the range" instead of silently dropping it.
     var index = 0;
     Object.keys(selectedLangs).forEach(function (code) {
       var levels = levelsInRange(selectedLangs[code]);

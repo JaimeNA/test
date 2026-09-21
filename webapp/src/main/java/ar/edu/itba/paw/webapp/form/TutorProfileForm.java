@@ -32,7 +32,7 @@ import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
 // No message="..." anywhere here: every error shows via the Spring-generated
 // code (e.g. NotBlank.tutorProfileForm.name, NotNull.hourlyRate) resolved
 // against messages.properties — see T5.3.
-/** Alta ({@code /nuevo-tutor}) y edicion ({@code /tutor/profile/edit}) de un perfil de tutor: mismo form. */
+/** Creation ({@code /nuevo-tutor}) and edition ({@code /tutor/profile/edit}) of a tutor profile: same form. */
 @NeighborhoodRequiredWhenPresencial
 public class TutorProfileForm {
 
@@ -41,14 +41,14 @@ public class TutorProfileForm {
     @Digits(integer = 8, fraction = 2)
     private BigDecimal hourlyRate;
 
-    // Vacio por default, como languages/availability: nada pre-tildado, y una
-    // submission sin ningun checkbox de modalidad no manda el parametro, asi
-    // que el binder deja el default y @NotEmpty lo agarra.
+    // Empty by default, like languages/availability: nothing pre-checked, and a
+    // submission with no modality checkbox does not send the parameter, so the
+    // binder keeps the default and @NotEmpty catches it.
     @NotEmpty
     private Set<Modality> modalities = EnumSet.noneOf(Modality.class);
 
-    // El id de un barrio del catálogo (ver NeighborhoodService). Sólo obligatorio
-    // si el tutor es presencial: lo chequea @NeighborhoodRequiredWhenPresencial.
+    // The id of a catalog neighborhood (see NeighborhoodService). Required only
+    // for in-person tutors: enforced by @NeighborhoodRequiredWhenPresencial.
     private Long neighborhoodId;
 
     @NotBlank
@@ -65,7 +65,7 @@ public class TutorProfileForm {
     @ProfilePhoto
     private MultipartFile profilePhoto;
 
-    /** Precargado con los valores actuales del perfil ya publicado. */
+    /** Pre-filled with the current values of the already published profile. */
     public static TutorProfileForm of(final Tutor tutor) {
         final TutorProfileForm form = new TutorProfileForm();
         form.setHourlyRate(tutor.getHourlyRate());
@@ -87,7 +87,7 @@ public class TutorProfileForm {
         return form;
     }
 
-    /** Inversa de {@code Tutor#getAvailabilityGrid()}: la grilla a los bloques que el form maneja. */
+    /** Inverse of {@code Tutor#getAvailabilityGrid()}: the grid back into the slots the form handles. */
     private static List<TimeSlot> toTimeSlots(final boolean[][] grid) {
         final List<TimeSlot> slots = new ArrayList<>();
         for (short day = 0; day < grid.length; day++) {
