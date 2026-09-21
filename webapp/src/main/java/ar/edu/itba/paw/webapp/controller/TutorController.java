@@ -25,9 +25,7 @@ import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.User;
-import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.services.NeighborhoodService;
-import ar.edu.itba.paw.services.RoleService;
 import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
@@ -48,14 +46,12 @@ public class TutorController {
     private final TutorDetailView tutorDetailView;
     private final LanguageNameMatcher languageNameMatcher;
     private final NeighborhoodService neighborhoodService;
-    private final RoleService roleService;
     private final SessionPrincipalRefresher sessionPrincipalRefresher;
 
     @Autowired
     public TutorController(final TutorService tutorService, final TutorDetailView tutorDetailView,
                            final LanguageNameMatcher languageNameMatcher,
                            final NeighborhoodService neighborhoodService,
-                           final RoleService roleService,
                            final UserService userService,
                            final SessionPrincipalRefresher sessionPrincipalRefresher) {
         this.tutorService = tutorService;
@@ -63,7 +59,6 @@ public class TutorController {
         this.tutorDetailView = tutorDetailView;
         this.languageNameMatcher = languageNameMatcher;
         this.neighborhoodService = neighborhoodService;
-        this.roleService = roleService;
         this.sessionPrincipalRefresher = sessionPrincipalRefresher;
     }
 
@@ -157,15 +152,9 @@ public class TutorController {
 
         final Tutor tutor = tutorService.publish(currentUser.getUserId(), form.toPublication());
 
-        // Without this the session keeps ROLE_STUDENT-only authorities until
-        // the next login: hasRole('ROLE_TUTOR') in navbar.tag would still be
-        // false, so the dropdown keeps offering "Publicar mi perfil de
-        // tutor" to a user who just became one, and clicking it again would
-        // crash on the tutor_profiles primary key (AlreadyTutorException
-        // above exists as a backstop, not as the fix for that). The User is
-        // re-read too: a photo uploaded here is the account's photo now.
-        sessionPrincipalRefresher.refresh(reloadCurrentUser(currentUser),
-                roleService.findByUser(currentUser.getUserId()));
+        // Without this the session keeps its pre-publish authorities until the
+        // next login: hasRole('ROLE_TUTOR') in navbar.tag would still be false.
+        sessionPrincipalRefresher.refresh(tutor.getUser());
 
         redirectAttributes.addFlashAttribute("publishedTutorId", tutor.getId());
         redirectAttributes.addFlashAttribute("publishedTutorName", currentUser.getName());
@@ -202,24 +191,14 @@ public class TutorController {
             return editView(current);
         }
 
-        tutorService.updateProfile(currentUser.getUserId(), form.toPublication());
+        final Tutor tutor = tutorService.updateProfile(currentUser.getUserId(), form.toPublication());
 
         // The photo is the account's: without this, /profile (which reads
         // currentUser off the session principal) would keep showing the old
         // one until re-login.
-        sessionPrincipalRefresher.refresh(reloadCurrentUser(currentUser));
+        sessionPrincipalRefresher.refresh(tutor.getUser());
 
         return new ModelAndView("redirect:/tutors/" + currentUser.getUserId());
-    }
-
-    /**
-     * The current user as the database now has them. Re-read rather than
-     * rebuilt by hand: only the service knows whether the request stored a new
-     * photo id or kept the old one.
-     */
-    private User reloadCurrentUser(final User currentUser) {
-        return userService.findById(currentUser.getUserId())
-                .orElseThrow(() -> new UserNotFoundException(currentUser.getUserId()));
     }
 
     /**

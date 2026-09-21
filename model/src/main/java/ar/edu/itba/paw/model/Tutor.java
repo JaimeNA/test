@@ -170,6 +170,20 @@ public class Tutor {
         return new Builder(id);
     }
 
+    public Builder toBuilder() {
+        return new Builder(id)
+                .user(user)
+                .headline(headline)
+                .presentation(presentation)
+                .published(published)
+                .minutesPerClass(minutesPerClass)
+                .modalities(modalities)
+                .neighborhood(neighborhood)
+                .createdAt(createdAt)
+                .languages(languages)
+                .availability(availability);
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

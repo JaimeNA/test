@@ -1,6 +1,8 @@
 package ar.edu.itba.paw.persistence;
 
-import java.util.List;
+import java.util.Set;
+
+import ar.edu.itba.paw.model.Role;
 
 /**
  * Sole owner of {@code roles} and {@code user_roles}: reads and writes the
@@ -9,12 +11,12 @@ import java.util.List;
  */
 public interface RoleDao {
 
-    /** Role names assigned to the user, e.g. {@code ["ROLE_STUDENT"]}. */
-    List<String> findByUser(long userId);
+    /** Roles assigned to the user; empty for a user with none. */
+    Set<Role> findByUser(long userId);
 
     /**
-     * Grants {@code roleName} to the user. Idempotent: assigning a role the
+     * Grants {@code role} to the user. Idempotent: assigning a role the
      * user already has is a no-op, never a duplicate row or an exception.
      */
-    void assign(long userId, String roleName);
+    void assign(long userId, Role role);
 }

@@ -1,12 +1,14 @@
 package ar.edu.itba.paw.services;
 
-import java.util.List;
+import java.util.Set;
+
+import ar.edu.itba.paw.model.Role;
 
 public interface RoleService {
 
-    /** Role names assigned to the user, e.g. {@code ["ROLE_STUDENT"]}. */
-    List<String> findByUser(long userId);
+    /** Roles assigned to the user; empty for a user with none. */
+    Set<Role> findByUser(long userId);
 
-    /** Grants {@code roleName} to the user. Idempotent. */
-    void assign(long userId, String roleName);
+    /** Grants {@code role} to the user. Idempotent. */
+    void assign(long userId, Role role);
 }

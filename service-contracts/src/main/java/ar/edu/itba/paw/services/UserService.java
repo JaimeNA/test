@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 
@@ -24,19 +25,15 @@ public interface UserService {
      */
     User create(String email, String name, String password, String locale, ZoneId timezone, byte[] profilePhoto);
 
+    /**
+     * The account with that email, roles included: every {@link User} this
+     * service hands out is the whole aggregate, so a caller (the login, the
+     * session principal) never has to fetch the roles separately.
+     */
     Optional<User> findByEmail(String email);
 
+    /** The account with that id, roles included (see {@link #findByEmail}). */
     Optional<User> findById(long id);
-
-    /**
-     * Updates just name/description/locale/timezone; the photo, native
-     * language and learning languages stay exactly as they were. A thin
-     * convenience over the full overload below for callers that only edit
-     * those four fields.
-     *
-     * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
-     */
-    void updateProfile(long userId, String name, String description, String locale, ZoneId timezone);
 
     /**
      * Updates the full editable profile in one transaction: the basic
@@ -44,13 +41,14 @@ public interface UserService {
      * {@code profilePhoto} is non-empty; the existing one is kept
      * otherwise — a blank file input never means "remove the photo"),
      * the native language, and the languages being learned (an atomic
-     * replace via {@code StudentLanguageDao.replaceAll}).
+     * replace via {@code StudentLanguageDao.replaceAll}). Returns the user
+     * as it now reads.
      *
      * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
      * @throws ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException
      *         if the same language appears more than once in {@code languages}.
      */
-    void updateProfile(long userId, String name, String description, String locale, ZoneId timezone,
+    User updateProfile(long userId, String name, String description, String locale, ZoneId timezone,
                         byte[] profilePhoto, Language nativeLanguage, List<StudentLanguage> languages);
 
     /**
@@ -76,5 +74,13 @@ public interface UserService {
     void changePassword(long userId, String currentPassword, String newPassword);
 
     Boolean isPasswordEmpty(User usr);
+
+    /**
+     * Grants {@code role} to the user and returns the user as it now reads,
+     * roles included. Idempotent.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
+     */
+    User assignRole(long userId, Role role);
 }
 

@@ -1,8 +1,5 @@
 package ar.edu.itba.paw.webapp.auth;
 
-import java.util.List;
-import java.util.stream.Collectors;
-
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -21,18 +18,11 @@ import ar.edu.itba.paw.model.User;
 @Component
 public class SessionPrincipalRefresher {
 
-    public void refresh(final User updatedUser, final List<String> roles) {
+    /** {@code updatedUser} carries its own roles, so the new authorities come from it directly. */
+    public void refresh(final User updatedUser) {
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        final PawUserDetails newPrincipal = new PawUserDetails(updatedUser, roles);
+        final PawUserDetails newPrincipal = new PawUserDetails(updatedUser);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                 newPrincipal, authentication.getCredentials(), newPrincipal.getAuthorities()));
-    }
-
-    /** Same user data, unchanged roles: keeps whatever authorities the session already had. */
-    public void refresh(final User updatedUser) {
-        final PawUserDetails oldPrincipal = (PawUserDetails) SecurityContextHolder.getContext()
-                .getAuthentication().getPrincipal();
-        refresh(updatedUser, oldPrincipal.getAuthorities().stream()
-                .map(Object::toString).collect(Collectors.toList()));
     }
 }

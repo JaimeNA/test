@@ -2,7 +2,9 @@ package ar.edu.itba.paw.model;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Set;
 
 public class User {
 
@@ -23,6 +25,7 @@ public class User {
     private final OffsetDateTime createdAt;
     private final Long profileImageId;
     private final Language nativeLanguage;
+    private final Set<Role> roles;
 
     public User(
             final long userId,
@@ -37,6 +40,11 @@ public class User {
         this(userId, email, password, name, description, locale, timezone, createdAt, null, null);
     }
 
+    /**
+     * A user as the {@code users} row alone describes it: no roles yet. The
+     * DAO of that table does not own {@code user_roles}, so the roles are
+     * attached afterwards with {@link #withRoles(Set)}.
+     */
     public User(
             final long userId,
             final String email,
@@ -49,6 +57,23 @@ public class User {
             final Long profileImageId,
             final Language nativeLanguage
     ) {
+        this(userId, email, password, name, description, locale, timezone, createdAt, profileImageId,
+                nativeLanguage, EnumSet.noneOf(Role.class));
+    }
+
+    public User(
+            final long userId,
+            final String email,
+            final String password,
+            final String name,
+            final String description,
+            final String locale,
+            final ZoneId timezone,
+            final OffsetDateTime createdAt,
+            final Long profileImageId,
+            final Language nativeLanguage,
+            final Set<Role> roles
+    ) {
         this.userId = userId;
         this.email = email;
         this.password = password;
@@ -59,6 +84,7 @@ public class User {
         this.createdAt = createdAt;
         this.profileImageId = profileImageId;
         this.nativeLanguage = nativeLanguage;
+        this.roles = roles;
     }
 
     public long getUserId() { return userId; }
@@ -74,6 +100,13 @@ public class User {
     public Long getProfileImageId() { return profileImageId; }
     /** Null when the user never said which language they already speak. */
     public Language getNativeLanguage() { return nativeLanguage; }
+    public Set<Role> getRoles() { return roles; }
+
+    /** The same user with {@code roles} attached; every other field is kept. */
+    public User withRoles(final Set<Role> roles) {
+        return new User(userId, email, password, name, description, locale, timezone, createdAt,
+                profileImageId, nativeLanguage, roles);
+    }
 
     @Override
     public boolean equals(Object o) {

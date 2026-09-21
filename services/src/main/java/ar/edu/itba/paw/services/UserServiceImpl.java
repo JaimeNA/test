@@ -58,6 +58,20 @@ public class UserServiceImpl implements UserService {
         this.studentLanguageDao = studentLanguageDao;
     }
 
+    /**
+     * The row plus its roles: the aggregate the rest of the app (and the
+     * session principal) needs. {@code user_roles} belongs to RoleDao, so
+     * the roles are attached here rather than read by UserDao's own query.
+     */
+    private User withRoles(final User user) {
+        return user.withRoles(roleService.findByUser(user.getUserId()));
+    }
+
+    /** The user as it now reads, roles included; an unknown id is the domain error. */
+    private User reload(final long userId) {
+        return userDao.findById(userId).map(this::withRoles).orElseThrow(() -> new UserNotFoundException(userId));
+    }
+
     @Transactional
     @Override
     public User create(final String email, final String name, final String password, final String locale,
@@ -67,9 +81,12 @@ public class UserServiceImpl implements UserService {
         // back with the rest of the transaction.
         final Long profileImageId = profilePhoto == null ? null : imageService.store(profilePhoto).getImageId();
         try {
-            final User user = userDao.create(email, name, passwordEncoder.encode(password), locale, timezone,
+            final User created = userDao.create(email, name, passwordEncoder.encode(password), locale, timezone,
                     profileImageId);
-            roleService.assign(user.getUserId(), Role.STUDENT);
+            roleService.assign(created.getUserId(), Role.STUDENT);
+            // Roles attached before anyone sees the user: the registration
+            // flow logs the returned User in, and its authorities come from it.
+            final User user = withRoles(created);
 
             emailService.sendWelcomeEmail(user);
 
@@ -85,27 +102,18 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     @Override
     public Optional<User> findByEmail(final String email) {
-        return userDao.findByEmail(email);
+        return userDao.findByEmail(email).map(this::withRoles);
     }
 
     @Transactional(readOnly = true)
     @Override
     public Optional<User> findById(final long id) {
-        return userDao.findById(id);
+        return userDao.findById(id).map(this::withRoles);
     }
 
     @Transactional
     @Override
-    public void updateProfile(final long userId, final String name, final String description, final String locale,
-                               final ZoneId timezone) {
-        final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
-        updateProfile(userId, name, description, locale, timezone, null, current.getNativeLanguage(),
-                studentLanguageDao.findByStudentId(userId));
-    }
-
-    @Transactional
-    @Override
-    public void updateProfile(final long userId, final String name, final String description, final String locale,
+    public User updateProfile(final long userId, final String name, final String description, final String locale,
                                final ZoneId timezone, final byte[] profilePhoto, final Language nativeLanguage,
                                final List<StudentLanguage> languages) {
         final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
@@ -126,6 +134,7 @@ public class UserServiceImpl implements UserService {
         studentLanguageDao.replaceAll(userId, languages);
 
         LOGGER.info("Profile updated: userId={}", userId);
+        return reload(userId);
     }
 
     @Transactional
@@ -135,7 +144,7 @@ public class UserServiceImpl implements UserService {
         // Re-read instead of rebuilding by hand: an unknown id updates no row,
         // and the empty result is what turns that into the domain error (and
         // rolls the orphan image back with it).
-        final User updated = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        final User updated = reload(userId);
 
         LOGGER.info("Profile photo updated: userId={}", userId);
         return updated;
@@ -172,5 +181,15 @@ public class UserServiceImpl implements UserService {
         return usr != null && passwordEncoder.matches("", usr.getPassword());
     }
 
+    @Transactional
+    @Override
+    public User assignRole(final long userId, final Role role) {
+        // Existence first: for an unknown id the INSERT would fail on the
+        // user_roles foreign key, a raw constraint error instead of the domain one.
+        final User user = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        roleService.assign(userId, role);
+        LOGGER.info("Role assigned: userId={}, role={}", userId, role);
+        return withRoles(user);
+    }
 }
 

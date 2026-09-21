@@ -3,8 +3,6 @@ package ar.edu.itba.paw.webapp.controller;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
@@ -18,6 +16,7 @@ import javax.validation.Valid;
 
 import ar.edu.itba.paw.services.UserService;
 
+import ar.edu.itba.paw.webapp.auth.PawUserDetails;
 import ar.edu.itba.paw.webapp.form.RegisterForm;
 import ar.edu.itba.paw.webapp.form.LoginForm;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
@@ -27,12 +26,10 @@ import ar.edu.itba.paw.model.User;
 public class UserController {
 
     private final UserService userService;
-    private final UserDetailsService userDetailsService;
 
     @Autowired
-    public UserController(final UserService userService, final UserDetailsService userDetailsService) {
+    public UserController(final UserService userService) {
         this.userService = userService;
-        this.userDetailsService = userDetailsService;
     }
 
     /** Exposes the photo upload limit to every view this controller renders (register). */
@@ -95,7 +92,7 @@ public class UserController {
         request.getSession();
         request.changeSessionId();
 
-        final UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
+        final PawUserDetails userDetails = new PawUserDetails(user);
         final UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(userDetails,
                 null, userDetails.getAuthorities());
         authentication.setDetails(new WebAuthenticationDetails(request));

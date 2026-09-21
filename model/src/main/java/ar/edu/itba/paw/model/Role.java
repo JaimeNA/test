@@ -1,14 +1,20 @@
 package ar.edu.itba.paw.model;
 
 /**
- * Role name constants, matching the {@code roles.role_name} catalog seeded by
- * {@code schema.sql}. Centralized so "ROLE_STUDENT"/"ROLE_TUTOR" aren't
- * retyped as magic strings across persistence, services and webapp.
+ * Role catalog, matching the {@code roles.role_name} rows seeded by
+ * {@code schema.sql}. {@link #authority()} is the exact string stored there
+ * and the one Spring Security / JSPs check with {@code hasRole(...)}.
  */
-public final class Role {
+public enum Role {
 
-    public static final String STUDENT = "ROLE_STUDENT";
-    public static final String TUTOR = "ROLE_TUTOR";
+    STUDENT,
+    TUTOR;
 
-    private Role() {}
+    public String authority() {
+        return "ROLE_" + name();
+    }
+
+    public static Role fromAuthority(final String authority) {
+        return valueOf(authority.substring("ROLE_".length()));
+    }
 }

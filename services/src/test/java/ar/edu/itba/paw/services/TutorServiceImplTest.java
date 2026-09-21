@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,6 +21,7 @@ import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorPublication;
@@ -69,9 +71,6 @@ class TutorServiceImplTest {
     @Mock
     private NeighborhoodService neighborhoodService;
 
-    @Mock
-    private RoleService roleService;
-
     @InjectMocks
     private TutorServiceImpl tutorService;
 
@@ -105,7 +104,7 @@ class TutorServiceImplTest {
 
     private static User userWithPhoto() {
         return new User(USER_ID, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(),
-                PHOTO_ID, null);
+                PHOTO_ID, null, Set.of());
     }
 
     private static Tutor publishedTutor() {
@@ -115,7 +114,7 @@ class TutorServiceImplTest {
     @Test
     void publishResolvesTheChosenNeighborhoodAndPassesItToTheDao() {
         final Tutor created = publishedTutor();
-        when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
+        when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
         when(neighborhoodService.findById(PALERMO.getId())).thenReturn(Optional.of(PALERMO));
         when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), eq(PALERMO)))
                 .thenReturn(created);
@@ -127,7 +126,6 @@ class TutorServiceImplTest {
 
     @Test
     void publishThrowsWhenTheChosenNeighborhoodIsNotInTheCatalog() {
-        when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
         when(neighborhoodService.findById(UNKNOWN_NEIGHBORHOOD_ID)).thenReturn(Optional.empty());
 
         final NeighborhoodNotFoundException thrown = assertThrows(NeighborhoodNotFoundException.class,
@@ -147,7 +145,7 @@ class TutorServiceImplTest {
         final Tutor created = publishedTutor();
         final byte[] photoBytes = {1, 2, 3};
         final User updatedUser = userWithPhoto();
-        when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
+        when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
         when(userService.updateProfilePhoto(USER_ID, photoBytes)).thenReturn(updatedUser);
         when(tutorDao.createProfile(same(updatedUser), any(), any(), anyBoolean(), anyShort(), any(), any()))
                 .thenReturn(created);
@@ -162,7 +160,7 @@ class TutorServiceImplTest {
     void publishLeavesTheAccountsPhotoAloneWhenNoneIsUploaded() {
         final Tutor created = publishedTutor();
         final User user = userWithPhoto();
-        when(userService.findById(USER_ID)).thenReturn(Optional.of(user));
+        when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user);
         when(tutorDao.createProfile(same(user), any(), any(), anyBoolean(), anyShort(), any(), any()))
                 .thenReturn(created);
 
@@ -175,7 +173,7 @@ class TutorServiceImplTest {
     @Test
     void publishIgnoresTheNeighborhoodForAVirtualOnlyTutor() {
         final Tutor created = publishedTutor();
-        when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
+        when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
         when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), isNull()))
                 .thenReturn(created);
 
@@ -187,7 +185,7 @@ class TutorServiceImplTest {
 
     @Test
     void publishThrowsWhenTheUserDoesNotExist() {
-        when(userService.findById(USER_ID)).thenReturn(Optional.empty());
+        when(userService.assignRole(USER_ID, Role.TUTOR)).thenThrow(new UserNotFoundException(USER_ID));
 
         final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
                 () -> tutorService.publish(USER_ID, publication()));
@@ -199,16 +197,32 @@ class TutorServiceImplTest {
      * Regression: tutor_profiles.tutor_id is the user's own id (no surrogate),
      * so publishing twice used to reach the DAO and crash with a
      * DuplicateKeyException instead of a domain error the webapp can map.
+     * userService is never stubbed: the AlreadyTutor check runs first, so no
+     * role is ever assigned.
      */
     @Test
     void publishThrowsWhenTheUserAlreadyHasATutorProfile() {
-        when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(publishedTutor()));
 
         final AlreadyTutorException thrown = assertThrows(AlreadyTutorException.class,
                 () -> tutorService.publish(USER_ID, publication()));
 
         assertEquals(USER_ID, thrown.getUserId());
+    }
+
+    /** publish's return value carries the account's full role set, TUTOR included. */
+    @Test
+    void publishReturnsATutorWhoseUserHoldsTheTutorRole() {
+        final User withTutorRole = new User(USER_ID, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE,
+                OffsetDateTime.now(), null, null, Set.of(Role.STUDENT, Role.TUTOR));
+        final Tutor created = Tutor.builder(USER_ID).published(true).user(withTutorRole).build();
+        when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(withTutorRole);
+        when(tutorDao.createProfile(same(withTutorRole), any(), any(), anyBoolean(), anyShort(), any(), any()))
+                .thenReturn(created);
+
+        final Tutor published = tutorService.publish(USER_ID, publication());
+
+        assertEquals(Set.of(Role.STUDENT, Role.TUTOR), published.getUser().getRoles());
     }
 
     @Test
@@ -266,10 +280,28 @@ class TutorServiceImplTest {
     void updateProfileReturnsTheReloadedProfile() {
         final Tutor existing = publishedTutor();
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(existing));
+        when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
 
         final Tutor updated = tutorService.updateProfile(USER_ID, publication());
 
         assertEquals(existing, updated);
+    }
+
+    /**
+     * The tutor listing's own row carries a partial User (no roles, no
+     * password); the returned profile must carry the full account userService
+     * hands back instead, not that partial one.
+     */
+    @Test
+    void updateProfileReturnsTheProfileWithTheCurrentAccount() {
+        final Tutor existing = publishedTutor();
+        final User account = user();
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(existing));
+        when(userService.findById(USER_ID)).thenReturn(Optional.of(account));
+
+        final Tutor updated = tutorService.updateProfile(USER_ID, publication());
+
+        assertEquals(account, updated.getUser());
     }
 
     /**

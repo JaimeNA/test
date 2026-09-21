@@ -1,13 +1,17 @@
 package ar.edu.itba.paw.persistence;
 
-import java.util.List;
+import java.util.EnumSet;
+import java.util.Set;
 
 import javax.sql.DataSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+
+import ar.edu.itba.paw.model.Role;
 
 /**
  * Sole owner of {@code roles} and {@code user_roles}: reads and writes the
@@ -33,6 +37,8 @@ public class RoleJdbcDao implements RoleDao {
                     + "  WHERE ur.user_id = :userId AND ur.role_id = r.role_id"
                     + ")";
 
+    private static final RowMapper<Role> ROLE_MAPPER = (rs, rowNum) -> Role.fromAuthority(rs.getString("role_name"));
+
     private final NamedParameterJdbcTemplate jdbcTemplate;
 
     @Autowired
@@ -41,16 +47,17 @@ public class RoleJdbcDao implements RoleDao {
     }
 
     @Override
-    public List<String> findByUser(final long userId) {
-        return jdbcTemplate.queryForList(
-                SELECT_BY_USER, new MapSqlParameterSource("userId", userId), String.class);
+    public Set<Role> findByUser(final long userId) {
+        final Set<Role> roles = EnumSet.noneOf(Role.class);
+        roles.addAll(jdbcTemplate.query(SELECT_BY_USER, new MapSqlParameterSource("userId", userId), ROLE_MAPPER));
+        return roles;
     }
 
     @Override
-    public void assign(final long userId, final String roleName) {
+    public void assign(final long userId, final Role role) {
         final MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("userId", userId)
-                .addValue("roleName", roleName);
+                .addValue("roleName", role.authority());
         jdbcTemplate.update(ASSIGN, params);
     }
 }

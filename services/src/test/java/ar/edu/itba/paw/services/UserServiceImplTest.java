@@ -2,6 +2,7 @@ package ar.edu.itba.paw.services;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,6 +18,7 @@ import ar.edu.itba.paw.model.Image;
 import ar.edu.itba.paw.model.ImageFormat;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
@@ -68,16 +70,23 @@ class UserServiceImplTest {
                 OffsetDateTime.now());
     }
 
-    /** The DAO is stubbed on the hashed password: the service must never persist the raw one. */
+    /**
+     * The DAO is stubbed on the hashed password: the service must never
+     * persist the raw one. create's return value carries the roles
+     * RoleService reports (STUDENT, just granted), not the DAO's role-less
+     * create() result.
+     */
     @Test
-    void createHashesThePasswordAndReturnsThePersistedUser() {
-        final User persisted = persistedUser();
+    void createHashesThePasswordAndReturnsTheUserWithTheStudentRole() {
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
-        when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE, null)).thenReturn(persisted);
+        when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE, null))
+                .thenReturn(persistedUser());
+        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
 
         final User created = userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE, null);
 
-        assertEquals(persisted, created);
+        assertEquals(persistedUser(), created);
+        assertEquals(EnumSet.of(Role.STUDENT), created.getRoles());
     }
 
     /** The account is created in the zone the visitor signed up in, not in the default. */
@@ -86,6 +95,7 @@ class UserServiceImplTest {
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
         when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, MADRID, null)).thenReturn(
                 new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, MADRID, OffsetDateTime.now()));
+        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
 
         final User created = userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, MADRID, null);
 
@@ -104,16 +114,6 @@ class UserServiceImplTest {
         assertEquals(EMAIL, thrown.getEmail());
     }
 
-    @Test
-    void updateProfileThrowsWhenTheUserDoesNotExist() {
-        when(userDao.findById(USER_ID)).thenReturn(Optional.empty());
-
-        final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
-                () -> userService.updateProfile(USER_ID, "New Name", null, LOCALE, User.DEFAULT_TIMEZONE));
-
-        assertEquals(USER_ID, thrown.getUserId().longValue());
-    }
-
     /**
      * imageService.store is stubbed on the exact bytes: under STRICT_STUBS an
      * unused stub fails the test, so the photo is stored before the row is
@@ -126,11 +126,13 @@ class UserServiceImplTest {
                 OffsetDateTime.now(), PHOTO_ID, null);
         when(imageService.store(photoBytes)).thenReturn(new Image(PHOTO_ID, photoBytes, ImageFormat.PNG));
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(reloaded));
+        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
 
         final User updated = userService.updateProfilePhoto(USER_ID, photoBytes);
 
         assertEquals(reloaded, updated);
         assertEquals(PHOTO_ID, updated.getProfileImageId());
+        assertEquals(EnumSet.of(Role.STUDENT), updated.getRoles());
     }
 
     @Test
@@ -152,6 +154,68 @@ class UserServiceImplTest {
         final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
                 () -> userService.updateProfile(USER_ID, NAME, null, LOCALE, User.DEFAULT_TIMEZONE, null,
                         null, List.of()));
+
+        assertEquals(USER_ID, thrown.getUserId().longValue());
+    }
+
+    /**
+     * findById is stubbed to return the pre-edit user first (for the photo
+     * fallback logic) and the reloaded one on the second call: the returned
+     * User must be the latter, not a hand-built one, with its roles attached.
+     */
+    @Test
+    void updateProfileReturnsTheReloadedUser() {
+        final User current = persistedUser();
+        final User reloaded = new User(USER_ID, EMAIL, HASHED_PASSWORD, "New Name", null, LOCALE,
+                User.DEFAULT_TIMEZONE, OffsetDateTime.now());
+        when(userDao.findById(USER_ID)).thenReturn(Optional.of(current), Optional.of(reloaded));
+        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT, Role.TUTOR));
+
+        final User updated = userService.updateProfile(USER_ID, "New Name", null, LOCALE, User.DEFAULT_TIMEZONE,
+                null, null, List.of());
+
+        assertEquals("New Name", updated.getName());
+        assertEquals(EnumSet.of(Role.STUDENT, Role.TUTOR), updated.getRoles());
+    }
+
+    @Test
+    void findByIdAttachesTheRolesTheUserHolds() {
+        when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()));
+        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT, Role.TUTOR));
+
+        final Optional<User> found = userService.findById(USER_ID);
+
+        assertEquals(EnumSet.of(Role.STUDENT, Role.TUTOR), found.orElseThrow(AssertionError::new).getRoles());
+    }
+
+    @Test
+    void findByEmailAttachesTheRolesTheUserHolds() {
+        when(userDao.findByEmail(EMAIL)).thenReturn(Optional.of(persistedUser()));
+        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
+
+        final Optional<User> found = userService.findByEmail(EMAIL);
+
+        assertEquals(EnumSet.of(Role.STUDENT), found.orElseThrow(AssertionError::new).getRoles());
+    }
+
+    /** What comes back is the account as RoleService now reports it, the new role included. */
+    @Test
+    void assignRoleReturnsTheUserWithItsRoles() {
+        when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()));
+        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT, Role.TUTOR));
+
+        final User updated = userService.assignRole(USER_ID, Role.TUTOR);
+
+        assertEquals(persistedUser(), updated);
+        assertEquals(EnumSet.of(Role.STUDENT, Role.TUTOR), updated.getRoles());
+    }
+
+    @Test
+    void assignRoleThrowsWhenTheUserDoesNotExist() {
+        when(userDao.findById(USER_ID)).thenReturn(Optional.empty());
+
+        final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
+                () -> userService.assignRole(USER_ID, Role.TUTOR));
 
         assertEquals(USER_ID, thrown.getUserId().longValue());
     }

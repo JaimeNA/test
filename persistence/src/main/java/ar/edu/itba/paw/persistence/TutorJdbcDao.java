@@ -313,16 +313,7 @@ public class TutorJdbcDao implements TutorDao {
 
     /** El mismo perfil, ya con su agenda semanal: la pantalla del tutor la dibuja. */
     private Tutor withAvailability(final Tutor tutor, final SqlParameterSource params) {
-        return Tutor.builder(tutor.getId())
-                .user(tutor.getUser())
-                .headline(tutor.getHeadline())
-                .presentation(tutor.getPresentation())
-                .published(tutor.isPublished())
-                .minutesPerClass(tutor.getMinutesPerClass())
-                .modalities(tutor.getModalities())
-                .neighborhood(tutor.getNeighborhood())
-                .createdAt(tutor.getCreatedAt())
-                .languages(tutor.getLanguages())
+        return tutor.toBuilder()
                 .availability(jdbcTemplate.query(SELECT_AVAILABILITY, params, AVAILABILITY_MAPPER))
                 .build();
     }

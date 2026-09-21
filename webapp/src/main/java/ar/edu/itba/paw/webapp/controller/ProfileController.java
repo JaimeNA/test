@@ -18,7 +18,6 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
-import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.webapp.form.ChangePasswordForm;
@@ -115,19 +114,15 @@ public class ProfileController {
                 .map(languageForm -> languageForm.toStudentLanguage(currentUser.getUserId()))
                 .collect(Collectors.toList());
 
-        userService.updateProfile(currentUser.getUserId(), form.getName(), form.getDescription(),
-                form.getLocale(), form.getTimezone(), form.getProfilePhotoBytes(), form.getNativeLanguage(),
-                languages);
+        final User updatedUser = userService.updateProfile(currentUser.getUserId(), form.getName(),
+                form.getDescription(), form.getLocale(), form.getTimezone(), form.getProfilePhotoBytes(),
+                form.getNativeLanguage(), languages);
 
         // The session's Authentication still carries the pre-edit User until
         // re-login: without this, the next request's currentUser (resolved
         // from the session principal, not re-read from the DB) would show
         // the stale name/photo/native language even though the row already
-        // changed. Re-reading rather than rebuilding the User by hand: the
-        // service alone knows whether it kept the old photo id or stored a
-        // new one.
-        final User updatedUser = userService.findById(currentUser.getUserId())
-                .orElseThrow(() -> new UserNotFoundException(currentUser.getUserId()));
+        // changed.
         sessionPrincipalRefresher.refresh(updatedUser);
 
         return new ModelAndView("redirect:/profile");

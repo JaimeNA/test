@@ -1,6 +1,8 @@
 package ar.edu.itba.paw.persistence;
 
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,7 +48,7 @@ class RoleJdbcDaoTest {
 
     @Test
     void findByUserIsEmptyForAUserWithNoRoles() {
-        final List<String> roles = roleDao.findByUser(userId);
+        final Set<Role> roles = roleDao.findByUser(userId);
 
         assertTrue(roles.isEmpty());
     }
@@ -56,17 +58,16 @@ class RoleJdbcDaoTest {
         insertRole(Role.STUDENT);
         insertRole(Role.TUTOR);
 
-        final List<String> roles = roleDao.findByUser(userId);
+        final Set<Role> roles = roleDao.findByUser(userId);
 
-        assertEquals(2, roles.size());
-        assertTrue(roles.containsAll(List.of(Role.STUDENT, Role.TUTOR)));
+        assertEquals(EnumSet.of(Role.STUDENT, Role.TUTOR), roles);
     }
 
     @Test
     void assignGrantsTheRoleToTheUser() {
         roleDao.assign(userId, Role.STUDENT);
 
-        assertEquals(List.of(Role.STUDENT), storedRoles());
+        assertEquals(List.of(Role.STUDENT.authority()), storedRoles());
     }
 
     @Test
@@ -75,7 +76,7 @@ class RoleJdbcDaoTest {
 
         roleDao.assign(userId, Role.STUDENT);
 
-        assertEquals(List.of(Role.STUDENT), storedRoles());
+        assertEquals(List.of(Role.STUDENT.authority()), storedRoles());
     }
 
     @Test
@@ -84,13 +85,13 @@ class RoleJdbcDaoTest {
 
         roleDao.assign(userId, Role.TUTOR);
 
-        assertEquals(List.of(Role.STUDENT, Role.TUTOR), storedRoles());
+        assertEquals(List.of(Role.STUDENT.authority(), Role.TUTOR.authority()), storedRoles());
     }
 
-    private void insertRole(final String roleName) {
+    private void insertRole(final Role role) {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO user_roles (user_id, role_id) SELECT ?, role_id FROM roles WHERE role_name = ?",
-                userId, roleName);
+                userId, role.authority());
     }
 
     private List<String> storedRoles() {

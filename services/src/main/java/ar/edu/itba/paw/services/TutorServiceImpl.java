@@ -29,41 +29,39 @@ public class TutorServiceImpl implements TutorService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TutorServiceImpl.class);
 
-    /** Publicar el perfil es justamente lo que hace el alta: nace visible. */
+    /** Publishing a profile is exactly what creating it does: it is born visible. */
     private static final boolean PUBLISHED_ON_CREATION = true;
 
-    /** Hasta que el alta pregunte el idioma, el perfil nace en es. */
+    /** Until sign-up asks the language, the profile is born in es. */
     private static final String DEFAULT_LOCALE = "es";
 
-    /** El alta todavia no pide un titular; el perfil se muestra por su descripcion. */
+    /** Sign-up doesn't ask for a headline yet; the profile shows its presentation instead. */
     private static final String NO_HEADLINE = null;
 
     private final TutorDao tutorDao;
     private final UserService userService;
     private final NeighborhoodService neighborhoodService;
-    private final RoleService roleService;
 
     @Autowired
     public TutorServiceImpl(final TutorDao tutorDao, final UserService userService,
-                            final NeighborhoodService neighborhoodService, final RoleService roleService) {
+                            final NeighborhoodService neighborhoodService) {
         this.tutorDao = tutorDao;
         this.userService = userService;
         this.neighborhoodService = neighborhoodService;
-        this.roleService = roleService;
     }
 
     @Transactional
     @Override
     public Tutor publish(final long userId, final TutorPublication publication) {
-        User user = userService.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException(userId));
         // tutor_profiles.tutor_id is the user's own id (1:1, no surrogate),
         // so a second publish would otherwise reach the DAO and blow up on
         // the primary key: catch it here as the domain rule it actually is.
         if (tutorDao.findPublishedById(userId).isPresent()) {
             throw new AlreadyTutorException(userId);
         }
-        roleService.assign(user.getUserId(), Role.TUTOR);
+        // assignRole doubles as the existence check: it throws UserNotFoundException
+        // for an unknown id, so no separate lookup is needed.
+        User user = userService.assignRole(userId, Role.TUTOR);
 
         // One photo per user: a photo uploaded while publishing becomes the
         // account's photo, which is the one the tutor page shows. Without an
@@ -89,7 +87,7 @@ public class TutorServiceImpl implements TutorService {
         final List<WeeklyTimeRange> availability = WeeklyTimeRange.merge(publication.getAvailability());
         tutorDao.createAvailability(tutor.getId(), availability);
 
-        LOGGER.info("Perfil de tutor publicado: tutorId={}, idiomas={}, franjas={}",
+        LOGGER.info("Tutor profile published: tutorId={}, languages={}, ranges={}",
                 tutor.getId(), publication.getLanguages().size(), availability.size());
 
         return tutor;
@@ -133,9 +131,9 @@ public class TutorServiceImpl implements TutorService {
         final Neighborhood neighborhood = resolveNeighborhood(publication.getEffectiveNeighborhoodId());
 
         // Same photo as the account (see publish): a blank file input keeps it.
-        if (publication.hasProfilePhoto()) {
-            userService.updateProfilePhoto(tutorId, publication.getProfilePhoto());
-        }
+        final User account = publication.hasProfilePhoto()
+                ? userService.updateProfilePhoto(tutorId, publication.getProfilePhoto())
+                : userService.findById(tutorId).orElseThrow(() -> new UserNotFoundException(tutorId));
 
         tutorDao.updateProfile(tutorId, current.getHeadline(), publication.getPresentation(),
                 publication.getModalities(), neighborhood);
@@ -146,9 +144,13 @@ public class TutorServiceImpl implements TutorService {
         final List<WeeklyTimeRange> availability = WeeklyTimeRange.merge(publication.getAvailability());
         tutorDao.updateAvailability(tutorId, availability);
 
-        LOGGER.info("Perfil de tutor actualizado: tutorId={}, idiomas={}, franjas={}",
+        LOGGER.info("Tutor profile updated: tutorId={}, languages={}, ranges={}",
                 tutorId, publication.getLanguages().size(), availability.size());
 
-        return tutorDao.findPublishedById(tutorId).orElseThrow(() -> new TutorNotFoundException(tutorId));
+        return tutorDao.findPublishedById(tutorId)
+                .orElseThrow(() -> new TutorNotFoundException(tutorId))
+                .toBuilder()
+                .user(account)
+                .build();
     }
 }

@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services;
 
-import java.util.List;
+import java.util.EnumSet;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,19 +29,19 @@ class RoleServiceImplTest {
 
     @Test
     void findByUserReturnsTheRolesTheDaoHolds() {
-        final List<String> roles = List.of(Role.STUDENT, Role.TUTOR);
+        final Set<Role> roles = EnumSet.of(Role.STUDENT, Role.TUTOR);
         when(roleDao.findByUser(USER_ID)).thenReturn(roles);
 
-        final List<String> found = roleService.findByUser(USER_ID);
+        final Set<Role> found = roleService.findByUser(USER_ID);
 
         assertEquals(roles, found);
     }
 
     @Test
     void findByUserIsEmptyForAUserWithNoRoles() {
-        when(roleDao.findByUser(USER_ID)).thenReturn(List.of());
+        when(roleDao.findByUser(USER_ID)).thenReturn(EnumSet.noneOf(Role.class));
 
-        final List<String> found = roleService.findByUser(USER_ID);
+        final Set<Role> found = roleService.findByUser(USER_ID);
 
         assertTrue(found.isEmpty());
     }
