@@ -464,7 +464,9 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-layout { display: grid; grid-template-columns: 280px 1fr; gap: 26px; align-items: start; }
 .paw-results { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
 
-.paw-filters { background: var(--paw-surface); border: 1px solid var(--paw-line); overflow: hidden; position: sticky; top: 20px; }
+/* Sticky, but never taller than the viewport: otherwise the footer with the
+   "apply" button only comes into view once the results column has ended. */
+.paw-filters { background: var(--paw-surface); border: 1px solid var(--paw-line); overflow: hidden; position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow-y: auto; }
 .paw-filters-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; }
 .paw-filters-bar .paw-btn { flex-shrink: 0; }
 .paw-filters-body { transition: max-height 0.32s ease, opacity 0.2s ease; overflow: hidden; max-height: 900px; opacity: 1; }
@@ -524,7 +526,7 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 
 @media (max-width: 900px) {
     .paw-layout { grid-template-columns: 1fr; }
-    .paw-filters { position: static; }
+    .paw-filters { position: static; max-height: none; overflow-y: visible; }
 }
 @media (max-width: 600px) {
     .paw-search-bar { gap: 8px; }
@@ -861,10 +863,11 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 .paw-modal-body .paw-combo-input { padding: 11px 38px 11px 12px; font-size: 15px; border-radius: 10px; }
 
 /* filters: rounder, less default */
-.paw-filters { border-radius: 16px; overflow: visible; }
+.paw-filters { border-radius: 16px; }
 .paw-filters-search { border-radius: 12px; }
-/* let the custom dropdown overflow the panel while it is open,
-   but clip it during the collapse animation */
+/* let the custom dropdown overflow the body while it is open (the panel
+   itself scrolls, so it stays reachable), but clip it during the collapse
+   animation */
 .paw-filters-body { overflow: visible; }
 .paw-filters-body[data-collapsed="true"] { overflow: hidden; }
 .paw-filters-day-band > .paw-select { width: 100%; }
