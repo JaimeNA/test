@@ -1272,7 +1272,7 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 
 .paw-myclasses-with { color: var(--paw-ink); font-weight: 600; }
 .paw-myclasses-with a { color: inherit; }
-/* Student's email under their name, on the tutor's side only. */
+/* The other party's email under their name, on both sides of a booking. */
 .paw-myclasses-email { display: block; font-size: 13px; font-weight: 400; color: var(--paw-muted); }
 
 /* Total on top, "rate x hours" as a small line under it. */
