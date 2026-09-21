@@ -32,10 +32,11 @@ public class UserController {
         this.userService = userService;
     }
 
-    /** Exposes the photo upload limit to every view this controller renders (register). */
-    @ModelAttribute("maxPhotoBytes")
-    public long maxPhotoBytes() {
-        return ProfilePhotoValidator.MAX_BYTES;
+    // Not a class-level @ModelAttribute: createUser's redirect would expose it
+    // as a ?maxPhotoBytes= query param (see ProfileController).
+    private static ModelAndView registerView() {
+        return new ModelAndView("register")
+                .addObject("maxPhotoBytes", ProfilePhotoValidator.MAX_BYTES);
     }
 
     @RequestMapping(value = "/login")
@@ -47,9 +48,7 @@ public class UserController {
 
     @RequestMapping(value = "/register")
     public ModelAndView register(@ModelAttribute RegisterForm form) {
-        ModelAndView mv = new ModelAndView("register");
-        mv.addObject("registerForm", form);
-        return mv;
+        return registerView().addObject("registerForm", form);
     }
 
     /**
@@ -65,7 +64,7 @@ public class UserController {
             final HttpServletRequest request) {
 
         if (errors.hasErrors()) {
-            return new ModelAndView("register");
+            return registerView();
         }
 
         // TODO: Get locale from browser

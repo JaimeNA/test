@@ -14,11 +14,9 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.ZoneId;
-import java.util.List;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
-import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.TimeBand;
@@ -32,7 +30,6 @@ import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 import ar.edu.itba.paw.webapp.form.TutorProfileForm;
 import ar.edu.itba.paw.webapp.form.TutorSearchForm;
-import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 
 @Controller
 public class TutorController {
@@ -62,44 +59,13 @@ public class TutorController {
         this.sessionPrincipalRefresher = sessionPrincipalRefresher;
     }
 
-    @ModelAttribute("allLanguages")
-    public Language[] allLanguages() {
-        return Language.values();
-    }
-
-    @ModelAttribute("allLevels")
-    public ProficiencyLevel[] allLevels() {
-        return ProficiencyLevel.values();
-    }
-
-    @ModelAttribute("allModalities")
-    public Modality[] allModalities() {
-        return Modality.values();
-    }
-
-    @ModelAttribute("allBands")
-    public TimeBand[] allBands() {
-        return TimeBand.values();
-    }
-
-    @ModelAttribute("allSortFields")
-    public TutorSortField[] allSortFields() {
-        return TutorSortField.values();
-    }
-
-    @ModelAttribute("allNeighborhoods")
-    public List<Neighborhood> allNeighborhoods() {
-        return neighborhoodService.listAll();
-    }
-
-    // The photo limit is defined by the validator: both tutor-new.jsp and
-    // tutor-edit.jsp show it and JS warns before uploading, avoiding the
-    // magic number in three places. A class-level producer, not a per-branch
-    // .addObject(...), so the error-return path of every endpoint here gets
-    // it automatically too.
-    @ModelAttribute("maxPhotoBytes")
-    public long maxPhotoBytes() {
-        return ProfilePhotoValidator.MAX_BYTES;
+    // Added per view branch, not as class-level @ModelAttribute: those run on
+    // every request here, including the redirects, where RedirectView would
+    // append them as ?allLanguages=EN&... query params (see ProfileController).
+    private ModelAndView withCatalogs(final ModelAndView mav) {
+        return mav.addObject("allLanguages", Language.values())
+                .addObject("allLevels", ProficiencyLevel.values())
+                .addObject("allNeighborhoods", neighborhoodService.listAll());
     }
 
     @RequestMapping("/")
@@ -110,8 +76,11 @@ public class TutorController {
         final Language queryLanguage = languageNameMatcher.match(searchForm.getQ()).orElse(null);
         final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria(queryLanguage));
 
-        final ModelAndView mav = new ModelAndView("tutores");
-        mav.addObject("tutors", tutors);
+        final ModelAndView mav = withCatalogs(new ModelAndView("tutores"))
+                .addObject("allModalities", Modality.values())
+                .addObject("allBands", TimeBand.values())
+                .addObject("allSortFields", TutorSortField.values())
+                .addObject("tutors", tutors);
 
         // If password was never changed, tell the user
 		mav.addObject("changePsswdModal", userService.isPasswordEmpty(currentUser));
@@ -136,7 +105,7 @@ public class TutorController {
 
     @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.GET)
     public ModelAndView newTutor(@ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form) {
-        return new ModelAndView(NEW_VIEW);
+        return withCatalogs(new ModelAndView(NEW_VIEW));
     }
 
     @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.POST)
@@ -207,7 +176,7 @@ public class TutorController {
      * never carries it).
      */
     private ModelAndView editView(final Tutor tutor) {
-        return new ModelAndView(EDIT_VIEW)
+        return withCatalogs(new ModelAndView(EDIT_VIEW))
                 .addObject("tutor", tutor);
     }
 }
