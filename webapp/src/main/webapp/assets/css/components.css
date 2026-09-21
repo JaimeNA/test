@@ -73,6 +73,8 @@ body.paw-page {
     align-items: center;
 }
 
+.paw-profile-logout-form { margin: 0; }
+
 .paw-eyebrow {
     font-family: var(--paw-font-mono);
     font-size: 12px;
@@ -1157,9 +1159,7 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     font-weight: 600;
 }
 
-.paw-navbar-logout-form { margin: 0; }
-
-/* ---------- Navbar account menu (H7.9) ---------- */
+/* ---------- Navbar avatar link (H7.9) ---------- */
 .paw-navbar-avatar-toggle {
     display: flex;
     align-items: center;
@@ -1172,6 +1172,7 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     padding: 0;
     cursor: pointer;
     overflow: hidden;
+    text-decoration: none;
 }
 
 .paw-navbar-avatar-toggle:hover { border-color: var(--paw-teal); }
@@ -1184,24 +1185,6 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     font-weight: 600;
     color: var(--paw-teal-dark);
 }
-
-/* Bootstrap's own .dropdown-menu/.dropdown-item drive the open/close and
-   positioning behaviour (data-bs-toggle="dropdown", already loaded site-wide);
-   this only re-skins them to the site's own type and colors. */
-.paw-navbar-dropdown {
-    font-family: var(--paw-font-sans);
-    font-size: 14px;
-    border: 1px solid var(--paw-line);
-    box-shadow: 0 8px 24px rgba(22,21,15,0.12);
-}
-
-.paw-navbar-dropdown .dropdown-item {
-    color: var(--paw-ink-soft);
-    padding: 8px 16px;
-}
-
-.paw-navbar-dropdown .dropdown-item:hover,
-.paw-navbar-dropdown .dropdown-item:focus { background: var(--paw-cream); color: var(--paw-ink); }
 
 .paw-navbar-link-button {
     background: none;

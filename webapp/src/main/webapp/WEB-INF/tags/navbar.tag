@@ -10,10 +10,9 @@
      servletPath, which is the path the dispatcher matched (web.xml maps it
      at "/"), so no controller has to tell the navbar where it is.
 
-     The account dropdown (H7.9) opens/closes via Bootstrap's own
-     data-bs-toggle="dropdown" (bootstrap.bundle.min.js is already loaded on
-     every page): no new JS, only a re-skin of .dropdown-menu/.dropdown-item
-     in components.css. currentUser comes from CurrentUserAdvice, a
+     The avatar is a plain link to /profile (H7.9): clicking the profile
+     photo takes the user straight to their profile page, where the logout
+     action lives instead. currentUser comes from CurrentUserAdvice, a
      @ControllerAdvice model attribute on every request, so it is always
      available here regardless of which controller rendered the page. --%>
 
@@ -50,40 +49,20 @@
                 <a class="paw-navbar-link" href="<c:url value='/register'/>"><spring:message code="nav.register" /></a>
             </sec:authorize>
             <sec:authorize access="isAuthenticated()">
-                <spring:message var="accountMenuAria" code="nav.accountMenuAria" htmlEscape="false" />
-                <div class="dropdown">
-                    <button type="button" class="paw-navbar-avatar-toggle" data-bs-toggle="dropdown"
-                            aria-expanded="false" aria-label="${accountMenuAria}">
-                        <c:if test="${not empty currentUser.profileImageId}">
-                            <c:set var="avatarUrl" value="/imagenes/${currentUser.profileImageId}" />
-                        </c:if>
-                        <c:choose>
-                            <c:when test="${not empty avatarUrl}">
-                                <img src="<c:url value='${avatarUrl}'/>" alt="">
-                            </c:when>
-                            <c:otherwise>
-                                <span class="paw-navbar-avatar-initial"><c:out value="${fn:toUpperCase(fn:substring(currentUser.name, 0, 1))}" /></span>
-                            </c:otherwise>
-                        </c:choose>
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end paw-navbar-dropdown">
-                        <li>
-                            <a class="dropdown-item" href="<c:url value='/profile'/>"><spring:message code="nav.myProfile" /></a>
-                        </li>
-                        <li>
-                            <form method="post" action="<c:url value='/logout'/>" class="paw-navbar-logout-form">
-                                <%-- CSRF is off today (T2.2 pending); _csrf won't be in the
-                                     request, so this stays empty and harmless until then. --%>
-                                <c:if test="${not empty _csrf}">
-                                    <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}">
-                                </c:if>
-                                <button type="submit" class="dropdown-item">
-                                    <spring:message code="nav.logout" />
-                                </button>
-                            </form>
-                        </li>
-                    </ul>
-                </div>
+                <spring:message var="myProfileText" code="nav.myProfile" htmlEscape="false" />
+                <a class="paw-navbar-avatar-toggle" href="<c:url value='/profile'/>" aria-label="${myProfileText}">
+                    <c:if test="${not empty currentUser.profileImageId}">
+                        <c:set var="avatarUrl" value="/imagenes/${currentUser.profileImageId}" />
+                    </c:if>
+                    <c:choose>
+                        <c:when test="${not empty avatarUrl}">
+                            <img src="<c:url value='${avatarUrl}'/>" alt="">
+                        </c:when>
+                        <c:otherwise>
+                            <span class="paw-navbar-avatar-initial"><c:out value="${fn:toUpperCase(fn:substring(currentUser.name, 0, 1))}" /></span>
+                        </c:otherwise>
+                    </c:choose>
+                </a>
             </sec:authorize>
         </div>
     </div>

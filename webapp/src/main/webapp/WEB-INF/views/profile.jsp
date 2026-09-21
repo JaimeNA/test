@@ -20,9 +20,22 @@
     <a class="paw-back-link" href="<c:url value='/'/>"><spring:message code="profile.back" /></a>
 
     <header class="paw-header">
-        <span class="paw-eyebrow"><spring:message code="profile.eyebrow" /></span>
-        <spring:message var="profileHeadingText" code="profile.heading" htmlEscape="false" />
-        <ui:heading level="1" text="${profileHeadingText}" />
+        <div class="paw-header-row">
+            <div class="paw-header-title">
+                <span class="paw-eyebrow"><spring:message code="profile.eyebrow" /></span>
+                <spring:message var="profileHeadingText" code="profile.heading" htmlEscape="false" />
+                <ui:heading level="1" text="${profileHeadingText}" />
+            </div>
+            <div class="paw-header-action">
+                <form method="post" action="<c:url value='/logout'/>" class="paw-profile-logout-form">
+                    <c:if test="${not empty _csrf}">
+                        <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}">
+                    </c:if>
+                    <spring:message var="logoutText" code="nav.logout" htmlEscape="false" />
+                    <ui:button text="${logoutText}" type="outline" size="sm" htmlType="submit" />
+                </form>
+            </div>
+        </div>
     </header>
 
     <div class="paw-tabs" data-tabs role="tablist">
