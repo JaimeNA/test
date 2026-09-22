@@ -122,6 +122,10 @@ public class ReservationServiceImpl implements ReservationService {
         );
 
         LOGGER.info("Reservation created: id={}, tutorId={}, studentId={}", reservation.getReservationId(), tutorId, student.getUserId());
+        
+        // Notify tutor
+        emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), reservation);
+        
         return reservation;
     }
 

@@ -67,9 +67,24 @@ public class EmailServiceImpl implements EmailService {
 
     @Async
     @Override
+    public void sendReservationMadeTutorEmail(User student, User tutor, Reservation reservation) {
+        try {
+            final Context context = reservationContext(tutor, student, reservation);
+            final String htmlBody = thymeleafTemplateEngine.process("tutor-reservation-notify", context);
+            final String subject = messageSource.getMessage("email.reservation.made.tutor.title", null,
+                    context.getLocale());
+
+            sendHtmlMessage(tutor.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send new reservation notification to tutor {}", tutor.getEmail(), e);
+        }
+    }
+
+    @Async
+    @Override
     public void sendReservationConfirmedStudentEmail(User student, User tutor, Reservation reservation) {
         try {
-            final Context context = reservationContext(student, tutor.getName(), reservation);
+            final Context context = reservationContext(student, tutor, reservation);
             // The one piece of contact information the domain has for a
             // tutor: their account email. The student needs it to coordinate
             // the class once the tutor has accepted.
@@ -88,7 +103,7 @@ public class EmailServiceImpl implements EmailService {
     @Override
     public void sendReservationCancelledStudentEmail(User student, User tutor, Reservation reservation) {
         try {
-            final Context context = reservationContext(student, tutor.getName(), reservation);
+            final Context context = reservationContext(student, tutor, reservation);
             final String htmlBody = thymeleafTemplateEngine.process("student-cancelled", context);
             final String subject = messageSource.getMessage("email.reservation.cancelled.student.title", null,
                     context.getLocale());
@@ -103,7 +118,7 @@ public class EmailServiceImpl implements EmailService {
     @Override
     public void sendReservationCancelledTutorEmail(User student, User tutor, Reservation reservation) {
         try {
-            final Context context = reservationContext(tutor, student.getName(), reservation);
+            final Context context = reservationContext(tutor, student, reservation);
             final String htmlBody = thymeleafTemplateEngine.process("tutor-cancelled", context);
             final String subject = messageSource.getMessage("email.reservation.cancelled.tutor.title", null,
                     context.getLocale());
@@ -115,11 +130,12 @@ public class EmailServiceImpl implements EmailService {
     }
 
     /** What the reservation mails share: who reads it and who the other party is, is all that changes. */
-    private Context reservationContext(User recipient, String otherPartyName, Reservation reservation) {
+    private Context reservationContext(User recipient, User otherParty, Reservation reservation) {
         final Locale locale = localeOf(recipient);
         final Context context = new Context(locale);
         context.setVariable("recipientName", recipient.getName());
-        context.setVariable("otherPartyName", otherPartyName);
+        context.setVariable("otherPartyName", otherParty.getName());
+        context.setVariable("otherPartyContact", otherParty.getEmail());
         context.setVariable("language", messageSource.getMessage("language." + reservation.getLanguage().name(), null, locale));
         context.setVariable("when", formatWhen(reservation.getTimeStart(), reservation.getTimeEnd(), locale,
                 recipient.getTimezone()));
