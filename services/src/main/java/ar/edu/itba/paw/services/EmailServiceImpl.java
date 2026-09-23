@@ -41,6 +41,9 @@ public class EmailServiceImpl implements EmailService {
     @Value("${mail.from:${mail.address}}")
     private String mailFrom;
 
+    @Value("${app.base-url}")
+    private String baseUrl;
+
     @Autowired
     private MessageSource messageSource;
 
@@ -56,6 +59,7 @@ public class EmailServiceImpl implements EmailService {
 
         final Context thymeleafContext = new Context(localeOf(user));
         thymeleafContext.setVariable("recipientName", user.getName());
+        thymeleafContext.setVariable("baseUrl", baseUrl);
         final String htmlBody = thymeleafTemplateEngine.process("welcome", thymeleafContext);
         final String subject = messageSource.getMessage("email.welcome.title", null, thymeleafContext.getLocale());
         try {
@@ -129,6 +133,7 @@ public class EmailServiceImpl implements EmailService {
     private Context reservationContext(User recipient, User otherParty, Reservation reservation) {
         final Locale locale = localeOf(recipient);
         final Context context = new Context(locale);
+        context.setVariable("baseUrl", baseUrl);
         context.setVariable("recipientName", recipient.getName());
         context.setVariable("otherPartyName", otherParty.getName());
         context.setVariable("otherPartyContact", otherParty.getEmail());
