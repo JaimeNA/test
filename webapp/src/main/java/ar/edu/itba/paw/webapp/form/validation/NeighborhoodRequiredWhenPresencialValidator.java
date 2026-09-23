@@ -4,7 +4,7 @@ import javax.validation.ConstraintValidator;
 import javax.validation.ConstraintValidatorContext;
 
 import ar.edu.itba.paw.model.Modality;
-import ar.edu.itba.paw.webapp.form.TutorPublishForm;
+import ar.edu.itba.paw.webapp.form.TutorProfileForm;
 
 /**
  * A presencial tutor must pick a neighborhood. That the picked id is a real
@@ -13,12 +13,12 @@ import ar.edu.itba.paw.webapp.form.TutorPublishForm;
  * id into a domain error), so this validator only checks that a choice was made.
  */
 public class NeighborhoodRequiredWhenPresencialValidator
-        implements ConstraintValidator<NeighborhoodRequiredWhenPresencial, TutorPublishForm> {
+        implements ConstraintValidator<NeighborhoodRequiredWhenPresencial, TutorProfileForm> {
 
     private static final String NEIGHBORHOOD_PROPERTY = "neighborhoodId";
 
     @Override
-    public boolean isValid(final TutorPublishForm form, final ConstraintValidatorContext context) {
+    public boolean isValid(final TutorProfileForm form, final ConstraintValidatorContext context) {
         if (!form.getModalities().contains(Modality.PRESENCIAL) || form.getNeighborhoodId() != null) {
             return true;
         }

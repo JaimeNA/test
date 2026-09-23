@@ -13,8 +13,8 @@ public enum ReservationRejection {
     /** Another active reservation already covers part of the span. */
     CONFLICT,
 
-    /** The student email is the tutor's own. */
-    EMAIL_IS_TUTOR,
+    /** The student is the tutor themselves. */
+    SELF_BOOKING,
 
     /** The span starts before the current moment. */
     PAST_START,

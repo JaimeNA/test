@@ -2,6 +2,7 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
+<%@ taglib prefix="sec" uri="http://www.springframework.org/security/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 
 <c:choose>
@@ -32,14 +33,26 @@
 <spring:message var="noSelectionText" code="tutor.detail.noSelection" htmlEscape="false" />
 <spring:message var="selectionText" code="tutor.detail.selectionLabel" htmlEscape="false" />
 <spring:message var="summaryText" code="tutor.detail.summary" htmlEscape="false" />
-<spring:message var="emailHintText" code="tutor.detail.emailHint" htmlEscape="false" />
-<spring:message var="emailHintInvalidText" code="tutor.detail.emailHintInvalid" htmlEscape="false" />
+
+<%-- A tutor never books a class with themselves: the server enforces this
+     too (ReservationSelfBookingException). On their own page the agenda is
+     still drawn, so they see the week as students do, but without the
+     selection hook, the booking bar or the modal: the grid is read-only and
+     a notice says why. --%>
+<c:set var="isOwnProfile" value="${not empty currentUser and currentUser.userId == tutor.id}" />
 
 <ui:pageHead title="${tutor.user.name}" />
 <body class="paw-page">
-<div class="paw-container paw-container-wide">
+<ui:navbar/>
+<div class="paw-container">
 
     <a class="paw-detail-back" href="<c:url value='/'/>"><spring:message code="tutor.detail.back" /></a>
+
+    <%-- Flash from /nuevo-tutor: the just-published tutor lands on their own page. --%>
+    <c:if test="${tutorPublished}">
+        <spring:message var="publishedSuccessText" code="tutor.detail.publishedSuccess" arguments="${tutor.user.name}" htmlEscape="false" />
+        <div class="paw-form-success" role="status"><c:out value="${publishedSuccessText}" /></div>
+    </c:if>
 
     <c:if test="${reservationSuccess}">
         <spring:message var="resSuccessTitle" code="reservation.success.title" htmlEscape="false" />
@@ -94,7 +107,7 @@
                     <div class="paw-detail-meta-row">
                         <span class="paw-detail-meta-k"><spring:message code="tutor.detail.agenda" /></span>
                         <span>
-                            <c:if test="${tutor.agendaStartHour < 10}">0</c:if>${tutor.agendaStartHour}:00–<c:if test="${tutor.agendaEndHour < 10}">0</c:if>${tutor.agendaEndHour}:00
+                            <c:if test="${availability.startHour < 10}">0</c:if>${availability.startHour}:00–<c:if test="${availability.endHour < 10}">0</c:if>${availability.endHour}:00
                         </span>
                     </div>
                 </div>
@@ -112,38 +125,73 @@
             </p>
         </section>
 
-        <div class="paw-tutor-panel paw-detail-panel" data-tutor-panel="${tutor.id}"
+        <%-- data-tutor-panel is what tutor-detail.js attaches to: it (and the
+             data the script reads) is left out on the tutor's own page, so
+             the grid stays a plain drawing. --%>
+        <div class="paw-tutor-panel paw-detail-panel${isOwnProfile ? ' paw-tutor-panel-readonly' : ''}"
+             <c:if test="${!isOwnProfile}">
+             data-tutor-panel="${tutor.id}"
              data-tutor-name="<c:out value='${tutor.user.name}'/>"
-             data-tutor-email="<c:out value='${tutor.user.email}'/>"
              data-hourly-rate="${tutor.hourlyRate}" data-place="<c:out value='${placeLabel}'/>"
-             data-zone-offset="<c:out value='${agendaZoneOffset}'/>"
              data-text-no-selection="<c:out value='${noSelectionText}'/>"
              data-text-selection="<c:out value='${selectionText}'/>"
              data-text-summary="<c:out value='${summaryText}'/>"
-             data-text-email-hint="<c:out value='${emailHintText}'/>"
-             data-text-email-hint-invalid="<c:out value='${emailHintInvalidText}'/>">
+             </c:if>>
             <div class="paw-tutor-panel-head">
-                <h4 class="paw-slotgrid-title"><spring:message code="tutor.detail.gridTitle" /></h4>
+                <h4 class="paw-slotgrid-title">
+                    <c:choose>
+                        <c:when test="${isOwnProfile}"><spring:message code="tutor.detail.ownGridTitle" /></c:when>
+                        <c:otherwise><spring:message code="tutor.detail.gridTitle" /></c:otherwise>
+                    </c:choose>
+                </h4>
                 <div class="paw-slotgrid-legend">
                     <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-free"></span><spring:message code="tutor.detail.legendFree" /></span>
                     <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-busy"></span><spring:message code="tutor.detail.legendBusy" /></span>
-                    <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-sel"></span><spring:message code="tutor.detail.legendSelection" /></span>
+                    <c:if test="${!isOwnProfile}">
+                        <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-sel"></span><spring:message code="tutor.detail.legendSelection" /></span>
+                    </c:if>
                 </div>
             </div>
-            <ui:calendarGrid gridId="detail-grid" mode="view" tutor="${tutor}"
-                             bookedGrid="${bookedGrid}" startHour="${tutor.agendaStartHour}"
-                             endHour="${tutor.agendaEndHour}" />
-            <div class="paw-tutor-selection-bar">
-                <div class="paw-tutor-selection-label">
-                    <span class="paw-eyebrow"><spring:message code="tutor.detail.selectionEyebrow" /></span>
-                    <span data-selection-label><c:out value="${noSelectionText}" /></span>
-                </div>
-                <spring:message var="enrollBtnText" code="tutor.detail.enrollBtn" htmlEscape="false" />
-                <ui:button text="${enrollBtnText}" type="oncolor" htmlType="button" disabled="${true}" />
-            </div>
+            <%-- The grid is on the viewer's clock, not the tutor's: say which, and
+                 where to change it, or a 13:00 class the tutor announced as 15:00
+                 reads like a bug. --%>
+            <spring:message var="zoneLabelText" code="tutor.detail.zoneLabel" arguments="${availability.zone}" htmlEscape="false" />
+            <p class="paw-slotgrid-zone">
+                <c:out value="${zoneLabelText}" />
+                <sec:authorize access="isAuthenticated()">
+                    <a href="<c:url value='/profile'/>"><spring:message code="tutor.detail.zoneChange" /></a>
+                </sec:authorize>
+            </p>
+            <ui:calendarGrid gridId="detail-grid" mode="view" availability="${availability}"
+                             booked="${booked}" startHour="${availability.startHour}"
+                             endHour="${availability.endHour}" />
+            <c:choose>
+                <c:when test="${isOwnProfile}">
+                    <div class="paw-tutor-selection-bar" role="note">
+                        <div class="paw-tutor-selection-label">
+                            <span class="paw-eyebrow"><spring:message code="tutor.detail.ownProfileEyebrow" /></span>
+                            <span><spring:message code="tutor.detail.ownProfileNotice" /></span>
+                        </div>
+                        <spring:message var="ownProfileEditText" code="tutor.detail.ownProfileEdit" htmlEscape="false" />
+                        <c:url var="editProfileUrl" value="/tutor/profile/edit" />
+                        <ui:button text="${ownProfileEditText}" type="oncolor" href="${editProfileUrl}" />
+                    </div>
+                </c:when>
+                <c:otherwise>
+                    <div class="paw-tutor-selection-bar">
+                        <div class="paw-tutor-selection-label">
+                            <span class="paw-eyebrow"><spring:message code="tutor.detail.selectionEyebrow" /></span>
+                            <span data-selection-label><c:out value="${noSelectionText}" /></span>
+                        </div>
+                        <spring:message var="enrollBtnText" code="tutor.detail.enrollBtn" htmlEscape="false" />
+                        <ui:button text="${enrollBtnText}" type="oncolor" htmlType="button" disabled="${true}" />
+                    </div>
+                </c:otherwise>
+            </c:choose>
         </div>
     </div>
 
+    <c:if test="${!isOwnProfile}">
     <%-- Modal: confirm the enrollment --%>
     <div class="modal fade" id="modal-enroll" tabindex="-1" aria-labelledby="modal-enroll-label" aria-hidden="true">
         <div class="modal-dialog">
@@ -153,8 +201,15 @@
                      values, so nothing the student typed or picked is lost. --%>
                 <form:form id="enroll-form" modelAttribute="reservationForm" method="post"
                            action="${pageContext.request.contextPath}/tutors/${tutor.id}/reservar">
-                    <form:hidden path="startDateTime" id="enroll-start" />
-                    <form:hidden path="endDateTime" id="enroll-end" />
+                    <c:if test="${not empty _csrf}">
+                        <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                    </c:if>
+                    <%-- The run as drawn: the date of its column and its block
+                         boundaries. tutor-detail.js fills them from the
+                         selection and reads them back after a rejected submit. --%>
+                    <form:hidden path="date" id="enroll-date" />
+                    <form:hidden path="fromSlot" id="enroll-from" />
+                    <form:hidden path="toSlot" id="enroll-to" />
                     <div class="modal-header">
                         <h3 class="modal-title paw-modal-title" id="modal-enroll-label">
                             <spring:message code="tutor.detail.modalTitle" />
@@ -164,8 +219,9 @@
                     </div>
                     <div class="modal-body paw-modal-body">
                         <p class="paw-modal-summary" id="enroll-summary"></p>
-                        <form:errors path="startDateTime" element="span" cssClass="paw-field-error" />
-                        <form:errors path="endDateTime" element="span" cssClass="paw-field-error" />
+                        <form:errors path="date" element="span" cssClass="paw-field-error" />
+                        <form:errors path="fromSlot" element="span" cssClass="paw-field-error" />
+                        <form:errors path="toSlot" element="span" cssClass="paw-field-error" />
                         <spring:message var="enrollLangLabel" code="tutor.detail.languageLabel" htmlEscape="false" />
                         <ui:selectField id="enroll-language" name="language" label="${enrollLangLabel}">
                             <c:forEach var="lang" items="${tutor.languages}">
@@ -179,21 +235,6 @@
                             </c:forEach>
                         </ui:selectField>
                         <form:errors path="language" element="span" cssClass="paw-field-error" />
-                        <div class="paw-field">
-                            <label class="paw-field-label" for="enroll-email"><spring:message code="tutor.detail.emailLabel" /></label>
-                            <spring:message var="emailPlaceholder" code="tutor.detail.emailPlaceholder" htmlEscape="false" />
-                            <form:input path="studentEmail" id="enroll-email" cssClass="paw-input"
-                                        cssErrorClass="paw-input paw-input-error" placeholder="${emailPlaceholder}" />
-                            <span class="paw-field-hint" id="enroll-email-hint"><c:out value="${emailHintText}" /></span>
-                            <form:errors path="studentEmail" element="span" cssClass="paw-field-error" />
-                        </div>
-                        <div class="paw-field">
-                            <label class="paw-field-label" for="enroll-name"><spring:message code="tutor.detail.nameLabel" /></label>
-                            <spring:message var="namePlaceholder" code="tutor.detail.namePlaceholder" htmlEscape="false" />
-                            <form:input path="studentName" id="enroll-name" cssClass="paw-input"
-                                        cssErrorClass="paw-input paw-input-error" placeholder="${namePlaceholder}" />
-                            <form:errors path="studentName" element="span" cssClass="paw-field-error" />
-                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="paw-btn paw-btn-ghost paw-btn-md" data-bs-dismiss="modal">
@@ -207,11 +248,16 @@
             </div>
         </div>
     </div>
+    </c:if>
 </div>
 
-<script src="<c:url value='/assets/bootstrap/js/bootstrap.bundle.min.js'/>"></script>
 <script src="<c:url value='/assets/js/select.js'/>"></script>
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
+<%-- tutor-detail.js constructs a bootstrap.Modal at load time (not deferred
+     to DOMContentLoaded like alert.tag's own bootstrap usage), so it has to
+     run after footer.tag has loaded bootstrap.bundle.min.js — the single
+     place every page loads it from (H7.9's navbar dropdown). --%>
+<ui:footer/>
 <script src="<c:url value='/assets/js/tutor-detail.js'/>"></script>
 </body>
 </html>

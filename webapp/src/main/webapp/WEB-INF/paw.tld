@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<taglib xmlns="http://xmlns.jcp.org/xml/ns/javaee"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/javaee http://xmlns.jcp.org/xml/ns/javaee/web-jsptaglibrary_2_1.xsd"
+        version="2.1">
+    <tlib-version>1.0</tlib-version>
+    <short-name>paw</short-name>
+    <uri>http://paw.itba.edu.ar/tags/functions</uri>
+
+    <function>
+        <description>OffsetDateTime to java.util.Date, the only type JSTL's fmt tags accept.</description>
+        <name>asDate</name>
+        <function-class>ar.edu.itba.paw.webapp.jsp.PawFunctions</function-class>
+        <function-signature>java.util.Date asDate(java.time.OffsetDateTime)</function-signature>
+    </function>
+</taglib>

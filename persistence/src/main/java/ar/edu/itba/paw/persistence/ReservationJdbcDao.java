@@ -8,6 +8,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Collections;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import javax.sql.DataSource;
 
@@ -20,6 +23,8 @@ import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Reservation;
+import ar.edu.itba.paw.model.ReservationState;
+import ar.edu.itba.paw.model.ReservationWithCounterpart;
 
 @Repository
 public class ReservationJdbcDao implements ReservationDao {
@@ -42,18 +47,57 @@ public class ReservationJdbcDao implements ReservationDao {
             + "time_start, time_end, state, price, currency, created_at, cancelled_at "
             + "FROM reservations WHERE student_id = :studentId ORDER BY time_start DESC";
 
-    private static final String SELECT_ACTIVE_BY_TUTOR_ID =
+    // "r." prefix on every reservation column: both queries below join
+    // "users" under a second alias, so the reservation columns need to be
+    // disambiguated from that second table too.
+    private static final String SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME_IDS =
+			"SELECT r.reservation_id "
+			+ "FROM reservations r "
+			+ "WHERE r.student_id = :studentId ORDER BY r.time_start DESC"
+			+ " LIMIT :limit OFFSET :offset";
+
+    private static final String SELECT_BY_RESERVATION_ID_WITH_TUTOR_NAME =
+            "SELECT r.reservation_id, r.tutor_id, r.student_id, r.language_code, r.availability_id, "
+            + "r.time_start, r.time_end, r.state, r.price, r.currency, r.created_at, r.cancelled_at, "
+            + "t.name AS counterpart_name, t.email AS counterpart_email "
+            + "FROM reservations r JOIN users t ON t.user_id = r.tutor_id "
+            + "WHERE r.reservation_id IN (:reservationIds)";
+
+    private static final String SELECT_BY_TUTOR_ID_WITH_TUTOR_NAME_IDS =
+			"SELECT r.reservation_id "
+			+ "FROM reservations r "
+			+ "WHERE r.tutor_id = :tutorId ORDER BY r.time_start DESC"
+			+ " LIMIT :limit OFFSET :offset";
+
+    private static final String SELECT_BY_RESERVATION_ID_WITH_STUDENT_NAME =
+            "SELECT r.reservation_id, r.tutor_id, r.student_id, r.language_code, r.availability_id, "
+            + "r.time_start, r.time_end, r.state, r.price, r.currency, r.created_at, r.cancelled_at, "
+            + "s.name AS counterpart_name, s.email AS counterpart_email "
+            + "FROM reservations r JOIN users s ON s.user_id = r.student_id "
+            + "WHERE r.reservation_id IN (:reservationIds)";
+
+    private static final String SELECT_ACTIVE_BY_TUTOR_ID_BETWEEN =
             "SELECT reservation_id, tutor_id, student_id, language_code, availability_id, "
             + "time_start, time_end, state, price, currency, created_at, cancelled_at "
-            + "FROM reservations WHERE tutor_id = :tutorId AND state IN ('PENDING', 'CONFIRMED') ORDER BY time_start ASC";
+            + "FROM reservations WHERE tutor_id = :tutorId AND state IN ('PENDING', 'CONFIRMED') "
+            + "AND time_start < :to AND time_end > :from ORDER BY time_start ASC";
 
     private static final String COUNT_OVERLAPPING =
             "SELECT COUNT(*) FROM reservations "
             + "WHERE tutor_id = :tutorId AND state <> 'CANCELLED' "
             + "AND time_start < :timeEnd AND time_end > :timeStart";
 
+    private static final String COUNT_BY_STUDENT_ID =
+            "SELECT COUNT(*) FROM reservations WHERE student_id = :studentId";
+
+    private static final String COUNT_BY_TUTOR_ID =
+            "SELECT COUNT(*) FROM reservations WHERE tutor_id = :tutorId";
+
     private static final String LOCK_TUTOR_FOR_BOOKING =
             "SELECT tutor_id FROM tutor_profiles WHERE tutor_id = :tutorId FOR UPDATE";
+
+    private static final String UPDATE_CONFIRM =
+            "UPDATE reservations SET state = :state WHERE reservation_id = :reservationId";
 
     private static final RowMapper<Reservation> ROW_MAPPER = (rs, rowNum) -> {
         final long reservationId = rs.getLong("reservation_id");
@@ -68,7 +112,7 @@ public class ReservationJdbcDao implements ReservationDao {
         final Timestamp endTs = rs.getTimestamp("time_end");
         final OffsetDateTime timeEnd = endTs != null ? endTs.toInstant().atOffset(ZoneOffset.UTC) : null;
 
-        final String state = rs.getString("state");
+        final ReservationState state = ReservationState.valueOf(rs.getString("state"));
         final BigDecimal price = rs.getBigDecimal("price");
         final String currency = rs.getString("currency");
 
@@ -83,6 +127,10 @@ public class ReservationJdbcDao implements ReservationDao {
                 timeStart, timeEnd, state, price, currency, createdAt, cancelledAt
         );
     };
+
+    private static final RowMapper<ReservationWithCounterpart> WITH_COUNTERPART_ROW_MAPPER = (rs, rowNum) ->
+            new ReservationWithCounterpart(ROW_MAPPER.mapRow(rs, rowNum), rs.getString("counterpart_name"),
+                    rs.getString("counterpart_email"));
 
     private final SimpleJdbcInsert insert;
     private final NamedParameterJdbcTemplate jdbcTemplate;
@@ -107,7 +155,7 @@ public class ReservationJdbcDao implements ReservationDao {
             final String currency
     ) {
         final OffsetDateTime createdAt = OffsetDateTime.now();
-        final String state = "PENDING";
+        final ReservationState state = ReservationState.PENDING;
 
         final Map<String, Object> values = new HashMap<>();
         values.put("tutor_id", tutorId);
@@ -116,7 +164,7 @@ public class ReservationJdbcDao implements ReservationDao {
         values.put("availability_id", availabilityId);
         values.put("time_start", Timestamp.from(timeStart.toInstant()));
         values.put("time_end", Timestamp.from(timeEnd.toInstant()));
-        values.put("state", state);
+        values.put("state", state.name());
         values.put("price", price);
         values.put("currency", currency);
         values.put("created_at", Timestamp.from(createdAt.toInstant()));
@@ -148,6 +196,72 @@ public class ReservationJdbcDao implements ReservationDao {
     }
 
     @Override
+    public List<ReservationWithCounterpart> findByStudentIdWithTutorName(final long studentId, final int page, final int pageSize) {
+
+        List<Long> reservationIds = jdbcTemplate.query(SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME_IDS,
+                new MapSqlParameterSource()
+					.addValue("studentId", studentId)
+					.addValue("limit", pageSize)
+					.addValue("offset", (long) (page - 1) * pageSize),
+				(rs, rowNum) -> rs.getLong("reservation_id"));
+
+        if (reservationIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // Second query, get the actual objects
+        final List<ReservationWithCounterpart> reservations = jdbcTemplate.query(
+                SELECT_BY_RESERVATION_ID_WITH_TUTOR_NAME, 
+				new MapSqlParameterSource("reservationIds", reservationIds), WITH_COUNTERPART_ROW_MAPPER);
+ 
+        final Map<Long, ReservationWithCounterpart> reservationWithCounterpartById = reservations.stream()
+                .collect(Collectors.toMap(r -> r.getReservation().getReservationId(), reservation -> reservation));
+ 
+        return reservationIds.stream()
+                .map(reservationWithCounterpartById::get)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ReservationWithCounterpart> findByTutorIdWithStudentName(final long tutorId, final int page, final int pageSize) {
+
+        List<Long> reservationIds = jdbcTemplate.query(SELECT_BY_TUTOR_ID_WITH_TUTOR_NAME_IDS,
+                new MapSqlParameterSource()
+					.addValue("tutorId", tutorId)
+					.addValue("limit", pageSize)
+					.addValue("offset", (long) (page - 1) * pageSize),
+				(rs, rowNum) -> rs.getLong("reservation_id"));
+
+        if (reservationIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // Second query, get the actual objects
+        final List<ReservationWithCounterpart> reservations = jdbcTemplate.query(
+                SELECT_BY_RESERVATION_ID_WITH_STUDENT_NAME, 
+				new MapSqlParameterSource("reservationIds", reservationIds), WITH_COUNTERPART_ROW_MAPPER);
+ 
+        final Map<Long, ReservationWithCounterpart> reservationWithCounterpartById = reservations.stream()
+                .collect(Collectors.toMap(r -> r.getReservation().getReservationId(), reservation -> reservation));
+ 
+        return reservationIds.stream()
+                .map(reservationWithCounterpartById::get)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public int countByStudentId(final long studentId) {
+        return jdbcTemplate.queryForObject(
+                COUNT_BY_STUDENT_ID, new MapSqlParameterSource("studentId", studentId), Integer.class);
+    }
+
+    @Override
+    public int countByTutorId(final long tutorId) {
+        return jdbcTemplate.queryForObject(
+                COUNT_BY_TUTOR_ID, new MapSqlParameterSource("tutorId", tutorId), Integer.class);
+    }
+
+    @Override
     public void lockForBooking(final long tutorId) {
         // queryForList: no row for an unknown tutor is fine (the service still
         // throws TutorNotFoundException from its own lookup). FOR UPDATE holds
@@ -158,23 +272,27 @@ public class ReservationJdbcDao implements ReservationDao {
     }
 
     @Override
-    public void cancel(final long reservationId) {
-        final String sql = "UPDATE reservations SET state = 'CANCELLED', cancelled_at = :cancelledAt WHERE reservation_id = :reservationId";
-        final MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("reservationId", reservationId)
-                .addValue("cancelledAt", Timestamp.from(OffsetDateTime.now().toInstant()));
-        jdbcTemplate.update(sql, params);
-    }
-
-    @Override
-    public void confirm(final long reservationId) {
-        final String sql = "UPDATE reservations SET state = 'CONFIRMED' WHERE reservation_id = :reservationId";
+    public void delete(final long reservationId) {
+        final String sql = "DELETE FROM reservations WHERE reservation_id = :reservationId";
         jdbcTemplate.update(sql, new MapSqlParameterSource("reservationId", reservationId));
     }
 
     @Override
-    public List<Reservation> findActiveByTutorId(final long tutorId) {
-        return jdbcTemplate.query(SELECT_ACTIVE_BY_TUTOR_ID, new MapSqlParameterSource("tutorId", tutorId), ROW_MAPPER);
+    public void confirm(final long reservationId) {
+        final MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("reservationId", reservationId)
+                .addValue("state", ReservationState.CONFIRMED.name());
+        jdbcTemplate.update(UPDATE_CONFIRM, params);
+    }
+
+    @Override
+    public List<Reservation> findActiveByTutorIdBetween(final long tutorId, final OffsetDateTime from,
+                                                         final OffsetDateTime to) {
+        final MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("tutorId", tutorId)
+                .addValue("from", Timestamp.from(from.toInstant()))
+                .addValue("to", Timestamp.from(to.toInstant()));
+        return jdbcTemplate.query(SELECT_ACTIVE_BY_TUTOR_ID_BETWEEN, params, ROW_MAPPER);
     }
 
     @Override

@@ -21,6 +21,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class NeighborhoodServiceImplTest {
 
+    private static final Neighborhood PALERMO = new Neighborhood(22, "Palermo");
+
     @Mock
     private NeighborhoodDao neighborhoodDao;
 
@@ -28,27 +30,31 @@ class NeighborhoodServiceImplTest {
     private NeighborhoodServiceImpl neighborhoodService;
 
     @Test
-    void listAllDevuelveElCatalogoDelDao() {
-        final List<Neighborhood> catalog = Arrays.asList(
-                new Neighborhood(1, "Agronomía"), new Neighborhood(22, "Palermo"));
+    void listAllReturnsTheCatalogTheDaoHolds() {
+        final List<Neighborhood> catalog = Arrays.asList(new Neighborhood(1, "Agronomía"), PALERMO);
         when(neighborhoodDao.findAll()).thenReturn(catalog);
 
-        assertEquals(catalog, neighborhoodService.listAll());
+        final List<Neighborhood> listed = neighborhoodService.listAll();
+
+        assertEquals(catalog, listed);
     }
 
     @Test
-    void findByIdDevuelveElBarrioCuandoExiste() {
-        final Neighborhood palermo = new Neighborhood(22, "Palermo");
-        when(neighborhoodDao.findById(22)).thenReturn(Optional.of(palermo));
+    void findByIdReturnsTheNeighborhoodWhenItExists() {
+        when(neighborhoodDao.findById(22)).thenReturn(Optional.of(PALERMO));
 
-        assertTrue(neighborhoodService.findById(22).isPresent());
-        assertEquals(palermo, neighborhoodService.findById(22).get());
+        final Optional<Neighborhood> found = neighborhoodService.findById(22);
+
+        assertTrue(found.isPresent());
+        assertEquals(PALERMO, found.get());
     }
 
     @Test
-    void findByIdVacioCuandoNoExiste() {
+    void findByIdIsEmptyWhenTheNeighborhoodDoesNotExist() {
         when(neighborhoodDao.findById(999)).thenReturn(Optional.empty());
 
-        assertFalse(neighborhoodService.findById(999).isPresent());
+        final Optional<Neighborhood> found = neighborhoodService.findById(999);
+
+        assertFalse(found.isPresent());
     }
 }

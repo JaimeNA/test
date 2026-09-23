@@ -1,6 +1,16 @@
--- Schema productivo de Parla. Corre una sola vez al deployar sobre una base
--- vacia (PersistenceConfig#dataSourceInitializer). Solo DDL estructural: las
--- migraciones de datos nunca corren como logica de arranque de la app.
+-- Parla's production schema. Runs once when deploying on an empty database
+-- (PersistenceConfig#dataSourceInitializer). Structural DDL only: data
+-- migrations never run as application startup logic.
+
+-- images has no FK of its own, so it goes first: users.profile_image_id
+-- (H7.1) references it inline.
+CREATE TABLE IF NOT EXISTS images (
+    image_id BIGSERIAL PRIMARY KEY,
+    content_type VARCHAR(100) NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    bytes BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 CREATE TABLE IF NOT EXISTS users (
     user_id BIGSERIAL PRIMARY KEY,
@@ -9,8 +19,31 @@ CREATE TABLE IF NOT EXISTS users (
     name VARCHAR(120) NOT NULL,
     description TEXT,
     locale VARCHAR(10) NOT NULL DEFAULT 'es',
+    timezone VARCHAR(50) NOT NULL DEFAULT 'America/Argentina/Buenos_Aires',
+    -- H7.1: the user's one and only profile photo, shown on their account and
+    -- on their tutor page alike (tutor_profiles used to carry a second copy:
+    -- migration-005 folds it into this column and drops it).
+    profile_image_id BIGINT REFERENCES images(image_id) ON DELETE SET NULL,
+    -- H7.2: the language the student already speaks natively. No FK, same
+    -- pattern as tutor_languages.language_code below: the Language enum is
+    -- validated in the service, not the database.
+    native_language_code VARCHAR(8),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- H2.1: idempotent structural migration for databases created before this
+-- column existed. Pure DDL (no data copy), safe to run on every startup
+-- like the CREATE TABLE IF NOT EXISTS above it.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS timezone VARCHAR(50) NOT NULL DEFAULT 'America/Argentina/Buenos_Aires';
+
+-- H7.1: same idempotent-migration pattern as timezone above. The whole
+-- clause (constraint included) is a no-op once the column exists, which is
+-- what keeps this safe to run on every startup: there is no separate
+-- ADD CONSTRAINT statement to fail with "already exists" on a second run.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image_id BIGINT REFERENCES images(image_id) ON DELETE SET NULL;
+
+-- H7.2: same idempotent-migration pattern as the two columns above.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS native_language_code VARCHAR(8);
 
 CREATE TABLE IF NOT EXISTS roles (
     role_id BIGSERIAL PRIMARY KEY,
@@ -25,19 +58,11 @@ CREATE TABLE IF NOT EXISTS user_roles (
 	FOREIGN KEY(role_id) REFERENCES roles(role_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
-CREATE TABLE IF NOT EXISTS images (
-    image_id BIGSERIAL PRIMARY KEY,
-    content_type VARCHAR(100) NOT NULL,
-    size_bytes INTEGER NOT NULL,
-    bytes BYTEA NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- Catalogo de los 48 barrios oficiales de la Ciudad Autonoma de Buenos Aires.
--- Es dato de catalogo, no datos de prueba: se siembra al final de este script
--- (idempotente) y la aplicacion nunca lo escribe. La FK desde tutor_profiles
--- garantiza que la ubicacion de un tutor sea siempre uno de estos, nunca texto
--- libre inventado.
+-- Catalog of the 48 official neighborhoods of the City of Buenos Aires.
+-- Catalog data, not test data: seeded at the end of this script (idempotent)
+-- and never written by the application. The FK from tutor_profiles
+-- guarantees a tutor's location is always one of these, never made-up free
+-- text.
 CREATE TABLE IF NOT EXISTS neighborhoods (
     neighborhood_id BIGINT PRIMARY KEY,
     name VARCHAR(60) NOT NULL UNIQUE
@@ -49,18 +74,16 @@ CREATE TABLE IF NOT EXISTS tutor_profiles (
     presentation TEXT,
     published BOOLEAN NOT NULL DEFAULT FALSE,
     minutes_per_class SMALLINT NOT NULL CHECK (minutes_per_class > 0),
-    -- Solo tiene sentido si el tutor ofrece la modalidad PRESENCIAL (ver
-    -- tutor_modalities): un solo barrio, aunque de ambas modalidades.
+    -- Only meaningful if the tutor offers the PRESENCIAL modality (see
+    -- tutor_modalities): a single neighborhood, even when offering both.
     neighborhood_id BIGINT,
-    profile_image_id BIGINT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 	FOREIGN KEY(tutor_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE,
-	FOREIGN KEY(neighborhood_id) REFERENCES neighborhoods(neighborhood_id) ON DELETE RESTRICT,
-	FOREIGN KEY(profile_image_id) REFERENCES images(image_id) ON DELETE SET NULL
+	FOREIGN KEY(neighborhood_id) REFERENCES neighborhoods(neighborhood_id) ON DELETE RESTRICT
 );
 
--- Un tutor puede dar clases virtuales, presenciales o las dos: una fila por
--- modalidad que ofrece, mismo patron que tutor_languages.
+-- A tutor can teach online, in person or both: one row per modality they
+-- offer, same pattern as tutor_languages.
 CREATE TABLE IF NOT EXISTS tutor_modalities (
     tutor_id BIGINT NOT NULL,
     modality VARCHAR(20) NOT NULL,
@@ -69,11 +92,11 @@ CREATE TABLE IF NOT EXISTS tutor_modalities (
 	FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
--- min_level/max_level acotan el rango de niveles que el tutor da de ese idioma
--- (no el nivel que busca el alumno). Los codigos CEFR ('A1'..'C2') ordenan
--- lexicograficamente igual que su nivel real, asi que el filtro "tutores que
--- llegan al menos hasta X" es "WHERE max_level >= :level", sin columna ni
--- tabla auxiliar de orden.
+-- min_level/max_level bound the range of levels the tutor teaches for that
+-- language (not the level the student is after). CEFR codes ('A1'..'C2')
+-- sort lexicographically the same as their actual level, so the filter
+-- "tutors that reach at least X" is "WHERE max_level >= :level", with no
+-- auxiliary ordering column or table.
 CREATE TABLE IF NOT EXISTS tutor_languages (
     tutor_language_id BIGSERIAL PRIMARY KEY,
     tutor_id BIGINT NOT NULL,
@@ -85,6 +108,21 @@ CREATE TABLE IF NOT EXISTS tutor_languages (
     UNIQUE (tutor_id, language_code),
     CONSTRAINT tutor_languages_level_range_check CHECK (max_level >= min_level),
 	FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+-- H7.3: the languages a student is learning (not the one they already speak
+-- natively — that is users.native_language_code). Same CEFR-check idea as
+-- tutor_languages, but a single level (what the student is at, not a range
+-- they teach) and keyed straight off users: a student has no separate
+-- profile table to hang a surrogate id from, so (student_id, language_code)
+-- is the PK, same pattern as tutor_modalities above.
+CREATE TABLE IF NOT EXISTS student_languages (
+    student_id BIGINT NOT NULL,
+    language_code VARCHAR(8) NOT NULL,
+    level VARCHAR(2) NOT NULL CHECK (level IN ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')),
+    goal TEXT,
+    PRIMARY KEY (student_id, language_code),
+	FOREIGN KEY(student_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS availability_rules (
@@ -162,14 +200,14 @@ CREATE INDEX IF NOT EXISTS idx_reservations_student_time
 CREATE INDEX IF NOT EXISTS idx_reservations_availability_id
     ON reservations (availability_id);
 
--- Catalogo de roles: sin estas dos filas la app no arranca en un estado
--- funcional. Es dato de catalogo, no datos de prueba, por eso vive en el
--- schema. DataSourceInitializer corre este script en
--- cada arranque (no solo en el primer deploy), asi que el insert tiene que
--- ser idempotente. "WHERE NOT EXISTS" en vez de "ON CONFLICT" porque este
--- mismo schema.sql corre tambien contra HSQLDB en los tests, que no
--- soporta ON CONFLICT ni en modo de sintaxis Postgres. El FROM (VALUES ...)
--- es porque, a diferencia de Postgres, HSQLDB no permite un SELECT sin FROM.
+-- Role catalog: without these two rows the app does not start in a working
+-- state. Catalog data, not test data, which is why it lives in the schema.
+-- DataSourceInitializer runs this script on every startup (not only on the
+-- first deploy), so the insert has to be idempotent. "WHERE NOT EXISTS"
+-- instead of "ON CONFLICT" because this same schema.sql also runs against
+-- HSQLDB in the tests, which does not support ON CONFLICT even in Postgres
+-- syntax mode. The FROM (VALUES ...) is there because, unlike Postgres,
+-- HSQLDB does not allow a SELECT without FROM.
 INSERT INTO roles (role_name)
 SELECT 'ROLE_STUDENT' FROM (VALUES (0)) AS dummy (x)
 WHERE NOT EXISTS (SELECT 1 FROM roles WHERE role_name = 'ROLE_STUDENT');
@@ -178,13 +216,13 @@ INSERT INTO roles (role_name)
 SELECT 'ROLE_TUTOR' FROM (VALUES (0)) AS dummy (x)
 WHERE NOT EXISTS (SELECT 1 FROM roles WHERE role_name = 'ROLE_TUTOR');
 
--- Catalogo de barrios de CABA (48, orden alfabetico = orden de id). Mismo
--- criterio que roles: dato de catalogo en el schema, insert idempotente. Se
--- siembra entero solo si la tabla esta vacia; si ya tiene filas no se toca.
--- Fuente: nombres oficiales del GCBA (data.buenosaires.gob.ar/dataset/barrios).
--- TRIM del nombre: HSQLDB tipa la columna del VALUES como CHAR(n) (n = la cadena
--- mas larga) y rellena con espacios; sin el TRIM las filas quedan con padding.
--- En Postgres el TRIM es un no-op (los literales ya son text sin relleno).
+-- Neighborhood catalog for CABA (48, alphabetical order = id order). Same
+-- criterion as roles: catalog data in the schema, idempotent insert. Seeded
+-- whole only if the table is empty; if it already has rows it is left alone.
+-- Source: official GCBA names (data.buenosaires.gob.ar/dataset/barrios).
+-- TRIM on the name: HSQLDB types the VALUES column as CHAR(n) (n = the longest
+-- string) and pads with spaces; without the TRIM the rows keep the padding.
+-- On Postgres the TRIM is a no-op (the literals are already unpadded text).
 INSERT INTO neighborhoods (neighborhood_id, name)
 SELECT v.id, TRIM(v.name) FROM (VALUES
     (1, 'Agronomía'), (2, 'Almagro'), (3, 'Balvanera'), (4, 'Barracas'),

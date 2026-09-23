@@ -1,0 +1,665 @@
+package ar.edu.itba.paw.persistence;
+
+import java.math.BigDecimal;
+import java.sql.Time;
+import java.sql.Timestamp;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.transaction.annotation.Transactional;
+
+import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.LanguageOffer;
+import ar.edu.itba.paw.model.Modality;
+import ar.edu.itba.paw.model.Neighborhood;
+import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.TimeBand;
+import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorLanguage;
+import ar.edu.itba.paw.model.TutorSearchCriteria;
+import ar.edu.itba.paw.model.TutorSortField;
+import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.WeeklyTimeRange;
+import ar.edu.itba.paw.persistence.config.TestPersistenceConfig;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Setup and verification go through raw SQL: every test makes exactly one
+ * call to the DAO, the one its name promises. Scenarios that need both
+ * {@code search} and {@code count} are split into one test per method.
+ */
+@ExtendWith(SpringExtension.class)
+@ContextConfiguration(classes = TestPersistenceConfig.class)
+@Transactional
+class TutorJdbcDaoTest {
+
+    private static final String EMAIL = "ana@example.com";
+    private static final String NAME = "Ana Perez";
+    private static final String CARLA_EMAIL = "carla@example.com";
+    private static final String BRUNO_EMAIL = "bruno@example.com";
+    private static final short MONDAY = 0;
+    private static final short TUESDAY = 1;
+    private static final OffsetDateTime JANUARY = OffsetDateTime.of(2026, 1, 1, 10, 0, 0, 0, ZoneOffset.UTC);
+    private static final OffsetDateTime FEBRUARY = OffsetDateTime.of(2026, 2, 1, 10, 0, 0, 0, ZoneOffset.UTC);
+    private static final OffsetDateTime MARCH = OffsetDateTime.of(2026, 3, 1, 10, 0, 0, 0, ZoneOffset.UTC);
+    // Seeded by schema.sql: id 5 is Belgrano, id 22 is Palermo.
+    private static final Neighborhood BELGRANO = new Neighborhood(5, "Belgrano");
+    private static final Neighborhood PALERMO = new Neighborhood(22, "Palermo");
+
+    @Autowired
+    private TutorJdbcDao tutorDao;
+
+    @Autowired
+    private NamedParameterJdbcTemplate jdbcTemplate;
+
+    private long tutorId;
+
+    @BeforeEach
+    void insertOwningUser() {
+        tutorId = insertUser(EMAIL, NAME);
+    }
+
+    private User owner() {
+        return new User(tutorId, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now());
+    }
+
+    // ---- createProfile ---------------------------------------------------
+
+    @Test
+    void createProfileStoresTheProfileWithItsNeighborhood() {
+        final Tutor tutor = tutorDao.createProfile(owner(), "Headline", "My presentation", true,
+                (short) 60, EnumSet.of(Modality.PRESENCIAL), BELGRANO);
+
+        final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
+                "SELECT headline, presentation, published, minutes_per_class, neighborhood_id "
+                + "FROM tutor_profiles WHERE tutor_id = ?", tutorId);
+        assertEquals(tutorId, tutor.getId());
+        assertEquals("Headline", row.get("headline"));
+        assertEquals("My presentation", row.get("presentation"));
+        assertEquals(Boolean.TRUE, row.get("published"));
+        assertEquals(60, ((Number) row.get("minutes_per_class")).intValue());
+        assertEquals(BELGRANO.getId(), ((Number) row.get("neighborhood_id")).longValue());
+        assertEquals(BELGRANO, tutor.getNeighborhood());
+    }
+
+    @Test
+    void createProfileStoresANullNeighborhoodForAVirtualTutor() {
+        tutorDao.createProfile(owner(), null, "My presentation", true,
+                (short) 60, EnumSet.of(Modality.VIRTUAL), null);
+
+        final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
+                "SELECT neighborhood_id FROM tutor_profiles WHERE tutor_id = ?", tutorId);
+        assertNull(row.get("neighborhood_id"));
+    }
+
+    @Test
+    void createProfileInsertsEveryOfferedModality() {
+        tutorDao.createProfile(owner(), null, "My presentation", true,
+                (short) 60, EnumSet.of(Modality.VIRTUAL, Modality.PRESENCIAL), BELGRANO);
+
+        assertEquals(Arrays.asList("PRESENCIAL", "VIRTUAL"), storedModalities());
+    }
+
+    // ---- createLanguages / createAvailability ----------------------------
+
+    @Test
+    void createLanguagesInsertsEveryLanguageInOneBatch() {
+        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+
+        tutorDao.createLanguages(tutorId,
+                Arrays.asList(
+                        new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1),
+                        new LanguageOffer(Language.DE, ProficiencyLevel.A2, ProficiencyLevel.A1)),
+                new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY);
+
+        final List<Map<String, Object>> rows = jdbcTemplate.getJdbcOperations().queryForList(
+                "SELECT language_code, min_level, max_level, hourly_rate, currency "
+                + "FROM tutor_languages WHERE tutor_id = ? ORDER BY language_code", tutorId);
+        assertEquals(2, rows.size());
+        assertEquals("de", rows.get(0).get("language_code"));
+        assertEquals("A1", rows.get(0).get("min_level"));
+        assertEquals("A2", rows.get(0).get("max_level"));
+        assertEquals("en", rows.get(1).get("language_code"));
+        assertEquals("B1", rows.get(1).get("min_level"));
+        assertEquals("C1", rows.get(1).get("max_level"));
+        assertEquals(0, new BigDecimal("7000").compareTo((BigDecimal) rows.get(1).get("hourly_rate")));
+        assertEquals(TutorLanguage.DEFAULT_CURRENCY, ((String) rows.get(1).get("currency")).trim());
+    }
+
+    @Test
+    void createAvailabilityStoresOneRowPerRange() {
+        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+
+        tutorDao.createAvailability(tutorId, Collections.singletonList(
+                new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(9, 30))));
+
+        final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
+                "SELECT weekday, time_start, time_end FROM availability_rules WHERE tutor_id = ?", tutorId);
+        assertEquals(MONDAY, ((Number) row.get("weekday")).shortValue());
+        assertEquals(Time.valueOf(LocalTime.of(8, 0)), row.get("time_start"));
+        assertEquals(Time.valueOf(LocalTime.of(9, 30)), row.get("time_end"));
+    }
+
+    // ---- updateProfile / updateLanguages / updateAvailability ------------
+
+    @Test
+    void updateProfileReplacesPresentationModalitiesAndNeighborhood() {
+        insertProfile(tutorId, "Old headline", "Old presentation", true, Modality.PRESENCIAL, BELGRANO.getId(), JANUARY);
+
+        tutorDao.updateProfile(tutorId, "New headline", "New presentation",
+                EnumSet.of(Modality.VIRTUAL), PALERMO);
+
+        final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
+                "SELECT headline, presentation, neighborhood_id FROM tutor_profiles WHERE tutor_id = ?", tutorId);
+        assertEquals("New headline", row.get("headline"));
+        assertEquals("New presentation", row.get("presentation"));
+        assertEquals(PALERMO.getId(), ((Number) row.get("neighborhood_id")).longValue());
+        assertEquals(Collections.singletonList("VIRTUAL"), storedModalities());
+    }
+
+    @Test
+    void updateLanguagesAtomicallyReplacesTheOfferedLanguages() {
+        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(tutorId, "en", "A1", "C2", "7000");
+
+        tutorDao.updateLanguages(tutorId, Collections.singletonList(
+                new LanguageOffer(Language.DE, ProficiencyLevel.B1, ProficiencyLevel.B2)),
+                new BigDecimal("9000"), TutorLanguage.DEFAULT_CURRENCY);
+
+        final List<String> codes = jdbcTemplate.getJdbcOperations().queryForList(
+                "SELECT language_code FROM tutor_languages WHERE tutor_id = ?", String.class, tutorId);
+        assertEquals(Collections.singletonList("de"), codes);
+    }
+
+    /**
+     * Would throw a FK violation (ON DELETE RESTRICT from reservations) if
+     * this replaced availability_rules with a DELETE instead of expiring the
+     * old rows.
+     */
+    @Test
+    void updateAvailabilityKeepsRowsReferencedByAnExistingReservation() {
+        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+        insertAvailability(tutorId, MONDAY, "08:00:00", "09:30:00");
+        final long oldAvailabilityId = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT availability_id FROM availability_rules WHERE tutor_id = ?", Long.class, tutorId);
+        final long studentId = insertUser("student-avail@example.com", "Student");
+        final OffsetDateTime classStart = OffsetDateTime.of(2026, 1, 5, 8, 0, 0, 0, ZoneOffset.UTC);
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO reservations (tutor_id, student_id, language_code, availability_id, time_start, "
+                + "time_end, state, price, currency) VALUES (?, ?, 'en', ?, ?, ?, 'CONFIRMED', ?, ?)",
+                tutorId, studentId, oldAvailabilityId,
+                Timestamp.from(classStart.toInstant()), Timestamp.from(classStart.plusHours(1).toInstant()),
+                new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY);
+
+        tutorDao.updateAvailability(tutorId, Collections.singletonList(
+                new WeeklyTimeRange(TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0))));
+
+        final int stillThere = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM availability_rules WHERE availability_id = ?", Integer.class,
+                oldAvailabilityId);
+        assertEquals(1, stillThere);
+    }
+
+    /**
+     * The old range is retired the same day (valid_until is an exclusive
+     * bound in CURRENT_AVAILABILITY, set to CURRENT_DATE by
+     * EXPIRE_AVAILABILITY — never a day the row's own valid_from could be
+     * after, so it never violates the valid_until >= valid_from check):
+     * only the newly created range remains current today.
+     */
+    @Test
+    void updateAvailabilityMakesTheNewRangeCurrentlyAvailable() {
+        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+        insertAvailability(tutorId, MONDAY, "08:00:00", "09:30:00");
+
+        tutorDao.updateAvailability(tutorId, Collections.singletonList(
+                new WeeklyTimeRange(TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0))));
+
+        final List<Short> currentWeekdays = jdbcTemplate.getJdbcOperations().queryForList(
+                "SELECT weekday FROM availability_rules a WHERE a.tutor_id = ? AND "
+                + TutorJdbcDao.CURRENT_AVAILABILITY,
+                Short.class, tutorId);
+        assertTrue(currentWeekdays.contains(TUESDAY));
+        assertFalse(currentWeekdays.contains(MONDAY));
+    }
+
+    // ---- search / count: published only ----------------------------------
+
+    @Test
+    void searchIgnoresUnpublishedProfiles() {
+        final long visible = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        tutorWith("draft@example.com", "Draft", false, Modality.VIRTUAL, "en");
+
+        final List<Tutor> found = tutorDao.search(criteria().build());
+
+        assertEquals(Collections.singletonList(visible), idsOf(found));
+    }
+
+    @Test
+    void countIgnoresUnpublishedProfiles() {
+        tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        tutorWith("draft@example.com", "Draft", false, Modality.VIRTUAL, "en");
+
+        final int count = tutorDao.count(criteria().build());
+
+        assertEquals(1, count);
+    }
+
+    // ---- search / count: language ----------------------------------------
+
+    @Test
+    void searchFiltersByLanguage() {
+        final long english = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        tutorWith(BRUNO_EMAIL, "Bruno Lima", true, Modality.VIRTUAL, "pt");
+
+        final List<Tutor> found = tutorDao.search(criteria().language(Language.EN).build());
+
+        assertEquals(Collections.singletonList(english), idsOf(found));
+    }
+
+    @Test
+    void countFiltersByLanguage() {
+        tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        tutorWith(BRUNO_EMAIL, "Bruno Lima", true, Modality.VIRTUAL, "pt");
+
+        final int count = tutorDao.count(criteria().language(Language.EN).build());
+
+        assertEquals(1, count);
+    }
+
+    @Test
+    void searchFiltersByTheMinimumLevelTheTutorReaches() {
+        final long advanced = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(advanced, null, "Advanced", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(advanced, "en", "B2", "C2", "8000");
+        final long beginner = insertUser(BRUNO_EMAIL, "Bruno Lima");
+        insertProfile(beginner, null, "Beginners", true, Modality.VIRTUAL, null, FEBRUARY);
+        insertLanguage(beginner, "en", "A1", "B1", "5000");
+
+        final List<Tutor> found = tutorDao.search(criteria().minLevel(ProficiencyLevel.C1).build());
+
+        assertEquals(Collections.singletonList(advanced), idsOf(found));
+    }
+
+    // ---- search / count: modality and neighborhood -----------------------
+
+    @Test
+    void searchFiltersByModality() {
+        tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        final long presencial = tutorWith(BRUNO_EMAIL, "Bruno Lima", true, Modality.PRESENCIAL, "en");
+
+        final List<Tutor> found = tutorDao.search(criteria().modalities(EnumSet.of(Modality.PRESENCIAL)).build());
+
+        assertEquals(Collections.singletonList(presencial), idsOf(found));
+    }
+
+    @Test
+    void searchByModalityIncludesTutorsOfferingBoth() {
+        final long both = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(both, null, "Both", true, Modality.VIRTUAL, null, JANUARY);
+        insertModality(both, Modality.PRESENCIAL);
+        insertLanguage(both, "en", "A1", "C2", "8000");
+        tutorWith(BRUNO_EMAIL, "Bruno Lima", true, Modality.VIRTUAL, "en");
+
+        final List<Tutor> found = tutorDao.search(criteria().modalities(EnumSet.of(Modality.PRESENCIAL)).build());
+
+        assertEquals(Collections.singletonList(both), idsOf(found));
+    }
+
+    @Test
+    void searchFiltersByNeighborhood() {
+        final long palermo = tutorInNeighborhood(CARLA_EMAIL, "Carla Diaz", PALERMO.getId());
+        tutorInNeighborhood(BRUNO_EMAIL, "Bruno Lima", BELGRANO.getId());
+
+        final List<Tutor> found = tutorDao.search(criteria().neighborhoodId(PALERMO.getId()).build());
+
+        assertEquals(Collections.singletonList(palermo), idsOf(found));
+    }
+
+    @Test
+    void countFiltersByNeighborhood() {
+        tutorInNeighborhood(CARLA_EMAIL, "Carla Diaz", PALERMO.getId());
+        tutorInNeighborhood(BRUNO_EMAIL, "Bruno Lima", BELGRANO.getId());
+
+        final int count = tutorDao.count(criteria().neighborhoodId(PALERMO.getId()).build());
+
+        assertEquals(1, count);
+    }
+
+    @Test
+    void searchReturnsAVirtualTutorWithoutNeighborhood() {
+        final long virtual = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+
+        final List<Tutor> found = tutorDao.search(criteria().build());
+
+        assertEquals(Collections.singletonList(virtual), idsOf(found));
+        assertNull(found.get(0).getNeighborhood());
+    }
+
+    // ---- search / count: price -------------------------------------------
+
+    @Test
+    void searchFiltersByMaxHourlyRate() {
+        final long cheap = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(cheap, null, "Cheap", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(cheap, "en", "A1", "B1", "5000");
+        final long expensive = insertUser(BRUNO_EMAIL, "Bruno Lima");
+        insertProfile(expensive, null, "Expensive", true, Modality.VIRTUAL, null, FEBRUARY);
+        insertLanguage(expensive, "en", "A1", "B1", "12000");
+
+        final List<Tutor> found = tutorDao.search(criteria().maxHourlyRate(new BigDecimal("8000")).build());
+
+        assertEquals(Collections.singletonList(cheap), idsOf(found));
+    }
+
+    @Test
+    void countFiltersByMaxHourlyRate() {
+        final long cheap = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(cheap, null, "Cheap", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(cheap, "en", "A1", "B1", "5000");
+        final long expensive = insertUser(BRUNO_EMAIL, "Bruno Lima");
+        insertProfile(expensive, null, "Expensive", true, Modality.VIRTUAL, null, FEBRUARY);
+        insertLanguage(expensive, "en", "A1", "B1", "12000");
+
+        final int count = tutorDao.count(criteria().maxHourlyRate(new BigDecimal("8000")).build());
+
+        assertEquals(1, count);
+    }
+
+    // ---- search / count: free text ---------------------------------------
+
+    @ParameterizedTest
+    @CsvSource({ "carla, true", "conversacion, true", "CARLA, true", "aleman, false" })
+    void searchMatchesTheQueryAgainstNameAndPresentation(final String query, final boolean matches) {
+        final long id = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(id, null, "Clases de conversacion", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(id, "en", "A1", "C2", "8000");
+
+        final List<Tutor> found = tutorDao.search(criteria().query(query).build());
+
+        assertEquals(matches ? 1 : 0, found.size());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "carla, 1", "conversacion, 1", "CARLA, 1", "aleman, 0" })
+    void countMatchesTheQueryAgainstNameAndPresentation(final String query, final int expected) {
+        final long id = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(id, null, "Clases de conversacion", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(id, "en", "A1", "C2", "8000");
+
+        final int count = tutorDao.count(criteria().query(query).build());
+
+        assertEquals(expected, count);
+    }
+
+    /** "aleman" is in neither name nor presentation: only the queryLanguage OR matches. */
+    @Test
+    void searchMatchesTheQueryLanguageEvenWhenTheTextDoesNot() {
+        final long german = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(german, null, "Clases de conversacion", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(german, "de", "A1", "C2", "8000");
+        tutorWith(BRUNO_EMAIL, "Bruno Lima", true, Modality.VIRTUAL, "en");
+
+        final List<Tutor> found = tutorDao.search(criteria().query("aleman").queryLanguage(Language.DE).build());
+
+        assertEquals(Collections.singletonList(german), idsOf(found));
+    }
+
+    @Test
+    void countMatchesTheQueryLanguageEvenWhenTheTextDoesNot() {
+        final long german = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(german, null, "Clases de conversacion", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(german, "de", "A1", "C2", "8000");
+        tutorWith(BRUNO_EMAIL, "Bruno Lima", true, Modality.VIRTUAL, "en");
+
+        final int count = tutorDao.count(criteria().query("aleman").queryLanguage(Language.DE).build());
+
+        assertEquals(1, count);
+    }
+
+    /** Without escaping, "%" would match every tutor. */
+    @ParameterizedTest
+    @ValueSource(strings = { "%", "carl_" })
+    void searchEscapesLikeWildcards(final String wildcard) {
+        final long id = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(id, null, "Clases de conversacion", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(id, "en", "A1", "C2", "8000");
+
+        final List<Tutor> found = tutorDao.search(criteria().query(wildcard).build());
+
+        assertTrue(found.isEmpty());
+    }
+
+    // ---- search: availability --------------------------------------------
+
+    @ParameterizedTest(name = "weekday={0} timeBand={1} -> {2}")
+    @CsvSource({
+            "0, ,        carla@example.com",
+            " , EVENING, bruno@example.com",
+            "0, EVENING, "
+    })
+    void searchFiltersByWeekdayAndTimeBand(final Short weekday, final TimeBand timeBand, final String expectedEmail) {
+        final long mondayMorning = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        insertAvailability(mondayMorning, MONDAY, "08:00:00", "11:00:00");
+        final long tuesdayEvening = tutorWith(BRUNO_EMAIL, "Bruno Lima", true, Modality.VIRTUAL, "en");
+        insertAvailability(tuesdayEvening, TUESDAY, "19:00:00", "22:00:00");
+
+        final List<Tutor> found = tutorDao.search(criteria().weekday(weekday).timeBand(timeBand).build());
+
+        if (expectedEmail == null) {
+            assertTrue(found.isEmpty());
+        } else {
+            assertEquals(1, found.size());
+            assertEquals(expectedEmail, found.get(0).getUser().getEmail());
+        }
+    }
+
+    // ---- search: ordering and pagination ---------------------------------
+
+    @ParameterizedTest
+    @CsvSource({ "NEWEST, Bruno Lima", "NAME, Ana Torres", "PRICE, Bruno Lima" })
+    void searchOrdersByTheRequestedField(final TutorSortField sortField, final String firstName) {
+        final long carla = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(carla, null, "First", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(carla, "en", "A1", "C2", "9000");
+        final long bruno = insertUser(BRUNO_EMAIL, "Bruno Lima");
+        insertProfile(bruno, null, "Second", true, Modality.VIRTUAL, null, MARCH);
+        insertLanguage(bruno, "en", "A1", "C2", "4000");
+        final long ana = insertUser("ana.torres@example.com", "Ana Torres");
+        insertProfile(ana, null, "Third", true, Modality.VIRTUAL, null, FEBRUARY);
+        insertLanguage(ana, "en", "A1", "C2", "7000");
+
+        final List<Tutor> found = tutorDao.search(criteria().sortField(sortField)
+                .sortDirection(sortField.getDefaultDirection()).build());
+
+        assertEquals(3, found.size());
+        assertEquals(firstName, found.get(0).getUser().getName());
+    }
+
+    /** A tutor with two languages takes one slot of the page and comes with both loaded. */
+    @ParameterizedTest
+    @CsvSource({ "1, bruno@example.com, 1", "2, carla@example.com, 2" })
+    void searchPaginatesWithoutSplittingATutorAcrossPages(final int page, final String expectedEmail,
+                                                         final int expectedLanguages) {
+        insertTwoTutorsOneWithTwoLanguages();
+
+        final List<Tutor> found = tutorDao.search(criteria().pageSize(1).page(page).build());
+
+        assertEquals(1, found.size());
+        assertEquals(expectedEmail, found.get(0).getUser().getEmail());
+        assertEquals(expectedLanguages, found.get(0).getLanguages().size());
+    }
+
+    @Test
+    void countIsNotInflatedByATutorsMultipleLanguages() {
+        insertTwoTutorsOneWithTwoLanguages();
+
+        final int count = tutorDao.count(criteria().build());
+
+        assertEquals(2, count);
+    }
+
+    /** The showcase price is the cheapest language the tutor teaches. */
+    @Test
+    void searchLoadsEveryLanguageEvenWhenFilteringByOne() {
+        final long carla = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(carla, null, "First", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(carla, "en", "B1", "C2", "9000");
+        insertLanguage(carla, "de", "A1", "A2", "6000");
+
+        final List<Tutor> found = tutorDao.search(criteria().language(Language.DE).build());
+
+        assertEquals(1, found.size());
+        assertEquals(2, found.get(0).getLanguages().size());
+        assertEquals(0, new BigDecimal("6000").compareTo(found.get(0).getHourlyRate()));
+    }
+
+    // ---- findPublishedById -----------------------------------------------
+
+    @Test
+    void findPublishedByIdLoadsUserLanguagesAndAvailability() {
+        final long carla = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(carla, null, "Clases de conversacion", true, Modality.PRESENCIAL, PALERMO.getId(), JANUARY);
+        insertLanguage(carla, "en", "B1", "C2", "9000");
+        insertAvailability(carla, MONDAY, "08:00:00", "11:00:00");
+
+        final Optional<Tutor> found = tutorDao.findPublishedById(carla);
+
+        final Tutor tutor = found.orElseThrow(AssertionError::new);
+        assertEquals("Carla Diaz", tutor.getUser().getName());
+        assertEquals(CARLA_EMAIL, tutor.getUser().getEmail());
+        assertEquals(Collections.singleton(Modality.PRESENCIAL), tutor.getModalities());
+        assertEquals(PALERMO, tutor.getNeighborhood());
+        assertEquals("Palermo", tutor.getNeighborhood().getName());
+        assertEquals(1, tutor.getLanguages().size());
+        assertEquals(Language.EN, tutor.getLanguages().get(0).getLanguage());
+        assertEquals(Collections.singletonList(
+                        new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(11, 0))),
+                tutor.getAvailability());
+    }
+
+    /** One photo per user: the tutor page shows the photo on the users row, there is no tutor-side copy. */
+    @Test
+    void findPublishedByIdCarriesTheUsersProfilePhoto() {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO images (content_type, size_bytes, bytes) VALUES (?, ?, ?)",
+                "image/png", 3, new byte[] {1, 2, 3});
+        final long imageId = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT MAX(image_id) FROM images", Long.class);
+        jdbcTemplate.getJdbcOperations().update(
+                "UPDATE users SET profile_image_id = ? WHERE user_id = ?", imageId, tutorId);
+        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(tutorId, "en", "B1", "C2", "9000");
+
+        final Optional<Tutor> found = tutorDao.findPublishedById(tutorId);
+
+        assertEquals(imageId, found.orElseThrow(AssertionError::new).getProfileImageId());
+    }
+
+    @Test
+    void findPublishedByIdDoesNotReturnDrafts() {
+        final long draft = tutorWith("draft@example.com", "Draft", false, Modality.VIRTUAL, "en");
+
+        final Optional<Tutor> found = tutorDao.findPublishedById(draft);
+
+        assertFalse(found.isPresent());
+    }
+
+    // ---- fixture helpers (raw SQL only) ----------------------------------
+
+    private static TutorSearchCriteria.Builder criteria() {
+        return TutorSearchCriteria.builder();
+    }
+
+    private static List<Long> idsOf(final List<Tutor> tutors) {
+        return tutors.stream().map(Tutor::getId).collect(Collectors.toList());
+    }
+
+    private List<String> storedModalities() {
+        return jdbcTemplate.getJdbcOperations().queryForList(
+                "SELECT modality FROM tutor_modalities WHERE tutor_id = ? ORDER BY modality", String.class, tutorId);
+    }
+
+    private void insertTwoTutorsOneWithTwoLanguages() {
+        final long carla = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(carla, null, "First", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(carla, "en", "B1", "C2", "9000");
+        insertLanguage(carla, "de", "A1", "A2", "9000");
+        final long bruno = insertUser(BRUNO_EMAIL, "Bruno Lima");
+        insertProfile(bruno, null, "Second", true, Modality.VIRTUAL, null, MARCH);
+        insertLanguage(bruno, "en", "A1", "C2", "4000");
+    }
+
+    private long tutorWith(final String email, final String name, final boolean published,
+                           final Modality modality, final String languageCode) {
+        final long id = insertUser(email, name);
+        insertProfile(id, null, "Presentation of " + name, published, modality, null, JANUARY);
+        insertLanguage(id, languageCode, "A1", "C2", "8000");
+        return id;
+    }
+
+    private long tutorInNeighborhood(final String email, final String name, final long neighborhoodId) {
+        final long id = insertUser(email, name);
+        insertProfile(id, null, "Presentation of " + name, true, Modality.PRESENCIAL, neighborhoodId, JANUARY);
+        insertLanguage(id, "en", "A1", "C2", "8000");
+        return id;
+    }
+
+    private long insertUser(final String email, final String name) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO users (email, name, locale) VALUES (?, ?, ?)", email, name, "es");
+        return jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT user_id FROM users WHERE email = ?", Long.class, email);
+    }
+
+    private void insertProfile(final long id, final String headline, final String presentation,
+                               final boolean published, final Modality modality, final Long neighborhoodId,
+                               final OffsetDateTime createdAt) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO tutor_profiles (tutor_id, headline, presentation, published, minutes_per_class, "
+                + "neighborhood_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                id, headline, presentation, published, 60, neighborhoodId, Timestamp.from(createdAt.toInstant()));
+        insertModality(id, modality);
+    }
+
+    private void insertModality(final long id, final Modality modality) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO tutor_modalities (tutor_id, modality) VALUES (?, ?)", id, modality.name());
+    }
+
+    private void insertLanguage(final long id, final String languageCode, final String minLevel,
+                                final String maxLevel, final String hourlyRate) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO tutor_languages (tutor_id, language_code, min_level, max_level, hourly_rate, currency) "
+                + "VALUES (?, ?, ?, ?, ?, ?)",
+                id, languageCode, minLevel, maxLevel, new BigDecimal(hourlyRate), TutorLanguage.DEFAULT_CURRENCY);
+    }
+
+    private void insertAvailability(final long id, final short weekday, final String start, final String end) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO availability_rules (tutor_id, weekday, time_start, time_end) VALUES (?, ?, ?, ?)",
+                id, weekday, Time.valueOf(start), Time.valueOf(end));
+    }
+}

@@ -2,8 +2,6 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ attribute name="form" required="true" rtexprvalue="true" type="ar.edu.itba.paw.webapp.form.TutorSearchForm" %>
 <%@ attribute name="page" required="true" rtexprvalue="true" type="java.lang.Integer" %>
-<%@ attribute name="pageSize" required="false" rtexprvalue="true" type="java.lang.Integer"
-             description="pisa el tamaño de página actual, para el selector de la paginación" %>
 
 <%-- URL del listado con los filtros activos y la página pedida: navegar entre
      páginas no puede perder la búsqueda. El encoding lo hace c:param. --%>
@@ -18,6 +16,5 @@
   <c:if test="${form.priceCapped}"><c:param name="maxPrice" value="${form.maxPrice}" /></c:if>
   <c:param name="priceCeiling" value="${form.priceCeiling}" />
   <c:param name="sort" value="${form.sort}" />
-  <c:param name="pageSize" value="${not empty pageSize ? pageSize : form.pageSize}" />
   <c:param name="page" value="${page}" />
 </c:url>

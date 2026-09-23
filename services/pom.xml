@@ -41,6 +41,11 @@
       <version>${thymeleaf.version}</version>
     </dependency>
 
+    <!-- Security dependencies -->
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-core</artifactId>
+    </dependency>
 
     <dependency>
       <groupId>${project.parent.groupId}</groupId>

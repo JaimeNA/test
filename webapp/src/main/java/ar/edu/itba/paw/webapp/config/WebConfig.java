@@ -2,6 +2,7 @@ package ar.edu.itba.paw.webapp.config;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.TimeZone;
 import javax.sql.DataSource;
 import java.util.Properties;
 import java.util.concurrent.Executor;
@@ -21,7 +22,6 @@ import org.springframework.web.servlet.view.InternalResourceViewResolver;
 import org.springframework.web.multipart.commons.CommonsMultipartResolver;
 import org.springframework.web.servlet.view.JstlView;
 import org.springframework.web.servlet.LocaleResolver;
-import org.springframework.web.servlet.i18n.FixedLocaleResolver;
 import org.springframework.web.multipart.MultipartResolver;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -42,8 +42,10 @@ import org.thymeleaf.spring5.SpringTemplateEngine;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import org.thymeleaf.templateresolver.ITemplateResolver;
 
+import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.webapp.converter.StringToTimeSlotConverter;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
+import ar.edu.itba.paw.webapp.i18n.UserLocaleContextResolver;
 
 /**
  * Web layer configuration, and the only place in the repo where the database
@@ -130,17 +132,20 @@ public class WebConfig implements WebMvcConfigurer {
     }
 
     /**
-     * The view layer runs in Spanish for now. The English bundle is only
-     * partially filled, so the browser-negotiated default
-     * ({@code AcceptHeaderLocaleResolver}) rendered a mix of both languages on
-     * the same screen (e.g. an English browser got "Neighborhood" inside an
-     * otherwise Spanish page). Pinning the locale keeps {@code <spring:message>}
-     * on messages.properties everywhere. Revert to a negotiating resolver once
-     * messages_en.properties is complete.
+     * Locale and time zone of every request. The view layer runs in Spanish
+     * for now: the English bundle is only partially filled, so a negotiated
+     * locale rendered a mix of both languages on the same screen (e.g. an
+     * English browser got "Neighborhood" inside an otherwise Spanish page).
+     * Drop the default locale once messages_en.properties is complete. The
+     * time zone is the user's own (see {@link UserLocaleContextResolver});
+     * the default only applies to a visitor whose browser has not said yet.
      */
     @Bean
     public LocaleResolver localeResolver() {
-        return new FixedLocaleResolver(Locale.of("es"));
+        final UserLocaleContextResolver resolver = new UserLocaleContextResolver();
+        resolver.setDefaultLocale(Locale.of("es"));
+        resolver.setDefaultTimeZone(TimeZone.getTimeZone(User.DEFAULT_TIMEZONE));
+        return resolver;
     }
 
     @Bean

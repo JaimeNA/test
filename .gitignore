@@ -9,3 +9,7 @@
 parla.properties
 # Log files written by logback at runtime (see webapp/src/main/resources/logback.xml).
 logs/
+
+**/rememberme.key
+# Dummy key so the security tests run on a clean clone; the real one is never versioned.
+!webapp/src/test/resources/rememberme.key

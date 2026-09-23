@@ -10,18 +10,20 @@
 <%@ attribute name="cancelText" required="false" %>
 
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 
 <c:set var="classes" value="${not empty cssClass ? cssClass : ''}" />
 <c:set var="is_visible" value="${not empty show ? show : false}" />
 <c:set var="alertType" value="${not empty type ? type : 'info'}" />
-<c:set var="confirmLabel" value="${not empty confirmText ? confirmText : 'Cerrar'}" />
+<spring:message var="closeLabel" code="alert.close" htmlEscape="false" />
+<c:set var="confirmLabel" value="${not empty confirmText ? confirmText : closeLabel}" />
 
 <div class="modal fade alert paw-alert-${alertType} ${classes}" id="${id}" tabindex="-1" aria-labelledby="alertModalLabel-${id}">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="alertModalLabel-${id}"><c:out value="${title}" /></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<c:out value='${closeLabel}' />"></button>
             </div>
             <div class="modal-body">
                 <c:out value="${text}" />
@@ -30,7 +32,7 @@
                 <c:if test="${not empty cancelText}">
                 <button type="button" class="btn paw-btn paw-btn-ghost" data-bs-dismiss="modal"><c:out value="${cancelText}" /></button>
                 </c:if>
-                <button type="button" class="btn paw-btn paw-btn-primary" data-bs-dismiss="modal"><c:out value="${confirmLabel}" /></button>
+                <button type="button" class="btn paw-btn paw-btn-primary paw-alert-confirm" data-bs-dismiss="modal"><c:out value="${confirmLabel}" /></button>
             </div>
         </div>
     </div>

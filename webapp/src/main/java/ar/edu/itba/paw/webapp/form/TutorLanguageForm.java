@@ -6,16 +6,20 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 
+// No message="..." here: errors show via the Spring-generated code
+// (NotNull.language, NotNull.minLevel, NotNull.maxLevel) resolved against
+// messages.properties — see T5.3. As a @Valid element of a List, Spring
+// doesn't qualify the code by an object name, only by field.
 /** Un idioma marcado en el alta, con los dos extremos del rango de niveles. */
 public class TutorLanguageForm {
 
-    @NotNull(message = "Elegí un idioma.")
+    @NotNull
     private Language language;
 
-    @NotNull(message = "Elegí el rango de niveles que das de este idioma.")
+    @NotNull
     private ProficiencyLevel minLevel;
 
-    @NotNull(message = "Elegí el rango de niveles que das de este idioma.")
+    @NotNull
     private ProficiencyLevel maxLevel;
 
     public Language getLanguage() { return language; }

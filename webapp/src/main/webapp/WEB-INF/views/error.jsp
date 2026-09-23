@@ -5,7 +5,8 @@
 <spring:message var="pageTitle" code="tutor.notfound.pageTitle" htmlEscape="false" />
 <ui:pageHead title="${pageTitle}" />
 <body class="paw-page">
-<div class="paw-container paw-container-wide">
+<ui:navbar/>
+<div class="paw-container">
     <div class="paw-detail-error">
         <ui:heading level="1" text="${errorCode}" />
         <spring:message var="headingText" code="${errorMessageCode}" htmlEscape="false" />
@@ -15,5 +16,6 @@
         <ui:button text="${allTutorsBtn}" type="primary" href="${pageContext.request.contextPath}/" />
     </div>
 </div>
+<ui:footer/>
 </body>
 </html>

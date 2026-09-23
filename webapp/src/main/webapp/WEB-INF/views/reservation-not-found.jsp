@@ -17,12 +17,14 @@
 
 <ui:pageHead title="${headingText}" />
 <body class="paw-page">
-<div class="paw-container paw-container-wide">
-    <div class="paw-detail-notfound">
+<ui:navbar/>
+<div class="paw-container">
+    <div class="paw-detail-error">
         <ui:heading level="3" text="${headingText}" />
         <p><c:out value="${bodyText}" /></p>
         <ui:button text="${backBtnText}" type="primary" href="${pageContext.request.contextPath}/" />
     </div>
 </div>
+<ui:footer/>
 </body>
 </html>

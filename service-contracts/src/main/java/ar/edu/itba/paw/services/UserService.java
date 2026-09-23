@@ -1,23 +1,86 @@
 package ar.edu.itba.paw.services;
 
+import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 
+import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.Role;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 
 public interface UserService {
 
     /**
-     * Da de alta un usuario.
+     * Registers a user. The time zone is the one the visitor was browsing in
+     * when they signed up, so the site keeps showing them the clock they
+     * already saw; they can change it on their profile. {@code profilePhoto}
+     * may be null (nothing uploaded); when present it is stored and becomes
+     * the account's photo as part of the same registration.
      *
      * @throws ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException
-     *         si ya hay una cuenta con ese email.
+     *         if there is already an account with that email.
+     * @throws ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException
+     *         if the bytes are not an image the site accepts.
      */
-    User create(String email, String name, String locale);
+    User create(String email, String name, String password, String locale, ZoneId timezone, byte[] profilePhoto);
 
+    /**
+     * The account with that email, roles included: every {@link User} this
+     * service hands out is the whole aggregate, so a caller (the login, the
+     * session principal) never has to fetch the roles separately.
+     */
     Optional<User> findByEmail(String email);
 
+    /** The account with that id, roles included (see {@link #findByEmail}). */
     Optional<User> findById(long id);
 
-    User getOrCreate(String email, String name, String locale);
+    /**
+     * Updates the full editable profile in one transaction: the basic
+     * fields, the photo (stored via {@code ImageService} when
+     * {@code profilePhoto} is non-empty; the existing one is kept
+     * otherwise — a blank file input never means "remove the photo"),
+     * the native language, and the languages being learned (an atomic
+     * replace via {@code StudentLanguageDao.replaceAll}). Returns the user
+     * as it now reads.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
+     * @throws ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException
+     *         if the same language appears more than once in {@code languages}.
+     */
+    User updateProfile(long userId, String name, String locale, ZoneId timezone,
+                        byte[] profilePhoto, Language nativeLanguage, List<StudentLanguage> languages);
+
+    /**
+     * Stores {@code profilePhoto} and makes it the user's one profile photo,
+     * the same one their account page and their tutor page show. Returns the
+     * user as they now read from the database.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
+     * @throws ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException
+     *         if the bytes are not an image the site accepts.
+     */
+    User updateProfilePhoto(long userId, byte[] profilePhoto);
+
+    /** The languages the given user is learning, in no particular order. */
+    List<StudentLanguage> getLanguages(long userId);
+
+    /**
+     * Changes the password after checking the current one matches.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
+     * @throws ar.edu.itba.paw.model.exceptions.IncorrectPasswordException if currentPassword doesn't match.
+     */
+    void changePassword(long userId, String currentPassword, String newPassword);
+
+    Boolean isPasswordEmpty(User usr);
+
+    /**
+     * Grants {@code role} to the user and returns the user as it now reads,
+     * roles included. Idempotent.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
+     */
+    User assignRole(long userId, Role role);
 }
 

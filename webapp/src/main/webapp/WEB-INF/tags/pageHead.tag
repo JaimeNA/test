@@ -19,7 +19,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><c:if test="${not empty title}"><c:out value="${title}" /> · </c:if>Parla</title>
 
-    <link rel="icon" type="image/x-icon" href="<c:url value='/assets/images/logo.png'/>">
+    <link rel="icon" type="image/svg+xml" href="<c:url value='/assets/images/logo.svg'/>">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

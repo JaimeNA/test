@@ -167,6 +167,11 @@ Reglas de dependencia:
   `INSERT ... ON CONFLICT` de Postgres, no UPDATE-luego-INSERT (race condition TOCTOU).
 - Los métodos `@Async` reciben datos planos (ids, DTOs), nunca objetos cargados dentro de otra
   transacción.
+- `UserService.isPasswordEmpty` chequea un **string vacío**, no un password `null`: existe
+  únicamente para reconocer usuarios migrados de una iteración anterior que quedaron con password
+  vacío, y permitirles loguearse igual. No es un chequeo general de "¿tiene password seteado?" ni
+  reemplaza la validación normal de credenciales. El valor se expone a `TutorController`, que lo usa
+  para decidir si `tutores.jsp` muestra el modal de "cambiá tu password" o no.
 
 ## Persistencia (JDBC)
 
@@ -189,11 +194,30 @@ Reglas de dependencia:
   (perderlos se penaliza con 2 puntos).
 - La configuración de la conexión a la base (DataSource, JdbcTemplate) no vive en persistence, 
 sino en el WebConfig de webapp: es el único lugar del repo donde se define la conexión
+- **Los DAOs no se referencian entre sí**: un DAO nunca invoca a otro DAO. La única razón válida para
+  que la query propia de un DAO toque una tabla ajena es un JOIN para completar una entidad del
+  dominio que compone a otra — por ejemplo, si `Tutor` tiene un `User`, `TutorDao` puede hacer JOIN
+  con `users` para armar el `Tutor` completo. Fuera de ese caso (un filtro, un existence check, o
+  cualquier otro dato de una tabla ajena que no sea para construir la propia entidad), el DAO no la
+  consulta por su cuenta: esa necesidad se resuelve un nivel arriba, en el service, componiendo el
+  resultado de los services/DAOs correspondientes. Y en ningún caso, ni siquiera vía JOIN, un DAO
+  **crea o modifica** filas de una tabla ajena: `UserDao` es el único que escribe `users`, `TutorDao`
+  es el único que escribe `tutors`, cada uno sobre la suya.
 
 ## Búsqueda y paginación
 
-- Toda pantalla que lista resuelve con **dos queries**: un `COUNT` con los mismos filtros, y la página
-  con `ORDER BY` + `LIMIT/OFFSET`. Nunca se pagina, filtra ni ordena en memoria.
+- **Toda pantalla que lista resuelve con 2 queries**, siempre, tenga o no JOIN la entidad listada:
+  un `COUNT` con los mismos filtros, y la página con la técnica de **"1 + 1 queries"**, en dos pasos:
+  1. Query sin JOIN que trae sólo los `id` que matchean los filtros, con `ORDER BY` + `LIMIT/OFFSET`.
+  2. Segunda query `WHERE id IN (:ids)` (lista bindeada con `NamedParameterJdbcTemplate`, nunca
+     concatenada) que trae las entidades completas —con los JOINs que hagan falta y el `RowMapper`
+     compartido que agrupa el result set (ver "Persistencia (JDBC)")— reordenando el resultado según
+     el orden de ids del paso 1. Esto no es "ordenar en memoria" un dataset (prohibido más abajo): es
+     preservar, para un subconjunto ya acotado por la página, un orden que la query 1 ya resolvió en
+     SQL.
+  Es regla de negocio, no una optimización condicionada a si la entidad tiene relaciones: **ningún**
+  DAO pagina trayendo la entidad completa en una única query con `LIMIT/OFFSET`, la tenga joineada o
+  no. Nunca se pagina, filtra ni ordena en memoria.
 - Los filtros opcionales se arman como SQL dinámico dentro del DAO, agregando cláusulas y parámetros
   según los criterios presentes. La capa web sólo pasa un objeto de criterios tipado.
 - El campo de ordenamiento se valida contra una whitelist (o un enum): nunca se interpola en el SQL un
@@ -279,13 +303,40 @@ sino en el WebConfig de webapp: es el único lugar del repo donde se define la c
 
 ## Tests
 
-- **Services**: unitarios puros, mockeando DAOs y services colaboradores. Se testea el comportamiento
-  expuesto: valor devuelto, estado, excepciones lanzadas. Prohibido `Mockito.verify()`,
-  `doAnswer` + `AtomicReference`/`AtomicBoolean` para capturar interacciones, y reflection sobre la
-  implementación: todo eso testea implementación, no comportamiento.
-- **Persistencia**: el setup se hace con SQL directo y la verificación consulta el estado real de las
-  tablas. Nunca usar métodos del propio DAO (ni de otros DAOs) para preparar o verificar un test: un
-  test tiene un único motivo de fallo.
+- **Alcance: sólo `persistence` y `services` se testean.** `webapp` (controllers, forms, validators,
+  filtros, configuración de seguridad, JSP) no tiene tests propios en esta entrega. No se agregan
+  `@WebMvcTest`, `MockMvc` ni tests de integración end-to-end sobre la capa web.
+- **Formato AAA obligatorio**: todo `@Test` se estructura en tres bloques secuenciales, separados por
+  una línea en blanco y comentados como tales — `// Arrange`, `// Act`, `// Assert`. Arrange prepara
+  datos y colaboradores; Act ejecuta **una sola** llamada al método bajo prueba; Assert verifica el
+  resultado. Nada de lógica de negocio ni llamadas adicionales mezcladas en el bloque Act.
+- **Services**: unitarios puros. Un test de service ejercita **un único service, el que está bajo
+  prueba, y sólo la operación que se testea**. Todo colaborador (su DAO y cualquier otro service) es
+  un mock de Mockito: nunca se instancia ni se invoca un segundo service real para preparar datos o
+  verificar resultados. Además, en todo el test hay **una sola llamada a un método de service**: la
+  del método bajo prueba. Si se testea `bookingService.cancel(id)`, esa es la única invocación a un
+  service del test; ni `bookingService.create(...)` para armar el estado previo, ni
+  `bookingService.findById(...)` para verificarlo (para eso están los stubs del DAO y el valor
+  devuelto). Es lo que garantiza que el test sea realmente unitario. Si el test necesita "un usuario
+  existente", eso es `when(userDao.findById(...)).thenReturn(...)`, no una llamada a
+  `userService.create(...)`. Se testea
+  el comportamiento expuesto: valor devuelto, estado, excepciones lanzadas. Prohibido
+  `Mockito.verify()`, `doAnswer` + `AtomicReference`/`AtomicBoolean` para capturar interacciones, y
+  reflection sobre la implementación: todo eso testea implementación, no comportamiento.
+- **Persistencia**: en todo el test hay **una sola llamada a un método de DAO**, la del método bajo
+  prueba (esa es la única línea del bloque Act). Si se testea `bookingDao.cancel(id)`, esa es la única
+  invocación a un DAO del test: ni `bookingDao.create(...)` para armar el estado previo, ni
+  `bookingDao.findById(...)` para verificarlo, ni `userDao.create(...)` para tener el usuario que la
+  reserva necesita. Todo lo que haga falta de antemano (un usuario, un tutor, una reserva) se inserta
+  con SQL directo vía `JdbcTemplate`, y la verificación consulta el estado real de las tablas con SQL
+  (`JdbcTestUtils.countRowsInTableWhere`, `queryForObject`). Es lo que garantiza que el test sea
+  realmente unitario y tenga un único motivo de fallo.
+- **Prohibido escribir implementaciones propias de las clases bajo prueba o de sus colaboradores**
+  (subclases, clases anónimas, stubs "a mano" de DAOs o services, fakes in-memory). El test corre
+  contra la implementación productiva real y los dobles son exclusivamente mocks de Mockito. Un test
+  que arma su propia versión privada de la clase no prueba nada del producto: **error conceptual
+  grave** marcado por la cátedra. Todo test que lo haga se elimina y se reescribe desde cero; no se
+  parchea.
 - Los tests ejercitan el **mismo código productivo**: prohibido partir un DAO en una variante para
   tests y otra para producción. Las queries que usan features de Postgres necesitan tests que
   realmente las ejecuten.

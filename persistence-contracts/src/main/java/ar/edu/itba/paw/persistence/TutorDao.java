@@ -28,14 +28,40 @@ public interface TutorDao {
      * con {@code users}.
      */
     Tutor createProfile(User user, String headline, String presentation, boolean published,
-                        short minutesPerClass, Set<Modality> modalities, Neighborhood neighborhood,
-                        Long profileImageId);
+                        short minutesPerClass, Set<Modality> modalities, Neighborhood neighborhood);
 
     /** Inserta todos los idiomas del tutor en una sola sentencia batch. */
     void createLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
 
     /** Inserta todas las franjas de disponibilidad en una sola sentencia batch. */
     void createAvailability(long tutorId, List<WeeklyTimeRange> ranges);
+
+    /**
+     * Reemplaza presentacion, modalidades y barrio de un perfil ya
+     * publicado. Las modalidades se reemplazan atomicamente (DELETE +
+     * INSERT batch de {@code tutor_modalities}): nada las referencia desde
+     * afuera, asi que borrarlas es seguro.
+     */
+    void updateProfile(long tutorId, String headline, String presentation, Set<Modality> modalities,
+                       Neighborhood neighborhood);
+
+    /**
+     * Reemplazo atomico (DELETE + INSERT batch) de los idiomas ofrecidos.
+     * Igual que {@link #createLanguages}, pero sobre un perfil que ya tenia
+     * idiomas cargados: nada referencia {@code tutor_languages} desde
+     * afuera, asi que borrarlas es seguro.
+     */
+    void updateLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
+
+    /**
+     * Reemplaza la disponibilidad semanal vigente por las franjas dadas. A
+     * diferencia de los otros dos reemplazos, esto no borra las filas
+     * anteriores: {@code reservations.availability_id} las referencia con
+     * {@code ON DELETE RESTRICT}, asi que un DELETE fallaria en cuanto
+     * existiera una reserva sobre la agenda vieja. En cambio, las expira
+     * ({@code valid_until}) e inserta las nuevas desde hoy.
+     */
+    void updateAvailability(long tutorId, List<WeeklyTimeRange> ranges);
 
     /**
      * Pagina de tutores publicados que cumplen los criterios, ordenada y

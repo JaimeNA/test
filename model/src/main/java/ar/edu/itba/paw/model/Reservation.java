@@ -1,9 +1,13 @@
 package ar.edu.itba.paw.model;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 
 public class Reservation {
+
+    private static final long MINUTES_PER_HOUR = 60;
 
     private final Long reservationId;
     private final Long tutorId;
@@ -12,7 +16,7 @@ public class Reservation {
     private final Long availabilityId;
     private final OffsetDateTime timeStart;
     private final OffsetDateTime timeEnd;
-    private final String state;
+    private final ReservationState state;
     private final BigDecimal price;
     private final String currency;
     private final OffsetDateTime createdAt;
@@ -26,7 +30,7 @@ public class Reservation {
             Long availabilityId,
             OffsetDateTime timeStart,
             OffsetDateTime timeEnd,
-            String state,
+            ReservationState state,
             BigDecimal price,
             String currency,
             OffsetDateTime createdAt,
@@ -74,12 +78,28 @@ public class Reservation {
         return timeEnd;
     }
 
-    public String getState() {
+    public ReservationState getState() {
         return state;
     }
 
+    /** The hourly rate the tutor offered for this language when the class was booked. */
     public BigDecimal getPrice() {
         return price;
+    }
+
+    /**
+     * How long the class lasts, in hours. The agenda is marked in half-hour
+     * blocks, so the span is measured in minutes and scaled back to hours
+     * (1.5, not 1) instead of counting whole hours.
+     */
+    public BigDecimal getHours() {
+        final long minutes = Duration.between(timeStart, timeEnd).toMinutes();
+        return BigDecimal.valueOf(minutes).divide(BigDecimal.valueOf(MINUTES_PER_HOUR), 2, RoundingMode.HALF_UP);
+    }
+
+    /** What the class costs: the hourly rate times the hours booked. */
+    public BigDecimal getTotalPrice() {
+        return price.multiply(getHours()).setScale(2, RoundingMode.HALF_UP);
     }
 
     public String getCurrency() {

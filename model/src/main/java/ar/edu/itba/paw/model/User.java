@@ -1,9 +1,19 @@
 package ar.edu.itba.paw.model;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Set;
 
 public class User {
+
+    /**
+     * The zone a user is assumed to live in until they say otherwise: what a
+     * new account gets, and the clock an anonymous visitor reads the site in.
+     * Mirrors the column default of {@code users.timezone}.
+     */
+    public static final ZoneId DEFAULT_TIMEZONE = ZoneId.of("America/Argentina/Buenos_Aires");
 
     private final long userId;
     private final String email;
@@ -11,7 +21,11 @@ public class User {
     private final String name;
     private final String description;
     private final String locale;
+    private final ZoneId timezone;
     private final OffsetDateTime createdAt;
+    private final Long profileImageId;
+    private final Language nativeLanguage;
+    private final Set<Role> roles;
 
     public User(
             final long userId,
@@ -20,7 +34,45 @@ public class User {
             final String name,
             final String description,
             final String locale,
+            final ZoneId timezone,
             final OffsetDateTime createdAt
+    ) {
+        this(userId, email, password, name, description, locale, timezone, createdAt, null, null);
+    }
+
+    /**
+     * A user as the {@code users} row alone describes it: no roles yet. The
+     * DAO of that table does not own {@code user_roles}, so the roles are
+     * attached afterwards with {@link #withRoles(Set)}.
+     */
+    public User(
+            final long userId,
+            final String email,
+            final String password,
+            final String name,
+            final String description,
+            final String locale,
+            final ZoneId timezone,
+            final OffsetDateTime createdAt,
+            final Long profileImageId,
+            final Language nativeLanguage
+    ) {
+        this(userId, email, password, name, description, locale, timezone, createdAt, profileImageId,
+                nativeLanguage, EnumSet.noneOf(Role.class));
+    }
+
+    public User(
+            final long userId,
+            final String email,
+            final String password,
+            final String name,
+            final String description,
+            final String locale,
+            final ZoneId timezone,
+            final OffsetDateTime createdAt,
+            final Long profileImageId,
+            final Language nativeLanguage,
+            final Set<Role> roles
     ) {
         this.userId = userId;
         this.email = email;
@@ -28,7 +80,11 @@ public class User {
         this.name = name;
         this.description = description;
         this.locale = locale;
+        this.timezone = timezone;
         this.createdAt = createdAt;
+        this.profileImageId = profileImageId;
+        this.nativeLanguage = nativeLanguage;
+        this.roles = roles;
     }
 
     public long getUserId() { return userId; }
@@ -37,7 +93,20 @@ public class User {
     public String getName() { return name; }
     public String getDescription() { return description; }
     public String getLocale() { return locale; }
+    /** The zone this user reads every date and time in; a tutor writes their agenda in it. */
+    public ZoneId getTimezone() { return timezone; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
+    /** Null when the user never uploaded a profile photo. */
+    public Long getProfileImageId() { return profileImageId; }
+    /** Null when the user never said which language they already speak. */
+    public Language getNativeLanguage() { return nativeLanguage; }
+    public Set<Role> getRoles() { return roles; }
+
+    /** The same user with {@code roles} attached; every other field is kept. */
+    public User withRoles(final Set<Role> roles) {
+        return new User(userId, email, password, name, description, locale, timezone, createdAt,
+                profileImageId, nativeLanguage, roles);
+    }
 
     @Override
     public boolean equals(Object o) {
@@ -51,7 +120,7 @@ public class User {
         return Objects.hash(userId);
     }
 
-    /** Sin password ni hash: este toString termina en los logs. */
+    /** No password nor hash: this toString ends up in the logs. */
     @Override
     public String toString() {
         return "User{id=" + userId + ", email=" + email + "}";

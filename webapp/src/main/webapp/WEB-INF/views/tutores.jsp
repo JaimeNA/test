@@ -5,27 +5,30 @@
 
 <ui:pageHead />
 <body class="paw-page">
+<ui:navbar/>
 <div class="paw-container paw-container-wide">
 
-    <header class="paw-header paw-header-split">
-        <div class="paw-header-titles">
-            <span class="paw-eyebrow"><spring:message code="tutors.eyebrow" /></span>
-            <spring:message var="tutorsHeadingText" code="tutors.title" htmlEscape="false" />
-            <ui:heading level="1" text="${tutorsHeadingText}" />
-        </div>
-        <spring:message var="publishBtnText" code="tutors.publishBtn" htmlEscape="false" />
-        <ui:button text="${publishBtnText}" type="primary" href="${pageContext.request.contextPath}/nuevo-tutor" />
-    </header>
-
-    <c:if test="${not empty publishedTutorName}">
-        <div class="paw-form-success" role="status">
-            <spring:message code="tutors.publishedSuccess" arguments="${publishedTutorName}" />
-            <a href="<c:url value='/tutors/${publishedTutorId}'/>"><spring:message code="tutors.viewMyProfile" /></a>
-        </div>
+    <!-- Tell user to change its password -->
+    <c:if test="${changePsswdModal}">
+        <spring:message code="tutors.changePassword.title" var="psswdTitle" />
+        <spring:message code="tutors.changePassword.text" var="psswdText" />
+        <ui:alert 
+            id="psswd" 
+            title="${psswdTitle}" 
+            text="${psswdText}" 
+            show="true"/>
     </c:if>
 
+    <%-- No "publish my tutor profile" CTA here: the only entry point into
+         /nuevo-tutor is the account dropdown (H7.9), so a tutor cannot be
+         invited to publish a second profile from this page too. --%>
+    <header class="paw-header">
+        <span class="paw-eyebrow"><spring:message code="tutors.eyebrow" /></span>
+        <spring:message var="tutorsHeadingText" code="tutors.title" htmlEscape="false" />
+        <ui:heading level="1" text="${tutorsHeadingText}" />
+    </header>
+
     <form method="get" action="<c:url value='/'/>" id="filters-panel">
-        <input type="hidden" name="pageSize" value="${searchForm.pageSize}">
         <input type="hidden" name="priceCeiling" id="filter-price-ceiling" value="${searchForm.priceCeiling}">
 
         <div class="paw-search-bar">
@@ -179,9 +182,6 @@
                             </c:when>
                             <c:otherwise>
                                 <p><spring:message code="tutors.noTutorsYet" /></p>
-                                <spring:message var="publishBtnText" code="tutors.publishBtn" htmlEscape="false" />
-                                <ui:button text="${publishBtnText}" type="primary" size="md"
-                                           href="${pageContext.request.contextPath}/nuevo-tutor" />
                             </c:otherwise>
                         </c:choose>
                     </div>
@@ -209,20 +209,6 @@
                                 <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true"><spring:message code="tutors.paginationNext" /> &#8594;</span>
                             </c:otherwise>
                         </c:choose>
-
-                        <span class="paw-pagination-sizes">
-                            <spring:message code="tutors.paginationPerPage" />
-                            <c:forEach var="size" items="${searchForm.pageSizeOptions}">
-                                <c:choose>
-                                    <c:when test="${size == tutors.pageSize}">
-                                        <span class="paw-pagination-size paw-pagination-size-active">${size}</span>
-                                    </c:when>
-                                    <c:otherwise>
-                                        <a class="paw-pagination-size" href="<ui:searchLink form='${searchForm}' page='1' pageSize='${size}'/>">${size}</a>
-                                    </c:otherwise>
-                                </c:choose>
-                            </c:forEach>
-                        </span>
                     </nav>
                 </c:if>
             </div>
@@ -234,5 +220,6 @@
 <script src="<c:url value='/assets/js/combobox.js'/>"></script>
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
 <script src="<c:url value='/assets/js/filtros.js'/>"></script>
+<ui:footer/>
 </body>
 </html>

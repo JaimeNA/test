@@ -3,6 +3,7 @@ package ar.edu.itba.paw.webapp.controller;
 import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -12,126 +13,169 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.util.List;
+import java.time.ZoneId;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
-import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorSortField;
-import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
+import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.NeighborhoodService;
 import ar.edu.itba.paw.services.TutorService;
+import ar.edu.itba.paw.services.UserService;
+import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
-import ar.edu.itba.paw.webapp.form.TutorPublishForm;
+import ar.edu.itba.paw.webapp.form.TutorProfileForm;
 import ar.edu.itba.paw.webapp.form.TutorSearchForm;
-import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 
 @Controller
 public class TutorController {
 
     private static final String NEW_VIEW = "tutor-new";
-    private static final String PUBLISH_FORM_ATTRIBUTE = "tutorPublishForm";
+    private static final String EDIT_VIEW = "tutor-edit";
+    private static final String PROFILE_FORM_ATTRIBUTE = "tutorProfileForm";
 
     private final TutorService tutorService;
+    private final UserService userService;
     private final TutorDetailView tutorDetailView;
     private final LanguageNameMatcher languageNameMatcher;
     private final NeighborhoodService neighborhoodService;
+    private final SessionPrincipalRefresher sessionPrincipalRefresher;
 
     @Autowired
     public TutorController(final TutorService tutorService, final TutorDetailView tutorDetailView,
                            final LanguageNameMatcher languageNameMatcher,
-                           final NeighborhoodService neighborhoodService) {
+                           final NeighborhoodService neighborhoodService,
+                           final UserService userService,
+                           final SessionPrincipalRefresher sessionPrincipalRefresher) {
         this.tutorService = tutorService;
+        this.userService = userService;
         this.tutorDetailView = tutorDetailView;
         this.languageNameMatcher = languageNameMatcher;
         this.neighborhoodService = neighborhoodService;
+        this.sessionPrincipalRefresher = sessionPrincipalRefresher;
     }
 
-    @ModelAttribute("allLanguages")
-    public Language[] allLanguages() {
-        return Language.values();
-    }
-
-    @ModelAttribute("allLevels")
-    public ProficiencyLevel[] allLevels() {
-        return ProficiencyLevel.values();
-    }
-
-    @ModelAttribute("allModalities")
-    public Modality[] allModalities() {
-        return Modality.values();
-    }
-
-    @ModelAttribute("allBands")
-    public TimeBand[] allBands() {
-        return TimeBand.values();
-    }
-
-    @ModelAttribute("allSortFields")
-    public TutorSortField[] allSortFields() {
-        return TutorSortField.values();
-    }
-
-    @ModelAttribute("allNeighborhoods")
-    public List<Neighborhood> allNeighborhoods() {
-        return neighborhoodService.listAll();
+    // Added per view branch, not as class-level @ModelAttribute: those run on
+    // every request here, including the redirects, where RedirectView would
+    // append them as ?allLanguages=EN&... query params (see ProfileController).
+    private ModelAndView withCatalogs(final ModelAndView mav) {
+        return mav.addObject("allLanguages", Language.values())
+                .addObject("allLevels", ProficiencyLevel.values())
+                .addObject("allNeighborhoods", neighborhoodService.listAll());
     }
 
     @RequestMapping("/")
-    public ModelAndView tutorList(@ModelAttribute("searchForm") final TutorSearchForm searchForm) {
+    public ModelAndView tutorList(
+        @ModelAttribute("searchForm") final TutorSearchForm searchForm,
+        @ModelAttribute("currentUser") final User currentUser) {
+
         final Language queryLanguage = languageNameMatcher.match(searchForm.getQ()).orElse(null);
         final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria(queryLanguage));
 
-        return new ModelAndView("tutores").addObject("tutors", tutors);
+        final ModelAndView mav = withCatalogs(new ModelAndView("tutores"))
+                .addObject("allModalities", Modality.values())
+                .addObject("allBands", TimeBand.values())
+                .addObject("allSortFields", TutorSortField.values())
+                .addObject("tutors", tutors);
+
+        // If password was never changed, tell the user
+		mav.addObject("changePsswdModal", userService.isPasswordEmpty(currentUser));
+
+        return mav;
     }
 
     /**
      * The tutor profile. The empty booking form travels with it so the page can
      * bind the enrollment fields; a submission that comes back rejected reaches
-     * the same view with the student's own values in it.
+     * the same view with the student's own values in it. The grid is painted on
+     * the viewer's clock: Spring hands the zone the locale resolver settled on.
      */
     @RequestMapping(value = "/tutors/{id:\\d+}", method = RequestMethod.GET)
     public ModelAndView detail(
             @PathVariable("id") final long id,
-            @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm reservationForm
+            @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm reservationForm,
+            final ZoneId viewerZone
     ) {
-        return tutorDetailView.of(id);
+        return tutorDetailView.of(id, viewerZone);
     }
 
     @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.GET)
-    public ModelAndView newTutor(@ModelAttribute(PUBLISH_FORM_ATTRIBUTE) final TutorPublishForm form) {
-        // The photo limit is defined by the validator: the view shows it and JS
-        // warns before uploading, avoiding the magic number in three places.
-        return new ModelAndView(NEW_VIEW).addObject("maxPhotoBytes", ProfilePhotoValidator.MAX_BYTES);
+    public ModelAndView newTutor(@ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form) {
+        return withCatalogs(new ModelAndView(NEW_VIEW));
     }
 
     @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.POST)
     public ModelAndView publish(
-            @Valid @ModelAttribute(PUBLISH_FORM_ATTRIBUTE) final TutorPublishForm form,
+            @Valid @ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form,
             final BindingResult errors,
-            final RedirectAttributes redirectAttributes
+            final RedirectAttributes redirectAttributes,
+            @ModelAttribute("currentUser") final User currentUser
     ) {
         if (errors.hasErrors()) {
             return newTutor(form);
         }
 
-        final Tutor tutor;
-        try {
-            tutor = tutorService.publish(form.toPublication());
-        } catch (final EmailAlreadyRegisteredException e) {
-            errors.rejectValue("email", "tutorPublishForm.email.duplicate",
-                    "Ya hay una cuenta registrada con ese email.");
-            return newTutor(form);
-        }
+        final Tutor tutor = tutorService.publish(currentUser.getUserId(), form.toPublication());
 
-        redirectAttributes.addFlashAttribute("publishedTutorId", tutor.getId());
-        redirectAttributes.addFlashAttribute("publishedTutorName", form.getName());
-        return new ModelAndView("redirect:/");
+        // Without this the session keeps its pre-publish authorities until the
+        // next login: hasRole('ROLE_TUTOR') in navbar.tag would still be false.
+        sessionPrincipalRefresher.refresh(tutor.getUser());
+
+        redirectAttributes.addFlashAttribute("tutorPublished", true);
+        return new ModelAndView("redirect:/tutors/" + tutor.getId());
     }
 
+    /**
+     * Ownership is redundant here in practice (the id checked is always the
+     * caller's own — there is no id in this URL to tamper with), but CLAUDE.md
+     * wants every access rule centralized in config regardless, via the same
+     * PawPermissionEvaluator mechanism reservations already use — not left to
+     * "the controller always reads currentUser.getUserId()" as an implicit,
+     * unenforced convention.
+     */
+    @RequestMapping(value = "/tutor/profile/edit", method = RequestMethod.GET)
+    @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
+    public ModelAndView editTutorProfile(@ModelAttribute("currentUser") final User currentUser) {
+        final Tutor tutor = tutorService.getPublishedById(currentUser.getUserId());
+        return editView(tutor)
+                .addObject(PROFILE_FORM_ATTRIBUTE, TutorProfileForm.of(tutor));
+    }
 
+    @RequestMapping(value = "/tutor/profile/edit", method = RequestMethod.POST)
+    @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
+    public ModelAndView updateTutorProfile(
+            @Valid @ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form,
+            final BindingResult errors,
+            @ModelAttribute("currentUser") final User currentUser
+    ) {
+        if (errors.hasErrors()) {
+            // Same reason as editTutorProfile: the view reads tutor.profileImageId
+            // for the existing photo, which the resubmitted form never carries.
+            final Tutor current = tutorService.getPublishedById(currentUser.getUserId());
+            return editView(current);
+        }
+
+        final Tutor tutor = tutorService.updateProfile(currentUser.getUserId(), form.toPublication());
+
+        // The photo is the account's: without this, /profile (which reads
+        // currentUser off the session principal) would keep showing the old
+        // one until re-login.
+        sessionPrincipalRefresher.refresh(tutor.getUser());
+
+        return new ModelAndView("redirect:/tutors/" + currentUser.getUserId());
+    }
+
+    /**
+     * tutor-edit.jsp needs the raw {@link Tutor} too (e.g. its existing photo
+     * id: {@code profilePhoto} is an upload-only {@code MultipartFile} and
+     * never carries it).
+     */
+    private ModelAndView editView(final Tutor tutor) {
+        return withCatalogs(new ModelAndView(EDIT_VIEW))
+                .addObject("tutor", tutor);
+    }
 }

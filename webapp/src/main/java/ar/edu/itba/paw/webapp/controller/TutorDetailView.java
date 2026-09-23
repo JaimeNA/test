@@ -1,12 +1,13 @@
 package ar.edu.itba.paw.webapp.controller;
 
-import java.time.OffsetDateTime;
+import java.time.LocalDate;
+import java.time.ZoneId;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.ModelAndView;
 
-import ar.edu.itba.paw.model.TimeSlot;
+import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.TutorService;
 
@@ -21,8 +22,11 @@ class TutorDetailView {
     /** Model attribute the booking form on the page binds to. */
     static final String RESERVATION_FORM_ATTRIBUTE = "reservationForm";
 
-    /** Model attribute the booking script reads the agenda's offset from. */
-    static final String AGENDA_ZONE_OFFSET_ATTRIBUTE = "agendaZoneOffset";
+    /** The tutor's agenda, projected onto the days the page shows, in the viewer's zone. */
+    static final String AVAILABILITY_ATTRIBUTE = "availability";
+
+    /** The hours already taken on those same days, in the viewer's zone. */
+    static final String BOOKED_ATTRIBUTE = "booked";
 
     private static final String VIEW_NAME = "tutor-detail";
 
@@ -35,17 +39,17 @@ class TutorDetailView {
         this.reservationService = reservationService;
     }
 
-    ModelAndView of(final long tutorId) {
+    /**
+     * Both grids are drawn on the viewer's clock, for the seven days that
+     * start tomorrow (the viewer's tomorrow): nothing of today is offered, so
+     * a block on the page is never one that has already gone by.
+     */
+    ModelAndView of(final long tutorId, final ZoneId viewerZone) {
+        final Tutor tutor = tutorService.getPublishedById(tutorId);
+        final LocalDate firstDay = LocalDate.now(viewerZone).plusDays(1);
         return new ModelAndView(VIEW_NAME)
-                .addObject("tutor", tutorService.getPublishedById(tutorId))
-                .addObject("bookedGrid", reservationService.getBookedGridByTutorId(tutorId))
-                // The grid is drawn in the wall clock of the agenda: the page
-                // hands its offset to the script that fills the booking form,
-                // so what travels is the instant of the block that was clicked.
-                .addObject(AGENDA_ZONE_OFFSET_ATTRIBUTE, agendaZoneOffset());
-    }
-
-    private static String agendaZoneOffset() {
-        return OffsetDateTime.now(TimeSlot.AGENDA_ZONE).getOffset().getId();
+                .addObject("tutor", tutor)
+                .addObject(AVAILABILITY_ATTRIBUTE, tutor.agendaFor(viewerZone, firstDay))
+                .addObject(BOOKED_ATTRIBUTE, reservationService.getBookedGrid(tutorId, viewerZone, firstDay));
     }
 }

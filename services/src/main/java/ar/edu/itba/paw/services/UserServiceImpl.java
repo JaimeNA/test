@@ -1,6 +1,10 @@
 package ar.edu.itba.paw.services;
 
+import java.time.ZoneId;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -8,10 +12,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
+import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.Role;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.persistence.StudentLanguageDao;
 import ar.edu.itba.paw.persistence.UserDao;
+import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
+import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
+import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -20,31 +32,69 @@ public class UserServiceImpl implements UserService {
 
     private final UserDao userDao;
 
+    private final PasswordEncoder passwordEncoder;
 
     private final EmailService emailService;
+
+    private final RoleService roleService;
+
+    private final ImageService imageService;
+
+    private final StudentLanguageDao studentLanguageDao;
 
     @Autowired
     public UserServiceImpl(
         final UserDao userDao,
-        final EmailService emailService) {
+        final PasswordEncoder passwordEncoder,
+        final EmailService emailService,
+        final RoleService roleService,
+        final ImageService imageService,
+        final StudentLanguageDao studentLanguageDao) {
         this.userDao = userDao;
+        this.passwordEncoder = passwordEncoder;
         this.emailService = emailService;
+        this.roleService = roleService;
+        this.imageService = imageService;
+        this.studentLanguageDao = studentLanguageDao;
+    }
+
+    /**
+     * The row plus its roles: the aggregate the rest of the app (and the
+     * session principal) needs. {@code user_roles} belongs to RoleDao, so
+     * the roles are attached here rather than read by UserDao's own query.
+     */
+    private User withRoles(final User user) {
+        return user.withRoles(roleService.findByUser(user.getUserId()));
+    }
+
+    /** The user as it now reads, roles included; an unknown id is the domain error. */
+    private User reload(final long userId) {
+        return userDao.findById(userId).map(this::withRoles).orElseThrow(() -> new UserNotFoundException(userId));
     }
 
     @Transactional
     @Override
-    public User create(final String email, final String name, final String locale) {
+    public User create(final String email, final String name, final String password, final String locale,
+                       final ZoneId timezone, final byte[] profilePhoto) {
+        // Stored first so the user row is born pointing at its photo: no
+        // second UPDATE, and a duplicate email below rolls the orphan image
+        // back with the rest of the transaction.
+        final Long profileImageId = profilePhoto == null ? null : imageService.store(profilePhoto).getImageId();
         try {
-            final User user = userDao.create(email, name, locale);
+            final User created = userDao.create(email, name, passwordEncoder.encode(password), locale, timezone,
+                    profileImageId);
+            roleService.assign(created.getUserId(), Role.STUDENT);
+            // Roles attached before anyone sees the user: the registration
+            // flow logs the returned User in, and its authorities come from it.
+            final User user = withRoles(created);
 
-            // Send welcome email
             emailService.sendWelcomeEmail(user);
 
-            LOGGER.info("Usuario creado: id={}", user.getUserId());
+            LOGGER.info("User created: id={}", user.getUserId());
             return user;
         } catch (final DuplicateKeyException e) {
-            // El unique de email es la unica fuente de verdad: consultarlo antes
-            // de insertar dejaria una ventana de carrera entre el chequeo y el insert.
+            // The unique index on email is the only source of truth: checking it
+            // before inserting would leave a race window between the check and the insert.
             throw new EmailAlreadyRegisteredException(email);
         }
     }
@@ -52,19 +102,94 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     @Override
     public Optional<User> findByEmail(final String email) {
-        return userDao.findByEmail(email);
+        return userDao.findByEmail(email).map(this::withRoles);
     }
 
     @Transactional(readOnly = true)
     @Override
     public Optional<User> findById(final long id) {
-        return userDao.findById(id);
+        return userDao.findById(id).map(this::withRoles);
     }
 
     @Transactional
     @Override
-    public User getOrCreate(final String email, final String name, final String locale) {
-        return findByEmail(email).orElseGet(() -> create(email, name, locale));
+    public User updateProfile(final long userId, final String name, final String locale,
+                               final ZoneId timezone, final byte[] profilePhoto, final Language nativeLanguage,
+                               final List<StudentLanguage> languages) {
+        final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        requireNoRepeatedLanguage(languages);
+
+        // Not a ternary: Long ?: long (Image.getImageId() returns a primitive)
+        // forces the compiler to unbox the Long branch unconditionally, and
+        // that branch is null exactly when there is no existing photo yet.
+        final Long profileImageId;
+        if (profilePhoto == null || profilePhoto.length == 0) {
+            profileImageId = current.getProfileImageId();
+        } else {
+            profileImageId = imageService.store(profilePhoto).getImageId();
+        }
+
+        userDao.update(userId, name, locale, timezone, profileImageId,
+                nativeLanguage == null ? null : nativeLanguage.getCode());
+        studentLanguageDao.replaceAll(userId, languages);
+
+        LOGGER.info("Profile updated: userId={}", userId);
+        return reload(userId);
+    }
+
+    @Transactional
+    @Override
+    public User updateProfilePhoto(final long userId, final byte[] profilePhoto) {
+        userDao.updateProfileImage(userId, imageService.store(profilePhoto).getImageId());
+        // Re-read instead of rebuilding by hand: an unknown id updates no row,
+        // and the empty result is what turns that into the domain error (and
+        // rolls the orphan image back with it).
+        final User updated = reload(userId);
+
+        LOGGER.info("Profile photo updated: userId={}", userId);
+        return updated;
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<StudentLanguage> getLanguages(final long userId) {
+        return studentLanguageDao.findByStudentId(userId);
+    }
+
+    /** A language repeated in the list would violate the (student_id, language_code) PK as a raw database error. */
+    private static void requireNoRepeatedLanguage(final List<StudentLanguage> languages) {
+        final Set<Language> seen = new HashSet<>();
+        for (final StudentLanguage language : languages) {
+            if (!seen.add(language.getLanguage())) {
+                throw new DuplicateStudentLanguageException(language.getLanguage());
+            }
+        }
+    }
+
+    @Transactional
+    @Override
+    public void changePassword(final long userId, final String currentPassword, final String newPassword) {
+        final User user = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new IncorrectPasswordException(userId);
+        }
+        userDao.updatePassword(userId, passwordEncoder.encode(newPassword));
+        LOGGER.info("Password changed: userId={}", userId);
+    }
+	@Override
+    public Boolean isPasswordEmpty(User usr) {
+        return usr != null && passwordEncoder.matches("", usr.getPassword());
+    }
+
+    @Transactional
+    @Override
+    public User assignRole(final long userId, final Role role) {
+        // Existence first: for an unknown id the INSERT would fail on the
+        // user_roles foreign key, a raw constraint error instead of the domain one.
+        final User user = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        roleService.assign(userId, role);
+        LOGGER.info("Role assigned: userId={}, role={}", userId, role);
+        return withRoles(user);
     }
 }
 
