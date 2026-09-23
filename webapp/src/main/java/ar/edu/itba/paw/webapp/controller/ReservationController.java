@@ -57,7 +57,7 @@ public class ReservationController {
             final ZoneId viewerZone
     ) {
         if (errors.hasErrors()) {
-            return tutorDetailView.of(id, viewerZone);
+            return tutorDetailView.of(id, viewerZone);//VARIAS LLAMADAS A SERVICE PARA HACER UNA VISTA, tutorDetailView llama a tutorService.getPublishedById y a reservationService.getBookedGrid
         }
 
         reservationService.createReservation(

@@ -44,7 +44,7 @@ class TutorDetailView {
      * start tomorrow (the viewer's tomorrow): nothing of today is offered, so
      * a block on the page is never one that has already gone by.
      */
-    ModelAndView of(final long tutorId, final ZoneId viewerZone) {
+    ModelAndView of(final long tutorId, final ZoneId viewerZone) {//VARIAS LLAMADAS A SERVICE PARA HACER UNA VISTA
         final Tutor tutor = tutorService.getPublishedById(tutorId);
         final LocalDate firstDay = LocalDate.now(viewerZone).plusDays(1);
         return new ModelAndView(VIEW_NAME)

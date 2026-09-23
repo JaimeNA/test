@@ -69,7 +69,7 @@ public class TutorController {
     }
 
     @RequestMapping("/")
-    public ModelAndView tutorList(
+    public ModelAndView tutorList(//VARIAS LLAMADAS A SERVICE PARA HACER UNA VISTA
         @ModelAttribute("searchForm") final TutorSearchForm searchForm,
         @ModelAttribute("currentUser") final User currentUser) {
 
@@ -140,8 +140,8 @@ public class TutorController {
     @RequestMapping(value = "/tutor/profile/edit", method = RequestMethod.GET)
     @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
     public ModelAndView editTutorProfile(@ModelAttribute("currentUser") final User currentUser) {
-        final Tutor tutor = tutorService.getPublishedById(currentUser.getUserId());
-        return editView(tutor)
+        final Tutor tutor = tutorService.getPublishedById(currentUser.getUserId());//VARIAS LLAMADAS A SERVICE PARA HACER UNA VISTA
+        return editView(tutor)//editView llama a withCatalogs, que llama a neighborhoodService.listAll()
                 .addObject(PROFILE_FORM_ATTRIBUTE, TutorProfileForm.of(tutor));
     }
 
@@ -156,7 +156,7 @@ public class TutorController {
             // Same reason as editTutorProfile: the view reads tutor.profileImageId
             // for the existing photo, which the resubmitted form never carries.
             final Tutor current = tutorService.getPublishedById(currentUser.getUserId());
-            return editView(current);
+            return editView(current);//VARIAS LLAMADAS A SERVICE PARA HACER UNA VISTA, lo mismo que arriba
         }
 
         final Tutor tutor = tutorService.updateProfile(currentUser.getUserId(), form.toPublication());
