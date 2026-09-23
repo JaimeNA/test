@@ -46,9 +46,8 @@
             <label class="paw-field-label" for="login-email"><spring:message code="login.emailLabel" /></label>
             <spring:message var="emailPlaceholder" code="login.emailPlaceholder" />
             <form:input path="email" id="login-email" cssClass="paw-input"
-                        cssErrorClass="paw-input paw-input-error" placeholder="${emailPlaceholder}"
+                        placeholder="${emailPlaceholder}"
                         autocomplete="email" />
-            <form:errors path="email" element="span" cssClass="paw-field-error" />
         </div>
 
         <div class="paw-field">
@@ -56,7 +55,7 @@
             <div class="paw-password-wrap">
                 <spring:message var="passwordPlaceholder" code="login.passwordPlaceholder" />
                 <form:password path="password" id="login-password" cssClass="paw-input"
-                               cssErrorClass="paw-input paw-input-error" placeholder="${passwordPlaceholder}"
+                               placeholder="${passwordPlaceholder}"
                                autocomplete="current-password" />
                 <spring:message var="showPasswordAria" code="login.password.show.ariaLabel" />
                 <button type="button" class="paw-password-toggle" id="login-password-toggle"
@@ -65,7 +64,6 @@
                     <span class="paw-icon paw-icon-eye" aria-hidden="true"></span>
                 </button>
             </div>
-            <form:errors path="password" element="span" cssClass="paw-field-error" />
         </div>
 
         <div class="paw-field paw-field-inline">

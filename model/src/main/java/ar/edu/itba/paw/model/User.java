@@ -3,6 +3,7 @@ package ar.edu.itba.paw.model;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.EnumSet;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
@@ -14,6 +15,15 @@ public class User {
      * Mirrors the column default of {@code users.timezone}.
      */
     public static final ZoneId DEFAULT_TIMEZONE = ZoneId.of("America/Argentina/Buenos_Aires");
+
+    /**
+     * The form an email is stored and looked up in. An address identifies one
+     * account whatever case it is typed in, so "Ana@Mail.com" and
+     * "ana@mail.com" must hit the same row and never create two.
+     */
+    public static String normalizeEmail(final String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
 
     private final long userId;
     private final String email;

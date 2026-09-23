@@ -23,7 +23,9 @@ public class RegisterForm {
     @Size(max = 100)
     private String name;
 
-    // NotBlank alone: see LoginForm.email for why not also NotEmpty.
+    // @NotBlank alone (no @NotEmpty too): stacking both on the same field
+    // made an empty string violate both at once, and which one Hibernate
+    // reports first isn't deterministic — NotBlank already implies NotEmpty.
     @Email
     @NotBlank
     @Size(max = 254)

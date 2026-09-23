@@ -81,7 +81,7 @@ public class UserServiceImpl implements UserService {
         // back with the rest of the transaction.
         final Long profileImageId = profilePhoto == null ? null : imageService.store(profilePhoto).getImageId();
         try {
-            final User created = userDao.create(email, name, passwordEncoder.encode(password), locale, timezone,
+            final User created = userDao.create(User.normalizeEmail(email), name, passwordEncoder.encode(password), locale, timezone,
                     profileImageId);
             roleService.assign(created.getUserId(), Role.STUDENT);
             // Roles attached before anyone sees the user: the registration
@@ -102,7 +102,9 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     @Override
     public Optional<User> findByEmail(final String email) {
-        return userDao.findByEmail(email).map(this::withRoles);
+        // Also the login lookup (PawUserDetailsService): whatever case the
+        // user types, it finds the row create() stored normalized.
+        return userDao.findByEmail(User.normalizeEmail(email)).map(this::withRoles);
     }
 
     @Transactional(readOnly = true)

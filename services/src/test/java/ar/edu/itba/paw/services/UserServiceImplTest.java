@@ -8,6 +8,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -100,6 +102,42 @@ class UserServiceImplTest {
         final User created = userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, MADRID, null);
 
         assertEquals(MADRID, created.getTimezone());
+    }
+
+    /**
+     * The DAO is stubbed on the normalized address only: if the service
+     * passed the typed one through, the stub would not match and create
+     * would return null.
+     */
+    @Test
+    void createStoresTheEmailNormalized() {
+        // Arrange
+        when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
+        when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE, null))
+                .thenReturn(persistedUser());
+        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
+
+        // Act
+        final User created = userService.create(" Student@Mail.COM ", NAME, RAW_PASSWORD, LOCALE,
+                User.DEFAULT_TIMEZONE, null);
+
+        // Assert
+        assertEquals(persistedUser(), created);
+    }
+
+    /** Also the login lookup: the account is found whatever case the address is typed in. */
+    @ParameterizedTest
+    @ValueSource(strings = {"STUDENT@MAIL.COM", "Student@Mail.com", " student@mail.com "})
+    void findByEmailFindsTheAccountRegardlessOfCase(final String typedEmail) {
+        // Arrange
+        when(userDao.findByEmail(EMAIL)).thenReturn(Optional.of(persistedUser()));
+        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
+
+        // Act
+        final Optional<User> found = userService.findByEmail(typedEmail);
+
+        // Assert
+        assertEquals(Optional.of(persistedUser()), found);
     }
 
     @Test
