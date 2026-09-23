@@ -1,9 +1,7 @@
 package ar.edu.itba.paw.webapp.form;
 
 import java.math.BigDecimal;
-import java.util.Arrays;
 import java.util.Collections;
-import java.util.List;
 import java.util.Set;
 
 import ar.edu.itba.paw.model.Language;
@@ -27,9 +25,6 @@ public class TutorSearchForm {
     private static final BigDecimal DEFAULT_PRICE_CEILING = new BigDecimal("40000");
     private static final BigDecimal PRICE_STEP = new BigDecimal("500");
 
-    private static final List<Integer> PAGE_SIZE_OPTIONS =
-            Collections.unmodifiableList(Arrays.asList(Page.MIN_PAGE_SIZE, Page.DEFAULT_PAGE_SIZE, Page.MAX_PAGE_SIZE));
-
     private static final short FIRST_WEEKDAY = 0;
     private static final short LAST_WEEKDAY = 6;
 
@@ -46,7 +41,6 @@ public class TutorSearchForm {
     private BigDecimal priceCeiling;
     private TutorSortField sort;
     private int page;
-    private int pageSize;
 
     public String getQ() { return q == null ? "" : q.trim(); }
     public void setQ(final String q) { this.q = q; }
@@ -86,16 +80,8 @@ public class TutorSearchForm {
     public int getPage() { return Math.max(page, 1); }
     public void setPage(final int page) { this.page = page; }
 
-    public int getPageSize() {
-        if (pageSize < Page.MIN_PAGE_SIZE || pageSize > Page.MAX_PAGE_SIZE) {
-            return Page.DEFAULT_PAGE_SIZE;
-        }
-        return pageSize;
-    }
-    public void setPageSize(final int pageSize) { this.pageSize = pageSize; }
-
-    /** Page sizes the selector offers, all within what {@link Page} accepts. */
-    public List<Integer> getPageSizeOptions() { return PAGE_SIZE_OPTIONS; }
+    /** Fixed for now: no page-size selector, and no query param can override it. */
+    public int getPageSize() { return Page.DEFAULT_PAGE_SIZE; }
 
     public BigDecimal getPriceFloor() { return PRICE_FLOOR; }
 

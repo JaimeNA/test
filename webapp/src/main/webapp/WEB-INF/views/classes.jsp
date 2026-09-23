@@ -75,20 +75,6 @@
                     <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true"><spring:message code="myclasses.paginationNext" /> &#8594;</span>
                 </c:otherwise>
             </c:choose>
-
-            <span class="paw-pagination-sizes">
-                <spring:message code="myclasses.paginationPerPage" />
-                <c:forEach var="size" items="${pageForm.pageSizeOptions}">
-                    <c:choose>
-                        <c:when test="${size == activePage.pageSize}">
-                            <span class="paw-pagination-size paw-pagination-size-active">${size}</span>
-                        </c:when>
-                        <c:otherwise>
-                            <a class="paw-pagination-size" href="<ui:classesLink form='${pageForm}' tab='${activeTab}' page='1' pageSize='${size}'/>">${size}</a>
-                        </c:otherwise>
-                    </c:choose>
-                </c:forEach>
-            </span>
         </nav>
     </c:if>
 

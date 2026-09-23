@@ -29,7 +29,6 @@
     </header>
 
     <form method="get" action="<c:url value='/'/>" id="filters-panel">
-        <input type="hidden" name="pageSize" value="${searchForm.pageSize}">
         <input type="hidden" name="priceCeiling" id="filter-price-ceiling" value="${searchForm.priceCeiling}">
 
         <div class="paw-search-bar">
@@ -210,20 +209,6 @@
                                 <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true"><spring:message code="tutors.paginationNext" /> &#8594;</span>
                             </c:otherwise>
                         </c:choose>
-
-                        <span class="paw-pagination-sizes">
-                            <spring:message code="tutors.paginationPerPage" />
-                            <c:forEach var="size" items="${searchForm.pageSizeOptions}">
-                                <c:choose>
-                                    <c:when test="${size == tutors.pageSize}">
-                                        <span class="paw-pagination-size paw-pagination-size-active">${size}</span>
-                                    </c:when>
-                                    <c:otherwise>
-                                        <a class="paw-pagination-size" href="<ui:searchLink form='${searchForm}' page='1' pageSize='${size}'/>">${size}</a>
-                                    </c:otherwise>
-                                </c:choose>
-                            </c:forEach>
-                        </span>
                     </nav>
                 </c:if>
             </div>
