@@ -9,6 +9,11 @@ public interface EmailService {
 
     void sendWelcomeEmail(User user);
 
+    void sendReservationMadeTutorEmail(
+            User student,
+            User tutor,
+            Reservation reservation);
+
     /**
      * Tells the student their booking request was accepted, with the
      * tutor's contact details so they can coordinate the class. The only

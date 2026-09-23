@@ -69,6 +69,7 @@ public class ReservationController {
         );
 
         redirectAttributes.addFlashAttribute("reservationSuccess", true);
+
         return ReservationRedirect.toTutor(id);
     }
 
