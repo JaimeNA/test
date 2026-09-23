@@ -6,7 +6,7 @@ package ar.edu.itba.paw.model;
  * viaja en el request (Spring convierte solo).
  */
 public enum Language {
-    EN, PT, IT, FR, DE;
+    EN, PT, IT, FR, DE, ES;
 
     public String getCode() {
         return name().toLowerCase();

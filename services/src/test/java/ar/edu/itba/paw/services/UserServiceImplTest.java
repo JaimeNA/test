@@ -152,7 +152,7 @@ class UserServiceImplTest {
         when(userDao.findById(USER_ID)).thenReturn(Optional.empty());
 
         final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
-                () -> userService.updateProfile(USER_ID, NAME, null, LOCALE, User.DEFAULT_TIMEZONE, null,
+                () -> userService.updateProfile(USER_ID, NAME, LOCALE, User.DEFAULT_TIMEZONE, null,
                         null, List.of()));
 
         assertEquals(USER_ID, thrown.getUserId().longValue());
@@ -171,7 +171,7 @@ class UserServiceImplTest {
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(current), Optional.of(reloaded));
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT, Role.TUTOR));
 
-        final User updated = userService.updateProfile(USER_ID, "New Name", null, LOCALE, User.DEFAULT_TIMEZONE,
+        final User updated = userService.updateProfile(USER_ID, "New Name", LOCALE, User.DEFAULT_TIMEZONE,
                 null, null, List.of());
 
         assertEquals("New Name", updated.getName());
@@ -228,7 +228,7 @@ class UserServiceImplTest {
                 new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.C1, null));
 
         final DuplicateStudentLanguageException thrown = assertThrows(DuplicateStudentLanguageException.class,
-                () -> userService.updateProfile(USER_ID, NAME, null, LOCALE, User.DEFAULT_TIMEZONE, null,
+                () -> userService.updateProfile(USER_ID, NAME, LOCALE, User.DEFAULT_TIMEZONE, null,
                         null, repeated));
 
         assertEquals(Language.EN, thrown.getLanguage());

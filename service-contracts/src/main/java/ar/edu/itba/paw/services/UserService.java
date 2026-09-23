@@ -48,7 +48,7 @@ public interface UserService {
      * @throws ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException
      *         if the same language appears more than once in {@code languages}.
      */
-    User updateProfile(long userId, String name, String description, String locale, ZoneId timezone,
+    User updateProfile(long userId, String name, String locale, ZoneId timezone,
                         byte[] profilePhoto, Language nativeLanguage, List<StudentLanguage> languages);
 
     /**

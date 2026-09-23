@@ -113,7 +113,7 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public User updateProfile(final long userId, final String name, final String description, final String locale,
+    public User updateProfile(final long userId, final String name, final String locale,
                                final ZoneId timezone, final byte[] profilePhoto, final Language nativeLanguage,
                                final List<StudentLanguage> languages) {
         final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
@@ -129,7 +129,7 @@ public class UserServiceImpl implements UserService {
             profileImageId = imageService.store(profilePhoto).getImageId();
         }
 
-        userDao.update(userId, name, description, locale, timezone, profileImageId,
+        userDao.update(userId, name, locale, timezone, profileImageId,
                 nativeLanguage == null ? null : nativeLanguage.getCode());
         studentLanguageDao.replaceAll(userId, languages);
 

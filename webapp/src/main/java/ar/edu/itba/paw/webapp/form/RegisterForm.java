@@ -37,9 +37,6 @@ public class RegisterForm {
     @NotBlank
     private String confirmPassword;
 
-    @Size(max = 500)
-    private String description;
-
     @ProfilePhoto
     private MultipartFile profilePhoto;
 
@@ -76,14 +73,6 @@ public class RegisterForm {
 
     public void setConfirmPassword(final String confirmPassword) {
         this.confirmPassword = confirmPassword;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public void setDescription(final String description) {
-        this.description = description;
     }
 
     public MultipartFile getProfilePhoto() {

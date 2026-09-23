@@ -102,14 +102,13 @@ public class UserJdbcDao implements UserDao {
     }
 
     @Override
-    public void update(final long userId, final String name, final String description, final String locale,
+    public void update(final long userId, final String name, final String locale,
                         final ZoneId timezone, final Long profileImageId, final String nativeLanguageCode) {
-        final String sql = "UPDATE users SET name = :name, description = :description, locale = :locale, "
+        final String sql = "UPDATE users SET name = :name, locale = :locale, "
                 + "timezone = :timezone, profile_image_id = :profileImageId, "
                 + "native_language_code = :nativeLanguageCode WHERE user_id = :userId";
         final MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("name", name)
-                .addValue("description", description)
                 .addValue("locale", locale)
                 .addValue("timezone", timezone.getId())
                 .addValue("profileImageId", profileImageId)

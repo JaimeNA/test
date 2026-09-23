@@ -115,7 +115,7 @@ public class ProfileController {
                 .collect(Collectors.toList());
 
         final User updatedUser = userService.updateProfile(currentUser.getUserId(), form.getName(),
-                form.getDescription(), form.getLocale(), form.getTimezone(), form.getProfilePhotoBytes(),
+                form.getLocale(), form.getTimezone(), form.getProfilePhotoBytes(),
                 form.getNativeLanguage(), languages);
 
         // The session's Authentication still carries the pre-edit User until

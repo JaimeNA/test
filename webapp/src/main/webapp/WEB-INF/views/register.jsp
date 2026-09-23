@@ -146,19 +146,6 @@
                                                     </div>
                                                 </div>
                                             </div>
-
-                                            <div class="paw-field paw-form-span">
-                                                <label class="paw-field-label" for="reg-description">
-                                                    <spring:message code="register.description.label" />
-                                                </label>
-                                                <spring:message var="descriptionPlaceholder"
-                                                    code="register.description.placeholder" />
-                                                <form:input path="description" id="reg-description" cssClass="paw-input"
-                                                    cssErrorClass="paw-input paw-input-error"
-                                                    placeholder="${descriptionPlaceholder}" />
-                                                <form:errors path="description" element="span"
-                                                    cssClass="paw-field-error" />
-                                            </div>
                                         </div>
 
                                         <div class="paw-newtutor-footer">

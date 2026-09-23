@@ -26,7 +26,7 @@ public interface UserDao {
      * {@code profileImageId}/{@code nativeLanguageCode} may be null (no
      * photo / no native language said yet).
      */
-    void update(long userId, String name, String description, String locale, ZoneId timezone,
+    void update(long userId, String name, String locale, ZoneId timezone,
                 Long profileImageId, String nativeLanguageCode);
 
     /**

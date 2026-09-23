@@ -30,9 +30,6 @@ public class EditProfileForm {
     @Size(max = 120)
     private String name;
 
-    @Size(max = 500)
-    private String description;
-
     @NotBlank
     private String locale;
 
@@ -54,7 +51,6 @@ public class EditProfileForm {
     public static EditProfileForm of(final User currentUser) {
         final EditProfileForm form = new EditProfileForm();
         form.setName(currentUser.getName());
-        form.setDescription(currentUser.getDescription());
         form.setLocale(currentUser.getLocale());
         form.setTimezone(currentUser.getTimezone());
         form.setNativeLanguage(currentUser.getNativeLanguage());
@@ -63,9 +59,6 @@ public class EditProfileForm {
 
     public String getName() { return trimmed(name); }
     public void setName(final String name) { this.name = name; }
-
-    public String getDescription() { return trimmed(description); }
-    public void setDescription(final String description) { this.description = description; }
 
     public String getLocale() { return locale; }
     public void setLocale(final String locale) { this.locale = locale; }

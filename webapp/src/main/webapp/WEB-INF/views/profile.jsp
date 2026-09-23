@@ -111,14 +111,6 @@
             </div>
 
             <div class="paw-field paw-form-span">
-                <label class="paw-field-label" for="profile-description"><spring:message code="profile.account.descriptionLabel" /></label>
-                <spring:message var="descriptionPlaceholder" code="profile.account.descriptionPlaceholder" htmlEscape="false" />
-                <form:textarea path="description" id="profile-description" rows="3" cssClass="paw-input"
-                               cssErrorClass="paw-input paw-input-error" placeholder="${descriptionPlaceholder}" />
-                <form:errors path="description" element="span" cssClass="paw-field-error" />
-            </div>
-
-            <div class="paw-field paw-form-span">
                 <label class="paw-field-label"><spring:message code="profile.account.languagesLabel" /></label>
                 <div class="paw-lang-toggles">
                     <c:forEach var="lang" items="${allLanguages}">

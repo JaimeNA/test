@@ -115,7 +115,6 @@ public class GlobalExceptionHandler {
         final RegisterForm form = new RegisterForm();
         form.setName(request.getParameter("name"));
         form.setEmail(request.getParameter("email"));
-        form.setDescription(request.getParameter("description"));
 
         final Errors errors = new BeanPropertyBindingResult(form, "registerForm");
         errors.rejectValue("email", "register.email.alreadyRegistered");

@@ -108,15 +108,14 @@ class UserJdbcDaoTest {
     }
 
     @Test
-    void updateChangesNameDescriptionLocaleAndTimezone() {
+    void updateChangesNameLocaleAndTimezone() {
         final long id = insertUser("update@test.com");
 
-        userDao.update(id, "New Name", "New bio", "en", MADRID, null, null);
+        userDao.update(id, "New Name", "en", MADRID, null, null);
 
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
-                "SELECT name, description, locale, timezone FROM users WHERE user_id = ?", id);
+                "SELECT name, locale, timezone FROM users WHERE user_id = ?", id);
         assertEquals("New Name", row.get("name"));
-        assertEquals("New bio", row.get("description"));
         assertEquals("en", row.get("locale"));
         assertEquals("Europe/Madrid", row.get("timezone"));
     }
@@ -126,7 +125,7 @@ class UserJdbcDaoTest {
         final long id = insertUser("photo@test.com");
         final long imageId = insertImage();
 
-        userDao.update(id, "New Name", null, "es", User.DEFAULT_TIMEZONE, imageId, "fr");
+        userDao.update(id, "New Name", "es", User.DEFAULT_TIMEZONE, imageId, "fr");
 
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT profile_image_id, native_language_code FROM users WHERE user_id = ?", id);
@@ -157,7 +156,7 @@ class UserJdbcDaoTest {
         final long id = insertUser("keeppass@test.com");
         jdbcTemplate.getJdbcOperations().update("UPDATE users SET password = ? WHERE user_id = ?", "original-hash", id);
 
-        userDao.update(id, "New Name", null, "es", User.DEFAULT_TIMEZONE, null, null);
+        userDao.update(id, "New Name", "es", User.DEFAULT_TIMEZONE, null, null);
 
         final String password = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT password FROM users WHERE user_id = ?", String.class, id);
