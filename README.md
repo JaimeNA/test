@@ -40,6 +40,15 @@ hacia la columna compartida de `users`, sin tocar ni borrar la de `tutor_profile
 psql -U paw_app -h localhost -d paw -f persistence/src/main/resources/sql/migration-004-users-profile-image.sql
 ```
 
+Si tu base tiene usuarios o tutores creados antes de la tabla `user_roles`, corré también esta migración una
+sola vez: les asigna `ROLE_STUDENT` a todos los usuarios y `ROLE_TUTOR` a quienes ya tienen perfil de tutor.
+Sin ella, esos tutores ven "Conviértete en tutor" en la navbar. Es idempotente; los afectados tienen que
+volver a iniciar sesión.
+
+```bash
+psql -U paw_app -h localhost -d paw -f persistence/src/main/resources/sql/migration-006-backfill-user-roles.sql
+```
+
 ### 2. `application.properties`
 
 La app necesita `webapp/src/main/resources/application.properties` con las credenciales de conexión.
