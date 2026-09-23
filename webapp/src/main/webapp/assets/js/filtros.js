@@ -2,9 +2,8 @@
  * Tutor listing screen (/): presentation tweaks on top of the filter form.
  *
  * The search itself is resolved by the server (GET form -> SQL); this script
- * only resubmits the form when a filter changes and collapses the panel. The
- * dropdowns are enhanced by select.js. Without JS the screen still works
- * through the "Buscar" button.
+ * handles slider formatting, ceiling edits and collapsing the panel. The
+ * form is submitted when the user presses the search button.
  */
 (function () {
   "use strict";
@@ -12,8 +11,7 @@
   var $form = document.getElementById("filters-panel");
 
   // -------------------------------------------------------------------
-  // Filters: changing one resubmits the form, so the URL always reflects
-  // what is on screen.
+  // Filters: price slider presentation and ceiling editing.
   // -------------------------------------------------------------------
   var $price = document.getElementById("filter-price");
   var $priceLabel = document.getElementById("filter-price-label");
@@ -46,6 +44,7 @@
   // can be searched. It travels in the URL as priceCeiling.
   var editingPrice = false;
   function openPriceEdit() {
+    editingPrice = false;
     $priceInput.value = $price.value;
     $priceLabel.hidden = true;
     $priceInput.hidden = false;
@@ -68,17 +67,16 @@
 
     $priceLabel.hidden = false;
     $priceInput.hidden = true;
-    $form.submit();
   }
   $priceLabel.addEventListener("click", openPriceEdit);
   $priceInput.addEventListener("blur", commitPriceEdit);
   $priceInput.addEventListener("keydown", function (e) {
     if (e.key === "Enter") { e.preventDefault(); commitPriceEdit(); }
-    if (e.key === "Escape") { $priceInput.hidden = true; $priceLabel.hidden = false; }
-  });
-
-  $form.querySelectorAll("select, input[type=range], input[type=checkbox]").forEach(function (el) {
-    el.addEventListener("change", function () { $form.submit(); });
+    if (e.key === "Escape") {
+      editingPrice = false;
+      $priceInput.hidden = true;
+      $priceLabel.hidden = false;
+    }
   });
 
   // -------------------------------------------------------------------
