@@ -18,7 +18,6 @@ public class LoginForm {
     @Size(max = 254)
     private String email;
 
-    @NotBlank
     @Size(min = 0, max = 100)
     @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$")
     private String password;
