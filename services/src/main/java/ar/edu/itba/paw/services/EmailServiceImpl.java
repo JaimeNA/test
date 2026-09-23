@@ -53,12 +53,12 @@ public class EmailServiceImpl implements EmailService {
     @Async
     @Override
     public void sendWelcomeEmail(User user) {
-        try {
-            final Context thymeleafContext = new Context(localeOf(user));
-            thymeleafContext.setVariable("recipientName", user.getName());
-            final String htmlBody = thymeleafTemplateEngine.process("welcome", thymeleafContext);
-            final String subject = messageSource.getMessage("email.welcome.title", null, thymeleafContext.getLocale());
 
+        final Context thymeleafContext = new Context(localeOf(user));
+        thymeleafContext.setVariable("recipientName", user.getName());
+        final String htmlBody = thymeleafTemplateEngine.process("welcome", thymeleafContext);
+        final String subject = messageSource.getMessage("email.welcome.title", null, thymeleafContext.getLocale());
+        try {
             sendHtmlMessage(user.getEmail(), subject, htmlBody);
         } catch (MessagingException e) {
             LOGGER.error("Failed to send welcome email to {}", user.getEmail(), e);
@@ -68,12 +68,11 @@ public class EmailServiceImpl implements EmailService {
     @Async
     @Override
     public void sendReservationMadeTutorEmail(User student, User tutor, Reservation reservation) {
+        final Context context = reservationContext(tutor, student, reservation);
+        final String htmlBody = thymeleafTemplateEngine.process("tutor-reservation-notify", context);
+        final String subject = messageSource.getMessage("email.reservation.made.tutor.title", null,
+                context.getLocale());
         try {
-            final Context context = reservationContext(tutor, student, reservation);
-            final String htmlBody = thymeleafTemplateEngine.process("tutor-reservation-notify", context);
-            final String subject = messageSource.getMessage("email.reservation.made.tutor.title", null,
-                    context.getLocale());
-
             sendHtmlMessage(tutor.getEmail(), subject, htmlBody);
         } catch (MessagingException e) {
             LOGGER.error("Failed to send new reservation notification to tutor {}", tutor.getEmail(), e);
@@ -83,16 +82,15 @@ public class EmailServiceImpl implements EmailService {
     @Async
     @Override
     public void sendReservationConfirmedStudentEmail(User student, User tutor, Reservation reservation) {
+        final Context context = reservationContext(student, tutor, reservation);
+        // The one piece of contact information the domain has for a
+        // tutor: their account email. The student needs it to coordinate
+        // the class once the tutor has accepted.
+        context.setVariable("tutorEmail", tutor.getEmail());
+        final String htmlBody = thymeleafTemplateEngine.process("student-confirmed", context);
+        final String subject = messageSource.getMessage("email.reservation.confirmed.student.title", null,
+                context.getLocale());
         try {
-            final Context context = reservationContext(student, tutor, reservation);
-            // The one piece of contact information the domain has for a
-            // tutor: their account email. The student needs it to coordinate
-            // the class once the tutor has accepted.
-            context.setVariable("tutorEmail", tutor.getEmail());
-            final String htmlBody = thymeleafTemplateEngine.process("student-confirmed", context);
-            final String subject = messageSource.getMessage("email.reservation.confirmed.student.title", null,
-                    context.getLocale());
-
             sendHtmlMessage(student.getEmail(), subject, htmlBody);
         } catch (MessagingException e) {
             LOGGER.error("Failed to send confirmation notification to student {}", student.getEmail(), e);
@@ -102,12 +100,11 @@ public class EmailServiceImpl implements EmailService {
     @Async
     @Override
     public void sendReservationCancelledStudentEmail(User student, User tutor, Reservation reservation) {
+        final Context context = reservationContext(student, tutor, reservation);
+        final String htmlBody = thymeleafTemplateEngine.process("student-cancelled", context);
+        final String subject = messageSource.getMessage("email.reservation.cancelled.student.title", null,
+                context.getLocale());
         try {
-            final Context context = reservationContext(student, tutor, reservation);
-            final String htmlBody = thymeleafTemplateEngine.process("student-cancelled", context);
-            final String subject = messageSource.getMessage("email.reservation.cancelled.student.title", null,
-                    context.getLocale());
-
             sendHtmlMessage(student.getEmail(), subject, htmlBody);
         } catch (MessagingException e) {
             LOGGER.error("Failed to send cancellation notification to student {}", student.getEmail(), e);
@@ -117,12 +114,11 @@ public class EmailServiceImpl implements EmailService {
     @Async
     @Override
     public void sendReservationCancelledTutorEmail(User student, User tutor, Reservation reservation) {
+        final Context context = reservationContext(tutor, student, reservation);
+        final String htmlBody = thymeleafTemplateEngine.process("tutor-cancelled", context);
+        final String subject = messageSource.getMessage("email.reservation.cancelled.tutor.title", null,
+                context.getLocale());
         try {
-            final Context context = reservationContext(tutor, student, reservation);
-            final String htmlBody = thymeleafTemplateEngine.process("tutor-cancelled", context);
-            final String subject = messageSource.getMessage("email.reservation.cancelled.tutor.title", null,
-                    context.getLocale());
-
             sendHtmlMessage(tutor.getEmail(), subject, htmlBody);
         } catch (MessagingException e) {
             LOGGER.error("Failed to send cancellation notification to tutor {}", tutor.getEmail(), e);
