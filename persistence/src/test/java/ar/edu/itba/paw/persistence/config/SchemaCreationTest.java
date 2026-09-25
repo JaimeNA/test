@@ -17,7 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class SchemaCreationTest {
 
     private static final List<String> EXPECTED_TABLES = List.of(
-            "USERS", "ROLES", "USER_ROLES", "IMAGES", "TUTOR_PROFILES", "TUTOR_LANGUAGES", "NEIGHBORHOODS");
+            "USERS", "ROLES", "USER_ROLES", "IMAGES", "TUTOR_PROFILES", "TUTOR_LANGUAGES", "NEIGHBORHOODS",
+            "CLASS_RECORDS", "REVIEWS");
 
     @Autowired
     private NamedParameterJdbcTemplate jdbcTemplate;

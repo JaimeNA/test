@@ -172,6 +172,27 @@ CREATE TABLE IF NOT EXISTS reservations (
     CHECK (price IS NULL OR price >= 0)
 );
 
+-- H8.1: a CONFIRMED class that actually happened, recorded independently of
+-- the reservations row so it survives that row being cancelled/deleted
+-- afterwards — this is what lets a student review a tutor even after
+-- cancelling a *different, later* booking with them.
+CREATE TABLE IF NOT EXISTS class_records (
+    reservation_id BIGINT PRIMARY KEY,
+    tutor_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    student_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    time_end TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reviews (
+    review_id BIGSERIAL PRIMARY KEY,
+    tutor_id BIGINT NOT NULL REFERENCES tutor_profiles(tutor_id) ON DELETE CASCADE,
+    student_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment VARCHAR(1000),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (tutor_id, student_id)
+);
 
 CREATE INDEX IF NOT EXISTS idx_tutor_profiles_published
     ON tutor_profiles (published);
@@ -199,6 +220,12 @@ CREATE INDEX IF NOT EXISTS idx_reservations_student_time
 
 CREATE INDEX IF NOT EXISTS idx_reservations_availability_id
     ON reservations (availability_id);
+
+CREATE INDEX IF NOT EXISTS idx_class_records_student_tutor
+    ON class_records (student_id, tutor_id);
+
+CREATE INDEX IF NOT EXISTS idx_reviews_tutor_updated
+    ON reviews (tutor_id, updated_at DESC);
 
 -- Role catalog: without these two rows the app does not start in a working
 -- state. Catalog data, not test data, which is why it lives in the schema.
