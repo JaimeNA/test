@@ -2291,6 +2291,8 @@ tutor.detail.reviewCommentLabel=Comentario (opcional)
 tutor.detail.reviewCommentHint=Hasta 1000 caracteres.
 tutor.detail.reviewSubmit=Guardar reseña
 NotNull.rating=Elegí un puntaje de 1 a 5.
+Min.rating=El puntaje tiene que ser entre 1 y 5.
+Max.rating=El puntaje tiene que ser entre 1 y 5.
 Size.comment=El comentario no puede superar los 1000 caracteres.
 ```
 
@@ -2310,6 +2312,8 @@ tutor.detail.reviewCommentLabel=Comment (optional)
 tutor.detail.reviewCommentHint=Up to 1000 characters.
 tutor.detail.reviewSubmit=Save review
 NotNull.rating=Pick a rating from 1 to 5.
+Min.rating=The rating has to be between 1 and 5.
+Max.rating=The rating has to be between 1 and 5.
 Size.comment=The comment cannot be over 1000 characters.
 ```
 
