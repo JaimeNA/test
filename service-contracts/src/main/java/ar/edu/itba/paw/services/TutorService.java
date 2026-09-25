@@ -17,6 +17,8 @@ public interface TutorService {
      *         if there is no user with that id.
      * @throws ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException
      *         if the tutor is in-person and the chosen neighborhood is not in the catalog.
+     * @throws ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException
+     *         if the same language appears more than once in the publication.
      */
     Tutor publish(long userId, TutorPublication publication);
 
@@ -48,6 +50,8 @@ public interface TutorService {
      *         if there is no published tutor with that id.
      * @throws ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException
      *         if the tutor is in-person and the chosen neighborhood is not in the catalog.
+     * @throws ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException
+     *         if the same language appears more than once in the publication.
      */
     Tutor updateProfile(long tutorId, TutorPublication publication);
 }

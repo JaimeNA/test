@@ -48,13 +48,23 @@ public class ProfileController {
         this.sessionPrincipalRefresher = sessionPrincipalRefresher;
     }
 
+    /**
+     * {@code languages} starts empty here on purpose (see {@link EditProfileForm#of}):
+     * this same object is what {@link #updateProfile} binds the POST onto, and
+     * Spring's indexed-list binding only ever grows a list or overwrites an
+     * existing index — it never truncates one. Pre-loading the student's
+     * current languages here would leave a stale tail behind whenever they
+     * remove one (or all) on the account tab: the submitted indices would
+     * overwrite the first entries, but a longer pre-loaded list would keep
+     * its extra old entries past that point, and removing every language
+     * would bind no {@code languages[...]} param at all and change nothing.
+     * The two branches that actually need to show the real, current
+     * languages ({@link #profile} and a failed {@link #changePassword})
+     * load them explicitly instead, onto this same instance.
+     */
     @ModelAttribute(EDIT_FORM_ATTRIBUTE)
     public EditProfileForm editProfileForm(@ModelAttribute("currentUser") final User currentUser) {
-        final EditProfileForm form = EditProfileForm.of(currentUser);
-        form.setLanguages(userService.getLanguages(currentUser.getUserId()).stream()
-                .map(ProfileController::toLanguageForm)
-                .collect(Collectors.toList()));
-        return form;
+        return EditProfileForm.of(currentUser);
     }
 
     // profile.jsp renders both tabs on every request this controller handles,
@@ -96,7 +106,11 @@ public class ProfileController {
     }
 
     @RequestMapping(method = RequestMethod.GET)
-    public ModelAndView profile() {
+    public ModelAndView profile(
+            @ModelAttribute(EDIT_FORM_ATTRIBUTE) final EditProfileForm form,
+            @ModelAttribute("currentUser") final User currentUser
+    ) {
+        loadLanguages(form, currentUser.getUserId());
         return viewWithCatalogs();
     }
 
@@ -115,7 +129,7 @@ public class ProfileController {
                 .collect(Collectors.toList());
 
         final User updatedUser = userService.updateProfile(currentUser.getUserId(), form.getName(),
-                form.getLocale(), form.getTimezone(), form.getProfilePhotoBytes(),
+                form.getLocale().getCode(), form.getTimezone(), form.getProfilePhotoBytes(),
                 form.getNativeLanguage(), languages);
 
         // The session's Authentication still carries the pre-edit User until
@@ -132,15 +146,26 @@ public class ProfileController {
     public ModelAndView changePassword(
             @Valid @ModelAttribute(PASSWORD_FORM_ATTRIBUTE) final ChangePasswordForm form,
             final BindingResult errors,
+            @ModelAttribute(EDIT_FORM_ATTRIBUTE) final EditProfileForm editProfileForm,
             @ModelAttribute("currentUser") final User currentUser
     ) {
         if (errors.hasErrors()) {
+            // The account tab is still in the DOM (hidden) on this same
+            // response: without this it would render with no languages,
+            // since editProfileForm starts empty (see editProfileForm above).
+            loadLanguages(editProfileForm, currentUser.getUserId());
             return viewWithCatalogs().addObject("activeTab", "password");
         }
 
         userService.changePassword(currentUser.getUserId(), form.getCurrentPassword(), form.getNewPassword());
 
         return new ModelAndView("redirect:/profile");
+    }
+
+    private void loadLanguages(final EditProfileForm form, final long userId) {
+        form.setLanguages(userService.getLanguages(userId).stream()
+                .map(ProfileController::toLanguageForm)
+                .collect(Collectors.toList()));
     }
 
     private static StudentLanguageForm toLanguageForm(final StudentLanguage language) {

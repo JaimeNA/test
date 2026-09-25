@@ -15,6 +15,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
 import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
+import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.ImageNotFoundException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
@@ -69,6 +70,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DuplicateStudentLanguageException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public void duplicateStudentLanguage(final DuplicateStudentLanguageException e) {
+    }
+
+    /**
+     * A tutor publish/edit that listed the same taught language twice: the
+     * chip picker only lets a language be added once, same tampering
+     * category as duplicateStudentLanguage above.
+     */
+    @ExceptionHandler(DuplicateTutorLanguageException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public void duplicateTutorLanguage(final DuplicateTutorLanguageException e) {
     }
 
     /**

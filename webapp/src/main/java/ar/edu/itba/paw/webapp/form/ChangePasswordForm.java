@@ -13,6 +13,7 @@ import ar.edu.itba.paw.webapp.form.validation.FieldMatch;
 @FieldMatch(first = "newPassword", second = "confirmNewPassword")
 public class ChangePasswordForm {
 
+    @NotBlank
     private String currentPassword;
 
     @NotBlank

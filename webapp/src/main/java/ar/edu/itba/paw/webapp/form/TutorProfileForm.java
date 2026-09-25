@@ -37,7 +37,7 @@ import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
 public class TutorProfileForm {
 
     @NotNull
-    @DecimalMin(value = "0")
+    @DecimalMin(value = "0", inclusive = false)
     @Digits(integer = 8, fraction = 2)
     private BigDecimal hourlyRate;
 

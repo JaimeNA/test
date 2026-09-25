@@ -9,6 +9,7 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +43,8 @@ public class UserServiceImpl implements UserService {
 
     private final StudentLanguageDao studentLanguageDao;
 
+    private final ApplicationEventPublisher eventPublisher;
+
     @Autowired
     public UserServiceImpl(
         final UserDao userDao,
@@ -49,13 +52,15 @@ public class UserServiceImpl implements UserService {
         final EmailService emailService,
         final RoleService roleService,
         final ImageService imageService,
-        final StudentLanguageDao studentLanguageDao) {
+        final StudentLanguageDao studentLanguageDao,
+        final ApplicationEventPublisher eventPublisher) {
         this.userDao = userDao;
         this.passwordEncoder = passwordEncoder;
         this.emailService = emailService;
         this.roleService = roleService;
         this.imageService = imageService;
         this.studentLanguageDao = studentLanguageDao;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
@@ -88,7 +93,7 @@ public class UserServiceImpl implements UserService {
             // flow logs the returned User in, and its authorities come from it.
             final User user = withRoles(created);
 
-            emailService.sendWelcomeEmail(user);
+            eventPublisher.publishEvent(new AfterCommitMailEvent(() -> emailService.sendWelcomeEmail(user)));
 
             LOGGER.info("User created: id={}", user.getUserId());
             return user;

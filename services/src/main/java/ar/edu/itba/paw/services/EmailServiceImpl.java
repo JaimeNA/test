@@ -20,7 +20,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.MessageSource;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.spring5.SpringTemplateEngine;
@@ -53,7 +52,6 @@ public class EmailServiceImpl implements EmailService {
     @Autowired
     private SpringTemplateEngine thymeleafTemplateEngine;
 
-    @Async
     @Override
     public void sendWelcomeEmail(User user) {
 
@@ -69,7 +67,6 @@ public class EmailServiceImpl implements EmailService {
         }
     }
 
-    @Async
     @Override
     public void sendReservationMadeTutorEmail(User student, User tutor, Reservation reservation) {
         final Context context = reservationContext(tutor, student, reservation);
@@ -83,7 +80,6 @@ public class EmailServiceImpl implements EmailService {
         }
     }
 
-    @Async
     @Override
     public void sendReservationConfirmedStudentEmail(User student, User tutor, Reservation reservation) {
         final Context context = reservationContext(student, tutor, reservation);
@@ -101,7 +97,6 @@ public class EmailServiceImpl implements EmailService {
         }
     }
 
-    @Async
     @Override
     public void sendReservationCancelledStudentEmail(User student, User tutor, Reservation reservation) {
         final Context context = reservationContext(student, tutor, reservation);
@@ -115,7 +110,6 @@ public class EmailServiceImpl implements EmailService {
         }
     }
 
-    @Async
     @Override
     public void sendReservationCancelledTutorEmail(User student, User tutor, Reservation reservation) {
         final Context context = reservationContext(tutor, student, reservation);

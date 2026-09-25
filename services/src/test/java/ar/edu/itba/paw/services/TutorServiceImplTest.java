@@ -28,6 +28,7 @@ import ar.edu.itba.paw.model.TutorPublication;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
+import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
@@ -210,6 +211,31 @@ class TutorServiceImplTest {
         assertEquals(USER_ID, thrown.getUserId());
     }
 
+    /**
+     * Regression: tutor_languages has a UNIQUE (tutor_id, language_code)
+     * constraint, so a publication listing the same language twice used to
+     * reach the DAO and crash with a DuplicateKeyException instead of a
+     * domain error the webapp can map. userService is never stubbed: the
+     * check runs before assignRole, so no role is ever assigned.
+     */
+    @Test
+    void publishThrowsWhenALanguageIsRepeated() {
+        // Arrange
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.empty());
+        final TutorPublication repeated = basePublication()
+                .languages(Arrays.asList(
+                        new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1),
+                        new LanguageOffer(Language.EN, ProficiencyLevel.A1, ProficiencyLevel.A2)))
+                .build();
+
+        // Act
+        final DuplicateTutorLanguageException thrown = assertThrows(DuplicateTutorLanguageException.class,
+                () -> tutorService.publish(USER_ID, repeated));
+
+        // Assert
+        assertEquals(Language.EN, thrown.getLanguage());
+    }
+
     /** publish's return value carries the account's full role set, TUTOR included. */
     @Test
     void publishReturnsATutorWhoseUserHoldsTheTutorRole() {
@@ -340,5 +366,24 @@ class TutorServiceImplTest {
                 () -> tutorService.updateProfile(USER_ID, presencialPublication(UNKNOWN_NEIGHBORHOOD_ID)));
 
         assertEquals(UNKNOWN_NEIGHBORHOOD_ID, thrown.getNeighborhoodId());
+    }
+
+    /** Same regression as publishThrowsWhenALanguageIsRepeated, for the edit path. */
+    @Test
+    void updateProfileThrowsWhenALanguageIsRepeated() {
+        // Arrange
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(publishedTutor()));
+        final TutorPublication repeated = basePublication()
+                .languages(Arrays.asList(
+                        new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1),
+                        new LanguageOffer(Language.EN, ProficiencyLevel.A1, ProficiencyLevel.A2)))
+                .build();
+
+        // Act
+        final DuplicateTutorLanguageException thrown = assertThrows(DuplicateTutorLanguageException.class,
+                () -> tutorService.updateProfile(USER_ID, repeated));
+
+        // Assert
+        assertEquals(Language.EN, thrown.getLanguage());
     }
 }
