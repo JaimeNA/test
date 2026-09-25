@@ -102,10 +102,9 @@ public class TutorSearchForm {
         return modalities.size() == Modality.values().length ? Collections.emptySet() : modalities;
     }
 
-    public TutorSearchCriteria toCriteria(final Language queryLanguage) {
+    public TutorSearchCriteria toCriteria() {
         return TutorSearchCriteria.builder()
                 .query(getQ())
-                .queryLanguage(queryLanguage)
                 .language(language)
                 .minLevel(level)
                 .neighborhoodId(neighborhood)

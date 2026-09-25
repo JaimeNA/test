@@ -72,6 +72,9 @@ class TutorServiceImplTest {
     @Mock
     private NeighborhoodService neighborhoodService;
 
+    @Mock
+    private LanguageNameMatcher languageNameMatcher;
+
     @InjectMocks
     private TutorServiceImpl tutorService;
 

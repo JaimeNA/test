@@ -1,4 +1,4 @@
-package ar.edu.itba.paw.webapp.controller;
+package ar.edu.itba.paw.services;
 
 import java.text.Normalizer;
 import java.util.Arrays;
@@ -15,12 +15,12 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.model.Language;
 
 /**
- * Matchea el texto libre de la busqueda contra el nombre de un idioma (p.ej.
- * "aleman" -> {@link Language#DE}), para que buscar por idioma no dependa de
- * que este en el nombre o la presentacion del tutor.
+ * Matches the free text of the tutor search against a language's name (e.g.
+ * "aleman" -> {@link Language#DE}), so searching by language does not depend
+ * on it appearing in the tutor's name or presentation.
  *
- * Compara contra los dos locales soportados (no el de la request): alguien en
- * un browser en ingles puede seguir escribiendo el nombre en espaniol.
+ * Compares against both supported locales (not the request's): someone on an
+ * English browser may still type the name in Spanish.
  */
 @Component
 public class LanguageNameMatcher {
@@ -35,7 +35,7 @@ public class LanguageNameMatcher {
         this.messageSource = messageSource;
     }
 
-    /** Busca, entre las palabras de {@code text}, alguna que sea el nombre completo de un idioma. */
+    /** Looks, among the words of {@code text}, for one that is the full name of a language. */
     public Optional<Language> match(final String text) {
         if (text == null || text.trim().isEmpty()) {
             return Optional.empty();

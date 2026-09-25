@@ -41,20 +41,17 @@ public class TutorController {
     private final TutorService tutorService;
     private final UserService userService;
     private final TutorDetailView tutorDetailView;
-    private final LanguageNameMatcher languageNameMatcher;
     private final NeighborhoodService neighborhoodService;
     private final SessionPrincipalRefresher sessionPrincipalRefresher;
 
     @Autowired
     public TutorController(final TutorService tutorService, final TutorDetailView tutorDetailView,
-                           final LanguageNameMatcher languageNameMatcher,
                            final NeighborhoodService neighborhoodService,
                            final UserService userService,
                            final SessionPrincipalRefresher sessionPrincipalRefresher) {
         this.tutorService = tutorService;
         this.userService = userService;
         this.tutorDetailView = tutorDetailView;
-        this.languageNameMatcher = languageNameMatcher;
         this.neighborhoodService = neighborhoodService;
         this.sessionPrincipalRefresher = sessionPrincipalRefresher;
     }
@@ -73,8 +70,7 @@ public class TutorController {
         @ModelAttribute("searchForm") final TutorSearchForm searchForm,
         @ModelAttribute("currentUser") final User currentUser) {
 
-        final Language queryLanguage = languageNameMatcher.match(searchForm.getQ()).orElse(null);
-        final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria(queryLanguage));
+        final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria());
 
         final ModelAndView mav = withCatalogs(new ModelAndView("tutores"))
                 .addObject("allModalities", Modality.values())
