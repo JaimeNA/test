@@ -114,24 +114,30 @@ class TutorServiceImplTest {
 
     @Test
     void publishResolvesTheChosenNeighborhoodAndPassesItToTheDao() {
+        // Arrange
         final Tutor created = publishedTutor();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
         when(neighborhoodService.findById(PALERMO.getId())).thenReturn(Optional.of(PALERMO));
         when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), eq(PALERMO)))
                 .thenReturn(created);
 
+        // Act
         final Tutor published = tutorService.publish(USER_ID, presencialPublication(PALERMO.getId()));
 
+        // Assert
         assertEquals(created, published);
     }
 
     @Test
     void publishThrowsWhenTheChosenNeighborhoodIsNotInTheCatalog() {
+        // Arrange
         when(neighborhoodService.findById(UNKNOWN_NEIGHBORHOOD_ID)).thenReturn(Optional.empty());
 
+        // Act
         final NeighborhoodNotFoundException thrown = assertThrows(NeighborhoodNotFoundException.class,
                 () -> tutorService.publish(USER_ID, presencialPublication(UNKNOWN_NEIGHBORHOOD_ID)));
 
+        // Assert
         assertEquals(UNKNOWN_NEIGHBORHOOD_ID, thrown.getNeighborhoodId());
     }
 
@@ -143,6 +149,7 @@ class TutorServiceImplTest {
      */
     @Test
     void publishStoresTheUploadedPhotoOnTheAccountAndCreatesTheProfileForTheUpdatedUser() {
+        // Arrange
         final Tutor created = publishedTutor();
         final byte[] photoBytes = {1, 2, 3};
         final User updatedUser = userWithPhoto();
@@ -151,46 +158,57 @@ class TutorServiceImplTest {
         when(tutorDao.createProfile(same(updatedUser), any(), any(), anyBoolean(), anyShort(), any(), any()))
                 .thenReturn(created);
 
+        // Act
         final Tutor published = tutorService.publish(USER_ID, publicationWithPhoto(photoBytes));
 
+        // Assert
         assertEquals(created, published);
     }
 
     /** No upload, no photo change: updateProfilePhoto is not stubbed, so a call would return null and fail below. */
     @Test
     void publishLeavesTheAccountsPhotoAloneWhenNoneIsUploaded() {
+        // Arrange
         final Tutor created = publishedTutor();
         final User user = userWithPhoto();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user);
         when(tutorDao.createProfile(same(user), any(), any(), anyBoolean(), anyShort(), any(), any()))
                 .thenReturn(created);
 
+        // Act
         final Tutor published = tutorService.publish(USER_ID, publication());
 
+        // Assert
         assertEquals(created, published);
     }
 
     /** A virtual-only tutor: the neighborhood id is never resolved (findById is not stubbed). */
     @Test
     void publishIgnoresTheNeighborhoodForAVirtualOnlyTutor() {
+        // Arrange
         final Tutor created = publishedTutor();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
         when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), isNull()))
                 .thenReturn(created);
 
+        // Act
         final Tutor published = tutorService.publish(USER_ID,
                 basePublication().neighborhoodId(PALERMO.getId()).build());
 
+        // Assert
         assertEquals(created, published);
     }
 
     @Test
     void publishThrowsWhenTheUserDoesNotExist() {
+        // Arrange
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenThrow(new UserNotFoundException(USER_ID));
 
+        // Act
         final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
                 () -> tutorService.publish(USER_ID, publication()));
 
+        // Assert
         assertEquals(USER_ID, thrown.getUserId().longValue());
     }
 
@@ -203,11 +221,14 @@ class TutorServiceImplTest {
      */
     @Test
     void publishThrowsWhenTheUserAlreadyHasATutorProfile() {
+        // Arrange
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(publishedTutor()));
 
+        // Act
         final AlreadyTutorException thrown = assertThrows(AlreadyTutorException.class,
                 () -> tutorService.publish(USER_ID, publication()));
 
+        // Assert
         assertEquals(USER_ID, thrown.getUserId());
     }
 
@@ -239,6 +260,7 @@ class TutorServiceImplTest {
     /** publish's return value carries the account's full role set, TUTOR included. */
     @Test
     void publishReturnsATutorWhoseUserHoldsTheTutorRole() {
+        // Arrange
         final User withTutorRole = new User(USER_ID, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE,
                 OffsetDateTime.now(), null, null, Set.of(Role.STUDENT, Role.TUTOR));
         final Tutor created = Tutor.builder(USER_ID).published(true).user(withTutorRole).build();
@@ -246,20 +268,25 @@ class TutorServiceImplTest {
         when(tutorDao.createProfile(same(withTutorRole), any(), any(), anyBoolean(), anyShort(), any(), any()))
                 .thenReturn(created);
 
+        // Act
         final Tutor published = tutorService.publish(USER_ID, publication());
 
+        // Assert
         assertEquals(Set.of(Role.STUDENT, Role.TUTOR), published.getUser().getRoles());
     }
 
     @Test
     void searchReturnsTheRequestedPageWithTheTotalCount() {
+        // Arrange
         final TutorSearchCriteria criteria = TutorSearchCriteria.builder().page(2).pageSize(2).build();
         final List<Tutor> found = Arrays.asList(Tutor.builder(1L).build(), Tutor.builder(2L).build());
         when(tutorDao.count(criteria)).thenReturn(5);
         when(tutorDao.search(criteria)).thenReturn(found);
 
+        // Act
         final Page<Tutor> page = tutorService.search(criteria);
 
+        // Assert
         assertEquals(found, page.getItems());
         assertEquals(5, page.getTotalItems());
         assertEquals(3, page.getTotalPages());
@@ -271,11 +298,14 @@ class TutorServiceImplTest {
     /** With a zero count the page query is skipped altogether (search is not stubbed). */
     @Test
     void searchReturnsAnEmptyPageWhenNoTutorMatches() {
+        // Arrange
         final TutorSearchCriteria criteria = TutorSearchCriteria.builder().build();
         when(tutorDao.count(criteria)).thenReturn(0);
 
+        // Act
         final Page<Tutor> page = tutorService.search(criteria);
 
+        // Assert
         assertTrue(page.isEmpty());
         assertEquals(0, page.getTotalItems());
         assertEquals(0, page.getTotalPages());
@@ -284,32 +314,41 @@ class TutorServiceImplTest {
 
     @Test
     void getPublishedByIdReturnsThePublishedProfile() {
+        // Arrange
         final Tutor tutor = publishedTutor();
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(tutor));
 
+        // Act
         final Tutor found = tutorService.getPublishedById(USER_ID);
 
+        // Assert
         assertEquals(tutor, found);
     }
 
     @Test
     void getPublishedByIdThrowsWhenThereIsNoPublishedTutorWithThatId() {
+        // Arrange
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.empty());
 
+        // Act
         final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
                 () -> tutorService.getPublishedById(USER_ID));
 
+        // Assert
         assertEquals(USER_ID, thrown.getTutorId());
     }
 
     @Test
     void updateProfileReturnsTheReloadedProfile() {
+        // Arrange
         final Tutor existing = publishedTutor();
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(existing));
         when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
 
+        // Act
         final Tutor updated = tutorService.updateProfile(USER_ID, publication());
 
+        // Assert
         assertEquals(existing, updated);
     }
 
@@ -320,13 +359,16 @@ class TutorServiceImplTest {
      */
     @Test
     void updateProfileReturnsTheProfileWithTheCurrentAccount() {
+        // Arrange
         final Tutor existing = publishedTutor();
         final User account = user();
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(existing));
         when(userService.findById(USER_ID)).thenReturn(Optional.of(account));
 
+        // Act
         final Tutor updated = tutorService.updateProfile(USER_ID, publication());
 
+        // Assert
         assertEquals(account, updated.getUser());
     }
 
@@ -337,34 +379,43 @@ class TutorServiceImplTest {
      */
     @Test
     void updateProfileStoresTheNewPhotoOnTheAccountWhenOneIsGiven() {
+        // Arrange
         final Tutor existing = publishedTutor();
         final byte[] photoBytes = {1, 2, 3};
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(existing));
         when(userService.updateProfilePhoto(USER_ID, photoBytes)).thenReturn(userWithPhoto());
 
+        // Act
         final Tutor updated = tutorService.updateProfile(USER_ID, publicationWithPhoto(photoBytes));
 
+        // Assert
         assertEquals(existing, updated);
     }
 
     @Test
     void updateProfileThrowsWhenThereIsNoPublishedProfileWithThatId() {
+        // Arrange
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.empty());
 
+        // Act
         final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
                 () -> tutorService.updateProfile(USER_ID, publication()));
 
+        // Assert
         assertEquals(USER_ID, thrown.getTutorId());
     }
 
     @Test
     void updateProfileThrowsWhenTheChosenNeighborhoodIsNotInTheCatalog() {
+        // Arrange
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(publishedTutor()));
         when(neighborhoodService.findById(UNKNOWN_NEIGHBORHOOD_ID)).thenReturn(Optional.empty());
 
+        // Act
         final NeighborhoodNotFoundException thrown = assertThrows(NeighborhoodNotFoundException.class,
                 () -> tutorService.updateProfile(USER_ID, presencialPublication(UNKNOWN_NEIGHBORHOOD_ID)));
 
+        // Assert
         assertEquals(UNKNOWN_NEIGHBORHOOD_ID, thrown.getNeighborhoodId());
     }
 

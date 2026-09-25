@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.persistence.config;
 
+import java.sql.SQLException;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +26,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @Transactional
 class StudentLanguagesTableTest {
 
+    /** Standard SQLSTATE for a CHECK constraint violation (same code in HSQLDB and Postgres). */
+    private static final String CHECK_VIOLATION = "23513";
+
     @Autowired
     private NamedParameterJdbcTemplate jdbcTemplate;
 
@@ -36,42 +41,52 @@ class StudentLanguagesTableTest {
 
     @Test
     void goalIsNullableAndLevelRoundTrips() {
+        // Arrange
         final long studentId = insertStudent("student1@test.com");
 
+        // Act
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO student_languages (student_id, language_code, level) VALUES (?, ?, ?)",
                 studentId, "EN", "B2");
 
+        // Assert
         final String goal = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT goal FROM student_languages WHERE student_id = ? AND language_code = ?",
                 String.class, studentId, "EN");
         final String level = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT level FROM student_languages WHERE student_id = ? AND language_code = ?",
                 String.class, studentId, "EN");
-
         assertNull(goal);
         assertEquals("B2", level);
     }
 
     @Test
     void levelOutsideTheCefrScaleIsRejected() {
+        // Arrange
         final long studentId = insertStudent("student2@test.com");
 
-        assertThrows(DataIntegrityViolationException.class, () ->
+        // Act
+        final DataIntegrityViolationException thrown = assertThrows(DataIntegrityViolationException.class, () ->
                 jdbcTemplate.getJdbcOperations().update(
                         "INSERT INTO student_languages (student_id, language_code, level) VALUES (?, ?, ?)",
                         studentId, "EN", "Z9"));
+
+        // Assert
+        assertEquals(CHECK_VIOLATION, ((SQLException) thrown.getCause()).getSQLState());
     }
 
     @Test
     void deletingTheStudentCascadesToTheirLanguages() {
+        // Arrange
         final long studentId = insertStudent("student3@test.com");
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO student_languages (student_id, language_code, level, goal) VALUES (?, ?, ?, ?)",
                 studentId, "FR", "A1", "Viajar a Francia");
 
+        // Act
         jdbcTemplate.getJdbcOperations().update("DELETE FROM users WHERE user_id = ?", studentId);
 
+        // Assert
         final int remaining = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT COUNT(*) FROM student_languages WHERE student_id = ?", Integer.class, studentId);
         assertEquals(0, remaining);

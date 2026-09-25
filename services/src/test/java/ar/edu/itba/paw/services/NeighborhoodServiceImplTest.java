@@ -31,30 +31,39 @@ class NeighborhoodServiceImplTest {
 
     @Test
     void listAllReturnsTheCatalogTheDaoHolds() {
+        // Arrange
         final List<Neighborhood> catalog = Arrays.asList(new Neighborhood(1, "Agronomía"), PALERMO);
         when(neighborhoodDao.findAll()).thenReturn(catalog);
 
+        // Act
         final List<Neighborhood> listed = neighborhoodService.listAll();
 
+        // Assert
         assertEquals(catalog, listed);
     }
 
     @Test
     void findByIdReturnsTheNeighborhoodWhenItExists() {
+        // Arrange
         when(neighborhoodDao.findById(22)).thenReturn(Optional.of(PALERMO));
 
+        // Act
         final Optional<Neighborhood> found = neighborhoodService.findById(22);
 
+        // Assert
         assertTrue(found.isPresent());
         assertEquals(PALERMO, found.get());
     }
 
     @Test
     void findByIdIsEmptyWhenTheNeighborhoodDoesNotExist() {
+        // Arrange
         when(neighborhoodDao.findById(999)).thenReturn(Optional.empty());
 
+        // Act
         final Optional<Neighborhood> found = neighborhoodService.findById(999);
 
+        // Assert
         assertFalse(found.isPresent());
     }
 }

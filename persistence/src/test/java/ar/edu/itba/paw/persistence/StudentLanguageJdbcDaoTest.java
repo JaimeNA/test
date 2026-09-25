@@ -47,17 +47,24 @@ class StudentLanguageJdbcDaoTest {
 
     @Test
     void findByStudentIdIsEmptyForAStudentWithNoLanguages() {
+        // Arrange: the student from @BeforeEach has no languages
+
+        // Act
         final List<StudentLanguage> languages = studentLanguageDao.findByStudentId(studentId);
 
+        // Assert
         assertTrue(languages.isEmpty());
     }
 
     @Test
     void findByStudentIdMapsLanguageLevelAndGoal() {
+        // Arrange
         insertLanguage(studentId, "en", "B2", "Trabajo remoto");
 
+        // Act
         final List<StudentLanguage> languages = studentLanguageDao.findByStudentId(studentId);
 
+        // Assert
         assertEquals(1, languages.size());
         assertEquals(studentId, languages.get(0).getStudentId());
         assertEquals(Language.EN, languages.get(0).getLanguage());
@@ -67,10 +74,15 @@ class StudentLanguageJdbcDaoTest {
 
     @Test
     void replaceAllInsertsEveryLanguageGiven() {
-        studentLanguageDao.replaceAll(studentId, List.of(
+        // Arrange
+        final List<StudentLanguage> languages = List.of(
                 new StudentLanguage(studentId, Language.EN, ProficiencyLevel.B2, "Trabajo remoto"),
-                new StudentLanguage(studentId, Language.FR, ProficiencyLevel.A1, null)));
+                new StudentLanguage(studentId, Language.FR, ProficiencyLevel.A1, null));
 
+        // Act
+        studentLanguageDao.replaceAll(studentId, languages);
+
+        // Assert
         final List<Map<String, Object>> rows = storedLanguages(studentId);
         assertEquals(2, rows.size());
         assertEquals("en", rows.get(0).get("language_code"));
@@ -82,12 +94,15 @@ class StudentLanguageJdbcDaoTest {
 
     @Test
     void replaceAllDropsLanguagesNoLongerInTheList() {
+        // Arrange
         insertLanguage(studentId, "en", "B2", null);
         insertLanguage(studentId, "fr", "A1", null);
 
+        // Act
         studentLanguageDao.replaceAll(studentId, List.of(
                 new StudentLanguage(studentId, Language.DE, ProficiencyLevel.C1, "Mudarme a Berlin")));
 
+        // Assert
         final List<Map<String, Object>> rows = storedLanguages(studentId);
         assertEquals(1, rows.size());
         assertEquals("de", rows.get(0).get("language_code"));
@@ -97,21 +112,27 @@ class StudentLanguageJdbcDaoTest {
 
     @Test
     void replaceAllWithAnEmptyListClearsEveryLanguage() {
+        // Arrange
         insertLanguage(studentId, "en", "B2", null);
 
+        // Act
         studentLanguageDao.replaceAll(studentId, List.of());
 
+        // Assert
         assertTrue(storedLanguages(studentId).isEmpty());
     }
 
     @Test
     void replaceAllNeverTouchesAnotherStudentsLanguages() {
+        // Arrange
         final long otherStudentId = insertUser("other@example.com");
         insertLanguage(otherStudentId, "it", "A2", null);
 
+        // Act
         studentLanguageDao.replaceAll(studentId, List.of(
                 new StudentLanguage(studentId, Language.EN, ProficiencyLevel.B2, null)));
 
+        // Assert
         final List<Map<String, Object>> otherRows = storedLanguages(otherStudentId);
         assertEquals(1, otherRows.size());
         assertEquals("it", otherRows.get(0).get("language_code"));

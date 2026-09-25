@@ -29,20 +29,26 @@ class RoleServiceImplTest {
 
     @Test
     void findByUserReturnsTheRolesTheDaoHolds() {
+        // Arrange
         final Set<Role> roles = EnumSet.of(Role.STUDENT, Role.TUTOR);
         when(roleDao.findByUser(USER_ID)).thenReturn(roles);
 
+        // Act
         final Set<Role> found = roleService.findByUser(USER_ID);
 
+        // Assert
         assertEquals(roles, found);
     }
 
     @Test
     void findByUserIsEmptyForAUserWithNoRoles() {
+        // Arrange
         when(roleDao.findByUser(USER_ID)).thenReturn(EnumSet.noneOf(Role.class));
 
+        // Act
         final Set<Role> found = roleService.findByUser(USER_ID);
 
+        // Assert
         assertTrue(found.isEmpty());
     }
 }

@@ -84,13 +84,16 @@ class UserServiceImplTest {
      */
     @Test
     void createHashesThePasswordAndReturnsTheUserWithTheStudentRole() {
+        // Arrange
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
         when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE, null))
                 .thenReturn(persistedUser());
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
 
+        // Act
         final User created = userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE, null);
 
+        // Assert
         assertEquals(persistedUser(), created);
         assertEquals(EnumSet.of(Role.STUDENT), created.getRoles());
     }
@@ -98,13 +101,16 @@ class UserServiceImplTest {
     /** The account is created in the zone the visitor signed up in, not in the default. */
     @Test
     void createKeepsTheZoneTheVisitorSignedUpIn() {
+        // Arrange
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
         when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, MADRID, null)).thenReturn(
                 new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, MADRID, OffsetDateTime.now()));
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
 
+        // Act
         final User created = userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, MADRID, null);
 
+        // Assert
         assertEquals(MADRID, created.getTimezone());
     }
 
@@ -146,13 +152,16 @@ class UserServiceImplTest {
 
     @Test
     void createThrowsWhenTheEmailIsAlreadyRegistered() {
+        // Arrange
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
         when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE, null))
                 .thenThrow(new DuplicateKeyException("dup"));
 
+        // Act
         final EmailAlreadyRegisteredException thrown = assertThrows(EmailAlreadyRegisteredException.class,
                 () -> userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE, null));
 
+        // Assert
         assertEquals(EMAIL, thrown.getEmail());
     }
 
@@ -163,6 +172,7 @@ class UserServiceImplTest {
      */
     @Test
     void updateProfilePhotoStoresThePhotoAndReturnsTheReloadedUser() {
+        // Arrange
         final byte[] photoBytes = {1, 2, 3};
         final User reloaded = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
                 OffsetDateTime.now(), PHOTO_ID, null);
@@ -170,8 +180,10 @@ class UserServiceImplTest {
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(reloaded));
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
 
+        // Act
         final User updated = userService.updateProfilePhoto(USER_ID, photoBytes);
 
+        // Assert
         assertEquals(reloaded, updated);
         assertEquals(PHOTO_ID, updated.getProfileImageId());
         assertEquals(EnumSet.of(Role.STUDENT), updated.getRoles());
@@ -179,24 +191,30 @@ class UserServiceImplTest {
 
     @Test
     void updateProfilePhotoThrowsWhenTheUserDoesNotExist() {
+        // Arrange
         final byte[] photoBytes = {1, 2, 3};
         when(imageService.store(photoBytes)).thenReturn(new Image(PHOTO_ID, photoBytes, ImageFormat.PNG));
         when(userDao.findById(USER_ID)).thenReturn(Optional.empty());
 
+        // Act
         final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
                 () -> userService.updateProfilePhoto(USER_ID, photoBytes));
 
+        // Assert
         assertEquals(USER_ID, thrown.getUserId().longValue());
     }
 
     @Test
     void updateProfileWithPhotoAndLanguagesThrowsWhenTheUserDoesNotExist() {
+        // Arrange
         when(userDao.findById(USER_ID)).thenReturn(Optional.empty());
 
+        // Act
         final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
                 () -> userService.updateProfile(USER_ID, NAME, LOCALE, User.DEFAULT_TIMEZONE, null,
                         null, List.of()));
 
+        // Assert
         assertEquals(USER_ID, thrown.getUserId().longValue());
     }
 
@@ -207,104 +225,131 @@ class UserServiceImplTest {
      */
     @Test
     void updateProfileReturnsTheReloadedUser() {
+        // Arrange
         final User current = persistedUser();
         final User reloaded = new User(USER_ID, EMAIL, HASHED_PASSWORD, "New Name", null, LOCALE,
                 User.DEFAULT_TIMEZONE, OffsetDateTime.now());
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(current), Optional.of(reloaded));
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT, Role.TUTOR));
 
+        // Act
         final User updated = userService.updateProfile(USER_ID, "New Name", LOCALE, User.DEFAULT_TIMEZONE,
                 null, null, List.of());
 
+        // Assert
         assertEquals("New Name", updated.getName());
         assertEquals(EnumSet.of(Role.STUDENT, Role.TUTOR), updated.getRoles());
     }
 
     @Test
     void findByIdAttachesTheRolesTheUserHolds() {
+        // Arrange
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()));
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT, Role.TUTOR));
 
+        // Act
         final Optional<User> found = userService.findById(USER_ID);
 
+        // Assert
         assertEquals(EnumSet.of(Role.STUDENT, Role.TUTOR), found.orElseThrow(AssertionError::new).getRoles());
     }
 
     @Test
     void findByEmailAttachesTheRolesTheUserHolds() {
+        // Arrange
         when(userDao.findByEmail(EMAIL)).thenReturn(Optional.of(persistedUser()));
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
 
+        // Act
         final Optional<User> found = userService.findByEmail(EMAIL);
 
+        // Assert
         assertEquals(EnumSet.of(Role.STUDENT), found.orElseThrow(AssertionError::new).getRoles());
     }
 
     /** What comes back is the account as RoleService now reports it, the new role included. */
     @Test
     void assignRoleReturnsTheUserWithItsRoles() {
+        // Arrange
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()));
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT, Role.TUTOR));
 
+        // Act
         final User updated = userService.assignRole(USER_ID, Role.TUTOR);
 
+        // Assert
         assertEquals(persistedUser(), updated);
         assertEquals(EnumSet.of(Role.STUDENT, Role.TUTOR), updated.getRoles());
     }
 
     @Test
     void assignRoleThrowsWhenTheUserDoesNotExist() {
+        // Arrange
         when(userDao.findById(USER_ID)).thenReturn(Optional.empty());
 
+        // Act
         final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
                 () -> userService.assignRole(USER_ID, Role.TUTOR));
 
+        // Assert
         assertEquals(USER_ID, thrown.getUserId().longValue());
     }
 
     @Test
     void updateProfileRejectsARepeatedLanguage() {
+        // Arrange
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()));
         final List<StudentLanguage> repeated = List.of(
                 new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.B2, null),
                 new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.C1, null));
 
+        // Act
         final DuplicateStudentLanguageException thrown = assertThrows(DuplicateStudentLanguageException.class,
                 () -> userService.updateProfile(USER_ID, NAME, LOCALE, User.DEFAULT_TIMEZONE, null,
                         null, repeated));
 
+        // Assert
         assertEquals(Language.EN, thrown.getLanguage());
     }
 
     @Test
     void getLanguagesReturnsWhatTheDaoHoldsForThatStudent() {
+        // Arrange
         final List<StudentLanguage> languages = List.of(
                 new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.B2, "Trabajo remoto"));
         when(studentLanguageDao.findByStudentId(USER_ID)).thenReturn(languages);
 
+        // Act
         final List<StudentLanguage> found = userService.getLanguages(USER_ID);
 
+        // Assert
         assertEquals(languages, found);
     }
 
     @Test
     void changePasswordThrowsWhenTheCurrentPasswordDoesNotMatch() {
+        // Arrange
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()));
         when(passwordEncoder.matches("wrong-raw", HASHED_PASSWORD)).thenReturn(false);
 
+        // Act
         final IncorrectPasswordException thrown = assertThrows(IncorrectPasswordException.class,
                 () -> userService.changePassword(USER_ID, "wrong-raw", "new-raw"));
 
+        // Assert
         assertEquals(USER_ID, thrown.getUserId());
     }
 
     @Test
     void changePasswordThrowsWhenTheUserDoesNotExist() {
+        // Arrange
         when(userDao.findById(USER_ID)).thenReturn(Optional.empty());
 
+        // Act
         final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
                 () -> userService.changePassword(USER_ID, "current-raw", "new-raw"));
 
+        // Assert
         assertEquals(USER_ID, thrown.getUserId().longValue());
     }
 }

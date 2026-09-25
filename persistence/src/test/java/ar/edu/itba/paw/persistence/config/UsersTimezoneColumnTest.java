@@ -24,25 +24,32 @@ class UsersTimezoneColumnTest {
 
     @Test
     void newUserDefaultsToBuenosAiresTimezone() {
+        // Arrange
+        final String email = "notz@test.com";
+
+        // Act
         jdbcTemplate.getJdbcOperations().update(
-                "INSERT INTO users (email, name, locale) VALUES (?, ?, ?)",
-                "notz@test.com", "No TZ", "es");
+                "INSERT INTO users (email, name, locale) VALUES (?, ?, ?)", email, "No TZ", "es");
 
+        // Assert
         final String timezone = jdbcTemplate.getJdbcOperations().queryForObject(
-                "SELECT timezone FROM users WHERE email = ?", String.class, "notz@test.com");
-
+                "SELECT timezone FROM users WHERE email = ?", String.class, email);
         assertEquals("America/Argentina/Buenos_Aires", timezone);
     }
 
     @Test
     void aUserCanOverrideTheirTimezone() {
+        // Arrange
+        final String email = "madrid@test.com";
+
+        // Act
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO users (email, name, locale, timezone) VALUES (?, ?, ?, ?)",
-                "madrid@test.com", "Madrid User", "es", "Europe/Madrid");
+                email, "Madrid User", "es", "Europe/Madrid");
 
+        // Assert
         final String timezone = jdbcTemplate.getJdbcOperations().queryForObject(
-                "SELECT timezone FROM users WHERE email = ?", String.class, "madrid@test.com");
-
+                "SELECT timezone FROM users WHERE email = ?", String.class, email);
         assertEquals("Europe/Madrid", timezone);
     }
 }

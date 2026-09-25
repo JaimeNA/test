@@ -61,10 +61,15 @@ class ReservationJdbcDaoTest {
 
     @Test
     void createInsertsAPendingReservation() {
-        final Reservation reservation = reservationDao.create(
-                tutorId, studentId, Language.EN, null,
-                utc(10, 0), utc(11, 0), PRICE, CURRENCY);
+        // Arrange
+        final OffsetDateTime start = utc(10, 0);
+        final OffsetDateTime end = utc(11, 0);
 
+        // Act
+        final Reservation reservation = reservationDao.create(
+                tutorId, studentId, Language.EN, null, start, end, PRICE, CURRENCY);
+
+        // Assert
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT tutor_id, student_id, language_code, state, price, currency "
                 + "FROM reservations WHERE reservation_id = ?", reservation.getReservationId());
@@ -78,10 +83,13 @@ class ReservationJdbcDaoTest {
 
     @Test
     void findByIdMapsEveryColumn() {
+        // Arrange
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
 
+        // Act
         final Optional<Reservation> found = reservationDao.findById(reservationId);
 
+        // Assert
         final Reservation reservation = found.orElseThrow(AssertionError::new);
         assertEquals(reservationId, reservation.getReservationId());
         assertEquals(tutorId, reservation.getTutorId());
@@ -96,68 +104,92 @@ class ReservationJdbcDaoTest {
 
     @Test
     void findByIdIsEmptyForAnUnknownId() {
-        final Optional<Reservation> found = reservationDao.findById(999_999L);
+        // Arrange
+        final long unknownId = 999_999L;
 
+        // Act
+        final Optional<Reservation> found = reservationDao.findById(unknownId);
+
+        // Assert
         assertTrue(found.isEmpty());
     }
 
     @Test
     void findByTutorIdReturnsOnlyThatTutorsReservationsNewestFirst() {
+        // Arrange
         final long otherTutorId = insertUser("other-tutor@example.com", "Other Tutor");
         insertTutorProfile(otherTutorId);
         insertReservation(otherTutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
         final long earlier = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
         final long later = insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING);
 
+        // Act
         final List<Reservation> found = reservationDao.findByTutorId(tutorId);
 
+        // Assert
         assertEquals(List.of(later, earlier), found.stream().map(Reservation::getReservationId).toList());
     }
 
     @Test
     void findByStudentIdReturnsOnlyThatStudentsReservationsNewestFirst() {
+        // Arrange
         final long otherStudentId = insertUser("other-student@example.com", "Other Student");
         insertReservation(tutorId, otherStudentId, utc(10, 0), utc(11, 0), PENDING);
         final long earlier = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
         final long later = insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING);
 
+        // Act
         final List<Reservation> found = reservationDao.findByStudentId(studentId);
 
+        // Assert
         assertEquals(List.of(later, earlier), found.stream().map(Reservation::getReservationId).toList());
     }
 
     @Test
     void hasOverlappingReservationIsTrueForAnActiveOverlap() {
+        // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
+        // Act
         final boolean overlapping = reservationDao.hasOverlappingReservation(tutorId, utc(10, 30), utc(11, 30));
 
+        // Assert
         assertTrue(overlapping);
     }
 
     @Test
     void hasOverlappingReservationIgnoresCancelledReservations() {
+        // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CANCELLED);
 
+        // Act
         final boolean overlapping = reservationDao.hasOverlappingReservation(tutorId, utc(10, 30), utc(11, 30));
 
+        // Assert
         assertFalse(overlapping);
     }
 
     @Test
     void hasOverlappingReservationTreatsBackToBackSpansAsFree() {
+        // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
+        // Act
         final boolean overlapping = reservationDao.hasOverlappingReservation(tutorId, utc(11, 0), utc(12, 0));
 
+        // Assert
         assertFalse(overlapping);
     }
 
     /** The lock is held by this same transaction, so its own later writes go through. */
     @Test
     void lockForBookingDoesNotBlockASingleCaller() {
+        // Arrange: the tutor profile to lock is inserted in @BeforeEach
+
+        // Act
         reservationDao.lockForBooking(tutorId);
 
+        // Assert
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
         assertEquals(1, countReservations(reservationId));
     }
@@ -165,8 +197,12 @@ class ReservationJdbcDaoTest {
     /** No tutor_profiles row to lock is not an error: the transaction stays usable. */
     @Test
     void lockForBookingToleratesAnUnknownTutor() {
+        // Arrange: nothing to insert, no tutor profile has UNKNOWN_TUTOR_ID
+
+        // Act
         reservationDao.lockForBooking(UNKNOWN_TUTOR_ID);
 
+        // Assert
         final Integer profiles = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT COUNT(*) FROM tutor_profiles WHERE tutor_id = ?", Integer.class, UNKNOWN_TUTOR_ID);
         assertEquals(0, profiles);
@@ -178,14 +214,17 @@ class ReservationJdbcDaoTest {
      */
     @Test
     void findActiveByTutorIdBetweenKeepsOnlyTheReservationsTouchingTheWindow() {
+        // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);                          // inside
         insertReservation(tutorId, studentId, utc(10, 0).plusDays(7), utc(11, 0).plusDays(7), CONFIRMED); // a week later
         insertReservation(tutorId, studentId, utc(23, 0).minusDays(1), utc(1, 0), CONFIRMED);            // straddles the start
         insertReservation(tutorId, studentId, utc(12, 0), utc(13, 0), CANCELLED);                         // inside but cancelled
 
+        // Act
         final List<Reservation> active = reservationDao.findActiveByTutorIdBetween(
                 tutorId, utc(0, 0), utc(0, 0).plusDays(7));
 
+        // Assert
         assertEquals(2, active.size());
         assertEquals(utc(23, 0).minusDays(1).toInstant(), active.get(0).getTimeStart().toInstant());
         assertEquals(utc(10, 0).toInstant(), active.get(1).getTimeStart().toInstant());
@@ -193,20 +232,26 @@ class ReservationJdbcDaoTest {
 
     @Test
     void findActiveByTutorIdBetweenTreatsAReservationEndingAtTheWindowStartAsOutside() {
+        // Arrange
         insertReservation(tutorId, studentId, utc(23, 0).minusDays(1), utc(0, 0), PENDING);
 
+        // Act
         final List<Reservation> active = reservationDao.findActiveByTutorIdBetween(
                 tutorId, utc(0, 0), utc(0, 0).plusDays(7));
 
+        // Assert
         assertTrue(active.isEmpty());
     }
 
     @Test
     void findByStudentIdWithTutorNameJoinsTheTutorsName() {
+        // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
+        // Act
         final List<ReservationWithCounterpart> rows = reservationDao.findByStudentIdWithTutorName(studentId, 1, 1);
 
+        // Assert
         assertEquals(1, rows.size());
         assertEquals("Bruno Diaz", rows.get(0).getCounterpartName());
         assertEquals("tutor@example.com", rows.get(0).getCounterpartEmail());
@@ -215,10 +260,13 @@ class ReservationJdbcDaoTest {
 
     @Test
     void findByTutorIdWithStudentNameJoinsTheStudentsName() {
+        // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
+        // Act
         final List<ReservationWithCounterpart> rows = reservationDao.findByTutorIdWithStudentName(tutorId, 1, 1);
 
+        // Assert
         assertEquals(1, rows.size());
         assertEquals("Ana Perez", rows.get(0).getCounterpartName());
         assertEquals("student@example.com", rows.get(0).getCounterpartEmail());
@@ -289,10 +337,13 @@ class ReservationJdbcDaoTest {
 
     @Test
     void confirmChangesTheStateToConfirmed() {
+        // Arrange
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
+        // Act
         reservationDao.confirm(reservationId);
 
+        // Assert
         final String state = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT state FROM reservations WHERE reservation_id = ?", String.class, reservationId);
         assertEquals(CONFIRMED, state);
@@ -301,10 +352,13 @@ class ReservationJdbcDaoTest {
     /** Cancelling deletes the row outright: no CANCELLED state is ever persisted. */
     @Test
     void deleteRemovesTheRow() {
+        // Arrange
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
+        // Act
         reservationDao.delete(reservationId);
 
+        // Assert
         assertEquals(0, countReservations(reservationId));
     }
 
