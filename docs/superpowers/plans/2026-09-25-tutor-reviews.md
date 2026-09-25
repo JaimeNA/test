@@ -51,7 +51,7 @@ Add the two new table names to the existing assertion in `SchemaCreationTest`:
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `mvn -pl persistence -am test -Dtest=SchemaCreationTest`
+Run: `mvn -pl persistence -am test -Dtest=SchemaCreationTest -Dsurefire.failIfNoSpecifiedTests=false`
 Expected: FAIL — `schemaCreatesAllTables` reports `CLASS_RECORDS`/`REVIEWS` missing.
 
 - [ ] **Step 3: Add the tables to `schema.sql`**
@@ -94,7 +94,7 @@ CREATE INDEX IF NOT EXISTS idx_reviews_tutor_updated
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `mvn -pl persistence -am test -Dtest=SchemaCreationTest`
+Run: `mvn -pl persistence -am test -Dtest=SchemaCreationTest -Dsurefire.failIfNoSpecifiedTests=false`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -589,7 +589,7 @@ class ReviewJdbcDaoTest {
 
 - [ ] **Step 3: Run tests to verify they fail**
 
-Run: `mvn -pl persistence -am test -Dtest=ReviewJdbcDaoTest`
+Run: `mvn -pl persistence -am test -Dtest=ReviewJdbcDaoTest -Dsurefire.failIfNoSpecifiedTests=false`
 Expected: FAIL — `ReviewJdbcDao` does not exist yet (compile error).
 
 - [ ] **Step 4: Implement `ReviewJdbcDao`**
@@ -748,7 +748,7 @@ public class ReviewJdbcDao implements ReviewDao {
 
 - [ ] **Step 5: Run tests to verify they pass**
 
-Run: `mvn -pl persistence -am test -Dtest=ReviewJdbcDaoTest`
+Run: `mvn -pl persistence -am test -Dtest=ReviewJdbcDaoTest -Dsurefire.failIfNoSpecifiedTests=false`
 Expected: PASS (9 tests).
 
 - [ ] **Step 6: Commit**
@@ -856,7 +856,7 @@ Add the matching count helper next to `countReservations`:
 
 - [ ] **Step 3: Run tests to verify they fail**
 
-Run: `mvn -pl persistence -am test -Dtest=ReservationJdbcDaoTest`
+Run: `mvn -pl persistence -am test -Dtest=ReservationJdbcDaoTest -Dsurefire.failIfNoSpecifiedTests=false`
 Expected: FAIL (compile error — the three DAO methods don't exist yet).
 
 - [ ] **Step 4: Implement the three methods**
@@ -907,7 +907,7 @@ Add the methods at the end of the class, after `hasOverlappingReservation`:
 
 - [ ] **Step 5: Run tests to verify they pass**
 
-Run: `mvn -pl persistence -am test -Dtest=ReservationJdbcDaoTest`
+Run: `mvn -pl persistence -am test -Dtest=ReservationJdbcDaoTest -Dsurefire.failIfNoSpecifiedTests=false`
 Expected: PASS (all tests, old and new).
 
 - [ ] **Step 6: Commit**
@@ -1020,7 +1020,7 @@ Add the tests:
 
 - [ ] **Step 3: Run tests to verify they fail**
 
-Run: `mvn -pl services -am test -Dtest=ReservationServiceImplTest`
+Run: `mvn -pl services -am test -Dtest=ReservationServiceImplTest -Dsurefire.failIfNoSpecifiedTests=false`
 Expected: FAIL — `hasCompletedClassWith` doesn't exist (compile error), and the cancel-past tests would fail against the current unconditional cancel behavior once it compiles.
 
 - [ ] **Step 4: Implement in `ReservationServiceImpl`**
@@ -1130,7 +1130,7 @@ Add the new method at the end of the class:
 
 - [ ] **Step 5: Run tests to verify they pass**
 
-Run: `mvn -pl services -am test -Dtest=ReservationServiceImplTest`
+Run: `mvn -pl services -am test -Dtest=ReservationServiceImplTest -Dsurefire.failIfNoSpecifiedTests=false`
 Expected: PASS (all tests, old and new).
 
 - [ ] **Step 6: Commit**
@@ -1346,7 +1346,7 @@ class ReviewServiceImplTest {
 
 - [ ] **Step 3: Run tests to verify they fail**
 
-Run: `mvn -pl services -am test -Dtest=ReviewServiceImplTest`
+Run: `mvn -pl services -am test -Dtest=ReviewServiceImplTest -Dsurefire.failIfNoSpecifiedTests=false`
 Expected: FAIL — `ReviewServiceImpl` does not exist yet (compile error).
 
 - [ ] **Step 4: Implement `ReviewServiceImpl`**
@@ -1443,7 +1443,7 @@ public class ReviewServiceImpl implements ReviewService {
 
 - [ ] **Step 5: Run tests to verify they pass**
 
-Run: `mvn -pl services -am test -Dtest=ReviewServiceImplTest`
+Run: `mvn -pl services -am test -Dtest=ReviewServiceImplTest -Dsurefire.failIfNoSpecifiedTests=false`
 Expected: PASS (9 tests).
 
 - [ ] **Step 6: Commit**
@@ -1520,7 +1520,7 @@ Add the tests:
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `mvn -pl services -am test -Dtest=TutorServiceImplTest`
+Run: `mvn -pl services -am test -Dtest=TutorServiceImplTest -Dsurefire.failIfNoSpecifiedTests=false`
 Expected: FAIL — `getRating()` returns `RatingSummary.EMPTY` (the builder default) in both cases because nothing composes it yet, so the first assertion in each new test fails.
 
 - [ ] **Step 3: Implement in `TutorServiceImpl`**
@@ -1595,7 +1595,7 @@ Change `getPublishedById`:
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `mvn -pl services -am test -Dtest=TutorServiceImplTest`
+Run: `mvn -pl services -am test -Dtest=TutorServiceImplTest -Dsurefire.failIfNoSpecifiedTests=false`
 Expected: PASS (all tests, old and new).
 
 - [ ] **Step 5: Commit**
