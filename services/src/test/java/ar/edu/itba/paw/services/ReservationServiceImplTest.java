@@ -1,11 +1,13 @@
 package ar.edu.itba.paw.services;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -54,7 +56,8 @@ import static org.mockito.Mockito.when;
  * The agenda of the tutor under test is Monday 09:00-10:00 and Monday
  * 14:00-15:00 on their own clock (Buenos Aires): two blocks with a gap between
  * them, which is what makes the difference between "book what I picked" and
- * "book everything in between" visible. 2026-09-14 is a Monday.
+ * "book everything in between" visible. Bookings go on A_MONDAY; the
+ * booked-grid tests use 2026-09-14, which is also a Monday.
  */
 @ExtendWith(MockitoExtension.class)
 class ReservationServiceImplTest {
@@ -69,7 +72,15 @@ class ReservationServiceImplTest {
     private static final ZoneId TUTOR_ZONE = ZoneId.of("America/Argentina/Buenos_Aires");
     private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
 
-    private static final OffsetDateTime MONDAY_MORNING = atTutorZone(9999, 7, 12, 9, 0); // Monday 12 of July 9999
+    /**
+     * The day every booking test books on. Built with previousOrSame(MONDAY)
+     * so it is a Monday by construction: a date typed by hand that turns out
+     * to be another weekday makes every span "outside the agenda" and hides
+     * the reason the test is really about. Year 9999 keeps it in the future.
+     */
+    private static final LocalDate A_MONDAY = LocalDate.of(9999, 7, 12)
+            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    private static final OffsetDateTime MONDAY_MORNING = onMonday(9, 0);
 
     @Mock
     private ReservationDao reservationDao;
@@ -88,6 +99,11 @@ class ReservationServiceImplTest {
 
     @InjectMocks
     private ReservationServiceImpl reservationService;
+
+    /** An instant of A_MONDAY at the given hour/minute, on the tutor's own clock. */
+    private static OffsetDateTime onMonday(final int hour, final int minute) {
+        return ZonedDateTime.of(A_MONDAY, LocalTime.of(hour, minute), TUTOR_ZONE).toOffsetDateTime();
+    }
 
     /** An instant of a given day/hour/minute, on the tutor's own clock. */
     private static OffsetDateTime atTutorZone(final int year, final int month, final int day,
@@ -211,8 +227,8 @@ class ReservationServiceImplTest {
                                                final int endHour, final int endMin, final String reason) {
         // Arrange
         givenTutorWithGapInAgenda();
-        final OffsetDateTime start = atTutorZone(9999, 9, 14, startHour, startMin);
-        final OffsetDateTime end = atTutorZone(9999, 9, 14, endHour, endMin);
+        final OffsetDateTime start = onMonday(startHour, startMin);
+        final OffsetDateTime end = onMonday(endHour, endMin);
 
         // Act
         final ReservationRejectedException rejected = assertThrows(
@@ -226,8 +242,8 @@ class ReservationServiceImplTest {
     void aSpanSpillingIntoTheNextDayIsRefused() {
         // Arrange
         givenTutorWithGapInAgenda();
-        final OffsetDateTime start = atTutorZone(9999, 9, 14, 9, 0);
-        final OffsetDateTime end = atTutorZone(9999, 9, 15, 9, 0);
+        final OffsetDateTime start = onMonday(9, 0);
+        final OffsetDateTime end = start.plusDays(1);
 
         // Act
         final ReservationRejectedException rejected = assertThrows(
