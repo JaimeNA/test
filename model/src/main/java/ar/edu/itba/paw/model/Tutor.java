@@ -37,6 +37,7 @@ public class Tutor {
     private final OffsetDateTime createdAt;
     private final List<TutorLanguage> languages;
     private final List<WeeklyTimeRange> availability;
+    private final RatingSummary rating;
 
     private Tutor(final Builder builder) {
         this.id = builder.id;
@@ -50,6 +51,7 @@ public class Tutor {
         this.createdAt = builder.createdAt;
         this.languages = Collections.unmodifiableList(builder.languages);
         this.availability = Collections.unmodifiableList(builder.availability);
+        this.rating = builder.rating;
     }
 
     public long getId() { return id; }
@@ -68,6 +70,7 @@ public class Tutor {
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public List<TutorLanguage> getLanguages() { return languages; }
     public List<WeeklyTimeRange> getAvailability() { return availability; }
+    public RatingSummary getRating() { return rating; }
 
     /**
      * Shop-window price: the tutor charges per language, and the card shows
@@ -181,7 +184,8 @@ public class Tutor {
                 .neighborhood(neighborhood)
                 .createdAt(createdAt)
                 .languages(languages)
-                .availability(availability);
+                .availability(availability)
+                .rating(rating);
     }
 
     @Override
@@ -214,6 +218,7 @@ public class Tutor {
         private OffsetDateTime createdAt;
         private List<TutorLanguage> languages = Collections.emptyList();
         private List<WeeklyTimeRange> availability = Collections.emptyList();
+        private RatingSummary rating = RatingSummary.EMPTY;
 
         private Builder(final long id) {
             this.id = id;
@@ -229,6 +234,7 @@ public class Tutor {
         public Builder createdAt(final OffsetDateTime createdAt) { this.createdAt = createdAt; return this; }
         public Builder languages(final List<TutorLanguage> languages) { this.languages = languages; return this; }
         public Builder availability(final List<WeeklyTimeRange> availability) { this.availability = availability; return this; }
+        public Builder rating(final RatingSummary rating) { this.rating = rating; return this; }
 
         public Tutor build() { return new Tutor(this); }
     }
