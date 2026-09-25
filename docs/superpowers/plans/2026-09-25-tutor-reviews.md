@@ -8,7 +8,7 @@
 
 **Tech Stack:** Java 21, Spring MVC + JDBC (`NamedParameterJdbcTemplate`), PostgreSQL/HSQLDB, JSP + JSTL, JUnit 5 + Mockito.
 
-**Spec:** `docs/superpowers/specs/2026-09-25-tutor-reviews-design.md` — this plan implements it; read both.
+**Spec:** the design spec this plan argued from was deleted from the repo by user request right after the design decisions were made (commit `08d372a`, before Task 1) — it is not reachable on disk. This plan is self-contained: every task carries the exact values, code and rationale an implementer needs inline, so nothing here depends on reading the spec file. Do not go looking for it.
 
 ## Global Constraints
 
@@ -2427,21 +2427,30 @@ Report back here (in this conversation, not as a file) whether all ten passed, a
 
 ---
 
-## Task 14: Cleanup — remove the design spec from the repo
+## Task 14: Cleanup — remove the plan itself from the repo
+
+The design spec (`docs/superpowers/specs/2026-09-25-tutor-reviews-design.md`)
+was already removed ahead of schedule, in its own commit, before Task 1
+started — the user asked for it gone as soon as the UI decisions it existed
+for were made, rather than waiting for this task.
 
 **Files:**
-- Delete: `docs/superpowers/specs/2026-09-25-tutor-reviews-design.md`
+- Delete: `docs/superpowers/plans/2026-09-25-tutor-reviews.md` (this plan)
 
-Do this task **last**, only after Task 13 reports all ten checks green — the user explicitly asked for the spec to not remain committed in the deliverable repo (CLAUDE.md: "sin ... planes de agente" in the repo). This plan file (`docs/superpowers/plans/2026-09-25-tutor-reviews.md`) is not deleted by this task; ask the user whether they also want it removed before the final hash is sent, since the same CLAUDE.md rule applies to it too.
+Do this task **last**, only after Task 13 reports all ten checks green, and
+only after asking the user to confirm — CLAUDE.md ("sin ... planes de
+agente" in the repo) says this file should not ship either, but deleting
+the plan mid-execution would strand any in-flight fix-loop or final review
+that still needs to read it.
 
-- [ ] **Step 1: Delete the spec file**
+- [ ] **Step 1: Confirm with the user, then delete the plan file**
 
 ```bash
-git rm docs/superpowers/specs/2026-09-25-tutor-reviews-design.md
+git rm docs/superpowers/plans/2026-09-25-tutor-reviews.md
 ```
 
 - [ ] **Step 2: Commit**
 
 ```bash
-git commit -m "chore: remove design spec, not meant to ship in the repo"
+git commit -m "chore: remove implementation plan, not meant to ship in the repo"
 ```
