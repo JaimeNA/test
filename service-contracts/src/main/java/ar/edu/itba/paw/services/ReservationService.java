@@ -5,6 +5,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 
+import ar.edu.itba.paw.model.BookingCalendar;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.Reservation;
@@ -54,6 +55,16 @@ public interface ReservationService {
      * viewer's zone: the layer the booking grid paints as busy.
      */
     WeeklyGrid getBookedGrid(long tutorId, ZoneId zone, LocalDate firstDay);
+
+    /**
+     * The tutor page's booking grid: the tutor, their agenda and the hours
+     * already taken, for the seven days starting tomorrow in the viewer's
+     * zone. Nothing of today is offered, so no block on the page has already
+     * gone by.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException if the tutor does not exist or is not published.
+     */
+    BookingCalendar getBookingCalendar(long tutorId, ZoneId zone);
 
     /**
      * Returns all reservations for a given student.

@@ -14,6 +14,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.BookingCalendar;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.TutorLanguage;
@@ -163,6 +164,18 @@ public class ReservationServiceImpl implements ReservationService {
             grid.mark(reservation.getTimeStart(), reservation.getTimeEnd());
         }
         return grid;
+    }
+
+    /**
+     * getBookedGrid is called on this, so it skips the proxy: it runs inside
+     * this method's own read-only transaction, which is what both reads need.
+     */
+    @Transactional(readOnly = true)
+    @Override
+    public BookingCalendar getBookingCalendar(final long tutorId, final ZoneId zone) {
+        final Tutor tutor = tutorService.getPublishedById(tutorId);
+        final LocalDate firstDay = LocalDate.now(zone).plusDays(1);
+        return new BookingCalendar(tutor, tutor.agendaFor(zone, firstDay), getBookedGrid(tutorId, zone, firstDay));
     }
 
     @Transactional(readOnly = true)

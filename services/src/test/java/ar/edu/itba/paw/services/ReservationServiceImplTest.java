@@ -22,6 +22,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
+import ar.edu.itba.paw.model.BookingCalendar;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.ProficiencyLevel;
@@ -353,6 +354,23 @@ class ReservationServiceImplTest {
         assertTrue(grid.getCells()[0][28]);
         assertTrue(grid.getCells()[0][29]);
         assertFalse(grid.getCells()[0][18], "09:00 on the viewer's clock is not the booked hour");
+    }
+
+    /** Nothing of today is offered: both grids start on the viewer's tomorrow, not the tutor's. */
+    @Test
+    void theBookingCalendarStartsTomorrowInTheViewersZone() {
+        // Arrange
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+        when(reservationDao.findActiveByTutorIdBetween(anyLong(), any(), any()))
+                .thenReturn(Collections.emptyList());
+        final LocalDate viewersTomorrow = LocalDate.now(MADRID).plusDays(1);
+
+        // Act
+        final BookingCalendar calendar = reservationService.getBookingCalendar(TUTOR_ID, MADRID);
+
+        // Assert
+        assertEquals(viewersTomorrow, calendar.getAvailability().getFirstDay());
+        assertEquals(viewersTomorrow, calendar.getBooked().getFirstDay());
     }
 
     private static Reservation reservation(final OffsetDateTime start, final OffsetDateTime end) {
