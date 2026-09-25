@@ -49,10 +49,25 @@ class ReviewJdbcDaoTest {
     }
 
     @Test
-    void createInsertsAReviewFindableByTutorAndStudent() {
+    void createInsertsAReviewReadableAsARow() {
         reviewDao.create(tutorId, studentId, 4, "Muy buena tutora.");
 
+        final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
+                "SELECT tutor_id, student_id, rating, comment FROM reviews WHERE tutor_id = ? AND student_id = ?",
+                tutorId, studentId);
+        assertEquals(tutorId, ((Number) row.get("tutor_id")).longValue());
+        assertEquals(studentId, ((Number) row.get("student_id")).longValue());
+        assertEquals(4, ((Number) row.get("rating")).intValue());
+        assertEquals("Muy buena tutora.", row.get("comment"));
+    }
+
+    /** The one positive-path test of the JOIN against users: the author's name has to come from the read, not be assumed. */
+    @Test
+    void findByTutorAndStudentMapsEveryColumnIncludingTheAuthorName() {
+        insertReview(tutorId, studentId, 4, "Muy buena tutora.");
+
         final Review found = reviewDao.findByTutorAndStudent(tutorId, studentId).orElseThrow(AssertionError::new);
+
         assertEquals(tutorId, found.getTutorId());
         assertEquals(studentId, found.getStudentId());
         assertEquals("Ana Perez", found.getAuthorName());
@@ -73,9 +88,10 @@ class ReviewJdbcDaoTest {
 
         reviewDao.update(tutorId, studentId, 5, "Mejoró mucho.");
 
-        final Review found = reviewDao.findByTutorAndStudent(tutorId, studentId).orElseThrow(AssertionError::new);
-        assertEquals(5, found.getRating());
-        assertEquals("Mejoró mucho.", found.getComment());
+        final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
+                "SELECT rating, comment FROM reviews WHERE tutor_id = ? AND student_id = ?", tutorId, studentId);
+        assertEquals(5, ((Number) row.get("rating")).intValue());
+        assertEquals("Mejoró mucho.", row.get("comment"));
     }
 
     @Test
