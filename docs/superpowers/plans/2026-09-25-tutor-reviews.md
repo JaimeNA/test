@@ -749,7 +749,7 @@ public class ReviewJdbcDao implements ReviewDao {
 - [ ] **Step 5: Run tests to verify they pass**
 
 Run: `mvn -pl persistence -am test -Dtest=ReviewJdbcDaoTest -Dsurefire.failIfNoSpecifiedTests=false`
-Expected: PASS (9 tests).
+Expected: PASS (8 tests).
 
 - [ ] **Step 6: Commit**
 
