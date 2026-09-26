@@ -652,6 +652,77 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 .paw-tutor-card-foot-compact .paw-price { font-size: 20px; }
 .paw-tutor-card-foot-compact .paw-price-suffix { font-size: 11px; }
 
+/* ---------- Reviews ---------- */
+.paw-tutor-modality-col { display: flex; flex-direction: column; gap: 4px; }
+
+.paw-rating { display: inline-flex; align-items: baseline; gap: 4px; font-size: 13px; }
+.paw-rating-stars { letter-spacing: 1px; }
+.paw-rating-star { color: rgba(244,241,234,0.35); }
+.paw-rating-star.filled { color: var(--paw-gold); }
+.paw-rating-value { font-family: var(--paw-font-serif); }
+.paw-rating-count { opacity: 0.75; font-family: var(--paw-font-mono); font-size: 11px; }
+
+.paw-reviews-summary { display: flex; align-items: baseline; gap: 12px; }
+.paw-reviews-avg { font-family: var(--paw-font-serif); font-size: 36px; color: inherit; }
+
+.paw-review-form {
+    background: rgba(244,241,234,0.14);
+    border: 1px solid rgba(244,241,234,0.3);
+    border-radius: 10px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.paw-review-form-title {
+    font-weight: 600;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-family: var(--paw-font-mono);
+    opacity: 0.85;
+}
+.paw-review-form .paw-field-label,
+.paw-review-form .paw-field-hint { color: var(--paw-cream); opacity: 0.85; }
+.paw-review-form .paw-input {
+    background: rgba(0,0,0,0.15);
+    border-color: rgba(244,241,234,0.3);
+    color: var(--paw-cream);
+}
+
+/* Classic CSS-only star picker: radios in reverse DOM order (5,4,3,2,1) laid
+   out with row-reverse, so ":checked ~ label" (every *later* radio in the
+   reversed DOM = every *lower* star on screen) lights up every star up to
+   and including the one picked. */
+.paw-review-star-picker { display: flex; flex-direction: row-reverse; gap: 4px; }
+.paw-review-star-picker input { position: absolute; opacity: 0; width: 0; height: 0; }
+.paw-review-star-picker label { font-size: 26px; line-height: 1; cursor: pointer; color: rgba(244,241,234,0.35); }
+.paw-review-star-picker input:checked ~ label,
+.paw-review-star-picker input:hover ~ label,
+.paw-review-star-picker label:hover ~ label { color: var(--paw-gold); }
+
+.paw-review-list { display: flex; flex-direction: column; gap: 10px; }
+.paw-review-card {
+    background: rgba(244,241,234,0.08);
+    border: 1px solid rgba(244,241,234,0.25);
+    border-radius: 10px;
+    padding: 14px 16px;
+    color: var(--paw-cream);
+}
+.paw-review-card .paw-rating-star { color: rgba(244,241,234,0.35); }
+.paw-review-card .paw-rating-star.filled { color: var(--paw-gold); }
+.paw-review-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.paw-review-author { font-weight: 600; font-size: 14px; }
+.paw-review-date { font-size: 12px; font-family: var(--paw-font-mono); opacity: 0.85; }
+.paw-review-text {
+    font-size: 14px;
+    line-height: 1.5;
+    margin: 8px 0 0;
+    opacity: 0.9;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
 /* ============================================================
    Tutor screen  ·  /{id}
    ============================================================ */
