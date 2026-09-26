@@ -91,6 +91,11 @@ public class TutorSearchForm {
     }
     public BigDecimal getPriceStep() { return PRICE_STEP; }
 
+    /** Only a ceiling picked by hand travels in the URL: the default one is implied. */
+    public boolean isPriceCeilingCustom() {
+        return getPriceCeiling().compareTo(DEFAULT_PRICE_CEILING) != 0;
+    }
+
     /** If something is filtered, the empty listing offers to clear instead of publish. */
     public boolean isFiltered() {
         return !getQ().isEmpty() || language != null || level != null || neighborhood != null

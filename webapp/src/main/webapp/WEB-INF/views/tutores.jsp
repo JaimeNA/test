@@ -29,7 +29,10 @@
     </header>
 
     <form method="get" action="<c:url value='/'/>" id="filters-panel">
-        <input type="hidden" name="priceCeiling" id="filter-price-ceiling" value="${searchForm.priceCeiling}">
+        <%-- Disabled (so not submitted) while the ceiling is the default; filters.js
+             enables it when the user types a new one. --%>
+        <input type="hidden" name="priceCeiling" id="filter-price-ceiling" value="${searchForm.priceCeiling}"
+               <c:if test="${!searchForm.priceCeilingCustom}">disabled</c:if>>
 
         <div class="paw-search-bar">
             <spring:message var="searchPlaceholder" code="tutors.searchPlaceholder" htmlEscape="false" />

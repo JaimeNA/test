@@ -62,6 +62,7 @@
     $price.max = typed;
     $price.value = typed;
     $priceCeiling.value = typed;
+    $priceCeiling.disabled = false;
     $priceValue.textContent = priceLabel(typed);
     paintPriceFill();
 
