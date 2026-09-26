@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -24,10 +25,12 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.NeighborhoodService;
+import ar.edu.itba.paw.services.ReviewService;
 import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
+import ar.edu.itba.paw.webapp.form.ReviewForm;
 import ar.edu.itba.paw.webapp.form.TutorProfileForm;
 import ar.edu.itba.paw.webapp.form.TutorSearchForm;
 
@@ -44,19 +47,22 @@ public class TutorController {
     private final LanguageNameMatcher languageNameMatcher;
     private final NeighborhoodService neighborhoodService;
     private final SessionPrincipalRefresher sessionPrincipalRefresher;
+    private final ReviewService reviewService;
 
     @Autowired
     public TutorController(final TutorService tutorService, final TutorDetailView tutorDetailView,
                            final LanguageNameMatcher languageNameMatcher,
                            final NeighborhoodService neighborhoodService,
                            final UserService userService,
-                           final SessionPrincipalRefresher sessionPrincipalRefresher) {
+                           final SessionPrincipalRefresher sessionPrincipalRefresher,
+                           final ReviewService reviewService) {
         this.tutorService = tutorService;
         this.userService = userService;
         this.tutorDetailView = tutorDetailView;
         this.languageNameMatcher = languageNameMatcher;
         this.neighborhoodService = neighborhoodService;
         this.sessionPrincipalRefresher = sessionPrincipalRefresher;
+        this.reviewService = reviewService;
     }
 
     // Added per view branch, not as class-level @ModelAttribute: those run on
@@ -98,9 +104,33 @@ public class TutorController {
     public ModelAndView detail(
             @PathVariable("id") final long id,
             @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm reservationForm,
+            @RequestParam(name = "reviewPage", defaultValue = "1") final int reviewPage,
+            @ModelAttribute("currentUser") final User currentUser,
             final ZoneId viewerZone
     ) {
-        return tutorDetailView.of(id, viewerZone);
+        return tutorDetailView.of(id, viewerZone, currentUser, reviewPage);
+    }
+
+    /**
+     * A student's review of this tutor. The author is always the
+     * authenticated principal, never a form or path value: nothing here lets
+     * one student post a review as another.
+     */
+    @RequestMapping(value = "/tutors/{id:\\d+}/review", method = RequestMethod.POST)
+    public ModelAndView saveReview(
+            @PathVariable("id") final long id,
+            @Valid @ModelAttribute(TutorDetailView.REVIEW_FORM_ATTRIBUTE) final ReviewForm form,
+            final BindingResult errors,
+            @ModelAttribute("currentUser") final User currentUser,
+            final ZoneId viewerZone
+    ) {
+        if (errors.hasErrors()) {
+            return tutorDetailView.of(id, viewerZone, currentUser, 1, form);
+        }
+
+        reviewService.saveReview(currentUser.getUserId(), id, form.getRating(), form.getComment());
+
+        return new ModelAndView("redirect:/tutors/" + id);
     }
 
     @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.GET)

@@ -20,8 +20,11 @@ import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.ImageNotFoundException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
+import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationRejectedException;
+import ar.edu.itba.paw.model.exceptions.ReviewAlreadyExistsException;
+import ar.edu.itba.paw.model.exceptions.ReviewNotAllowedException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException;
 import ar.edu.itba.paw.webapp.form.RegisterForm;
@@ -80,6 +83,36 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DuplicateTutorLanguageException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public void duplicateTutorLanguage(final DuplicateTutorLanguageException e) {
+    }
+
+    /**
+     * A submit for a student who never had a completed class with this
+     * tutor: the form only renders when {@code canReview} is true, so this
+     * means either tampering or a stale tab left open past that point.
+     */
+    @ExceptionHandler(ReviewNotAllowedException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public void reviewNotAllowed(final ReviewNotAllowedException e) {
+    }
+
+    /**
+     * Two near-simultaneous submits of the same student's first review on a
+     * tutor: the UNIQUE(tutor_id, student_id) index lets only one insert
+     * through, the other lands here instead of a raw 500.
+     */
+    @ExceptionHandler(ReviewAlreadyExistsException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public void reviewAlreadyExists(final ReviewAlreadyExistsException e) {
+    }
+
+    /**
+     * A cancel on a class whose time already passed: the cancel buttons in
+     * classesList.tag do not render for a past class, so this too is
+     * tampering or a stale tab.
+     */
+    @ExceptionHandler(ReservationAlreadyPastException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public void reservationAlreadyPast(final ReservationAlreadyPastException e) {
     }
 
     /**
