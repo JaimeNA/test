@@ -6,8 +6,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +23,7 @@ import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.RatingSummary;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.Tutor;
@@ -71,6 +74,9 @@ class TutorServiceImplTest {
 
     @Mock
     private NeighborhoodService neighborhoodService;
+
+    @Mock
+    private ReviewService reviewService;
 
     @InjectMocks
     private TutorServiceImpl tutorService;
@@ -283,6 +289,24 @@ class TutorServiceImplTest {
     }
 
     @Test
+    void searchComposesRatingSummariesForEveryTutorInThePage() {
+        final TutorSearchCriteria criteria = TutorSearchCriteria.builder().build();
+        final Tutor tutorA = Tutor.builder(1L).build();
+        final Tutor tutorB = Tutor.builder(2L).build();
+        final RatingSummary summaryA = new RatingSummary(new BigDecimal("4.5"), 8);
+        when(tutorDao.count(criteria)).thenReturn(2);
+        when(tutorDao.search(criteria)).thenReturn(List.of(tutorA, tutorB));
+        when(reviewService.getSummaries(eq(List.of(1L, 2L)))).thenReturn(Map.of(1L, summaryA));
+
+        final Page<Tutor> page = tutorService.search(criteria);
+
+        final Map<Long, Tutor> byId = page.getItems().stream()
+                .collect(Collectors.toMap(Tutor::getId, t -> t));
+        assertEquals(summaryA, byId.get(1L).getRating());
+        assertEquals(RatingSummary.EMPTY, byId.get(2L).getRating());
+    }
+
+    @Test
     void getPublishedByIdReturnsThePublishedProfile() {
         final Tutor tutor = publishedTutor();
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(tutor));
@@ -290,6 +314,18 @@ class TutorServiceImplTest {
         final Tutor found = tutorService.getPublishedById(USER_ID);
 
         assertEquals(tutor, found);
+    }
+
+    @Test
+    void getPublishedByIdComposesTheTutorsRatingSummary() {
+        final Tutor tutor = publishedTutor();
+        final RatingSummary summary = new RatingSummary(new BigDecimal("4.5"), 8);
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(tutor));
+        when(reviewService.getSummary(USER_ID)).thenReturn(summary);
+
+        final Tutor found = tutorService.getPublishedById(USER_ID);
+
+        assertEquals(summary, found.getRating());
     }
 
     @Test

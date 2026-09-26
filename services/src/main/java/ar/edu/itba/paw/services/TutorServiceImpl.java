@@ -3,7 +3,9 @@ package ar.edu.itba.paw.services;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,6 +17,7 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.RatingSummary;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
@@ -46,13 +49,15 @@ public class TutorServiceImpl implements TutorService {
     private final TutorDao tutorDao;
     private final UserService userService;
     private final NeighborhoodService neighborhoodService;
+    private final ReviewService reviewService;
 
     @Autowired
     public TutorServiceImpl(final TutorDao tutorDao, final UserService userService,
-                            final NeighborhoodService neighborhoodService) {
+                            final NeighborhoodService neighborhoodService, final ReviewService reviewService) {
         this.tutorDao = tutorDao;
         this.userService = userService;
         this.neighborhoodService = neighborhoodService;
+        this.reviewService = reviewService;
     }
 
     @Transactional
@@ -134,14 +139,31 @@ public class TutorServiceImpl implements TutorService {
         final int totalItems = tutorDao.count(criteria);
         final List<Tutor> tutors = totalItems == 0 ? Collections.emptyList() : tutorDao.search(criteria);
 
-        return new Page<>(tutors, criteria.getPage(), criteria.getPageSize(), totalItems);
+        return new Page<>(withRatings(tutors), criteria.getPage(), criteria.getPageSize(), totalItems);
+    }
+
+    /** One grouped query for the whole page, never one lookup per tutor. */
+    private List<Tutor> withRatings(final List<Tutor> tutors) {
+        if (tutors.isEmpty()) {
+            return tutors;
+        }
+        final List<Long> ids = tutors.stream().map(Tutor::getId).collect(Collectors.toList());
+        final Map<Long, RatingSummary> summaries = reviewService.getSummaries(ids);
+        return tutors.stream()
+                .map(tutor -> tutor.toBuilder()
+                        .rating(summaries.getOrDefault(tutor.getId(), RatingSummary.EMPTY))
+                        .build())
+                .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     @Override
     public Tutor getPublishedById(final long tutorId) {
-        return tutorDao.findPublishedById(tutorId)
+        final Tutor tutor = tutorDao.findPublishedById(tutorId)
                 .orElseThrow(() -> new TutorNotFoundException(tutorId));
+        return tutor.toBuilder()
+                .rating(reviewService.getSummary(tutorId))
+                .build();
     }
 
     @Transactional
