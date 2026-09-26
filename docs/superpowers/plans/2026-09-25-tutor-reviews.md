@@ -1637,6 +1637,7 @@ git commit -m "feat: compose RatingSummary into Tutor from TutorService"
 - Modify: `webapp/src/main/java/ar/edu/itba/paw/webapp/controller/GlobalExceptionHandler.java`
 - Modify: `webapp/src/main/java/ar/edu/itba/paw/webapp/controller/TutorDetailView.java`
 - Modify: `webapp/src/main/java/ar/edu/itba/paw/webapp/controller/TutorController.java`
+- Modify: `webapp/src/main/java/ar/edu/itba/paw/webapp/controller/ReservationController.java` — its `reserve()` handler calls the old 2-arg `tutorDetailView.of(id, viewerZone)` on a failed booking, which no longer compiles once `TutorDetailView` grows the `viewer`/`reviewPage` parameters below. Change that one call site to `tutorDetailView.of(id, viewerZone, currentUser, 1)` — a fresh render (page 1, no bound review form, since the form that failed is the reservation one, not the review one). `reserve()` already receives `currentUser` as a parameter, so nothing else about its signature changes.
 
 **Interfaces:**
 - Consumes: `ReviewService.saveReview/findOwnReview/getReviews` (Task 6), `ReservationService.hasCompletedClassWith` (Task 5), `Review` (Task 2).
