@@ -31,6 +31,18 @@ public class ReviewForm {
     public Integer getRating() { return rating; }
     public void setRating(final Integer rating) { this.rating = rating; }
 
-    public String getComment() { return comment; }
+    /**
+     * A whitespace-only or empty comment normalizes to {@code null}, matching
+     * how tutor-detail.jsp's {@code <c:if test="${not empty review.comment}">}
+     * already expects "no comment" to be represented.
+     */
+    public String getComment() {
+        if (comment == null) {
+            return null;
+        }
+        final String trimmed = comment.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
     public void setComment(final String comment) { this.comment = comment; }
 }

@@ -133,14 +133,16 @@ class ReviewJdbcDaoTest {
         insertTutorProfile(otherTutorId);
         final long secondStudentId = insertUser("second-student@example.com", "Otro Alumno");
         insertReview(tutorId, studentId, 4, null);
-        insertReview(tutorId, secondStudentId, 2, null);
+        insertReview(tutorId, secondStudentId, 5, null);
         final long untouchedTutorId = insertUser("untouched-tutor@example.com", "Sin Reseñas");
         insertTutorProfile(untouchedTutorId);
 
         final Map<Long, RatingSummary> summaries = reviewDao.getSummaries(
                 List.of(tutorId, otherTutorId, untouchedTutorId));
 
-        assertEquals(0, new BigDecimal("3").compareTo(summaries.get(tutorId).getAverage()));
+        // 4 and 5 average to a fractional 4.5: proves AVG isn't silently
+        // truncated to an integer on HSQLDB (see SELECT_SUMMARIES's CAST).
+        assertEquals(0, new BigDecimal("4.5").compareTo(summaries.get(tutorId).getAverage()));
         assertEquals(2, summaries.get(tutorId).getCount());
         assertTrue(summaries.get(otherTutorId) == null || summaries.get(otherTutorId).isEmpty());
         assertTrue(!summaries.containsKey(untouchedTutorId));

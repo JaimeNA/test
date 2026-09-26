@@ -52,8 +52,13 @@ public class ReviewJdbcDao implements ReviewDao {
 
     private static final String COUNT_BY_TUTOR = "SELECT COUNT(*) FROM reviews WHERE tutor_id = :tutorId";
 
+    // CAST to a NUMERIC with an explicit scale before AVG: HSQLDB's default
+    // AVG over a SMALLINT column truncates to an integer (sql.avg_scale=0),
+    // and a bare CAST(... AS NUMERIC) inherits that same zero scale. Postgres
+    // already returns a proper NUMERIC either way. Naming the scale keeps the
+    // fractional part on both databases.
     private static final String SELECT_SUMMARIES =
-            "SELECT tutor_id, AVG(rating) AS avg_rating, COUNT(*) AS review_count "
+            "SELECT tutor_id, AVG(CAST(rating AS NUMERIC(10,2))) AS avg_rating, COUNT(*) AS review_count "
             + "FROM reviews WHERE tutor_id IN (:tutorIds) GROUP BY tutor_id";
 
     private static final RowMapper<Review> ROW_MAPPER = (rs, rowNum) -> new Review(

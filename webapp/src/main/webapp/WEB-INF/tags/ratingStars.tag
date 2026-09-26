@@ -11,6 +11,6 @@
     <ui:stars filled="${summary.roundedStars}" />
     <fmt:formatNumber var="paw_rt_avg" value="${summary.average}" pattern="0.0" />
     <span class="paw-rating-value"><c:out value="${paw_rt_avg}" /></span>
-    <span class="paw-rating-count">(${summary.count})</span>
+    <span class="paw-rating-count">(<c:out value="${summary.count}" />)</span>
   </span>
 </c:if>
