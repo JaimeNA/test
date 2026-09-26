@@ -49,14 +49,18 @@ public class TutorServiceImpl implements TutorService {
     private final TutorDao tutorDao;
     private final UserService userService;
     private final NeighborhoodService neighborhoodService;
+    private final LanguageNameMatcher languageNameMatcher;
     private final ReviewService reviewService;
 
     @Autowired
     public TutorServiceImpl(final TutorDao tutorDao, final UserService userService,
-                            final NeighborhoodService neighborhoodService, final ReviewService reviewService) {
+                            final NeighborhoodService neighborhoodService,
+                            final LanguageNameMatcher languageNameMatcher,
+                            final ReviewService reviewService) {
         this.tutorDao = tutorDao;
         this.userService = userService;
         this.neighborhoodService = neighborhoodService;
+        this.languageNameMatcher = languageNameMatcher;
         this.reviewService = reviewService;
     }
 
@@ -136,10 +140,15 @@ public class TutorServiceImpl implements TutorService {
     @Transactional(readOnly = true)
     @Override
     public Page<Tutor> search(final TutorSearchCriteria criteria) {
-        final int totalItems = tutorDao.count(criteria);
-        final List<Tutor> tutors = totalItems == 0 ? Collections.emptyList() : tutorDao.search(criteria);
+        // Typing a language's name (e.g. "aleman") also finds the tutors teaching it.
+        final TutorSearchCriteria resolved = languageNameMatcher.match(criteria.getQuery())
+                .map(criteria::withQueryLanguage)
+                .orElse(criteria);
 
-        return new Page<>(withRatings(tutors), criteria.getPage(), criteria.getPageSize(), totalItems);
+        final int totalItems = tutorDao.count(resolved);
+        final List<Tutor> tutors = totalItems == 0 ? Collections.emptyList() : tutorDao.search(resolved);
+
+        return new Page<>(withRatings(tutors), resolved.getPage(), resolved.getPageSize(), totalItems);
     }
 
     /** One grouped query for the whole page, never one lookup per tutor. */

@@ -5,10 +5,10 @@ import java.util.Collections;
 import java.util.Set;
 
 /**
- * Filtros combinables de la busqueda de tutores. Todos son opcionales: los
- * que vienen en null (o vacios, para las colecciones) no agregan clausula al
- * SQL. La capa web arma uno a partir del form; el DAO lo traduce a SQL
- * dinamico.
+ * Combinable filters of the tutor search. All are optional: the ones left
+ * null (or empty, for collections) add no clause to the SQL. The web layer
+ * builds one from the form, the service completes the language the free text
+ * names, and the DAO turns it into dynamic SQL.
  */
 public class TutorSearchCriteria {
 
@@ -42,13 +42,34 @@ public class TutorSearchCriteria {
         this.pageSize = b.pageSize;
     }
 
+    private TutorSearchCriteria(final TutorSearchCriteria base, final Language queryLanguage) {
+        this.query = base.query;
+        this.queryLanguage = queryLanguage;
+        this.language = base.language;
+        this.minLevel = base.minLevel;
+        this.modalities = base.modalities;
+        this.neighborhoodId = base.neighborhoodId;
+        this.maxHourlyRate = base.maxHourlyRate;
+        this.weekday = base.weekday;
+        this.timeBand = base.timeBand;
+        this.sortField = base.sortField;
+        this.sortDirection = base.sortDirection;
+        this.page = base.page;
+        this.pageSize = base.pageSize;
+    }
+
+    /** Same criteria, with the language the free text named (resolved by the service). */
+    public TutorSearchCriteria withQueryLanguage(final Language queryLanguage) {
+        return new TutorSearchCriteria(this, queryLanguage);
+    }
+
     public String getQuery() { return query; }
-    /** Idioma que matcheo el texto libre de {@link #getQuery()} (p.ej. "aleman"), si matcheo alguno. */
+    /** Language the free text of {@link #getQuery()} names (e.g. "aleman"), if it names one. */
     public Language getQueryLanguage() { return queryLanguage; }
     public Language getLanguage() { return language; }
     public ProficiencyLevel getMinLevel() { return minLevel; }
     public Set<Modality> getModalities() { return modalities; }
-    /** Id del barrio elegido, o null si no se filtra por barrio. */
+    /** Id of the chosen neighborhood, or null when not filtering by neighborhood. */
     public Long getNeighborhoodId() { return neighborhoodId; }
     public BigDecimal getMaxHourlyRate() { return maxHourlyRate; }
     public Short getWeekday() { return weekday; }

@@ -34,8 +34,12 @@ class NeighborhoodJdbcDaoTest {
 
     @Test
     void findAllReturnsTheWholeCatalogOrderedByName() {
+        // Arrange: nothing to insert, schema.sql seeds the catalog
+
+        // Act
         final List<Neighborhood> all = neighborhoodDao.findAll();
 
+        // Assert
         final List<String> names = all.stream().map(Neighborhood::getName).collect(Collectors.toList());
         assertEquals(TOTAL_NEIGHBORHOODS, all.size());
         assertEquals(TOTAL_NEIGHBORHOODS, names.stream().distinct().count());
@@ -47,18 +51,27 @@ class NeighborhoodJdbcDaoTest {
 
     @Test
     void findByIdReturnsTheCatalogNeighborhood() {
-        final Optional<Neighborhood> found = neighborhoodDao.findById(22);
+        // Arrange
+        final long palermoId = 22L; // seeded by schema.sql
 
+        // Act
+        final Optional<Neighborhood> found = neighborhoodDao.findById(palermoId);
+
+        // Assert
         final Neighborhood palermo = found.orElseThrow(AssertionError::new);
-        assertEquals(22, palermo.getId());
+        assertEquals(palermoId, palermo.getId());
         assertEquals("Palermo", palermo.getName());
     }
 
     @ParameterizedTest
     @ValueSource(longs = {999, 0})
     void findByIdIsEmptyForAnIdOutsideTheCatalog(final long id) {
+        // Arrange: nothing to insert, the seeded catalog has no row with this id
+
+        // Act
         final Optional<Neighborhood> found = neighborhoodDao.findById(id);
 
+        // Assert
         assertFalse(found.isPresent());
     }
 }

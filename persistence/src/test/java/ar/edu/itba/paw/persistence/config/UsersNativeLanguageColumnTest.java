@@ -27,25 +27,32 @@ class UsersNativeLanguageColumnTest {
 
     @Test
     void newUserHasNoNativeLanguageByDefault() {
+        // Arrange
+        final String email = "nolang@test.com";
+
+        // Act
         jdbcTemplate.getJdbcOperations().update(
-                "INSERT INTO users (email, name, locale) VALUES (?, ?, ?)",
-                "nolang@test.com", "No Lang", "es");
+                "INSERT INTO users (email, name, locale) VALUES (?, ?, ?)", email, "No Lang", "es");
 
+        // Assert
         final String nativeLanguage = jdbcTemplate.getJdbcOperations().queryForObject(
-                "SELECT native_language_code FROM users WHERE email = ?", String.class, "nolang@test.com");
-
+                "SELECT native_language_code FROM users WHERE email = ?", String.class, email);
         assertNull(nativeLanguage);
     }
 
     @Test
     void aUserCanSetTheirNativeLanguage() {
+        // Arrange
+        final String email = "haslang@test.com";
+
+        // Act
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO users (email, name, locale, native_language_code) VALUES (?, ?, ?, ?)",
-                "haslang@test.com", "Has Lang", "es", "EN");
+                email, "Has Lang", "es", "EN");
 
+        // Assert
         final String nativeLanguage = jdbcTemplate.getJdbcOperations().queryForObject(
-                "SELECT native_language_code FROM users WHERE email = ?", String.class, "haslang@test.com");
-
+                "SELECT native_language_code FROM users WHERE email = ?", String.class, email);
         assertEquals("EN", nativeLanguage);
     }
 }
