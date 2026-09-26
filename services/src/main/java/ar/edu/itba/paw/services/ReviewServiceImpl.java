@@ -8,6 +8,7 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +29,7 @@ public class ReviewServiceImpl implements ReviewService {
     private final ReservationService reservationService;
 
     @Autowired
-    public ReviewServiceImpl(final ReviewDao reviewDao, final ReservationService reservationService) {
+    public ReviewServiceImpl(final ReviewDao reviewDao, @Lazy final ReservationService reservationService) {
         this.reviewDao = reviewDao;
         this.reservationService = reservationService;
     }
