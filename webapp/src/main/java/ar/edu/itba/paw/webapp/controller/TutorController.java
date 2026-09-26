@@ -121,6 +121,7 @@ public class TutorController {
             @PathVariable("id") final long id,
             @Valid @ModelAttribute(TutorDetailView.REVIEW_FORM_ATTRIBUTE) final ReviewForm form,
             final BindingResult errors,
+            @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm reservationForm,
             @ModelAttribute("currentUser") final User currentUser,
             final ZoneId viewerZone
     ) {
