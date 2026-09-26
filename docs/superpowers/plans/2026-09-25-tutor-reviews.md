@@ -2406,6 +2406,55 @@ git commit -m "chore: add class_records backfill migration"
 
 ---
 
+## Task 12.5 (erratum): break the circular bean dependency found booting the app for Task 13
+
+**Discovered live, not by any per-task review:** the app fails to start at all —
+`UnsatisfiedDependencyException` / `BeanCurrentlyInCreationException` on
+`reservationServiceImpl`. The real dependency graph, once Task 7 added
+`TutorService → ReviewService`, is a 3-node cycle that no single task's diff
+could show, because `ReservationServiceImpl → TutorService` already existed
+in the codebase before this feature (it's how `confirmReservation`/`cancelBy*`
+look up the tutor for the cancellation email) and no task touched that line:
+
+```
+ReservationServiceImpl --(ctor param 2, pre-existing)--> TutorService
+TutorServiceImpl       --(ctor param 4, Task 7)-------->  ReviewService
+ReviewServiceImpl      --(ctor param 2, Task 6)-------->  ReservationService  -- back to the start
+```
+
+**Files:**
+- Modify: `services/src/main/java/ar/edu/itba/paw/services/ReviewServiceImpl.java`
+
+**Fix:** break the cycle at its weakest edge — `ReviewServiceImpl`'s dependency
+on `ReservationService` is only exercised inside `saveReview` (the eligibility
+check), never during construction, so a `@Lazy` proxy there costs nothing and
+resolves cleanly once `reservationServiceImpl` finishes creating:
+
+```java
+import org.springframework.context.annotation.Lazy;
+```
+
+```java
+    @Autowired
+    public ReviewServiceImpl(final ReviewDao reviewDao, @Lazy final ReservationService reservationService) {
+        this.reviewDao = reviewDao;
+        this.reservationService = reservationService;
+    }
+```
+
+No test changes needed — `ReviewServiceImplTest` uses `@InjectMocks`/`@Mock`,
+which never goes through Spring's container, so `@Lazy` (a container-only
+annotation) doesn't affect it. Verify with `mvn -pl services -am test -Dtest=ReviewServiceImplTest -Dsurefire.failIfNoSpecifiedTests=false` (still green) and then a live boot: `mvn -pl webapp -am clean package -DskipTests`, then `.\run.ps1` (or `mvn -pl webapp jetty:run -Duser.timezone=America/Argentina/Buenos_Aires` with JDK 21 + the `paw-pg` Postgres container up), confirm `[INFO] Started Jetty Server` with no `ERROR`/`UnsatisfiedDependencyException` afterward, and `curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/` returns `200`.
+
+- [ ] **Step 1: Apply the fix, run the service test, boot the app, commit**
+
+```bash
+git add services/src/main/java/ar/edu/itba/paw/services/ReviewServiceImpl.java
+git commit -m "fix: break circular bean dependency between Reservation/Tutor/Review services"
+```
+
+---
+
 ## Task 13: Manual QA — Chrome + tampering checks
 
 No files change in this task; it is the verification pass the Review Focus items and the confirm/cancel/dispatch gaps from Tasks 5-6 depend on. Do this on a real running instance (`mvn -pl webapp -am clean package -DskipTests && mvn -pl webapp jetty:run`), with at least two accounts: a tutor and a student who has one `CONFIRMED` past class, one `PENDING` past class, and one `CONFIRMED` future class, all with the same tutor.
