@@ -59,4 +59,13 @@ public interface ReservationDao {
     void lockForBooking(long tutorId);
 
     boolean hasOverlappingReservation(long tutorId, OffsetDateTime timeStart, OffsetDateTime timeEnd);
+
+    /** Records that a CONFIRMED reservation's class happened, once, right when it is first confirmed. */
+    void recordClass(long reservationId, long tutorId, long studentId, OffsetDateTime timeEnd);
+
+    /** No-op if the class already happened by {@code now}: cancelling something already over does not erase the record. */
+    void deleteClassRecordIfUpcoming(long reservationId, OffsetDateTime now);
+
+    /** Whether the student has at least one CONFIRMED class with this tutor whose time_end is at or before {@code now}. */
+    boolean hasCompletedClass(long studentId, long tutorId, OffsetDateTime now);
 }

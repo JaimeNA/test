@@ -308,6 +308,62 @@ class ReservationJdbcDaoTest {
         assertEquals(0, countReservations(reservationId));
     }
 
+    @Test
+    void recordClassInsertsAClassRecord() {
+        final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
+
+        reservationDao.recordClass(reservationId, tutorId, studentId, utc(11, 0));
+
+        assertEquals(1, countClassRecords(reservationId));
+    }
+
+    @Test
+    void hasCompletedClassIsTrueWhenTheRecordedClassAlreadyEnded() {
+        final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
+        reservationDao.recordClass(reservationId, tutorId, studentId, utc(11, 0));
+
+        final boolean completed = reservationDao.hasCompletedClass(studentId, tutorId, utc(11, 0).plusSeconds(1));
+
+        assertTrue(completed);
+    }
+
+    @Test
+    void hasCompletedClassIsFalseWhenTheRecordedClassHasNotEndedYet() {
+        final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
+        reservationDao.recordClass(reservationId, tutorId, studentId, utc(11, 0));
+
+        final boolean completed = reservationDao.hasCompletedClass(studentId, tutorId, utc(11, 0).minusSeconds(1));
+
+        assertFalse(completed);
+    }
+
+    @Test
+    void hasCompletedClassIsFalseWithNoRecordAtAll() {
+        final boolean completed = reservationDao.hasCompletedClass(studentId, tutorId, utc(11, 0));
+
+        assertFalse(completed);
+    }
+
+    @Test
+    void deleteClassRecordIfUpcomingRemovesAFutureRecord() {
+        final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
+        reservationDao.recordClass(reservationId, tutorId, studentId, utc(11, 0));
+
+        reservationDao.deleteClassRecordIfUpcoming(reservationId, utc(11, 0).minusSeconds(1));
+
+        assertEquals(0, countClassRecords(reservationId));
+    }
+
+    @Test
+    void deleteClassRecordIfUpcomingLeavesAPastRecordUntouched() {
+        final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
+        reservationDao.recordClass(reservationId, tutorId, studentId, utc(11, 0));
+
+        reservationDao.deleteClassRecordIfUpcoming(reservationId, utc(11, 0).plusSeconds(1));
+
+        assertEquals(1, countClassRecords(reservationId));
+    }
+
     // --- fixture helpers (raw SQL only) ---
 
     private long insertUser(final String email, final String name) {
@@ -336,6 +392,11 @@ class ReservationJdbcDaoTest {
     private int countReservations(final long reservationId) {
         return jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT COUNT(*) FROM reservations WHERE reservation_id = ?", Integer.class, reservationId);
+    }
+
+    private int countClassRecords(final long reservationId) {
+        return jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM class_records WHERE reservation_id = ?", Integer.class, reservationId);
     }
 
     private static OffsetDateTime utc(final int hour, final int minute) {

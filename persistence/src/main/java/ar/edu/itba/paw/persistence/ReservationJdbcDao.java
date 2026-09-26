@@ -99,6 +99,16 @@ public class ReservationJdbcDao implements ReservationDao {
     private static final String UPDATE_CONFIRM =
             "UPDATE reservations SET state = :state WHERE reservation_id = :reservationId";
 
+    private static final String INSERT_CLASS_RECORD =
+            "INSERT INTO class_records (reservation_id, tutor_id, student_id, time_end) "
+            + "VALUES (:reservationId, :tutorId, :studentId, :timeEnd)";
+
+    private static final String DELETE_CLASS_RECORD_IF_UPCOMING =
+            "DELETE FROM class_records WHERE reservation_id = :reservationId AND time_end > :now";
+
+    private static final String EXISTS_COMPLETED_CLASS =
+            "SELECT COUNT(*) FROM class_records WHERE student_id = :studentId AND tutor_id = :tutorId AND time_end <= :now";
+
     private static final RowMapper<Reservation> ROW_MAPPER = (rs, rowNum) -> {
         final long reservationId = rs.getLong("reservation_id");
         final long tutorId = rs.getLong("tutor_id");
@@ -303,6 +313,32 @@ public class ReservationJdbcDao implements ReservationDao {
                 .addValue("timeEnd", Timestamp.from(timeEnd.toInstant()));
 
         final Integer count = jdbcTemplate.queryForObject(COUNT_OVERLAPPING, params, Integer.class);
+        return count != null && count > 0;
+    }
+
+    @Override
+    public void recordClass(final long reservationId, final long tutorId, final long studentId,
+                            final OffsetDateTime timeEnd) {
+        jdbcTemplate.update(INSERT_CLASS_RECORD, new MapSqlParameterSource()
+                .addValue("reservationId", reservationId)
+                .addValue("tutorId", tutorId)
+                .addValue("studentId", studentId)
+                .addValue("timeEnd", Timestamp.from(timeEnd.toInstant())));
+    }
+
+    @Override
+    public void deleteClassRecordIfUpcoming(final long reservationId, final OffsetDateTime now) {
+        jdbcTemplate.update(DELETE_CLASS_RECORD_IF_UPCOMING, new MapSqlParameterSource()
+                .addValue("reservationId", reservationId)
+                .addValue("now", Timestamp.from(now.toInstant())));
+    }
+
+    @Override
+    public boolean hasCompletedClass(final long studentId, final long tutorId, final OffsetDateTime now) {
+        final Integer count = jdbcTemplate.queryForObject(EXISTS_COMPLETED_CLASS, new MapSqlParameterSource()
+                .addValue("studentId", studentId)
+                .addValue("tutorId", tutorId)
+                .addValue("now", Timestamp.from(now.toInstant())), Integer.class);
         return count != null && count > 0;
     }
 }
