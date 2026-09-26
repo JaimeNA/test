@@ -38,9 +38,9 @@
                            href="<c:url value='/classes?tab=TUTOR'/>"><spring:message code="nav.myStudents" /></a>
                     </sec:authorize>
                     <sec:authorize access="!hasRole('ROLE_TUTOR')">
-                        <a class="paw-navbar-link <c:if test="${section == '/nuevo-tutor'}">paw-navbar-link-active</c:if>"
-                           <c:if test="${section == '/nuevo-tutor'}">aria-current="page"</c:if>
-                           href="<c:url value='/nuevo-tutor'/>"><spring:message code="nav.becomeTutor" /></a>
+                        <a class="paw-navbar-link <c:if test="${section == '/new-tutor'}">paw-navbar-link-active</c:if>"
+                           <c:if test="${section == '/new-tutor'}">aria-current="page"</c:if>
+                           href="<c:url value='/new-tutor'/>"><spring:message code="nav.becomeTutor" /></a>
                     </sec:authorize>
                 </sec:authorize>
             </div>
@@ -52,7 +52,7 @@
                 <spring:message var="myProfileText" code="nav.myProfile" htmlEscape="false" />
                 <a class="paw-navbar-avatar-toggle" href="<c:url value='/profile'/>" aria-label="${myProfileText}">
                     <c:if test="${not empty currentUser.profileImageId}">
-                        <c:set var="avatarUrl" value="/imagenes/${currentUser.profileImageId}" />
+                        <c:set var="avatarUrl" value="/images/${currentUser.profileImageId}" />
                     </c:if>
                     <c:choose>
                         <c:when test="${not empty avatarUrl}">

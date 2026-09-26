@@ -32,7 +32,7 @@ import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
 // No message="..." anywhere here: every error shows via the Spring-generated
 // code (e.g. NotBlank.tutorProfileForm.name, NotNull.hourlyRate) resolved
 // against messages.properties — see T5.3.
-/** Creation ({@code /nuevo-tutor}) and edition ({@code /tutor/profile/edit}) of a tutor profile: same form. */
+/** Creation ({@code /new-tutor}) and edition ({@code /tutor/profile/edit}) of a tutor profile: same form. */
 @NeighborhoodRequiredWhenPresencial
 public class TutorProfileForm {
 

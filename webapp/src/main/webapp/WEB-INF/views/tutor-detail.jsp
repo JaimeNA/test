@@ -9,7 +9,7 @@
 
 <c:choose>
     <c:when test="${not empty tutor.profileImageId}">
-        <c:set var="photoUrl" value="/imagenes/${tutor.profileImageId}" />
+        <c:set var="photoUrl" value="/images/${tutor.profileImageId}" />
     </c:when>
     <c:otherwise>
         <c:set var="photoUrl" value="/assets/images/tutors/placeholder.svg" />
@@ -50,7 +50,7 @@
 
     <a class="paw-detail-back" href="<c:url value='/'/>"><spring:message code="tutor.detail.back" /></a>
 
-    <%-- Flash from /nuevo-tutor: the just-published tutor lands on their own page. --%>
+    <%-- Flash from /new-tutor: the just-published tutor lands on their own page. --%>
     <c:if test="${tutorPublished}">
         <spring:message var="publishedSuccessText" code="tutor.detail.publishedSuccess" arguments="${tutor.user.name}" htmlEscape="false" />
         <div class="paw-form-success" role="status"><c:out value="${publishedSuccessText}" /></div>
@@ -315,7 +315,7 @@
                      is turned down the page is drawn again with these same
                      values, so nothing the student typed or picked is lost. --%>
                 <form:form id="enroll-form" modelAttribute="reservationForm" method="post"
-                           action="${pageContext.request.contextPath}/tutors/${tutor.id}/reservar">
+                           action="${pageContext.request.contextPath}/tutors/${tutor.id}/reserve">
                     <c:if test="${not empty _csrf}">
                         <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
                     </c:if>

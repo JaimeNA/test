@@ -130,12 +130,12 @@ public class TutorController {
         return new ModelAndView("redirect:/tutors/" + id);
     }
 
-    @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.GET)
+    @RequestMapping(value = "/new-tutor", method = RequestMethod.GET)
     public ModelAndView newTutor(@ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form) {
         return withCatalogs(new ModelAndView(NEW_VIEW));
     }
 
-    @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.POST)
+    @RequestMapping(value = "/new-tutor", method = RequestMethod.POST)
     public ModelAndView publish(
             @Valid @ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form,
             final BindingResult errors,

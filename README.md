@@ -93,7 +93,7 @@ Sin este archivo el contexto de Spring no arranca. Los tests usan una key dummy 
 ### 4. Datos
 
 No hay seed: la base arranca vacía y los tutores se cargan desde la propia app, en
-`http://localhost:8000/nuevo-tutor`. Con la base vacía el listado muestra su estado vacío, con el
+`http://localhost:8000/new-tutor`. Con la base vacía el listado muestra su estado vacío, con el
 link para publicar el primer perfil.
 
 ## Correr la app

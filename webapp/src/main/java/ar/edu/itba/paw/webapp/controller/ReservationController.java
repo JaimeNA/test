@@ -47,7 +47,7 @@ public class ReservationController {
      * painted on their own clock; the zone Spring resolved for the request is
      * what turns it back into the instant they meant.
      */
-    @PostMapping("/tutors/{id:\\d+}/reservar")
+    @PostMapping("/tutors/{id:\\d+}/reserve")
     public ModelAndView reserve(
             @PathVariable("id") final long id,
             @Valid @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm form,

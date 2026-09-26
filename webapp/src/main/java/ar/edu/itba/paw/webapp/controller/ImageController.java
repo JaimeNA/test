@@ -12,8 +12,8 @@ import ar.edu.itba.paw.model.Image;
 import ar.edu.itba.paw.services.ImageService;
 
 /**
- * Sirve los binarios de las imagenes. Si la imagen no existe la respuesta es
- * 404: el placeholder lo decide la vista, no este endpoint.
+ * Serves image binaries. A missing image answers 404: the placeholder is the
+ * view's decision, not this endpoint's.
  */
 @Controller
 public class ImageController {
@@ -25,8 +25,7 @@ public class ImageController {
         this.imageService = imageService;
     }
 
-    // FIXME: Change to images to be consistent with the rest of the webapp
-    @RequestMapping(value = "/imagenes/{imageId:\\d+}", method = RequestMethod.GET)
+    @RequestMapping(value = "/images/{imageId:\\d+}", method = RequestMethod.GET)
     public ResponseEntity<byte[]> image(@PathVariable final long imageId) {
         final Image image = imageService.getById(imageId);
 

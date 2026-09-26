@@ -15,7 +15,7 @@ import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.webapp.form.validation.MaxDuration;
 
 /**
- * Booking request for a class: {@code POST /tutors/{id}/reservar}. The
+ * Booking request for a class: {@code POST /tutors/{id}/reserve}. The
  * student is always the authenticated principal (never a field on this
  * form): the endpoint requires login, so who is booking is read from
  * {@code currentUser}, not typed by hand.

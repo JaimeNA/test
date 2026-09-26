@@ -806,7 +806,7 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 }
 
 /* ============================================================
-   Publish profile screen  ·  /nuevo-tutor
+   Publish profile screen  ·  /new-tutor
    (reuses .paw-newtutor-* from the modal, full screen)
    ============================================================ */
 .paw-newtutor-page .paw-newtutor-form { gap: 26px; }
@@ -945,7 +945,7 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     appearance: none;
     height: 6px;
     border-radius: 999px;
-    /* --paw-range-fill is set by filtros.js from the value; green to the left of the thumb */
+    /* --paw-range-fill is set by filters.js from the value; green to the left of the thumb */
     background: linear-gradient(to right,
         var(--paw-teal-light) 0, var(--paw-teal-light) var(--paw-range-fill, 100%),
         var(--paw-line) var(--paw-range-fill, 100%), var(--paw-line) 100%);

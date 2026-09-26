@@ -6,7 +6,7 @@
 
 <c:choose>
   <c:when test="${not empty tutor.profileImageId}">
-    <c:set var="photoUrl" value="/imagenes/${tutor.profileImageId}" />
+    <c:set var="photoUrl" value="/images/${tutor.profileImageId}" />
   </c:when>
   <c:otherwise>
     <c:set var="photoUrl" value="/assets/images/tutors/placeholder.svg" />

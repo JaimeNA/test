@@ -63,7 +63,7 @@
                 <label class="paw-field-label" for="profile-photo-input"><spring:message code="profile.account.photoLabel" /></label>
                 <div class="paw-photo-upload">
                     <c:if test="${not empty currentUser.profileImageId}">
-                        <c:set var="currentPhotoUrl" value="/imagenes/${currentUser.profileImageId}" />
+                        <c:set var="currentPhotoUrl" value="/images/${currentUser.profileImageId}" />
                     </c:if>
                     <div class="paw-photo-preview" id="profile-photo-preview">
                         <span class="paw-photo-placeholder" <c:if test="${not empty currentPhotoUrl}">hidden</c:if>>

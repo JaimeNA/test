@@ -20,7 +20,7 @@
     </c:if>
 
     <%-- No "publish my tutor profile" CTA here: the only entry point into
-         /nuevo-tutor is the account dropdown (H7.9), so a tutor cannot be
+         /new-tutor is the account dropdown (H7.9), so a tutor cannot be
          invited to publish a second profile from this page too. --%>
     <header class="paw-header">
         <span class="paw-eyebrow"><spring:message code="tutors.eyebrow" /></span>
@@ -219,7 +219,7 @@
 <script src="<c:url value='/assets/js/select.js'/>"></script>
 <script src="<c:url value='/assets/js/combobox.js'/>"></script>
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
-<script src="<c:url value='/assets/js/filtros.js'/>"></script>
+<script src="<c:url value='/assets/js/filters.js'/>"></script>
 <ui:footer/>
 </body>
 </html>

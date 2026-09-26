@@ -1,7 +1,7 @@
 /**
- * "Publish your tutor profile" screen (/nuevo-tutor).
+ * "Publish your tutor profile" screen (/new-tutor).
  *
- * A regular MVC form: the POST to /nuevo-tutor does the creation and the
+ * A regular MVC form: the POST to /new-tutor does the creation and the
  * validation is the server's. All this script does is drive the controls that
  * are not inputs (language/level/modality toggles and the availability grid)
  * and dump them into hidden inputs right before submitting. If the submission
