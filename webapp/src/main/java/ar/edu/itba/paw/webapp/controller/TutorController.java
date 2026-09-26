@@ -88,6 +88,11 @@ public class TutorController {
         return mav;
     }
 
+    @RequestMapping(value = "/asistente", method = RequestMethod.GET)
+    public ModelAndView assistant() {
+        return withCatalogs(new ModelAndView("asistente"));
+    }
+
     /**
      * The tutor profile. The empty booking form travels with it so the page can
      * bind the enrollment fields; a submission that comes back rejected reaches

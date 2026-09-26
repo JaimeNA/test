@@ -603,9 +603,129 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-newtutor-footer { display: flex; gap: 10px; justify-content: flex-end; border-top: 1px dashed var(--paw-line); padding-top: 20px; }
 
 /* ============================================================
-   Compact cards (3 per row) - photo, name, languages,
-   modality and price only. The rest lives on the /{id} screen.
+   Tutor quiz / assistant banner and reopen pill
    ============================================================ */
+.paw-quiz-banner {
+    background: var(--paw-surface);
+    border: 1px solid var(--paw-line);
+    border-left: 4px solid var(--paw-teal);
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 2px 8px rgba(22, 21, 15, 0.04);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.paw-quiz-banner[hidden] {
+    display: none !important;
+}
+
+.paw-quiz-banner-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.paw-quiz-banner-title-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.paw-quiz-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: rgba(31, 77, 70, 0.1);
+    color: var(--paw-teal);
+    flex-shrink: 0;
+}
+
+.paw-quiz-title {
+    font-family: var(--paw-font-sans);
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0;
+    color: var(--paw-ink);
+    line-height: 1.25;
+}
+
+.paw-quiz-close {
+    background: transparent;
+    border: none;
+    color: var(--paw-muted);
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease, color 0.15s ease;
+    flex-shrink: 0;
+}
+.paw-quiz-close:hover {
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--paw-ink);
+}
+
+.paw-quiz-desc {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--paw-ink-soft);
+    max-width: 65ch;
+}
+
+.paw-quiz-actions {
+    display: flex;
+    align-items: center;
+    margin-top: 4px;
+}
+
+.paw-quiz-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+}
+
+/* Reopen pill button */
+.paw-quiz-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    align-self: flex-start;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: var(--paw-surface);
+    border: 1px solid var(--paw-line);
+    font-family: var(--paw-font-sans);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--paw-teal);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 1px 4px rgba(22, 21, 15, 0.04);
+}
+.paw-quiz-pill[hidden] {
+    display: none !important;
+}
+.paw-quiz-pill:hover {
+    background: var(--paw-cream);
+    border-color: var(--paw-teal);
+    color: var(--paw-teal-dark);
+    transform: translateY(-1px);
+}
+.paw-quiz-pill-icon {
+    display: inline-flex;
+    align-items: center;
+    color: var(--paw-gold);
+}
+
 .paw-tutor-list {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -1291,3 +1411,419 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     text-align: center;
     box-sizing: border-box;
 }
+
+/* ============================================================
+   Assistant Dedicated Wizard Screen
+   ============================================================ */
+.paw-container-narrow {
+    max-width: 820px;
+    margin: 0 auto;
+}
+
+.paw-assistant-top {
+    display: flex;
+    align-items: center;
+    margin-bottom: -10px;
+}
+.paw-assistant-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    padding: 6px 12px;
+}
+
+.paw-assistant-header {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+.paw-assistant-subtitle {
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--paw-ink-soft);
+    margin: 4px 0 0;
+}
+
+/* Progress bar */
+.paw-wizard-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 20px;
+    background: var(--paw-surface);
+    border: 1px solid var(--paw-line);
+    border-radius: 12px;
+}
+.paw-wizard-progress[hidden] {
+    display: none !important;
+}
+.paw-wizard-progress-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--paw-ink-soft);
+}
+.paw-wizard-step-label strong {
+    color: var(--paw-teal);
+    font-weight: 700;
+}
+.paw-wizard-percent {
+    font-family: var(--paw-font-mono);
+    font-size: 12px;
+    color: var(--paw-muted);
+}
+.paw-wizard-track {
+    width: 100%;
+    height: 8px;
+    background: var(--paw-cream);
+    border-radius: 999px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid var(--paw-line);
+}
+.paw-wizard-fill {
+    height: 100%;
+    background: var(--paw-teal);
+    border-radius: 999px;
+    transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Step container & transitions */
+.paw-wizard-body {
+    min-height: 420px;
+    margin-top: 10px;
+}
+.paw-wizard-step {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    animation: pawFadeIn 0.25s ease-out;
+}
+.paw-wizard-step[hidden] {
+    display: none !important;
+}
+@keyframes pawFadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.paw-step-head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.paw-step-title {
+    font-family: var(--paw-font-serif);
+    font-size: 26px;
+    font-weight: 400;
+    color: var(--paw-ink);
+    margin: 0;
+}
+.paw-step-desc {
+    font-size: 14px;
+    color: var(--paw-muted);
+    margin: 0;
+}
+
+/* Option cards grids */
+.paw-cards-grid {
+    display: grid;
+    gap: 14px;
+}
+.paw-cards-grid-1 { grid-template-columns: 1fr; }
+.paw-cards-grid-2 { grid-template-columns: repeat(2, 1fr); }
+.paw-cards-grid-3 { grid-template-columns: repeat(3, 1fr); }
+
+@media (max-width: 768px) {
+    .paw-cards-grid-2,
+    .paw-cards-grid-3 {
+        grid-template-columns: 1fr;
+    }
+}
+
+.paw-selection-card {
+    display: block;
+    cursor: pointer;
+    background: var(--paw-surface);
+    border: 2px solid var(--paw-line);
+    border-radius: 12px;
+    padding: 16px 18px;
+    transition: all 0.2s ease;
+    user-select: none;
+    position: relative;
+}
+.paw-selection-card:hover {
+    border-color: var(--paw-border-strong);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(22, 21, 15, 0.05);
+}
+.paw-selection-card.paw-card-selected,
+.paw-selection-card:has(input[type="radio"]:checked) {
+    border-color: var(--paw-teal);
+    background: #f2f7f5;
+    box-shadow: 0 0 0 3px rgba(31, 77, 70, 0.12);
+}
+
+.paw-selection-card-inner {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+.paw-card-full-width {
+    grid-column: 1 / -1;
+}
+
+.paw-card-icon-badge {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    background: rgba(31, 77, 70, 0.08);
+    color: var(--paw-teal);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.paw-badge-green { background: rgba(31, 77, 70, 0.1); color: var(--paw-teal); }
+.paw-badge-gold { background: rgba(224, 169, 43, 0.15); color: #9c6c0e; }
+.paw-badge-indigo { background: rgba(47, 61, 140, 0.1); color: var(--paw-indigo); }
+
+.paw-selection-card-content {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.paw-selection-card-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--paw-ink);
+}
+.paw-selection-card-desc {
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--paw-ink-soft);
+}
+
+/* Language card specific */
+.paw-lang-card .paw-selection-card-inner {
+    align-items: center;
+}
+.paw-lang-flag-lg {
+    display: inline-block;
+    width: 28px;
+    height: 20px;
+    background-size: cover;
+    background-position: center;
+    border-radius: 3px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    flex-shrink: 0;
+}
+
+/* Preference blocks in step 4 */
+.paw-pref-block {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--paw-surface);
+    border: 1px solid var(--paw-line);
+    border-radius: 12px;
+    padding: 18px 20px;
+}
+.paw-pref-label {
+    font-family: var(--paw-font-sans);
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--paw-muted);
+    margin: 0;
+}
+.paw-time-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* Wizard Bottom Nav Bar */
+.paw-wizard-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 32px;
+    padding-top: 20px;
+    border-top: 1px dashed var(--paw-line);
+}
+.paw-wizard-nav[hidden] {
+    display: none !important;
+}
+
+/* Results Screen (Step 5 Mockup) */
+.paw-results-header {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+.paw-results-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(224, 169, 43, 0.15);
+    color: #875c04;
+    font-size: 13px;
+    font-weight: 600;
+}
+.paw-assistant-results-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.paw-mock-tutor-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--paw-surface);
+    border: 1px solid var(--paw-line);
+    border-radius: 14px;
+    padding: 20px 22px;
+    gap: 20px;
+    box-shadow: 0 2px 8px rgba(22, 21, 15, 0.03);
+    transition: all 0.2s ease;
+}
+.paw-mock-tutor-card:hover {
+    border-color: var(--paw-border-strong);
+    box-shadow: 0 6px 16px rgba(22, 21, 15, 0.06);
+    transform: translateY(-2px);
+}
+.paw-mock-tutor-main {
+    display: flex;
+    gap: 18px;
+    align-items: flex-start;
+}
+.paw-mock-photo {
+    position: relative;
+    flex-shrink: 0;
+}
+.paw-mock-photo img {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid var(--paw-teal);
+    background: var(--paw-cream);
+}
+.paw-match-tag {
+    position: absolute;
+    bottom: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--paw-teal);
+    color: var(--paw-cream);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+}
+.paw-mock-info {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.paw-mock-name-row {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+.paw-mock-name {
+    font-size: 17px;
+    font-weight: 600;
+    margin: 0;
+    color: var(--paw-ink);
+}
+.paw-mock-rating {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--paw-orange);
+}
+.paw-mock-rating small {
+    color: var(--paw-muted);
+    font-weight: normal;
+}
+.paw-mock-bio {
+    font-size: 13px;
+    color: var(--paw-ink-soft);
+    margin: 0;
+    line-height: 1.45;
+    max-width: 52ch;
+}
+.paw-mock-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+}
+.paw-mock-pill {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--paw-cream);
+    color: var(--paw-muted);
+    border: 1px solid var(--paw-line);
+}
+.paw-mock-tutor-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 12px;
+    flex-shrink: 0;
+}
+.paw-mock-price-wrap {
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+}
+.paw-results-actions {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 30px;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+    .paw-mock-tutor-card {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .paw-mock-tutor-side {
+        width: 100%;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        border-top: 1px dashed var(--paw-line);
+        padding-top: 14px;
+    }
+}
+
+.paw-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+}
+

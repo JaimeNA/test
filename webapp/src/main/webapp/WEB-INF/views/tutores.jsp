@@ -160,6 +160,45 @@
             </aside>
 
             <div class="paw-results">
+                <section class="paw-quiz-banner" id="quiz-banner" aria-labelledby="quiz-title">
+                    <div class="paw-quiz-banner-header">
+                        <div class="paw-quiz-banner-title-group">
+                            <span class="paw-quiz-badge" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                                </svg>
+                            </span>
+                            <h2 class="paw-quiz-title" id="quiz-title"><spring:message code="tutors.quiz.title" /></h2>
+                        </div>
+                        <spring:message var="quizDismissLabel" code="tutors.quiz.dismiss" htmlEscape="false" />
+                        <button type="button" class="paw-quiz-close" id="quiz-dismiss" aria-label="${quizDismissLabel}" title="${quizDismissLabel}">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
+                    </div>
+                    <p class="paw-quiz-desc"><spring:message code="tutors.quiz.desc" /></p>
+                    <div class="paw-quiz-actions">
+                        <a href="<c:url value='/asistente'/>" class="paw-btn paw-btn-primary paw-btn-sm paw-quiz-cta" id="quiz-cta">
+                            <span><spring:message code="tutors.quiz.cta" /></span>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                                <polyline points="12 5 19 12 12 19"></polyline>
+                            </svg>
+                        </a>
+                    </div>
+                </section>
+
+                <button type="button" class="paw-quiz-pill" id="quiz-pill" hidden>
+                    <span class="paw-quiz-pill-icon" aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                        </svg>
+                    </span>
+                    <span><spring:message code="tutors.quiz.reopen" /></span>
+                </button>
+
                 <div class="paw-tutor-list" id="tutor-list">
                     <c:forEach var="tutor" items="${tutors.items}">
                         <ui:tutorCard tutor="${tutor}" />
