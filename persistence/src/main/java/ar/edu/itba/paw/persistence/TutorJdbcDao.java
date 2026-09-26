@@ -120,23 +120,10 @@ public class TutorJdbcDao implements TutorDao {
             "SELECT COUNT(DISTINCT p.tutor_id)" + FROM_TUTOR_JOINS;
 
     /**
-     * The tutor page first (grouped, ordered and bounded in SQL), only then
-     * the join with languages: joining them earlier would multiply the rows
-     * and LIMIT would stop counting tutors.
+     * The page of tutor ids first (grouped, ordered and bounded in SQL), only
+     * then the full tutors: joining their languages earlier would multiply the
+     * rows and LIMIT would stop counting tutors.
      */
-    private static final String SEARCH_PAGE_PREFIX =
-            "SELECT " + SELECT_TUTOR_COLUMNS
-            + " FROM (SELECT p.tutor_id AS tutor_id, MIN(l.hourly_rate) AS sort_rate,"
-            + " u.name AS sort_name, p.created_at AS sort_created" + FROM_TUTOR_JOINS;
-
-    private static final String SEARCH_PAGE_JOINS =
-            " ) pg"
-            + " JOIN tutor_profiles p ON p.tutor_id = pg.tutor_id"
-            + " JOIN users u ON u.user_id = p.tutor_id"
-            + " JOIN tutor_languages l ON l.tutor_id = p.tutor_id"
-            + " LEFT JOIN neighborhoods n ON n.neighborhood_id = p.neighborhood_id";
-
-    // For pagination
     private static final String SEARCH_PAGE_IDS =
             "SELECT p.tutor_id AS tutor_id, MIN(l.hourly_rate) AS sort_rate,"
             + " u.name AS sort_name, p.created_at AS sort_created" + FROM_TUTOR_JOINS;
@@ -277,7 +264,7 @@ public class TutorJdbcDao implements TutorDao {
         final String idsSql = SEARCH_PAGE_IDS
                 + query.whereClause()
                 + " GROUP BY p.tutor_id, u.name, p.created_at"
-                + " ORDER BY " + query.groupedOrderBy()
+                + " ORDER BY " + query.orderBy()
                 + " LIMIT :limit OFFSET :offset";
  
         final List<Long> ids = jdbcTemplate.query(idsSql, query.pageParams(),
