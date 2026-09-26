@@ -136,6 +136,9 @@ Reglas de dependencia:
 - Cada endpoint tiene su regla explícita. Nada de `anyRequest().permitAll()` con excepciones sueltas:
   el default es denegar. Un GET y su POST correspondiente tienen la misma protección.
 - No re-chequear en el service lo que la configuración ya garantiza (es una query redundante).
+- **`PasswordEncoder`: `BCryptPasswordEncoder`, nunca `PlainTextPasswordEncoder`** ni ningún encoder
+  que no hashee. Se usa de forma consistente en toda la app, tanto al autenticar como al crear/modificar
+  el password de un usuario.
 - `rememberMe()` configurado, con key fuerte externalizada. Nunca hardcodeada ni con un default en el
   repo: una key pública permite forjar tokens.
 - Las acciones sensibles se autorizan contra el **usuario autenticado**, jamás contra un token
@@ -155,8 +158,17 @@ Reglas de dependencia:
 - Cada service usa **su** DAO; para otras entidades depende de otros **services**, nunca de DAOs
   ajenos. Un mismo DAO no puede ser accedido por dos services distintos.
 - `@Transactional` en toda escritura; `@Transactional(readOnly = true)` en toda lectura. Toda
-  operación que dispara varios writes va bajo una única transacción. Ojo con las llamadas internas,
-  que no pasan por el proxy.
+  operación que dispara varios writes va bajo una única transacción. 
+- **AOP vía proxy, dos limitaciones a respetar siempre**: (1) el proxy sólo conoce los métodos
+  **públicos** de la interfaz; un `@Transactional`/`@Async`/etc. en un método que no es parte de la
+  interfaz pública se ignora **en silencio**, sin error. (2) al ser un decorator, sólo intercepta
+  llamadas hechas **desde afuera** del bean; si la implementación se llama a sí misma vía `this`
+  (self-invocation), esa llamada no pasa por el proxy y el aspecto no se dispara. Ambos son errores
+  frecuentes y silenciosos: si un método necesita transacción/async, se invoca desde otro bean, nunca
+  desde `this`.
+- Habilitado con `@EnableTransactionManagement` en `WebConfig` (`webapp`) más un `@Bean
+  PlatformTransactionManager` (`DataSourceTransactionManager` sobre el `DataSource`). Es el único lugar
+  donde se configura el transaction manager.
 - Nada de procesar en memoria lo que resuelve SQL: filtrar → `WHERE`; ordenar → `ORDER BY`; paginar →
   `LIMIT/OFFSET`; contar → `COUNT`; limitar → en la query. Prohibidos `findAll()` + `stream().filter`,
   `subList`, `Integer.MAX_VALUE` como límite y cualquier variante de "traigo todo y filtro después".
@@ -283,6 +295,9 @@ sino en el WebConfig de webapp: es el único lugar del repo donde se define la c
   no genera un mail por cada sub-elemento cuando corresponde uno por usuario.
 - El executor async (ThreadPoolTaskExecutor) se configura con setWaitForTasksToCompleteOnShutdown(true) y un 
   RejectedExecutionHandler.
+- **Todo método que envía mail lleva `@Async`.** Olvidarlo es un error real detectado por la cátedra:
+  el envío queda bloqueando el request. No se crea un pool de threads dedicado a mailing: está fuera
+  del scope de la materia; se reutiliza el único executor `@Async` ya configurado.
 - Números, montos, fechas y horas se formatean según el locale, con el mismo criterio en toda la app.
 
 ## Logging
@@ -292,6 +307,13 @@ sino en el WebConfig de webapp: es el único lugar del repo donde se define la c
   decenas de archivos rotados, sin loggers duplicados (no repetir para un subpaquete lo ya definido en
   el padre) ni loggers de librerías que no usamos.
 - `logback.xml` productivo en `src/main/resources`; `logback-test.xml` sólo en `src/test/resources`.
+- Si además se usa un `logback-test.xml` de desarrollo en `src/main/resources` (para que Eclipse/Jetty
+  loguee distinto que el WAR de producción), el `maven-war-plugin` del POM padre lo excluye del WAR con
+  `packagingExcludes` — es el único mecanismo de este proyecto para diferenciar dev de producción; no
+  duplicar con profiles de Maven.
+- Cada logger se declara `private static final Logger LOGGER = LoggerFactory.getLogger(X.class);`
+  usando siempre `org.slf4j.Logger`/`LoggerFactory`, nunca la implementación concreta (Logback
+  directamente), para no acoplarse al binding.
 
 ## Configuración y secretos
 
@@ -346,6 +368,22 @@ sino en el WebConfig de webapp: es el único lugar del repo donde se define la c
   masivamente y toda query con filtros dinámicos.
 - Todo test valida lo que su nombre promete, con asserts reales; nunca sólo `assertDoesNotThrow`. Todo
   bug encontrado (en demo o en feedback) recibe un test de regresión.
+  - **Prohibido testear lo que está fuera del alcance de la materia o fuera de lo implementado por el
+  grupo**: tests de concurrencia, tests sobre la creación del schema (`schema.sql`) y cualquier test
+  que ejercite código que no es un DAO o un service productivo propio. Esto no suma nivel: la cátedra
+  lee el repo y lo marca como algo que perjudica al grupo por estar por encima (o directamente fuera)
+  del nivel esperado en la materia.
+- **Mockito con JUnit 5**: `@ExtendWith(MockitoExtension.class)` es el equivalente de
+  `MockitoJUnitRunner` que permite que se interpreten `@Mock` e `@InjectMocks`. `@Mock` inicializa ese
+  campo con un mock nuevo en cada test (equivalente a reasignar la variable a
+  `Mockito.mock(Clase.class)` en un `@BeforeEach`). `@InjectMocks` entiende los `@Autowired` de Spring,
+  inyectando en su lugar los mocks creados con `@Mock`.
+- **Persistencia sobre base en memoria**: los tests de DAO corren contra una base embebida en memoria
+  (HSQLDB u otra), nunca contra la base de Postgres real ni mockeando JDBC (`Connection`, `Statement`,
+  `ResultSet`): mockear esas piezas es inviable dado que gran parte del trabajo lo hace internamente
+  `jdbcTemplate`. La base en memoria garantiza que cada corrida arranca de cero, sin estado previo.
+  Combinar con `@Rollback` (Spring Test) sobre transacciones para que cada test se revierta solo al
+  terminar, sin necesidad de cleanup manual.
 
 ## Código que no hay que escribir
 
