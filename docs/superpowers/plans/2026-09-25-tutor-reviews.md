@@ -2110,6 +2110,8 @@ git commit -m "feat: add star rating tags and card layout for reviews"
 **Files:**
 - Modify: `webapp/src/main/webapp/WEB-INF/views/tutor-detail.jsp`
 - Modify: `webapp/src/main/webapp/WEB-INF/tags/classesList.tag`
+- Modify: `webapp/src/main/java/ar/edu/itba/paw/webapp/jsp/PawFunctions.java` — adds `nowUtc()`/`isAfter(...)`.
+- Modify: `webapp/src/main/webapp/WEB-INF/paw.tld` — registers those two new EL functions (same file that already declares `asDate`).
 
 **Interfaces:**
 - Consumes: `tutor` (`Tutor`), `reviews` (`Page<Review>`), `canReview` (`Boolean`), `reviewForm` (`ReviewForm`) model attributes (Task 8); `<ui:ratingStars>`/`<ui:stars>` (Task 9).
@@ -2272,7 +2274,23 @@ and close that new `<c:if>` right after the existing `</form>` for that branch, 
 
 - [ ] **Step 3: Register the new EL functions**
 
-Find the `.tld` file that declares `paw:asDate` (same directory as the taglib URI's mapping — check `webapp/src/main/webapp/WEB-INF/*.tld` or `webapp/src/main/resources/META-INF/*.tld`) and add `nowUtc`/`isAfter` next to it, following the exact `<function>` entry `asDate` already uses (same `<function-class>`, same pattern, new `<name>`/`<function-signature>`).
+The file is `webapp/src/main/webapp/WEB-INF/paw.tld`. It currently declares one `<function>` (`asDate`). Add two more `<function>` entries right after it, same `<function-class>` (`ar.edu.itba.paw.webapp.jsp.PawFunctions`), same pattern:
+
+```xml
+    <function>
+        <description>Now, as an instant — the "current time" EL has no literal for.</description>
+        <name>nowUtc</name>
+        <function-class>ar.edu.itba.paw.webapp.jsp.PawFunctions</function-class>
+        <function-signature>java.time.OffsetDateTime nowUtc()</function-signature>
+    </function>
+
+    <function>
+        <description>Whether the first instant is after the second — EL's &gt; does not reliably compare two OffsetDateTimes.</description>
+        <name>isAfter</name>
+        <function-class>ar.edu.itba.paw.webapp.jsp.PawFunctions</function-class>
+        <function-signature>boolean isAfter(java.time.OffsetDateTime, java.time.OffsetDateTime)</function-signature>
+    </function>
+```
 
 - [ ] **Step 4: Compile and start the app once to catch JSP errors**
 
