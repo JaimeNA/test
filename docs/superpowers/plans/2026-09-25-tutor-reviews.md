@@ -816,7 +816,7 @@ Add to `ReservationJdbcDaoTest`:
     @Test
     void hasCompletedClassIsTrueWhenTheRecordedClassAlreadyEnded() {
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
-        reservationDao.recordClass(reservationId, tutorId, studentId, utc(11, 0));
+        insertClassRecord(reservationId, tutorId, studentId, utc(11, 0));
 
         final boolean completed = reservationDao.hasCompletedClass(studentId, tutorId, utc(11, 0).plusSeconds(1));
 
@@ -826,7 +826,7 @@ Add to `ReservationJdbcDaoTest`:
     @Test
     void hasCompletedClassIsFalseWhenTheRecordedClassHasNotEndedYet() {
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
-        reservationDao.recordClass(reservationId, tutorId, studentId, utc(11, 0));
+        insertClassRecord(reservationId, tutorId, studentId, utc(11, 0));
 
         final boolean completed = reservationDao.hasCompletedClass(studentId, tutorId, utc(11, 0).minusSeconds(1));
 
@@ -843,7 +843,7 @@ Add to `ReservationJdbcDaoTest`:
     @Test
     void deleteClassRecordIfUpcomingRemovesAFutureRecord() {
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
-        reservationDao.recordClass(reservationId, tutorId, studentId, utc(11, 0));
+        insertClassRecord(reservationId, tutorId, studentId, utc(11, 0));
 
         reservationDao.deleteClassRecordIfUpcoming(reservationId, utc(11, 0).minusSeconds(1));
 
@@ -853,7 +853,7 @@ Add to `ReservationJdbcDaoTest`:
     @Test
     void deleteClassRecordIfUpcomingLeavesAPastRecordUntouched() {
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
-        reservationDao.recordClass(reservationId, tutorId, studentId, utc(11, 0));
+        insertClassRecord(reservationId, tutorId, studentId, utc(11, 0));
 
         reservationDao.deleteClassRecordIfUpcoming(reservationId, utc(11, 0).plusSeconds(1));
 
@@ -861,9 +861,16 @@ Add to `ReservationJdbcDaoTest`:
     }
 ```
 
-Add the matching count helper next to `countReservations`:
+Add the matching fixture and count helpers next to `countReservations` — `recordClassInsertsAClassRecord` above is the only test allowed to call `reservationDao.recordClass(...)` (it is the method under test); every other test that needs a `class_records` row already present seeds it with raw SQL instead, same rule as every other fixture in this file:
 
 ```java
+    private void insertClassRecord(final long reservationId, final long forTutorId, final long forStudentId,
+                                   final OffsetDateTime timeEnd) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO class_records (reservation_id, tutor_id, student_id, time_end) VALUES (?, ?, ?, ?)",
+                reservationId, forTutorId, forStudentId, Timestamp.from(timeEnd.toInstant()));
+    }
+
     private int countClassRecords(final long reservationId) {
         return jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT COUNT(*) FROM class_records WHERE reservation_id = ?", Integer.class, reservationId);
@@ -887,7 +894,7 @@ Add the SQL constants near the other `private static final String` fields in `Re
     private static final String DELETE_CLASS_RECORD_IF_UPCOMING =
             "DELETE FROM class_records WHERE reservation_id = :reservationId AND time_end > :now";
 
-    private static final String EXISTS_COMPLETED_CLASS =
+    private static final String COUNT_COMPLETED_CLASS =
             "SELECT COUNT(*) FROM class_records WHERE student_id = :studentId AND tutor_id = :tutorId AND time_end <= :now";
 ```
 
@@ -913,7 +920,7 @@ Add the methods at the end of the class, after `hasOverlappingReservation`:
 
     @Override
     public boolean hasCompletedClass(final long studentId, final long tutorId, final OffsetDateTime now) {
-        final Integer count = jdbcTemplate.queryForObject(EXISTS_COMPLETED_CLASS, new MapSqlParameterSource()
+        final Integer count = jdbcTemplate.queryForObject(COUNT_COMPLETED_CLASS, new MapSqlParameterSource()
                 .addValue("studentId", studentId)
                 .addValue("tutorId", tutorId)
                 .addValue("now", Timestamp.from(now.toInstant())), Integer.class);
