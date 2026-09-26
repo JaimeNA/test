@@ -6,6 +6,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
@@ -138,6 +140,22 @@ class UserJdbcDaoTest {
         assertEquals(MADRID, user.getTimezone());
         assertEquals(imageId, user.getProfileImageId());
         assertEquals(Language.FR, user.getNativeLanguage());
+    }
+
+    /** Every teachable language survives the round trip through its stored code. */
+    @ParameterizedTest
+    @EnumSource(Language.class)
+    void findByIdMapsEveryNativeLanguageCode(final Language language) {
+        // Arrange
+        final long id = insertUser("native@test.com");
+        jdbcTemplate.getJdbcOperations().update(
+                "UPDATE users SET native_language_code = ? WHERE user_id = ?", language.getCode(), id);
+
+        // Act
+        final Optional<User> found = userDao.findById(id);
+
+        // Assert
+        assertEquals(language, found.orElseThrow(AssertionError::new).getNativeLanguage());
     }
 
     @Test
