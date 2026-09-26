@@ -106,7 +106,7 @@ public class ReservationJdbcDao implements ReservationDao {
     private static final String DELETE_CLASS_RECORD_IF_UPCOMING =
             "DELETE FROM class_records WHERE reservation_id = :reservationId AND time_end > :now";
 
-    private static final String EXISTS_COMPLETED_CLASS =
+    private static final String COUNT_COMPLETED_CLASS =
             "SELECT COUNT(*) FROM class_records WHERE student_id = :studentId AND tutor_id = :tutorId AND time_end <= :now";
 
     private static final RowMapper<Reservation> ROW_MAPPER = (rs, rowNum) -> {
@@ -335,7 +335,7 @@ public class ReservationJdbcDao implements ReservationDao {
 
     @Override
     public boolean hasCompletedClass(final long studentId, final long tutorId, final OffsetDateTime now) {
-        final Integer count = jdbcTemplate.queryForObject(EXISTS_COMPLETED_CLASS, new MapSqlParameterSource()
+        final Integer count = jdbcTemplate.queryForObject(COUNT_COMPLETED_CLASS, new MapSqlParameterSource()
                 .addValue("studentId", studentId)
                 .addValue("tutorId", tutorId)
                 .addValue("now", Timestamp.from(now.toInstant())), Integer.class);
