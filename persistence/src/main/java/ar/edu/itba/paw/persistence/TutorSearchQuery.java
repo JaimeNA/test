@@ -11,20 +11,16 @@ import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.TutorSortField;
 
 /**
- * Traduce los criterios de busqueda a SQL dinamico: la clausula WHERE con sus
- * parametros bindeados y el ORDER BY. Un mismo objeto lo usan la consulta de la
- * pagina y la del COUNT, asi que las dos filtran exactamente igual.
+ * Translates the search criteria into dynamic SQL: the WHERE clause with its
+ * bound parameters, and the ORDER BY. The same object serves the page query
+ * and the COUNT, so both filter exactly alike.
  *
- * Nada de lo que viene del request se concatena al SQL: los valores van
- * bindeados y la columna de orden sale de {@link TutorSortField}.
+ * Nothing that comes from the request is concatenated into the SQL: values are
+ * bound and the sort column comes from {@link TutorSortField}.
  */
 final class TutorSearchQuery {
 
-    private static final String SORT_RATE = "pg.sort_rate";
-    private static final String SORT_NAME = "pg.sort_name";
-    private static final String SORT_CREATED = "pg.sort_created";
-
-    /** El input del usuario se escapa: un % suelto no puede volverse comodin. */
+    /** The user's input is escaped: a stray % must not become a wildcard. */
     private static final char LIKE_ESCAPE = '!';
     private static final String LIKE_ESCAPE_CLAUSE = " ESCAPE '!'";
 
@@ -44,7 +40,7 @@ final class TutorSearchQuery {
         return where.toString();
     }
 
-    /** Parametros de los filtros; la pagina agrega ademas su limit/offset. */
+    /** Filter parameters; the page adds its limit/offset on top. */
     MapSqlParameterSource filterParams() {
         return params;
     }
@@ -55,25 +51,22 @@ final class TutorSearchQuery {
                 .addValue("offset", (long) (criteria.getPage() - 1) * criteria.getPageSize());
     }
 
-    /** Orden de la subconsulta agrupada, donde el precio todavia es un agregado. */
-    String groupedOrderBy() {
-        return sortColumn()
-                .replace(SORT_RATE, "MIN(l.hourly_rate)")
-                .replace(SORT_NAME, "u.name")
-                .replace(SORT_CREATED, "p.created_at")
-                + direction();
-    }
-
-    /** Orden de la consulta externa, que ya lee las columnas de la pagina. */
-    String pagedOrderBy() {
-        return sortColumn() + direction();
+    /**
+     * ORDER BY of the grouped id query, where the price is still an aggregate.
+     * No sort column is unique (profiles created in the same transaction share
+     * created_at, two tutors can share a minimum rate or a name), so the tutor
+     * id closes the order: with LIMIT/OFFSET, ties must come out the same way on
+     * every request or a tutor could land on two pages or on none.
+     */
+    String orderBy() {
+        return sortColumn() + direction() + ", p.tutor_id" + direction();
     }
 
     private String sortColumn() {
         switch (criteria.getSortField()) {
-            case PRICE: return SORT_RATE;
-            case NAME: return SORT_NAME;
-            default: return SORT_CREATED;
+            case PRICE: return "MIN(l.hourly_rate)";
+            case NAME: return "u.name";
+            default: return "p.created_at";
         }
     }
 
@@ -89,8 +82,8 @@ final class TutorSearchQuery {
                 .append(" OR LOWER(p.presentation) LIKE :query").append(LIKE_ESCAPE_CLAUSE);
         params.addValue("query", "%" + escapeLike(criteria.getQuery().toLowerCase()) + "%");
 
-        // El texto libre tambien matchea el nombre de un idioma (p.ej "aleman"),
-        // resuelto aparte por LanguageNameMatcher contra los idiomas del tutor.
+        // The free text also matches a language name (e.g. "aleman"), resolved
+        // separately by LanguageNameMatcher against the tutor's languages.
         if (criteria.getQueryLanguage() != null) {
             where.append(" OR l.language_code = :queryLanguage");
             params.addValue("queryLanguage", criteria.getQueryLanguage().getCode());
@@ -104,7 +97,7 @@ final class TutorSearchQuery {
             params.addValue("languageCode", criteria.getLanguage().getCode());
         }
         if (criteria.getMinLevel() != null) {
-            // Los codigos CEFR ordenan lexicograficamente igual que su nivel real.
+            // CEFR codes sort lexicographically the same as their actual level.
             where.append(" AND l.max_level >= :minLevel");
             params.addValue("minLevel", criteria.getMinLevel().name());
         }
@@ -120,8 +113,8 @@ final class TutorSearchQuery {
             params.addValue("neighborhoodId", criteria.getNeighborhoodId());
         }
         if (!criteria.getModalities().isEmpty()) {
-            // EXISTS, no join: un tutor puede ofrecer las dos modalidades y el
-            // join duplicaria filas contra el de idiomas.
+            // EXISTS, not a join: a tutor can offer both modalities and the
+            // join would duplicate rows against the languages one.
             where.append(" AND EXISTS (SELECT 1 FROM tutor_modalities tm"
                     + " WHERE tm.tutor_id = p.tutor_id AND tm.modality IN (:modalities))");
             params.addValue("modalities", criteria.getModalities().stream()

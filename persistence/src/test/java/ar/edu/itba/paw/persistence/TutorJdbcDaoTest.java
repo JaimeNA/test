@@ -610,6 +610,30 @@ class TutorJdbcDaoTest {
         assertEquals(expectedLanguages, found.get(0).getLanguages().size());
     }
 
+    /**
+     * Tutors tied on the sort column fall back to the tutor id, in the same
+     * direction: every page is stable and no tutor is repeated or skipped.
+     */
+    @ParameterizedTest
+    @CsvSource({
+            "NEWEST, 1, dora@example.com", "NEWEST, 2, bruno@example.com", "NEWEST, 3, carla@example.com",
+            "PRICE, 1, carla@example.com", "PRICE, 2, bruno@example.com", "PRICE, 3, dora@example.com"
+    })
+    void searchBreaksSortTiesByTutorId(final TutorSortField sortField, final int page, final String expectedEmail) {
+        // Arrange
+        tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        tutorWith(BRUNO_EMAIL, "Bruno Lima", true, Modality.VIRTUAL, "en");
+        tutorWith("dora@example.com", "Dora Ruiz", true, Modality.VIRTUAL, "en");
+
+        // Act
+        final List<Tutor> found = tutorDao.search(criteria().sortField(sortField)
+                .sortDirection(sortField.getDefaultDirection()).pageSize(1).page(page).build());
+
+        // Assert
+        assertEquals(1, found.size());
+        assertEquals(expectedEmail, found.get(0).getUser().getEmail());
+    }
+
     @Test
     void countIsNotInflatedByATutorsMultipleLanguages() {
         // Arrange
