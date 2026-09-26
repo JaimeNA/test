@@ -4,6 +4,8 @@
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="sec" uri="http://www.springframework.org/security/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
+<%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
+<%@ taglib prefix="paw" uri="http://paw.itba.edu.ar/tags/functions" %>
 
 <c:choose>
     <c:when test="${not empty tutor.profileImageId}">
@@ -124,6 +126,94 @@
                 <c:out value="${tutor.presentation}" />
             </p>
         </section>
+
+        <c:if test="${canReview or tutor.rating.count > 0}">
+        <section class="paw-detail-section">
+            <h2 class="paw-detail-section-title"><spring:message code="tutor.detail.reviewsTitle" /></h2>
+
+            <c:if test="${tutor.rating.count > 0}">
+                <div class="paw-reviews-summary">
+                    <fmt:formatNumber var="reviewsAvgText" value="${tutor.rating.average}" pattern="0.0" />
+                    <span class="paw-reviews-avg"><c:out value="${reviewsAvgText}" /></span>
+                    <ui:stars filled="${tutor.rating.roundedStars}" />
+                    <c:choose>
+                        <c:when test="${tutor.rating.count == 1}">
+                            <span><spring:message code="tutor.detail.reviewsSummarySingular" /></span>
+                        </c:when>
+                        <c:otherwise>
+                            <spring:message var="reviewsSummaryText" code="tutor.detail.reviewsSummaryPlural"
+                                            arguments="${tutor.rating.count}" htmlEscape="false" />
+                            <span><c:out value="${reviewsSummaryText}" /></span>
+                        </c:otherwise>
+                    </c:choose>
+                </div>
+            </c:if>
+
+            <c:if test="${canReview and tutor.rating.count == 0}">
+                <p><spring:message code="tutor.detail.reviewsBeFirst" /></p>
+            </c:if>
+
+            <c:if test="${canReview}">
+                <form:form modelAttribute="reviewForm" method="post" cssClass="paw-review-form"
+                           action="${pageContext.request.contextPath}/tutors/${tutor.id}/review">
+                    <c:if test="${not empty _csrf}">
+                        <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                    </c:if>
+                    <span class="paw-review-form-title">
+                        <c:choose>
+                            <c:when test="${not empty reviewForm.rating}">
+                                <spring:message code="tutor.detail.reviewFormTitleEdit" />
+                            </c:when>
+                            <c:otherwise>
+                                <spring:message code="tutor.detail.reviewFormTitleNew" />
+                            </c:otherwise>
+                        </c:choose>
+                    </span>
+
+                    <spring:message var="reviewRatingLabel" code="tutor.detail.reviewRatingLabel" htmlEscape="false" />
+                    <span class="paw-field-label"><c:out value="${reviewRatingLabel}" /></span>
+                    <div class="paw-review-star-picker" role="radiogroup" aria-label="${reviewRatingLabel}">
+                        <form:radiobutton path="rating" id="review-rating-5" value="5" />
+                        <label for="review-rating-5">★</label>
+                        <form:radiobutton path="rating" id="review-rating-4" value="4" />
+                        <label for="review-rating-4">★</label>
+                        <form:radiobutton path="rating" id="review-rating-3" value="3" />
+                        <label for="review-rating-3">★</label>
+                        <form:radiobutton path="rating" id="review-rating-2" value="2" />
+                        <label for="review-rating-2">★</label>
+                        <form:radiobutton path="rating" id="review-rating-1" value="1" />
+                        <label for="review-rating-1">★</label>
+                    </div>
+                    <form:errors path="rating" element="span" cssClass="paw-field-error" />
+
+                    <spring:message var="reviewCommentLabel" code="tutor.detail.reviewCommentLabel" htmlEscape="false" />
+                    <spring:message var="reviewCommentHint" code="tutor.detail.reviewCommentHint" htmlEscape="false" />
+                    <ui:input path="comment" label="${reviewCommentLabel}" type="textarea" rows="3" hint="${reviewCommentHint}" />
+
+                    <spring:message var="reviewSubmitText" code="tutor.detail.reviewSubmit" htmlEscape="false" />
+                    <ui:button text="${reviewSubmitText}" type="oncolor" htmlType="submit" />
+                </form:form>
+            </c:if>
+
+            <c:if test="${tutor.rating.count > 0}">
+                <div class="paw-review-list">
+                    <c:forEach var="review" items="${reviews.items}">
+                        <div class="paw-review-card">
+                            <div class="paw-review-head">
+                                <span class="paw-review-author"><c:out value="${review.authorName}" /></span>
+                                <fmt:formatDate var="reviewDateText" value="${paw:asDate(review.updatedAt)}" dateStyle="medium" type="date" />
+                                <span class="paw-review-date"><c:out value="${reviewDateText}" /></span>
+                            </div>
+                            <ui:stars filled="${review.rating}" />
+                            <c:if test="${not empty review.comment}">
+                                <p class="paw-review-text"><c:out value="${review.comment}" /></p>
+                            </c:if>
+                        </div>
+                    </c:forEach>
+                </div>
+            </c:if>
+        </section>
+        </c:if>
 
         <%-- data-tutor-panel is what tutor-detail.js attaches to: it (and the
              data the script reads) is left out on the tutor's own page, so

@@ -3,6 +3,7 @@
 <%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
+<%@ taglib prefix="paw" uri="http://paw.itba.edu.ar/tags/functions" %>
 <%@ attribute name="rows" required="true" rtexprvalue="true" type="java.util.List"
              description="the classes to list, each a ReservationWithCounterpart" %>
 <%@ attribute name="tutorSide" required="false" rtexprvalue="true" type="java.lang.Boolean"
@@ -13,6 +14,8 @@
              description="needed to build the 'go to first page' link" %>
 <%@ attribute name="tab" required="true" rtexprvalue="true"
              description="STUDENT or TUTOR: which tab the 'go to first page' link should land on" %>
+
+<c:set var="now" value="${paw:nowUtc()}" />
 
 <%-- Both sides of a reservation look alike and act differently: the student
      only cancels, the tutor accepts, declines or cancels. One parametrized
@@ -100,7 +103,7 @@
                                         <button type="submit" class="paw-btn paw-btn-ghost paw-btn-sm"><spring:message code="myclasses.actions.decline" /></button>
                                     </form>
                                 </c:if>
-                                <c:if test="${row.reservation.state == 'CONFIRMED'}">
+                                <c:if test="${row.reservation.state == 'CONFIRMED' and paw:isAfter(row.reservation.timeEnd, now)}">
                                     <form method="post" action="<c:url value='/reservations/${row.reservation.reservationId}/cancel-tutor'/>"
                                           data-confirm-message="<spring:message code='myclasses.actions.confirmCancel' />">
                                         <c:if test="${not empty _csrf}">
@@ -111,6 +114,7 @@
                                 </c:if>
                             </c:when>
                             <c:otherwise>
+                                <c:if test="${paw:isAfter(row.reservation.timeEnd, now)}">
                                 <form method="post" action="<c:url value='/reservations/${row.reservation.reservationId}/cancel-student'/>"
                                       data-confirm-message="<spring:message code='myclasses.actions.confirmCancel' />">
                                     <c:if test="${not empty _csrf}">
@@ -118,6 +122,7 @@
                                     </c:if>
                                     <button type="submit" class="paw-btn paw-btn-ghost paw-btn-sm"><spring:message code="myclasses.actions.cancel" /></button>
                                 </form>
+                                </c:if>
                             </c:otherwise>
                         </c:choose>
                     </div>

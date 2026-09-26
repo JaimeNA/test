@@ -18,4 +18,12 @@ public final class PawFunctions {
     public static Date asDate(final OffsetDateTime instant) {
         return instant == null ? null : Date.from(instant.toInstant());
     }
+
+    public static OffsetDateTime nowUtc() {
+        return OffsetDateTime.now();
+    }
+
+    public static boolean isAfter(final OffsetDateTime a, final OffsetDateTime b) {
+        return a != null && b != null && a.isAfter(b);
+    }
 }
