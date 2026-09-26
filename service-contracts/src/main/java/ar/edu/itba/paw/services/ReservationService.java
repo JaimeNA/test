@@ -71,6 +71,7 @@ public interface ReservationService {
      * confirmed. Notifies the student by email.
      *
      * @throws ar.edu.itba.paw.model.exceptions.ReservationNotFoundException if the reservation does not exist.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException if the class already happened.
      */
     Reservation cancelByTutor(long reservationId);
 
@@ -79,6 +80,7 @@ public interface ReservationService {
      * confirmed. Notifies the tutor by email.
      *
      * @throws ar.edu.itba.paw.model.exceptions.ReservationNotFoundException if the reservation does not exist.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException if the class already happened.
      */
     Reservation cancelByStudent(long reservationId);
 
@@ -89,4 +91,7 @@ public interface ReservationService {
      * @throws ar.edu.itba.paw.model.exceptions.ReservationNotFoundException if the reservation does not exist.
      */
     Reservation confirmReservation(long reservationId);
+
+    /** Whether the student has at least one CONFIRMED, already-ended class with this tutor. */
+    boolean hasCompletedClassWith(long studentId, long tutorId);
 }

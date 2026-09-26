@@ -32,6 +32,7 @@ import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
+import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
@@ -47,6 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
@@ -112,6 +114,12 @@ class ReservationServiceImplTest {
     private static Reservation persisted() {
         return new Reservation(RESERVATION_ID, TUTOR_ID, STUDENT_ID, Language.EN, null,
                 OffsetDateTime.now(), OffsetDateTime.now(), ReservationState.PENDING,
+                new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
+    }
+
+    private static Reservation reservationEnding(final OffsetDateTime timeEnd, final ReservationState state) {
+        return new Reservation(RESERVATION_ID, TUTOR_ID, STUDENT_ID, Language.EN, null,
+                timeEnd.minusHours(1), timeEnd, state,
                 new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
     }
 
@@ -351,5 +359,50 @@ class ReservationServiceImplTest {
 
         assertTrue(page.isEmpty());
         assertEquals(0, page.getTotalItems());
+    }
+
+    @Test
+    void cancelByTutorThrowsWhenTheClassAlreadyEnded() {
+        final Reservation past = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.CONFIRMED);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(past));
+
+        assertThrows(ReservationAlreadyPastException.class,
+                () -> reservationService.cancelByTutor(RESERVATION_ID));
+    }
+
+    @Test
+    void cancelByStudentThrowsWhenTheClassAlreadyEnded() {
+        final Reservation past = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.CONFIRMED);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(past));
+
+        assertThrows(ReservationAlreadyPastException.class,
+                () -> reservationService.cancelByStudent(RESERVATION_ID));
+    }
+
+    @Test
+    void cancelByTutorSucceedsForAConfirmedClassThatHasNotHappenedYet() {
+        final Reservation future = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.CONFIRMED);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(future));
+        when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now())));
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+
+        final Reservation cancelled = reservationService.cancelByTutor(RESERVATION_ID);
+
+        assertEquals(RESERVATION_ID, cancelled.getReservationId());
+    }
+
+    @Test
+    void hasCompletedClassWithIsTrueWhenTheDaoFindsACompletedClass() {
+        when(reservationDao.hasCompletedClass(eq(STUDENT_ID), eq(TUTOR_ID), any())).thenReturn(true);
+
+        assertTrue(reservationService.hasCompletedClassWith(STUDENT_ID, TUTOR_ID));
+    }
+
+    @Test
+    void hasCompletedClassWithIsFalseWhenTheDaoFindsNone() {
+        when(reservationDao.hasCompletedClass(eq(STUDENT_ID), eq(TUTOR_ID), any())).thenReturn(false);
+
+        assertFalse(reservationService.hasCompletedClassWith(STUDENT_ID, TUTOR_ID));
     }
 }

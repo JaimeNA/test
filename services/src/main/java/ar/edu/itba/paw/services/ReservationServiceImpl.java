@@ -24,6 +24,7 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
+import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
@@ -56,6 +57,18 @@ public class ReservationServiceImpl implements ReservationService {
         this.tutorService = tutorService;
         this.emailService = emailService;
         this.eventPublisher = eventPublisher;
+    }
+
+    /**
+     * A class whose time already passed cannot be cancelled: past that point
+     * there is nothing left to cancel, and letting the row disappear would
+     * remove the reservation a student might still want to review from (the
+     * review itself survives via class_records regardless — see recordClass).
+     */
+    private static void requireNotAlreadyPast(final Reservation reservation) {
+        if (!reservation.getTimeEnd().isAfter(OffsetDateTime.now())) {
+            throw new ReservationAlreadyPastException(reservation.getReservationId());
+        }
     }
 
     @Transactional
@@ -202,7 +215,9 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public Reservation cancelByTutor(final long reservationId) {
         final Reservation reservation = getById(reservationId);
+        requireNotAlreadyPast(reservation);
         reservationDao.delete(reservationId);
+        reservationDao.deleteClassRecordIfUpcoming(reservationId, OffsetDateTime.now());
         LOGGER.info("Reservation cancelled by tutor: id={}", reservationId);
 
         final User student = userService.findById(reservation.getStudentId())
@@ -218,7 +233,9 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public Reservation cancelByStudent(final long reservationId) {
         final Reservation reservation = getById(reservationId);
+        requireNotAlreadyPast(reservation);
         reservationDao.delete(reservationId);
+        reservationDao.deleteClassRecordIfUpcoming(reservationId, OffsetDateTime.now());
         LOGGER.info("Reservation cancelled by student: id={}", reservationId);
 
         final User student = userService.findById(reservation.getStudentId())
@@ -237,6 +254,8 @@ public class ReservationServiceImpl implements ReservationService {
 
         if (reservation.getState() != ReservationState.CONFIRMED) {
             reservationDao.confirm(reservationId);
+            reservationDao.recordClass(reservationId, reservation.getTutorId(), reservation.getStudentId(),
+                    reservation.getTimeEnd());
             LOGGER.info("Reservation confirmed: id={}", reservationId);
 
             // Notify the student only on initial confirmation, with the
@@ -249,5 +268,11 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         return reservation;
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public boolean hasCompletedClassWith(final long studentId, final long tutorId) {
+        return reservationDao.hasCompletedClass(studentId, tutorId, OffsetDateTime.now());
     }
 }
