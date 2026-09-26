@@ -57,66 +57,84 @@ class ReviewServiceImplTest {
      */
     @Test
     void saveReviewThrowsWhenTheStudentNeverHadACompletedClassWithTheTutor() {
+        // Arrange
         when(reservationService.hasCompletedClassWith(STUDENT_ID, TUTOR_ID)).thenReturn(false);
 
+        // Act
         final ReviewNotAllowedException thrown = assertThrows(ReviewNotAllowedException.class,
                 () -> reviewService.saveReview(STUDENT_ID, TUTOR_ID, 4, "Buena clase"));
 
+        // Assert
         assertEquals(STUDENT_ID, thrown.getStudentId());
         assertEquals(TUTOR_ID, thrown.getTutorId());
     }
 
     @Test
     void saveReviewTranslatesADuplicateKeyRaceIntoADomainException() {
+        // Arrange
         when(reservationService.hasCompletedClassWith(STUDENT_ID, TUTOR_ID)).thenReturn(true);
         when(reviewDao.findByTutorAndStudent(TUTOR_ID, STUDENT_ID)).thenReturn(Optional.empty());
         doThrow(new DuplicateKeyException("duplicate")).when(reviewDao).create(TUTOR_ID, STUDENT_ID, 4, "Buena clase");
 
+        // Act
         final ReviewAlreadyExistsException thrown = assertThrows(ReviewAlreadyExistsException.class,
                 () -> reviewService.saveReview(STUDENT_ID, TUTOR_ID, 4, "Buena clase"));
 
+        // Assert
         assertEquals(TUTOR_ID, thrown.getTutorId());
         assertEquals(STUDENT_ID, thrown.getStudentId());
     }
 
     @Test
     void findOwnReviewReturnsWhatTheDaoHasForThatPair() {
+        // Arrange
         final Review review = review(4);
         when(reviewDao.findByTutorAndStudent(TUTOR_ID, STUDENT_ID)).thenReturn(Optional.of(review));
 
+        // Act
         final Optional<Review> found = reviewService.findOwnReview(STUDENT_ID, TUTOR_ID);
 
+        // Assert
         assertEquals(Optional.of(review), found);
     }
 
     @Test
     void findOwnReviewIsEmptyWhenNoneExists() {
+        // Arrange
         when(reviewDao.findByTutorAndStudent(TUTOR_ID, STUDENT_ID)).thenReturn(Optional.empty());
 
+        // Act
         final Optional<Review> found = reviewService.findOwnReview(STUDENT_ID, TUTOR_ID);
 
+        // Assert
         assertTrue(found.isEmpty());
     }
 
     /** With a zero count the page query is skipped altogether (findByTutor is not stubbed). */
     @Test
     void getReviewsSkipsTheSecondQueryWhenThereAreNoReviews() {
+        // Arrange
         when(reviewDao.countByTutor(TUTOR_ID)).thenReturn(0);
 
+        // Act
         final Page<Review> page = reviewService.getReviews(TUTOR_ID, 1, 5);
 
+        // Assert
         assertTrue(page.isEmpty());
         assertEquals(0, page.getTotalItems());
     }
 
     @Test
     void getReviewsReturnsThePageTheDaoBuilds() {
+        // Arrange
         final List<Review> found = List.of(review(5), review(3));
         when(reviewDao.countByTutor(TUTOR_ID)).thenReturn(7);
         when(reviewDao.findByTutor(TUTOR_ID, 2, 2)).thenReturn(found);
 
+        // Act
         final Page<Review> page = reviewService.getReviews(TUTOR_ID, 2, 2);
 
+        // Assert
         assertEquals(found, page.getItems());
         assertEquals(7, page.getTotalItems());
         assertEquals(4, page.getTotalPages());
@@ -125,20 +143,26 @@ class ReviewServiceImplTest {
 
     @Test
     void getSummaryReturnsEmptyForATutorWithNoReviews() {
+        // Arrange
         when(reviewDao.getSummaries(eq(List.of(TUTOR_ID)))).thenReturn(Map.of());
 
+        // Act
         final RatingSummary summary = reviewService.getSummary(TUTOR_ID);
 
+        // Assert
         assertEquals(RatingSummary.EMPTY, summary);
     }
 
     @Test
     void getSummaryReturnsWhatTheDaoComputedForThatTutor() {
+        // Arrange
         final RatingSummary summary = new RatingSummary(new BigDecimal("4.5"), 8);
         when(reviewDao.getSummaries(eq(List.of(TUTOR_ID)))).thenReturn(Map.of(TUTOR_ID, summary));
 
+        // Act
         final RatingSummary found = reviewService.getSummary(TUTOR_ID);
 
+        // Assert
         assertEquals(summary, found);
     }
 }

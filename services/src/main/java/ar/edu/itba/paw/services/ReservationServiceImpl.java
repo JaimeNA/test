@@ -215,7 +215,9 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public Reservation cancelByTutor(final long reservationId) {
         final Reservation reservation = getById(reservationId);
-        requireNotAlreadyPast(reservation);
+        if (reservation.getState() == ReservationState.CONFIRMED) {
+            requireNotAlreadyPast(reservation);
+        }
         reservationDao.delete(reservationId);
         reservationDao.deleteClassRecordIfUpcoming(reservationId, OffsetDateTime.now());
         LOGGER.info("Reservation cancelled by tutor: id={}", reservationId);
@@ -233,7 +235,9 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public Reservation cancelByStudent(final long reservationId) {
         final Reservation reservation = getById(reservationId);
-        requireNotAlreadyPast(reservation);
+        if (reservation.getState() == ReservationState.CONFIRMED) {
+            requireNotAlreadyPast(reservation);
+        }
         reservationDao.delete(reservationId);
         reservationDao.deleteClassRecordIfUpcoming(reservationId, OffsetDateTime.now());
         LOGGER.info("Reservation cancelled by student: id={}", reservationId);

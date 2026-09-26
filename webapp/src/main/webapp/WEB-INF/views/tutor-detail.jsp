@@ -172,7 +172,7 @@
 
                     <spring:message var="reviewRatingLabel" code="tutor.detail.reviewRatingLabel" htmlEscape="false" />
                     <span class="paw-field-label"><c:out value="${reviewRatingLabel}" /></span>
-                    <div class="paw-review-star-picker" role="radiogroup" aria-label="${reviewRatingLabel}">
+                    <div class="paw-review-star-picker" role="radiogroup" aria-label="<c:out value='${reviewRatingLabel}' />">
                         <form:radiobutton path="rating" id="review-rating-5" value="5" />
                         <label for="review-rating-5">★</label>
                         <form:radiobutton path="rating" id="review-rating-4" value="4" />
@@ -210,6 +210,31 @@
                             </c:if>
                         </div>
                     </c:forEach>
+
+                    <c:if test="${reviews.totalPages > 1}">
+                        <spring:message var="reviewsPaginationAria" code="tutors.paginationAria" htmlEscape="false" />
+                        <nav class="paw-pagination" aria-label="${reviewsPaginationAria}">
+                            <c:choose>
+                                <c:when test="${reviews.hasPrevious}">
+                                    <c:url var="reviewPrevUrl" value="/tutors/${tutor.id}"><c:param name="reviewPage" value="${reviews.page - 1}" /></c:url>
+                                    <a class="paw-btn paw-btn-ghost paw-btn-sm" href="${reviewPrevUrl}">&#8592; <spring:message code="tutors.paginationPrev" /></a>
+                                </c:when>
+                                <c:otherwise>
+                                    <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true">&#8592; <spring:message code="tutors.paginationPrev" /></span>
+                                </c:otherwise>
+                            </c:choose>
+                            <span class="paw-pagination-status"><spring:message code="tutors.paginationStatus" arguments="${reviews.page},${reviews.totalPages}" /></span>
+                            <c:choose>
+                                <c:when test="${reviews.hasNext}">
+                                    <c:url var="reviewNextUrl" value="/tutors/${tutor.id}"><c:param name="reviewPage" value="${reviews.page + 1}" /></c:url>
+                                    <a class="paw-btn paw-btn-ghost paw-btn-sm" href="${reviewNextUrl}"><spring:message code="tutors.paginationNext" /> &#8594;</a>
+                                </c:when>
+                                <c:otherwise>
+                                    <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true"><spring:message code="tutors.paginationNext" /> &#8594;</span>
+                                </c:otherwise>
+                            </c:choose>
+                        </nav>
+                    </c:if>
                 </div>
             </c:if>
         </section>

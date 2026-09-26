@@ -363,46 +363,104 @@ class ReservationServiceImplTest {
 
     @Test
     void cancelByTutorThrowsWhenTheClassAlreadyEnded() {
+        // Arrange
         final Reservation past = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.CONFIRMED);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(past));
 
+        // Act
+        // Assert
         assertThrows(ReservationAlreadyPastException.class,
                 () -> reservationService.cancelByTutor(RESERVATION_ID));
     }
 
+    /**
+     * A PENDING request was never confirmed, so there is no class record to
+     * protect: the tutor must always be able to clear a stale request from
+     * their list, whether or not its scheduled time has already passed.
+     */
+    @Test
+    void cancelByTutorSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed() {
+        // Arrange
+        final Reservation pastPending = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.PENDING);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pastPending));
+        when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now())));
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+
+        // Act
+        final Reservation cancelled = reservationService.cancelByTutor(RESERVATION_ID);
+
+        // Assert
+        assertEquals(RESERVATION_ID, cancelled.getReservationId());
+    }
+
     @Test
     void cancelByStudentThrowsWhenTheClassAlreadyEnded() {
+        // Arrange
         final Reservation past = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.CONFIRMED);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(past));
 
+        // Act
+        // Assert
         assertThrows(ReservationAlreadyPastException.class,
                 () -> reservationService.cancelByStudent(RESERVATION_ID));
     }
 
+    /**
+     * Same reasoning as cancelByTutorSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed:
+     * classesList.tag shows the student's own cancel action on a PENDING row
+     * too (it only gates on time, not on state), so this guard has to be
+     * scoped the same way on the student's side.
+     */
+    @Test
+    void cancelByStudentSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed() {
+        // Arrange
+        final Reservation pastPending = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.PENDING);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pastPending));
+        when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now())));
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+
+        // Act
+        final Reservation cancelled = reservationService.cancelByStudent(RESERVATION_ID);
+
+        // Assert
+        assertEquals(RESERVATION_ID, cancelled.getReservationId());
+    }
+
     @Test
     void cancelByTutorSucceedsForAConfirmedClassThatHasNotHappenedYet() {
+        // Arrange
         final Reservation future = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.CONFIRMED);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(future));
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
                 new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now())));
         when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
 
+        // Act
         final Reservation cancelled = reservationService.cancelByTutor(RESERVATION_ID);
 
+        // Assert
         assertEquals(RESERVATION_ID, cancelled.getReservationId());
     }
 
     @Test
     void hasCompletedClassWithIsTrueWhenTheDaoFindsACompletedClass() {
+        // Arrange
         when(reservationDao.hasCompletedClass(eq(STUDENT_ID), eq(TUTOR_ID), any())).thenReturn(true);
 
+        // Act
+        // Assert
         assertTrue(reservationService.hasCompletedClassWith(STUDENT_ID, TUTOR_ID));
     }
 
     @Test
     void hasCompletedClassWithIsFalseWhenTheDaoFindsNone() {
+        // Arrange
         when(reservationDao.hasCompletedClass(eq(STUDENT_ID), eq(TUTOR_ID), any())).thenReturn(false);
 
+        // Act
+        // Assert
         assertFalse(reservationService.hasCompletedClassWith(STUDENT_ID, TUTOR_ID));
     }
 }

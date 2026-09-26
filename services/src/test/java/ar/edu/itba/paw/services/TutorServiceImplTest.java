@@ -290,6 +290,7 @@ class TutorServiceImplTest {
 
     @Test
     void searchComposesRatingSummariesForEveryTutorInThePage() {
+        // Arrange
         final TutorSearchCriteria criteria = TutorSearchCriteria.builder().build();
         final Tutor tutorA = Tutor.builder(1L).build();
         final Tutor tutorB = Tutor.builder(2L).build();
@@ -298,8 +299,10 @@ class TutorServiceImplTest {
         when(tutorDao.search(criteria)).thenReturn(List.of(tutorA, tutorB));
         when(reviewService.getSummaries(eq(List.of(1L, 2L)))).thenReturn(Map.of(1L, summaryA));
 
+        // Act
         final Page<Tutor> page = tutorService.search(criteria);
 
+        // Assert
         final Map<Long, Tutor> byId = page.getItems().stream()
                 .collect(Collectors.toMap(Tutor::getId, t -> t));
         assertEquals(summaryA, byId.get(1L).getRating());
@@ -318,13 +321,16 @@ class TutorServiceImplTest {
 
     @Test
     void getPublishedByIdComposesTheTutorsRatingSummary() {
+        // Arrange
         final Tutor tutor = publishedTutor();
         final RatingSummary summary = new RatingSummary(new BigDecimal("4.5"), 8);
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(tutor));
         when(reviewService.getSummary(USER_ID)).thenReturn(summary);
 
+        // Act
         final Tutor found = tutorService.getPublishedById(USER_ID);
 
+        // Assert
         assertEquals(summary, found.getRating());
     }
 
