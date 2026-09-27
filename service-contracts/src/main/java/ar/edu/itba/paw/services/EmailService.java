@@ -9,10 +9,16 @@ public interface EmailService {
 
     void sendWelcomeEmail(User user);
 
+    /**
+     * @param studentGoal why the student wants to learn the reservation's
+     *                    language, as they wrote it on their profile; null
+     *                    when they never set one for that language.
+     */
     void sendReservationMadeTutorEmail(
             User student,
             User tutor,
-            Reservation reservation);
+            Reservation reservation,
+            String studentGoal);
 
     /**
      * Tells the student their booking request was accepted, with the

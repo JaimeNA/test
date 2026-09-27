@@ -21,6 +21,7 @@ import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyGrid;
@@ -140,11 +141,19 @@ public class ReservationServiceImpl implements ReservationService {
         );
 
         LOGGER.info("Reservation created: id={}, tutorId={}, studentId={}", reservation.getReservationId(), tutorId, student.getUserId());
-        
+
+        // Why the student wants this language, if they said so on their profile
+        // for it specifically -- not their goal for any other language they study.
+        final String goal = userService.getLanguages(studentId).stream()
+                .filter(l -> l.getLanguage() == language)
+                .findFirst()
+                .map(StudentLanguage::getGoal)
+                .orElse(null);
+
         // Notify tutor, but only once this transaction actually commits (2.6):
         // sending it right here would still fire the mail on a rollback.
         eventPublisher.publishEvent(new AfterCommitMailEvent(
-                () -> emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), reservation)));
+                () -> emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), reservation, goal)));
         
         return reservation;
     }

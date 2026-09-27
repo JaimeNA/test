@@ -68,8 +68,11 @@ public class EmailServiceImpl implements EmailService {
     }
 
     @Override
-    public void sendReservationMadeTutorEmail(User student, User tutor, Reservation reservation) {
+    public void sendReservationMadeTutorEmail(User student, User tutor, Reservation reservation, String studentGoal) {
         final Context context = reservationContext(tutor, student, reservation);
+        // Only the goal for the language being booked, never the student's other
+        // languages: the tutor is told why this class, not the whole profile.
+        context.setVariable("goal", studentGoal);
         final String htmlBody = thymeleafTemplateEngine.process("tutor-reservation-notify", context);
         final String subject = messageSource.getMessage("email.reservation.made.tutor.title", null,
                 context.getLocale());

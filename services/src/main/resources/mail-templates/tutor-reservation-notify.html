@@ -42,6 +42,13 @@
                         <td class="info-box-label" th:text="#{email.reservation.field.language}">Language</td>
                         <td class="info-box-value" align="right" th:text="${language}">English</td>
                     </tr>
+                    <tr th:if="${goal != null and !#strings.isEmpty(goal)}">
+                        <td colspan="2"><hr class="info-divider"></td>
+                    </tr>
+                    <tr th:if="${goal != null and !#strings.isEmpty(goal)}">
+                        <td class="info-box-label" th:text="#{email.reservation.field.goal}">Goal</td>
+                        <td class="info-box-value" align="right" th:text="${goal}">Travel</td>
+                    </tr>
                     <tr><td colspan="2"><hr class="info-divider"></td></tr>
                     <tr>
                         <td class="info-box-label" th:text="#{email.reservation.field.when}">When</td>
