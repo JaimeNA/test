@@ -31,6 +31,7 @@ import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
@@ -349,6 +350,30 @@ class TutorJdbcDaoTest {
 
         // Assert
         assertEquals(Collections.singletonList(advanced), idsOf(found));
+    }
+
+    @Test
+    void searchFiltersByStudentLanguagesMatchingAny() {
+        // Arrange
+        final long[] ids = insertForYouScenario();
+
+        // Act
+        final List<Tutor> found = tutorDao.search(criteria().studentLanguages(learningEnAndPt()).build());
+
+        // Assert
+        assertEquals(Arrays.asList(ids[1], ids[0]), idsOf(found));
+    }
+
+    @Test
+    void countFiltersByStudentLanguagesMatchingAny() {
+        // Arrange
+        insertForYouScenario();
+
+        // Act
+        final int count = tutorDao.count(criteria().studentLanguages(learningEnAndPt()).build());
+
+        // Assert
+        assertEquals(2, count);
     }
 
     // ---- search / count: modality and neighborhood -----------------------
@@ -737,6 +762,32 @@ class TutorJdbcDaoTest {
     private List<String> storedModalities() {
         return jdbcTemplate.getJdbcOperations().queryForList(
                 "SELECT modality FROM tutor_modalities WHERE tutor_id = ? ORDER BY modality", String.class, tutorId);
+    }
+
+    /**
+     * A student learning EN at B1 and PT at B2. Only carla (EN up to C2) and
+     * diego (PT up to C2) reach either of those; bruno's PT tops out at B1
+     * (below B2) and the german tutor teaches neither language.
+     */
+    private static List<StudentLanguage> learningEnAndPt() {
+        return Arrays.asList(
+                new StudentLanguage(0, Language.EN, ProficiencyLevel.B1, null),
+                new StudentLanguage(0, Language.PT, ProficiencyLevel.B2, null));
+    }
+
+    /** @return {carla's id, diego's id}, the two tutors {@link #learningEnAndPt()} matches. */
+    private long[] insertForYouScenario() {
+        final long carla = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(carla, null, "English tutor", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(carla, "en", "B1", "C2", "8000");
+        final long bruno = insertUser(BRUNO_EMAIL, "Bruno Lima");
+        insertProfile(bruno, null, "Beginner Portuguese", true, Modality.VIRTUAL, null, FEBRUARY);
+        insertLanguage(bruno, "pt", "A1", "B1", "5000");
+        final long diego = insertUser("diego@example.com", "Diego Fer");
+        insertProfile(diego, null, "Advanced Portuguese", true, Modality.VIRTUAL, null, MARCH);
+        insertLanguage(diego, "pt", "A1", "C2", "6000");
+        tutorWith("greta@example.com", "Greta Wolf", true, Modality.VIRTUAL, "de");
+        return new long[] { carla, diego };
     }
 
     private void insertTwoTutorsOneWithTwoLanguages() {

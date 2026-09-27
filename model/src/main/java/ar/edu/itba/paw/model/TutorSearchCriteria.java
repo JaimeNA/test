@@ -2,6 +2,7 @@ package ar.edu.itba.paw.model;
 
 import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -17,6 +18,12 @@ public class TutorSearchCriteria {
     private final Language language;
     private final ProficiencyLevel minLevel;
     private final Set<Modality> modalities;
+    /**
+     * (language, level) pairs a student is learning ("tutors for you"): matches a
+     * tutor teaching any of them, same rule as {@link #minLevel} per pair. Ignored
+     * when empty; independent of {@link #language}/{@link #minLevel}.
+     */
+    private final List<StudentLanguage> studentLanguages;
     private final Long neighborhoodId;
     private final BigDecimal maxHourlyRate;
     private final Short weekday;
@@ -32,6 +39,7 @@ public class TutorSearchCriteria {
         this.language = b.language;
         this.minLevel = b.minLevel;
         this.modalities = Collections.unmodifiableSet(b.modalities);
+        this.studentLanguages = Collections.unmodifiableList(b.studentLanguages);
         this.neighborhoodId = b.neighborhoodId;
         this.maxHourlyRate = b.maxHourlyRate;
         this.weekday = b.weekday;
@@ -48,6 +56,7 @@ public class TutorSearchCriteria {
         this.language = base.language;
         this.minLevel = base.minLevel;
         this.modalities = base.modalities;
+        this.studentLanguages = base.studentLanguages;
         this.neighborhoodId = base.neighborhoodId;
         this.maxHourlyRate = base.maxHourlyRate;
         this.weekday = base.weekday;
@@ -69,6 +78,7 @@ public class TutorSearchCriteria {
     public Language getLanguage() { return language; }
     public ProficiencyLevel getMinLevel() { return minLevel; }
     public Set<Modality> getModalities() { return modalities; }
+    public List<StudentLanguage> getStudentLanguages() { return studentLanguages; }
     /** Id of the chosen neighborhood, or null when not filtering by neighborhood. */
     public Long getNeighborhoodId() { return neighborhoodId; }
     public BigDecimal getMaxHourlyRate() { return maxHourlyRate; }
@@ -89,6 +99,7 @@ public class TutorSearchCriteria {
         private Language language;
         private ProficiencyLevel minLevel;
         private Set<Modality> modalities = Collections.emptySet();
+        private List<StudentLanguage> studentLanguages = Collections.emptyList();
         private Long neighborhoodId;
         private BigDecimal maxHourlyRate;
         private Short weekday;
@@ -105,6 +116,7 @@ public class TutorSearchCriteria {
         public Builder language(Language language) { this.language = language; return this; }
         public Builder minLevel(ProficiencyLevel minLevel) { this.minLevel = minLevel; return this; }
         public Builder modalities(Set<Modality> modalities) { this.modalities = modalities; return this; }
+        public Builder studentLanguages(List<StudentLanguage> studentLanguages) { this.studentLanguages = studentLanguages; return this; }
         public Builder neighborhoodId(Long neighborhoodId) { this.neighborhoodId = neighborhoodId; return this; }
         public Builder maxHourlyRate(BigDecimal maxHourlyRate) { this.maxHourlyRate = maxHourlyRate; return this; }
         public Builder weekday(Short weekday) { this.weekday = weekday; return this; }

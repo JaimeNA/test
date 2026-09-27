@@ -473,6 +473,7 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-filters-day-band { display: flex; flex-direction: column; gap: 8px; }
 .paw-filters-day-band select { width: 100%; padding: 10px 8px; font-size: 14px; }
 .paw-filters-grid .paw-field-label { font-family: var(--paw-font-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--paw-muted); font-weight: normal; }
+.paw-btn-for-you { width: 100%; justify-content: center; }
 
 .paw-filters-modality { display: flex; flex-wrap: wrap; gap: 8px; }
 .paw-checkbox-pill {

@@ -1,11 +1,14 @@
 package ar.edu.itba.paw.persistence;
 
 import java.sql.Time;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
 import ar.edu.itba.paw.model.Modality;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.TutorSortField;
@@ -101,10 +104,33 @@ final class TutorSearchQuery {
             where.append(" AND l.max_level >= :minLevel");
             params.addValue("minLevel", criteria.getMinLevel().name());
         }
+        appendStudentLanguagesFilter();
         if (criteria.getMaxHourlyRate() != null) {
             where.append(" AND l.hourly_rate <= :maxHourlyRate");
             params.addValue("maxHourlyRate", criteria.getMaxHourlyRate());
         }
+    }
+
+    /**
+     * "Tutors for you": matches a tutor teaching any of the student's
+     * (language, level) pairs, same rule per pair as {@link #appendLanguageFilters}
+     * (max_level >= level). Independent of the single language/level filter above.
+     */
+    private void appendStudentLanguagesFilter() {
+        final List<StudentLanguage> studentLanguages = criteria.getStudentLanguages();
+        if (studentLanguages.isEmpty()) {
+            return;
+        }
+        final List<String> pairClauses = new ArrayList<>();
+        for (int i = 0; i < studentLanguages.size(); i++) {
+            final StudentLanguage studentLanguage = studentLanguages.get(i);
+            final String languageParam = "studentLanguage" + i;
+            final String levelParam = "studentLevel" + i;
+            pairClauses.add("(l.language_code = :" + languageParam + " AND l.max_level >= :" + levelParam + ")");
+            params.addValue(languageParam, studentLanguage.getLanguage().getCode());
+            params.addValue(levelParam, studentLanguage.getLevel().name());
+        }
+        where.append(" AND (").append(String.join(" OR ", pairClauses)).append(")");
     }
 
     private void appendProfileFilters() {

@@ -15,11 +15,14 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.ZoneId;
+import java.util.Collections;
+import java.util.List;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorSortField;
@@ -76,12 +79,17 @@ public class TutorController {
         @ModelAttribute("searchForm") final TutorSearchForm searchForm,
         @ModelAttribute("currentUser") final User currentUser) {
 
-        final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria());
+        // Needed both to build "tutors for you" (toCriteria) and to decide
+        // whether that button is shown at all (userLanguages below).
+        final List<StudentLanguage> userLanguages = currentUser == null
+                ? Collections.emptyList() : userService.getLanguages(currentUser.getUserId());
+        final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria(userLanguages));
 
         final ModelAndView mav = withCatalogs(new ModelAndView("tutores"))
                 .addObject("allModalities", Modality.values())
                 .addObject("allBands", TimeBand.values())
                 .addObject("allSortFields", TutorSortField.values())
+                .addObject("userLanguages", userLanguages)
                 .addObject("tutors", tutors);
 
         // If password was never changed, tell the user

@@ -58,6 +58,13 @@
                 </div>
                 <div class="paw-filters-body" id="filters-body">
                     <div class="paw-filters-grid">
+                        <c:if test="${not empty userLanguages}">
+                            <button type="submit" name="forYou" value="true"
+                                    class="paw-btn paw-btn-for-you ${searchForm.forYou ? 'paw-btn-primary' : 'paw-btn-outline'}"
+                                    aria-pressed="${searchForm.forYou}">
+                                <spring:message code="tutors.forYouBtn" />
+                            </button>
+                        </c:if>
                         <spring:message var="filterLangLabel" code="tutors.filterLanguage" htmlEscape="false" />
                         <ui:selectField id="filter-language" name="language" label="${filterLangLabel}">
                             <option value=""><spring:message code="tutors.filterAll" /></option>

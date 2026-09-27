@@ -2,12 +2,14 @@ package ar.edu.itba.paw.webapp.form;
 
 import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.TutorSortField;
@@ -41,6 +43,8 @@ public class TutorSearchForm {
     private BigDecimal priceCeiling;
     private TutorSortField sort;
     private int page;
+    /** "Tutors for you": when set, overrides {@link #language}/{@link #level} with the caller's own languages. */
+    private boolean forYou;
 
     public String getQ() { return q == null ? "" : q.trim(); }
     public void setQ(final String q) { this.q = q; }
@@ -76,6 +80,9 @@ public class TutorSearchForm {
     public TutorSortField getSort() { return sort == null ? TutorSortField.NEWEST : sort; }
     public void setSort(final TutorSortField sort) { this.sort = sort; }
 
+    public boolean isForYou() { return forYou; }
+    public void setForYou(final boolean forYou) { this.forYou = forYou; }
+
     /** A page out of range or unreadable shows the first one, never an error. */
     public int getPage() { return Math.max(page, 1); }
     public void setPage(final int page) { this.page = page; }
@@ -99,7 +106,8 @@ public class TutorSearchForm {
     /** If something is filtered, the empty listing offers to clear instead of publish. */
     public boolean isFiltered() {
         return !getQ().isEmpty() || language != null || level != null || neighborhood != null
-                || !effectiveModalities().isEmpty() || getDay() != null || band != null || isPriceCapped();
+                || !effectiveModalities().isEmpty() || getDay() != null || band != null || isPriceCapped()
+                || forYou;
     }
 
     /** Neither or both modalities checked are equivalent to not filtering. */
@@ -107,11 +115,18 @@ public class TutorSearchForm {
         return modalities.size() == Modality.values().length ? Collections.emptySet() : modalities;
     }
 
-    public TutorSearchCriteria toCriteria() {
+    /**
+     * @param forYouLanguages the caller's own learning languages, used instead of
+     *                        {@link #language}/{@link #level} when {@link #isForYou()};
+     *                        ignored otherwise.
+     */
+    public TutorSearchCriteria toCriteria(final List<StudentLanguage> forYouLanguages) {
+        final boolean applyForYou = forYou && !forYouLanguages.isEmpty();
         return TutorSearchCriteria.builder()
                 .query(getQ())
-                .language(language)
-                .minLevel(level)
+                .language(applyForYou ? null : language)
+                .minLevel(applyForYou ? null : level)
+                .studentLanguages(applyForYou ? forYouLanguages : Collections.emptyList())
                 .neighborhoodId(neighborhood)
                 .modalities(effectiveModalities())
                 .maxHourlyRate(isPriceCapped() ? getMaxPrice() : null)
