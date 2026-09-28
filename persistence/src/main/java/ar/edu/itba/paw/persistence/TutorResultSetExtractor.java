@@ -56,10 +56,19 @@ final class TutorResultSetExtractor implements ResultSetExtractor<List<Tutor>> {
 
     private static Tutor.Builder mapProfile(final ResultSet rs, final long tutorId) throws SQLException {
         return Tutor.builder(tutorId)
-                .user(new User(tutorId, rs.getString("email"), null, rs.getString("name"),
-                        null, rs.getString("locale"), ZoneId.of(rs.getString("user_timezone")),
-                        offsetOf(rs.getTimestamp("user_created_at")),
-                        nullableLong(rs, "profile_image_id"), null))
+                .user(new User(
+                    tutorId, 
+                    rs.getString("email"), 
+                    null, 
+                    rs.getString("name"),
+                    null, 
+                    rs.getString("locale"), 
+                    ZoneId.of(rs.getString("user_timezone")),
+                    offsetOf(rs.getTimestamp("user_created_at")),
+                    nullableLong(rs, "profile_image_id"), 
+                    null,
+                    rs.getBoolean("enabled")
+                ))
                 .headline(rs.getString("headline"))
                 .presentation(rs.getString("presentation"))
                 .published(rs.getBoolean("published"))

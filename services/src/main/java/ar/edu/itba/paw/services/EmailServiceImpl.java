@@ -53,21 +53,6 @@ public class EmailServiceImpl implements EmailService {
     private SpringTemplateEngine thymeleafTemplateEngine;
 
     @Override
-    public void sendWelcomeEmail(User user) {
-
-        final Context thymeleafContext = new Context(localeOf(user));
-        thymeleafContext.setVariable("recipientName", user.getName());
-        thymeleafContext.setVariable("baseUrl", baseUrl);
-        final String htmlBody = thymeleafTemplateEngine.process("welcome", thymeleafContext);
-        final String subject = messageSource.getMessage("email.welcome.title", null, thymeleafContext.getLocale());
-        try {
-            sendHtmlMessage(user.getEmail(), subject, htmlBody);
-        } catch (MessagingException e) {
-            LOGGER.error("Failed to send welcome email to {}", user.getEmail(), e);
-        }
-    }
-
-    @Override
     public void sendReservationMadeTutorEmail(User student, User tutor, Reservation reservation, String studentGoal) {
         final Context context = reservationContext(tutor, student, reservation);
         // Only the goal for the language being booked, never the student's other
@@ -123,6 +108,23 @@ public class EmailServiceImpl implements EmailService {
             sendHtmlMessage(tutor.getEmail(), subject, htmlBody);
         } catch (MessagingException e) {
             LOGGER.error("Failed to send cancellation notification to tutor {}", tutor.getEmail(), e);
+        }
+    }
+
+    @Override
+    public void sendVerificationEmail(User user, String resetToken) {
+
+        String resetUrl = baseUrl + "/verifyEmail?token=" + resetToken;
+
+        final Context thymeleafContext = new Context(localeOf(user));
+        thymeleafContext.setVariable("recipientName", user.getName());
+        thymeleafContext.setVariable("actionUrl", resetUrl);
+        final String htmlBody = thymeleafTemplateEngine.process("email-verification", thymeleafContext);
+        final String subject = messageSource.getMessage("email.verification.title", null, thymeleafContext.getLocale());
+        try {
+            sendHtmlMessage(user.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send welcome email to {}", user.getEmail(), e);
         }
     }
 

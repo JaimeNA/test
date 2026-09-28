@@ -82,7 +82,7 @@ class TutorJdbcDaoTest {
     }
 
     private User owner() {
-        return new User(tutorId, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now());
+        return new User(tutorId, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true);
     }
 
     // ---- createProfile ---------------------------------------------------

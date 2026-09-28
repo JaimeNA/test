@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS users (
     -- pattern as tutor_languages.language_code below: the Language enum is
     -- validated in the service, not the database.
     native_language_code VARCHAR(8),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+	enabled BOOLEAN NOT NULL DEFAULT false
 );
 
 -- H2.1: idempotent structural migration for databases created before this

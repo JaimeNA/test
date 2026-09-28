@@ -82,5 +82,7 @@ public interface UserService {
      * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
      */
     User assignRole(long userId, Role role);
+
+    User verify(final String token);
 }
 

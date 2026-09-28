@@ -41,8 +41,9 @@ public class UserJdbcDao implements UserDao {
         final Long profileImageId = nullableLong(rs, "profile_image_id");
         final String nativeLanguageCode = rs.getString("native_language_code");
         final Language nativeLanguage = nativeLanguageCode == null ? null : Language.fromCode(nativeLanguageCode);
+        final Boolean enabled = rs.getBoolean("enabled");
         return new User(userId, email, password, name, description, locale, timezone, createdAt,
-                profileImageId, nativeLanguage);
+                profileImageId, nativeLanguage, enabled);
     };
 
     /** getLong returns 0 for a NULL: the profile photo is optional. */
@@ -75,15 +76,16 @@ public class UserJdbcDao implements UserDao {
         values.put("timezone", timezone.getId());
         values.put("created_at", Timestamp.from(createdAt.toInstant()));
         values.put("profile_image_id", profileImageId);
+        values.put("enabled", false);
 
         final long userId = insert.executeAndReturnKey(values).longValue();
 
-        return new User(userId, email, password, name, null, locale, timezone, createdAt, profileImageId, null);
+        return new User(userId, email, password, name, null, locale, timezone, createdAt, profileImageId, null, false);
     }
 
     private static final String SELECT_COLUMNS =
             "user_id, email, password, name, description, locale, timezone, created_at, "
-            + "profile_image_id, native_language_code";
+            + "profile_image_id, native_language_code, enabled";
 
     @Override
     public Optional<User> findByEmail(final String email) {
@@ -133,5 +135,13 @@ public class UserJdbcDao implements UserDao {
                 .addValue("profileImageId", profileImageId)
                 .addValue("userId", userId);
         jdbcTemplate.update(sql, params);
+    }
+
+    @Override
+    public void enable(final long userId) {
+        jdbcTemplate.update(
+            "UPDATE users SET enabled = true WHERE user_id = :userId",
+            new MapSqlParameterSource().addValue("userId", userId)
+        );
     }
 }

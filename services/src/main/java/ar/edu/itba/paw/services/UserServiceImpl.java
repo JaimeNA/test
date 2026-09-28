@@ -19,12 +19,14 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.Token;
 import ar.edu.itba.paw.persistence.StudentLanguageDao;
 import ar.edu.itba.paw.persistence.UserDao;
 import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
+import ar.edu.itba.paw.model.exceptions.InvalidTokenException;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -35,32 +37,28 @@ public class UserServiceImpl implements UserService {
 
     private final PasswordEncoder passwordEncoder;
 
-    private final EmailService emailService;
-
     private final RoleService roleService;
 
     private final ImageService imageService;
 
-    private final StudentLanguageDao studentLanguageDao;
+    private final VerificationTokenService verificationTokenService;
 
-    private final ApplicationEventPublisher eventPublisher;
+    private final StudentLanguageDao studentLanguageDao;
 
     @Autowired
     public UserServiceImpl(
         final UserDao userDao,
         final PasswordEncoder passwordEncoder,
-        final EmailService emailService,
         final RoleService roleService,
         final ImageService imageService,
-        final StudentLanguageDao studentLanguageDao,
-        final ApplicationEventPublisher eventPublisher) {
+        final StudentLanguageDao studentLanguageDao, 
+        final VerificationTokenService verificationTokenService) {
         this.userDao = userDao;
         this.passwordEncoder = passwordEncoder;
-        this.emailService = emailService;
         this.roleService = roleService;
         this.imageService = imageService;
         this.studentLanguageDao = studentLanguageDao;
-        this.eventPublisher = eventPublisher;
+        this.verificationTokenService = verificationTokenService;
     }
 
     /**
@@ -93,7 +91,8 @@ public class UserServiceImpl implements UserService {
             // flow logs the returned User in, and its authorities come from it.
             final User user = withRoles(created);
 
-            eventPublisher.publishEvent(new AfterCommitMailEvent(() -> emailService.sendWelcomeEmail(user)));
+            // Create token and send email for email verification
+            verificationTokenService.createVerificationTokenForUser(user);
 
             LOGGER.info("User created: id={}", user.getUserId());
             return user;
@@ -197,6 +196,22 @@ public class UserServiceImpl implements UserService {
         roleService.assign(userId, role);
         LOGGER.info("Role assigned: userId={}, role={}", userId, role);
         return withRoles(user);
+    }
+
+    @Transactional
+    @Override
+    public User verify(final String token) {
+        final Token verificationToken = verificationTokenService.findByToken(token)
+            .orElseThrow(() -> new InvalidTokenException());
+
+        final Long userId = verificationToken.getUserId();
+
+        userDao.enable(userId);
+
+        // Remove token once we are done
+        verificationTokenService.delete(verificationToken.getTokenId());
+
+        return userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
     }
 }
 
