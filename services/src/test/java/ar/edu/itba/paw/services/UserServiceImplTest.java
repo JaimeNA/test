@@ -54,9 +54,6 @@ class UserServiceImplTest {
     private PasswordEncoder passwordEncoder;
 
     @Mock
-    private EmailService emailService;
-
-    @Mock
     private RoleService roleService;
 
     @Mock
@@ -66,14 +63,14 @@ class UserServiceImplTest {
     private StudentLanguageDao studentLanguageDao;
 
     @Mock
-    private ApplicationEventPublisher eventPublisher;
+    private VerificationTokenService verificationTokenService;
 
     @InjectMocks
     private UserServiceImpl userService;
 
     private static User persistedUser() {
         return new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
-                OffsetDateTime.now());
+                OffsetDateTime.now(), true);
     }
 
     /**
@@ -104,7 +101,7 @@ class UserServiceImplTest {
         // Arrange
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
         when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, MADRID, null)).thenReturn(
-                new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, MADRID, OffsetDateTime.now()));
+                new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, MADRID, OffsetDateTime.now(), true));
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
 
         // Act
@@ -175,7 +172,7 @@ class UserServiceImplTest {
         // Arrange
         final byte[] photoBytes = {1, 2, 3};
         final User reloaded = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
-                OffsetDateTime.now(), PHOTO_ID, null);
+                OffsetDateTime.now(), PHOTO_ID, null, true);
         when(imageService.store(photoBytes)).thenReturn(new Image(PHOTO_ID, photoBytes, ImageFormat.PNG));
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(reloaded));
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
@@ -228,7 +225,7 @@ class UserServiceImplTest {
         // Arrange
         final User current = persistedUser();
         final User reloaded = new User(USER_ID, EMAIL, HASHED_PASSWORD, "New Name", null, LOCALE,
-                User.DEFAULT_TIMEZONE, OffsetDateTime.now());
+                User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true);
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(current), Optional.of(reloaded));
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT, Role.TUTOR));
 

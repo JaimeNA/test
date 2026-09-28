@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS users (
     -- pattern as tutor_languages.language_code below: the Language enum is
     -- validated in the service, not the database.
     native_language_code VARCHAR(8),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+	enabled BOOLEAN NOT NULL DEFAULT false
 );
 
 -- H2.1: idempotent structural migration for databases created before this
@@ -192,6 +193,22 @@ CREATE TABLE IF NOT EXISTS reviews (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (tutor_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS password_tokens (
+	token_id SERIAL PRIMARY KEY,
+	user_id INTEGER NOT NULL,
+	token VARCHAR(255) NOT NULL UNIQUE,
+	expiration_date TIMESTAMP NOT NULL,
+	FOREIGN KEY(user_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS verification_tokens (
+	token_id SERIAL PRIMARY KEY,
+	user_id INTEGER NOT NULL,
+	token VARCHAR(255) NOT NULL UNIQUE,
+	expiration_date TIMESTAMP NOT NULL,
+	FOREIGN KEY(user_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS idx_tutor_profiles_published

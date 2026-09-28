@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.StudentLanguage;
-import ar.edu.itba.paw.persistence.config.TestPersistenceConfig;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;

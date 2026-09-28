@@ -37,6 +37,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.MessageSource;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.thymeleaf.spring5.SpringTemplateEngine;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
@@ -46,6 +47,9 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.webapp.converter.StringToTimeSlotConverter;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import ar.edu.itba.paw.webapp.i18n.UserLocaleContextResolver;
+import org.springframework.web.servlet.i18n.LocaleChangeInterceptor;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import ar.edu.itba.paw.webapp.interceptor.VerificationInterceptor;
 
 /**
  * Web layer configuration, and the only place in the repo where the database
@@ -57,6 +61,7 @@ import ar.edu.itba.paw.webapp.i18n.UserLocaleContextResolver;
 @EnableAsync
 @ComponentScan({
     "ar.edu.itba.paw.webapp.controller",
+    "ar.edu.itba.paw.webapp.interceptor",
     "ar.edu.itba.paw.services",
     "ar.edu.itba.paw.persistence"
 })
@@ -87,6 +92,9 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Value("${mail.password}")
     private String mailPassword;
+
+    @Autowired
+    private VerificationInterceptor verificationInterceptor;
 
     // Make the converter visible
     @Override
@@ -236,5 +244,20 @@ public class WebConfig implements WebMvcConfigurer {
         templateEngine.setTemplateResolver(templateResolver);
         templateEngine.setTemplateEngineMessageSource(messageSource());
         return templateEngine;
+    }
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(verificationInterceptor)
+                .addPathPatterns("/**")
+                .excludePathPatterns(
+                    "/not-verified",
+                    "/login",
+                    "/register",
+                    "/send-verification-email",
+                    "/verification-status",
+                    "/verify-email",
+                    "/assets/**"
+                );
     }
 }

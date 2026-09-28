@@ -1,4 +1,4 @@
-package ar.edu.itba.paw.persistence.config;
+package ar.edu.itba.paw.persistence;
 
 import java.nio.charset.StandardCharsets;
 

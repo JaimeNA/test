@@ -795,6 +795,13 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     flex-direction: column;
     gap: 10px;
 }
+
+.paw-center {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
 .paw-review-form-title {
     font-weight: 600;
     font-size: 12px;

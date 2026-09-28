@@ -7,8 +7,6 @@ import ar.edu.itba.paw.model.User;
 
 public interface EmailService {
 
-    void sendWelcomeEmail(User user);
-
     /**
      * @param studentGoal why the student wants to learn the reservation's
      *                    language, as they wrote it on their profile; null
@@ -41,4 +39,6 @@ public interface EmailService {
             User student,
             User tutor,
             Reservation reservation);
+
+    void sendVerificationEmail(User user, String resetToken);
 }

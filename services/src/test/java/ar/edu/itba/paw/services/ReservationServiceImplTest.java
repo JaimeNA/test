@@ -118,7 +118,7 @@ class ReservationServiceImplTest {
         return Tutor.builder(TUTOR_ID)
                 .published(true)
                 .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, "es", TUTOR_ZONE,
-                        OffsetDateTime.now()))
+                        OffsetDateTime.now(), true))
                 .languages(Collections.singletonList(new TutorLanguage(
                         1L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
                         new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY)))
@@ -148,7 +148,7 @@ class ReservationServiceImplTest {
         when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
         lenient().when(userService.findById(STUDENT_ID))
                 .thenReturn(Optional.of(new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es",
-                        User.DEFAULT_TIMEZONE, OffsetDateTime.now())));
+                        User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
         lenient().when(reservationDao.create(anyLong(), anyLong(), any(), any(), any(), any(), any(), anyString()))
                 .thenReturn(persisted());
     }
@@ -475,7 +475,7 @@ class ReservationServiceImplTest {
         final Reservation pastPending = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.PENDING);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pastPending));
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
-                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now())));
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
         when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
 
         // Act
@@ -509,7 +509,7 @@ class ReservationServiceImplTest {
         final Reservation pastPending = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.PENDING);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pastPending));
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
-                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now())));
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
         when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
 
         // Act
@@ -525,7 +525,7 @@ class ReservationServiceImplTest {
         final Reservation future = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.CONFIRMED);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(future));
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
-                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now())));
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
         when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
 
         // Act

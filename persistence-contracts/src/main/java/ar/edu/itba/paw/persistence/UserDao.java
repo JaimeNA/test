@@ -38,4 +38,6 @@ public interface UserDao {
 
     /** Updates only the password hash. */
     void updatePassword(long userId, String passwordHash);
+
+    void enable(final long userId);
 }
