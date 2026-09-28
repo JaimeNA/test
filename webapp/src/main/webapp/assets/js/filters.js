@@ -86,10 +86,58 @@
   var $toggleFilters = document.getElementById("toggle-filters");
   var $toggleFiltersLabel = document.getElementById("toggle-filters-label");
   var $filtersBody = document.getElementById("filters-body");
-  $toggleFilters.addEventListener("click", function () {
-    var open = $toggleFilters.getAttribute("aria-expanded") === "true";
-    $toggleFilters.setAttribute("aria-expanded", String(!open));
-    $filtersBody.setAttribute("data-collapsed", String(open));
-    $toggleFiltersLabel.textContent = open ? "Mostrar filtros" : "Ocultar filtros";
-  });
+  if ($toggleFilters && $toggleFiltersLabel && $filtersBody) {
+    $toggleFilters.addEventListener("click", function () {
+      var open = $toggleFilters.getAttribute("aria-expanded") === "true";
+      $toggleFilters.setAttribute("aria-expanded", String(!open));
+      $filtersBody.setAttribute("data-collapsed", String(open));
+      $toggleFiltersLabel.textContent = open ? "Mostrar filtros" : "Ocultar filtros";
+    });
+  }
+
+  // -------------------------------------------------------------------
+  // Tutor quiz / assistant banner dismiss & restore
+  // -------------------------------------------------------------------
+  var $quizBanner = document.getElementById("quiz-banner");
+  var $quizDismiss = document.getElementById("quiz-dismiss");
+  var $quizPill = document.getElementById("quiz-pill");
+  var QUIZ_STORAGE_KEY = "paw-quiz-banner-dismissed";
+
+  function isQuizDismissed() {
+    try {
+      return window.localStorage && window.localStorage.getItem(QUIZ_STORAGE_KEY) === "true";
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function setQuizDismissed(dismissed) {
+    try {
+      if (!window.localStorage) return;
+      if (dismissed) {
+        window.localStorage.setItem(QUIZ_STORAGE_KEY, "true");
+      } else {
+        window.localStorage.removeItem(QUIZ_STORAGE_KEY);
+      }
+    } catch (e) {}
+  }
+
+  if ($quizBanner && $quizDismiss && $quizPill) {
+    if (isQuizDismissed()) {
+      $quizBanner.hidden = true;
+      $quizPill.hidden = false;
+    }
+
+    $quizDismiss.addEventListener("click", function () {
+      $quizBanner.hidden = true;
+      $quizPill.hidden = false;
+      setQuizDismissed(true);
+    });
+
+    $quizPill.addEventListener("click", function () {
+      $quizBanner.hidden = false;
+      $quizPill.hidden = true;
+      setQuizDismissed(false);
+    });
+  }
 })();

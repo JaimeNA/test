@@ -42,7 +42,7 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
             .sessionManagement()
                 .invalidSessionUrl("/login")
             .and().authorizeRequests()
-                .antMatchers(HttpMethod.GET, "/", "/tutors/**", "/images/**").permitAll()
+                .antMatchers(HttpMethod.GET, "/", "/assistant", "/tutors/**", "/images/**").permitAll()
                 .antMatchers("/login").anonymous()
                 .antMatchers("/register").anonymous()
                 .antMatchers(HttpMethod.GET, "/classes").authenticated()
