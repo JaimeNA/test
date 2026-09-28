@@ -34,7 +34,7 @@
             <div class="paw-auth-form paw-auth-sent">
 
                 <%-- SUCCESS --%>
-                <c:if test="${verificationSuccessful}">
+                <c:if test="${param.verificationSuccessful}">
                     <div class="paw-verification-status paw-verification-success">
                         <div class="paw-alert-success" role="alert">
                             <spring:message
@@ -49,7 +49,7 @@
                 </c:if>
 
                 <%-- ERROR --%>
-                <c:if test="${not verificationSuccessful}">
+                <c:if test="${not param.verificationSuccessful}">
                     <div class="paw-verification-status paw-verification-error">
                         
                         <div class="paw-alert-error" role="alert">
