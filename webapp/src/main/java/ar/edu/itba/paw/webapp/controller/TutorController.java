@@ -88,9 +88,9 @@ public class TutorController {
         return mav;
     }
 
-    @RequestMapping(value = "/asistente", method = RequestMethod.GET)
+    @RequestMapping(value = "/assistant", method = RequestMethod.GET)
     public ModelAndView assistant() {
-        return withCatalogs(new ModelAndView("asistente"));
+        return withCatalogs(new ModelAndView("assistant"));
     }
 
     /**

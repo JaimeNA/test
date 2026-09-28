@@ -1,5 +1,5 @@
 /**
- * Asistente de búsqueda de tutores (Wizard frontend).
+ * Tutor search assistant (Wizard frontend).
  * Gestiona la navegación paso a paso, selección visual de opciones,
  * cálculo de progreso y presentación de la pantalla de resultados mockup.
  */

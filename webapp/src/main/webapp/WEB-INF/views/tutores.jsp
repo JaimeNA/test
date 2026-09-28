@@ -180,7 +180,7 @@
                     </div>
                     <p class="paw-quiz-desc"><spring:message code="tutors.quiz.desc" /></p>
                     <div class="paw-quiz-actions">
-                        <a href="<c:url value='/asistente'/>" class="paw-btn paw-btn-primary paw-btn-sm paw-quiz-cta" id="quiz-cta">
+                        <a href="<c:url value='/assistant'/>" class="paw-btn paw-btn-primary paw-btn-sm paw-quiz-cta" id="quiz-cta">
                             <span><spring:message code="tutors.quiz.cta" /></span>
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <line x1="5" y1="12" x2="19" y2="12"></line>

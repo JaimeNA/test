@@ -457,7 +457,7 @@
 
 </div>
 
-<script src="<c:url value='/assets/js/asistente.js'/>"></script>
+<script src="<c:url value='/assets/js/assistant.js'/>"></script>
 <ui:footer/>
 </body>
 </html>
