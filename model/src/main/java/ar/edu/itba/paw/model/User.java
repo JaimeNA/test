@@ -121,7 +121,7 @@ public class User {
     /** The same user with {@code roles} attached; every other field is kept. */
     public User withRoles(final Set<Role> roles) {
         return new User(userId, email, password, name, description, locale, timezone, createdAt,
-                profileImageId, nativeLanguage, roles, false);
+                profileImageId, nativeLanguage, roles, enabled);
     }
 
     @Override

@@ -1,8 +1,8 @@
 package ar.edu.itba.paw.model.exceptions;
 
 /** The requested span starts before the current moment. */
-public class InvalidTokenException extends RuntimeException  {
-    public InvalidTokenException() {
+public class InvalidVerificationTokenException extends RuntimeException  {
+    public InvalidVerificationTokenException() {
         super("El token que esta intentando usar es invalido");
     }
 

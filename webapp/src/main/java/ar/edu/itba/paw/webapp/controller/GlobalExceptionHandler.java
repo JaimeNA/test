@@ -27,6 +27,7 @@ import ar.edu.itba.paw.model.exceptions.ReviewAlreadyExistsException;
 import ar.edu.itba.paw.model.exceptions.ReviewNotAllowedException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException;
+import ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException;
 import ar.edu.itba.paw.webapp.form.RegisterForm;
 
 /**
@@ -41,6 +42,14 @@ public class GlobalExceptionHandler {
         return new ModelAndView("redirect:/404");
     }
 
+    @ExceptionHandler(InvalidVerificationTokenException.class)
+    public ModelAndView invalidVerificationToken() {
+        ModelAndView mv = new ModelAndView("redirect:/verification-status");
+        mv.addObject("verificationSuccessful", false);
+
+        return mv;
+    }
+    
     @ExceptionHandler(ImageNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public void imageNotFound() {

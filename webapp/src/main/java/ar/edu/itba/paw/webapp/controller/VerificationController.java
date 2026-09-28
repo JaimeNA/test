@@ -93,13 +93,14 @@ public class VerificationController {
         @RequestParam("token") final String token,
         RedirectAttributes redirectAttributes) {
 
-        ModelAndView mv = new ModelAndView("redirect:/verification-status");
-
         final User user = userService.verify(token);
 
         // Update the current session too if the user is logged in
         sessionPrincipalRefresher.refresh(user);
 
+        ModelAndView mv = new ModelAndView("redirect:/verification-status");
+        mv.addObject("verificationSuccessful", true);
+        
         return mv;
     }
 

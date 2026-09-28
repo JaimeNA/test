@@ -114,7 +114,7 @@ public class EmailServiceImpl implements EmailService {
     @Override
     public void sendVerificationEmail(User user, String resetToken) {
 
-        String resetUrl = baseUrl + "/verifyEmail?token=" + resetToken;
+        String resetUrl = baseUrl + "/verify-email?token=" + resetToken;
 
         final Context thymeleafContext = new Context(localeOf(user));
         thymeleafContext.setVariable("recipientName", user.getName());
