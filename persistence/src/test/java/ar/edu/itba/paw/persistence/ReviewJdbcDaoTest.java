@@ -17,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.RatingSummary;
 import ar.edu.itba.paw.model.Review;
-import ar.edu.itba.paw.persistence.config.TestPersistenceConfig;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

@@ -194,6 +194,22 @@ CREATE TABLE IF NOT EXISTS reviews (
     UNIQUE (tutor_id, student_id)
 );
 
+CREATE TABLE IF NOT EXISTS password_tokens (
+	token_id SERIAL PRIMARY KEY,
+	user_id INTEGER NOT NULL,
+	token VARCHAR(255) NOT NULL UNIQUE,
+	expiration_date TIMESTAMP NOT NULL,
+	FOREIGN KEY(user_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS verification_tokens (
+	token_id SERIAL PRIMARY KEY,
+	user_id INTEGER NOT NULL,
+	token VARCHAR(255) NOT NULL UNIQUE,
+	expiration_date TIMESTAMP NOT NULL,
+	FOREIGN KEY(user_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+
 CREATE INDEX IF NOT EXISTS idx_tutor_profiles_published
     ON tutor_profiles (published);
 
