@@ -12,6 +12,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -353,6 +354,93 @@ class TutorJdbcDaoTest {
         // Assert
         assertEquals(2, found.size());
         assertTrue(idsOf(found).contains(withoutCategory));
+    }
+
+    // ---- category filter ---------------------------------------------------
+
+    @ParameterizedTest
+    @CsvSource({ "BUSINESS, 1", "LEGAL, 1", "BUSINESS;LEGAL, 2", "HEALTH, 0" })
+    void searchFiltersByAnyOfTheChosenCategories(final String chosen, final int expected) {
+        // Arrange
+        insertBusinessLegalAndUncategorizedTutors();
+
+        // Act
+        final List<Tutor> found = tutorDao.search(criteria().categories(categoriesOf(chosen)).build());
+
+        // Assert
+        assertEquals(expected, found.size());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "BUSINESS, 1", "LEGAL, 1", "BUSINESS;LEGAL, 2", "HEALTH, 0" })
+    void countFiltersByAnyOfTheChosenCategories(final String chosen, final int expected) {
+        // Arrange
+        insertBusinessLegalAndUncategorizedTutors();
+
+        // Act
+        final int count = tutorDao.count(criteria().categories(categoriesOf(chosen)).build());
+
+        // Assert
+        assertEquals(expected, count);
+    }
+
+    @Test
+    void searchWithoutCategoriesDoesNotFilterByThem() {
+        // Arrange
+        insertBusinessLegalAndUncategorizedTutors();
+
+        // Act
+        final List<Tutor> found = tutorDao.search(criteria().categories(EnumSet.noneOf(TutorCategory.class)).build());
+
+        // Assert
+        assertEquals(3, found.size());
+    }
+
+    /** Matching two of the chosen categories must not list the tutor twice. */
+    @Test
+    void searchListsATutorOnceWhenSeveralOfItsCategoriesMatch() {
+        // Arrange
+        final long id = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        insertCategory(id, TutorCategory.BUSINESS);
+        insertCategory(id, TutorCategory.LEGAL);
+
+        // Act
+        final List<Tutor> found = tutorDao.search(
+                criteria().categories(EnumSet.of(TutorCategory.BUSINESS, TutorCategory.LEGAL)).build());
+
+        // Assert
+        assertEquals(Collections.singletonList(id), idsOf(found));
+    }
+
+    @Test
+    void countCountsATutorOnceWhenSeveralOfItsCategoriesMatch() {
+        // Arrange
+        final long id = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        insertCategory(id, TutorCategory.BUSINESS);
+        insertCategory(id, TutorCategory.LEGAL);
+
+        // Act
+        final int count = tutorDao.count(
+                criteria().categories(EnumSet.of(TutorCategory.BUSINESS, TutorCategory.LEGAL)).build());
+
+        // Assert
+        assertEquals(1, count);
+    }
+
+    @Test
+    void searchCombinesTheCategoryFilterWithTheOthers() {
+        // Arrange
+        final long englishBusiness = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        insertCategory(englishBusiness, TutorCategory.BUSINESS);
+        final long germanBusiness = tutorWith(BRUNO_EMAIL, "Bruno Lima", true, Modality.VIRTUAL, "de");
+        insertCategory(germanBusiness, TutorCategory.BUSINESS);
+
+        // Act
+        final List<Tutor> found = tutorDao.search(criteria()
+                .categories(EnumSet.of(TutorCategory.BUSINESS)).language(Language.DE).build());
+
+        // Assert
+        assertEquals(Collections.singletonList(germanBusiness), idsOf(found));
     }
 
     /**
@@ -937,6 +1025,22 @@ class TutorJdbcDaoTest {
         final long bruno = insertUser(BRUNO_EMAIL, "Bruno Lima");
         insertProfile(bruno, null, "Second", true, Modality.VIRTUAL, null, MARCH);
         insertLanguage(bruno, "en", "A1", "C2", "4000");
+    }
+
+    /** Carla: BUSINESS. Bruno: LEGAL. Diego: none. */
+    private void insertBusinessLegalAndUncategorizedTutors() {
+        final long carla = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        insertCategory(carla, TutorCategory.BUSINESS);
+        final long bruno = tutorWith(BRUNO_EMAIL, "Bruno Lima", true, Modality.VIRTUAL, "en");
+        insertCategory(bruno, TutorCategory.LEGAL);
+        tutorWith("diego@example.com", "Diego Fer", true, Modality.VIRTUAL, "en");
+    }
+
+    /** "BUSINESS;LEGAL" into the set of both, for the CSV sources. */
+    private static Set<TutorCategory> categoriesOf(final String semicolonSeparated) {
+        return Arrays.stream(semicolonSeparated.split(";"))
+                .map(TutorCategory::valueOf)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(TutorCategory.class)));
     }
 
     private void insertMondayMorningAndTuesdayEveningTutors() {
