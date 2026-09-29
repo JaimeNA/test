@@ -40,9 +40,6 @@ public class TutorServiceImpl implements TutorService {
     /** Publishing a profile is exactly what creating it does: it is born visible. */
     private static final boolean PUBLISHED_ON_CREATION = true;
 
-    /** Until sign-up asks the language, the profile is born in es. */
-    private static final String DEFAULT_LOCALE = "es";
-
     /** Sign-up doesn't ask for a headline yet; the profile shows its presentation instead. */
     private static final String NO_HEADLINE = null;
 

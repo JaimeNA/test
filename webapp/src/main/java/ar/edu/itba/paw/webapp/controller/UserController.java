@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.ModelAndView;
 
 import java.time.ZoneId;
+import java.util.Locale;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.validation.Valid;
@@ -52,14 +53,17 @@ public class UserController {
     }
 
     /**
-     * The new account starts in the zone the visitor was browsing in (the one
-     * their browser reported, resolved by the locale resolver), so the site
-     * keeps showing them the clock they already saw.
+     * The new account starts in the language and the zone the visitor was
+     * browsing in (the ones their browser reported, resolved by the locale
+     * resolver), so the site keeps showing them what they already saw and
+     * their mails go out in that same language. The resolver only yields
+     * languages the site supports, so the language code is always valid.
      */
     @RequestMapping(value = "/register", method = RequestMethod.POST)
     public ModelAndView createUser(
             @Valid @ModelAttribute RegisterForm form,
             final BindingResult errors,
+            final Locale viewerLocale,
             final ZoneId viewerZone,
             final HttpServletRequest request) {
 
@@ -67,12 +71,11 @@ public class UserController {
             return registerView();
         }
 
-        // TODO: Get locale from browser
         final User user = userService.create(
                 form.getEmail(),
                 form.getName(),
                 form.getPassword(),
-                "es",
+                viewerLocale.getLanguage(),
                 viewerZone,
                 form.getProfilePhotoBytes());
 

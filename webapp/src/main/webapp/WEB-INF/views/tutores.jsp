@@ -52,8 +52,11 @@
             <aside class="paw-filters">
                 <div class="paw-filters-bar">
                     <span class="paw-eyebrow"><spring:message code="tutors.filtersEyebrow" /></span>
-                    <button type="button" class="paw-btn paw-btn-outline" id="toggle-filters" aria-expanded="true" aria-controls="filters-body">
-                        <span id="toggle-filters-label"><spring:message code="tutors.toggleHideFilters" /></span><span class="paw-chevron" id="toggle-filters-chevron">▲</span>
+                    <spring:message var="showFiltersText" code="tutors.toggleShowFilters" htmlEscape="false" />
+                    <spring:message var="hideFiltersText" code="tutors.toggleHideFilters" htmlEscape="false" />
+                    <button type="button" class="paw-btn paw-btn-outline" id="toggle-filters" aria-expanded="true" aria-controls="filters-body"
+                            data-show-label="<c:out value='${showFiltersText}'/>" data-hide-label="<c:out value='${hideFiltersText}'/>">
+                        <span id="toggle-filters-label"><c:out value="${hideFiltersText}" /></span><span class="paw-chevron" id="toggle-filters-chevron">▲</span>
                     </button>
                 </div>
                 <div class="paw-filters-body" id="filters-body">

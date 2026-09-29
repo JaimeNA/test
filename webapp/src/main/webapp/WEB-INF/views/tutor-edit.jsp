@@ -103,7 +103,10 @@
                     <span><spring:message code="tutor.new.agendaTo" /></span>
                     <spring:message var="endAria" code="tutor.new.agendaEndAria" htmlEscape="false" />
                     <select id="nt-end-hour" class="paw-input paw-input-sm" aria-label="${endAria}"></select>
-                    <span class="paw-newtutor-avail-count" id="nt-avail-count"><spring:message code="tutor.new.hoursSelected" arguments="0" /></span>
+                    <%-- Without arguments the bundle hands back the raw template: tutor-new.js fills its {0}. --%>
+                    <spring:message var="hoursSelectedTemplate" code="tutor.new.hoursSelected" htmlEscape="false" />
+                    <span class="paw-newtutor-avail-count" id="nt-avail-count"
+                          data-template="<c:out value='${hoursSelectedTemplate}'/>"><spring:message code="tutor.new.hoursSelected" arguments="0" /></span>
                 </div>
             </div>
             <spring:message var="agendaZoneText" code="tutor.new.agendaZoneHint" arguments="${currentUser.timezone}" htmlEscape="false" />

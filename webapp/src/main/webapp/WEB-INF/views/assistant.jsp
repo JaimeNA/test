@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 
@@ -38,7 +39,7 @@
     <!-- Wizard Steps Container -->
     <div class="paw-wizard-body" id="wizard-body">
 
-        <!-- STEP 1: Idioma -->
+        <!-- STEP 1: Language -->
         <section class="paw-wizard-step" id="step-1" data-step="1">
             <div class="paw-step-head">
                 <h2 class="paw-step-title"><spring:message code="assistant.step1.title" /></h2>
@@ -59,7 +60,7 @@
             </div>
         </section>
 
-        <!-- STEP 2: Objetivo -->
+        <!-- STEP 2: Goal -->
         <section class="paw-wizard-step" id="step-2" data-step="2" hidden>
             <div class="paw-step-head">
                 <h2 class="paw-step-title"><spring:message code="assistant.step2.title" /></h2>
@@ -67,7 +68,7 @@
             </div>
 
             <div class="paw-cards-grid paw-cards-grid-2" role="radiogroup" aria-label="<spring:message code='assistant.step2.title' />">
-                <!-- Objetivo 1: Aprender de cero -->
+                <!-- Goal 1: Learn from scratch -->
                 <label class="paw-selection-card">
                     <input type="radio" name="selectedGoal" value="basics" class="paw-sr-only">
                     <div class="paw-selection-card-inner">
@@ -86,7 +87,7 @@
                     </div>
                 </label>
 
-                <!-- Objetivo 2: Conversación y fluidez -->
+                <!-- Goal 2: Conversation and fluency -->
                 <label class="paw-selection-card">
                     <input type="radio" name="selectedGoal" value="conversation" class="paw-sr-only">
                     <div class="paw-selection-card-inner">
@@ -102,7 +103,7 @@
                     </div>
                 </label>
 
-                <!-- Objetivo 3: Exámenes -->
+                <!-- Goal 3: Exams -->
                 <label class="paw-selection-card">
                     <input type="radio" name="selectedGoal" value="exams" class="paw-sr-only">
                     <div class="paw-selection-card-inner">
@@ -119,7 +120,7 @@
                     </div>
                 </label>
 
-                <!-- Objetivo 4: Trabajo -->
+                <!-- Goal 4: Career -->
                 <label class="paw-selection-card">
                     <input type="radio" name="selectedGoal" value="career" class="paw-sr-only">
                     <div class="paw-selection-card-inner">
@@ -136,7 +137,7 @@
                     </div>
                 </label>
 
-                <!-- Objetivo 5: Viajes -->
+                <!-- Goal 5: Travel -->
                 <label class="paw-selection-card">
                     <input type="radio" name="selectedGoal" value="travel" class="paw-sr-only">
                     <div class="paw-selection-card-inner">
@@ -154,7 +155,7 @@
                     </div>
                 </label>
 
-                <!-- Objetivo 6: Otro / Aprendizaje general -->
+                <!-- Goal 6: Other / General learning -->
                 <label class="paw-selection-card">
                     <input type="radio" name="selectedGoal" value="other" class="paw-sr-only">
                     <div class="paw-selection-card-inner">
@@ -180,7 +181,7 @@
             </div>
         </section>
 
-        <!-- STEP 3: Nivel -->
+        <!-- STEP 3: Level -->
         <section class="paw-wizard-step" id="step-3" data-step="3" hidden>
             <div class="paw-step-head">
                 <h2 class="paw-step-title"><spring:message code="assistant.step3.title" /></h2>
@@ -236,14 +237,14 @@
             </div>
         </section>
 
-        <!-- STEP 4: Preferencias -->
+        <!-- STEP 4: Preferences -->
         <section class="paw-wizard-step" id="step-4" data-step="4" hidden>
             <div class="paw-step-head">
                 <h2 class="paw-step-title"><spring:message code="assistant.step4.title" /></h2>
                 <p class="paw-step-desc"><spring:message code="assistant.step4.desc" /></p>
             </div>
 
-            <!-- Modalidad -->
+            <!-- Modality -->
             <div class="paw-pref-block">
                 <h3 class="paw-pref-label"><spring:message code="assistant.modality.title" /></h3>
                 <div class="paw-cards-grid paw-cards-grid-3" role="radiogroup" aria-label="<spring:message code='assistant.modality.title' />">
@@ -273,7 +274,7 @@
                 </div>
             </div>
 
-            <!-- Franja horaria -->
+            <!-- Time band -->
             <div class="paw-pref-block">
                 <h3 class="paw-pref-label"><spring:message code="assistant.time.title" /></h3>
                 <div class="paw-time-pills">
@@ -296,7 +297,7 @@
                 </div>
             </div>
 
-            <!-- Presupuesto -->
+            <!-- Budget -->
             <div class="paw-pref-block">
                 <h3 class="paw-pref-label"><spring:message code="assistant.price.title" /></h3>
                 <div class="paw-cards-grid paw-cards-grid-3" role="radiogroup" aria-label="<spring:message code='assistant.price.title' />">
@@ -322,7 +323,7 @@
             </div>
         </section>
 
-        <!-- STEP 5: Pantalla de Resultados (Mockup visual) -->
+        <!-- STEP 5: Results screen (visual mockup) -->
         <section class="paw-wizard-step" id="step-5" data-step="5" hidden>
             <div class="paw-results-header">
                 <span class="paw-results-badge">
@@ -346,20 +347,20 @@
                         <div class="paw-mock-info">
                             <div class="paw-mock-name-row">
                                 <h3 class="paw-mock-name">Martina Rossi</h3>
-                                <span class="paw-mock-rating">★ 4.9 <small>(28 reseñas)</small></span>
+                                <span class="paw-mock-rating">★ <fmt:formatNumber value="4.9" minFractionDigits="1" /> <small>(<spring:message code="assistant.results.reviews" arguments="28" />)</small></span>
                             </div>
-                            <p class="paw-mock-bio">Lic. en Letras y traductora. Clases dinámicas enfocadas en conversación, pronunciación natural y confianza para hablar desde la primera clase.</p>
+                            <p class="paw-mock-bio"><spring:message code="assistant.results.sample1.bio" /></p>
                             <div class="paw-mock-badges">
-                                <span class="paw-mock-pill">Online y Presencial</span>
-                                <span class="paw-mock-pill">Conversación y fluidez</span>
-                                <span class="paw-mock-pill">Horarios flexibles</span>
+                                <span class="paw-mock-pill"><spring:message code="assistant.results.bothModalities" /></span>
+                                <span class="paw-mock-pill"><spring:message code="assistant.goal.conversation.title" /></span>
+                                <span class="paw-mock-pill"><spring:message code="assistant.results.flexibleHours" /></span>
                             </div>
                         </div>
                     </div>
                     <div class="paw-mock-tutor-side">
                         <div class="paw-mock-price-wrap">
-                            <span class="paw-price">$ 4.500</span>
-                            <span class="paw-span">/ hora</span>
+                            <ui:price amount="${4500}" />
+                            <span class="paw-span"><spring:message code="tutor.detail.hourlySuffix" /></span>
                         </div>
                         <a href="<c:url value='/'/>" class="paw-btn paw-btn-primary paw-btn-sm">
                             <spring:message code="assistant.results.viewProfile" />
@@ -377,20 +378,20 @@
                         <div class="paw-mock-info">
                             <div class="paw-mock-name-row">
                                 <h3 class="paw-mock-name">Lucas Fernández</h3>
-                                <span class="paw-mock-rating">★ 5.0 <small>(34 reseñas)</small></span>
+                                <span class="paw-mock-rating">★ <fmt:formatNumber value="5.0" minFractionDigits="1" /> <small>(<spring:message code="assistant.results.reviews" arguments="34" />)</small></span>
                             </div>
-                            <p class="paw-mock-bio">Especialista en preparación de exámenes internacionales y objetivos profesionales. Material propio digitalizado y seguimiento personalizado.</p>
+                            <p class="paw-mock-bio"><spring:message code="assistant.results.sample2.bio" /></p>
                             <div class="paw-mock-badges">
-                                <span class="paw-mock-pill">Online</span>
-                                <span class="paw-mock-pill">Preparación exámenes</span>
-                                <span class="paw-mock-pill">Nivel Principiante a C2</span>
+                                <span class="paw-mock-pill"><spring:message code="assistant.modality.online.title" /></span>
+                                <span class="paw-mock-pill"><spring:message code="assistant.goal.exams.title" /></span>
+                                <span class="paw-mock-pill"><spring:message code="assistant.results.allLevels" /></span>
                             </div>
                         </div>
                     </div>
                     <div class="paw-mock-tutor-side">
                         <div class="paw-mock-price-wrap">
-                            <span class="paw-price">$ 5.800</span>
-                            <span class="paw-span">/ hora</span>
+                            <ui:price amount="${5800}" />
+                            <span class="paw-span"><spring:message code="tutor.detail.hourlySuffix" /></span>
                         </div>
                         <a href="<c:url value='/'/>" class="paw-btn paw-btn-primary paw-btn-sm">
                             <spring:message code="assistant.results.viewProfile" />
@@ -408,20 +409,20 @@
                         <div class="paw-mock-info">
                             <div class="paw-mock-name-row">
                                 <h3 class="paw-mock-name">Camila Benítez</h3>
-                                <span class="paw-mock-rating">★ 4.8 <small>(19 reseñas)</small></span>
+                                <span class="paw-mock-rating">★ <fmt:formatNumber value="4.8" minFractionDigits="1" /> <small>(<spring:message code="assistant.results.reviews" arguments="19" />)</small></span>
                             </div>
-                            <p class="paw-mock-bio">Docente nativa con más de 6 años de experiencia. Clases personalizadas con foco práctico y cultura del idioma.</p>
+                            <p class="paw-mock-bio"><spring:message code="assistant.results.sample3.bio" /></p>
                             <div class="paw-mock-badges">
-                                <span class="paw-mock-pill">Presencial y Online</span>
-                                <span class="paw-mock-pill">Aprender desde cero</span>
-                                <span class="paw-mock-pill">Fines de semana</span>
+                                <span class="paw-mock-pill"><spring:message code="assistant.results.bothModalities" /></span>
+                                <span class="paw-mock-pill"><spring:message code="assistant.goal.basics.title" /></span>
+                                <span class="paw-mock-pill"><spring:message code="assistant.time.weekend" /></span>
                             </div>
                         </div>
                     </div>
                     <div class="paw-mock-tutor-side">
                         <div class="paw-mock-price-wrap">
-                            <span class="paw-price">$ 3.900</span>
-                            <span class="paw-span">/ hora</span>
+                            <ui:price amount="${3900}" />
+                            <span class="paw-span"><spring:message code="tutor.detail.hourlySuffix" /></span>
                         </div>
                         <a href="<c:url value='/'/>" class="paw-btn paw-btn-primary paw-btn-sm">
                             <spring:message code="assistant.results.viewProfile" />
@@ -430,7 +431,7 @@
                 </div>
             </div>
 
-            <!-- Botones finales de acción -->
+            <!-- Final action buttons -->
             <div class="paw-results-actions">
                 <a href="<c:url value='/'/>" class="paw-btn paw-btn-primary" id="btn-explore-matches">
                     <spring:message code="assistant.btnExploreAll" />
@@ -449,8 +450,11 @@
             &larr; <spring:message code="assistant.btnPrev" />
         </button>
 
-        <button type="button" class="paw-btn paw-btn-primary" id="btn-wizard-next">
-            <span><spring:message code="assistant.btnNext" /></span>
+        <spring:message var="nextText" code="assistant.btnNext" htmlEscape="false" />
+        <spring:message var="finishText" code="assistant.btnFinish" htmlEscape="false" />
+        <button type="button" class="paw-btn paw-btn-primary" id="btn-wizard-next"
+                data-next-label="<c:out value='${nextText}'/>" data-finish-label="<c:out value='${finishText}'/>">
+            <span><c:out value="${nextText}" /></span>
             <span aria-hidden="true">&rarr;</span>
         </button>
     </div>

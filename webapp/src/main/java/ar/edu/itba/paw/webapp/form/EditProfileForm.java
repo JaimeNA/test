@@ -21,9 +21,8 @@ import ar.edu.itba.paw.webapp.form.validation.RegionTimeZone;
 
 // No message="..." here: the error shows via the Spring-generated code
 // (e.g. NotBlank.editProfileForm.name) resolved against messages.properties
-// — see T5.3. locale is an unqualified NotNull: this form only ever
-// round-trips it as a hidden field (no editable widget yet), so a missing
-// value there means tampering, not a user mistake. The type itself (not a
+// — see T5.3. locale is the site language picked from a closed list, so a
+// missing value means tampering, not a user mistake. The type itself (not a
 // bare String) is what rejects a tampered code that is not one of the site's
 // supported locales: Spring's enum converter fails the bind with a
 // "typeMismatch" field error instead of letting an arbitrary string reach

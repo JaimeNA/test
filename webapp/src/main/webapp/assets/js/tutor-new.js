@@ -88,7 +88,8 @@
       cell.className = "paw-slotgrid-cell paw-slotgrid-cell-" + state;
     });
     applyHourRangeVisibility();
-    document.getElementById("nt-avail-count").textContent = (count / 2) + " h marcadas";
+    var $availCount = document.getElementById("nt-avail-count");
+    $availCount.textContent = P.format($availCount.dataset.template, [count / 2]);
   }
 
   grid.addEventListener("mousedown", function (e) {

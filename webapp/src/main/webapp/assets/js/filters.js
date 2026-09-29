@@ -81,7 +81,8 @@
   });
 
   // -------------------------------------------------------------------
-  // Collapsing the filter panel
+  // Collapsing the filter panel. Both labels come from the bundles through
+  // the button's data attributes.
   // -------------------------------------------------------------------
   var $toggleFilters = document.getElementById("toggle-filters");
   var $toggleFiltersLabel = document.getElementById("toggle-filters-label");
@@ -91,7 +92,7 @@
       var open = $toggleFilters.getAttribute("aria-expanded") === "true";
       $toggleFilters.setAttribute("aria-expanded", String(!open));
       $filtersBody.setAttribute("data-collapsed", String(open));
-      $toggleFiltersLabel.textContent = open ? "Mostrar filtros" : "Ocultar filtros";
+      $toggleFiltersLabel.textContent = open ? $toggleFilters.dataset.showLabel : $toggleFilters.dataset.hideLabel;
     });
   }
 

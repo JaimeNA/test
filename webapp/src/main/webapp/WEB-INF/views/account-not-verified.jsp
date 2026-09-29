@@ -28,12 +28,6 @@
                 </header>
 
                 <div class="paw-auth-form paw-auth-sent">
-                    <c:if test="${not empty message}">
-                        <div class="paw-alert paw-alert-info" role="alert">
-                            <spring:message code="${message}" />
-                        </div>
-                    </c:if>
-
                     <c:url var="sendVerificationUrl" value="/send-verification-email" />
                     <form:form method="post" action="${sendVerificationUrl}" cssClass="paw-auth-form">
                         <button type="submit" class="paw-btn paw-btn-primary paw-btn-md" id="resend-verification-submit">

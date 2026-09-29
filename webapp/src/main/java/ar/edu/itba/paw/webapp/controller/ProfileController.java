@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.ModelAndView;
 
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.StudentLanguage;
@@ -81,6 +82,10 @@ public class ProfileController {
     // these arrays/primitive as ?allLanguages=EN&allLanguages=PT&... query
     // params on the redirect:/profile it returns. Added to the model only by
     // the three branches below that actually render VIEW.
+    private static AppLocale[] allLocales() {
+        return AppLocale.values();
+    }
+
     private static Language[] allLanguages() {
         return Language.values();
     }
@@ -99,6 +104,7 @@ public class ProfileController {
 
     private ModelAndView viewWithCatalogs() {
         return new ModelAndView(VIEW)
+                .addObject("allLocales", allLocales())
                 .addObject("allLanguages", allLanguages())
                 .addObject("allLevels", allLevels())
                 .addObject("allTimezones", allTimezones())
@@ -136,7 +142,7 @@ public class ProfileController {
         // re-login: without this, the next request's currentUser (resolved
         // from the session principal, not re-read from the DB) would show
         // the stale name/photo/native language even though the row already
-        // changed.
+        // changed, and the locale resolver would keep the old site language.
         sessionPrincipalRefresher.refresh(updatedUser);
 
         return new ModelAndView("redirect:/profile");

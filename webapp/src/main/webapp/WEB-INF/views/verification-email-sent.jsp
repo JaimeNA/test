@@ -29,9 +29,9 @@
                 </header>
 
                 <div class="paw-auth-form paw-auth-sent">
-                    <c:if test="${not empty message}">
+                    <c:if test="${verificationEmailSent}">
                         <div class="paw-alert paw-alert-info" role="alert">
-                            <spring:message code="${message}" />
+                            <spring:message code="verification.emailSent" />
                         </div>
                     </c:if>
 

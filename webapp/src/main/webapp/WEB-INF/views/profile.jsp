@@ -165,9 +165,19 @@
                 <form:errors path="timezone" element="span" cssClass="paw-field-error" />
             </div>
 
-            <%-- locale round-trips as a hidden field: no editable widget yet,
-                 so nothing dead shows here. --%>
-            <form:hidden path="locale" />
+            <%-- The language the whole site (and every mail) is shown in for
+                 this account: it overrides whatever the browser asks for. --%>
+            <div>
+                <spring:message var="siteLanguageLabel" code="profile.account.siteLanguageLabel" htmlEscape="false" />
+                <ui:selectField id="profile-locale" name="locale" label="${siteLanguageLabel}">
+                    <c:forEach var="appLocale" items="${allLocales}">
+                        <spring:message var="appLocaleName" code="appLocale.${appLocale}" htmlEscape="false" />
+                        <option value="${appLocale}" ${editProfileForm.locale eq appLocale ? 'selected' : ''}><c:out value="${appLocaleName}" /></option>
+                    </c:forEach>
+                </ui:selectField>
+                <span class="paw-field-hint"><spring:message code="profile.account.siteLanguageHint" /></span>
+                <form:errors path="locale" element="span" cssClass="paw-field-error" />
+            </div>
 
             <div class="paw-newtutor-footer paw-form-span">
                 <spring:message var="cancelBtnText" code="profile.account.cancelBtn" htmlEscape="false" />

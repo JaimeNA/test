@@ -43,11 +43,11 @@ import org.thymeleaf.spring5.SpringTemplateEngine;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import org.thymeleaf.templateresolver.ITemplateResolver;
 
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.webapp.converter.StringToTimeSlotConverter;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import ar.edu.itba.paw.webapp.i18n.UserLocaleContextResolver;
-import org.springframework.web.servlet.i18n.LocaleChangeInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import ar.edu.itba.paw.webapp.interceptor.VerificationInterceptor;
 
@@ -140,18 +140,17 @@ public class WebConfig implements WebMvcConfigurer {
     }
 
     /**
-     * Locale and time zone of every request. The view layer runs in Spanish
-     * for now: the English bundle is only partially filled, so a negotiated
-     * locale rendered a mix of both languages on the same screen (e.g. an
-     * English browser got "Neighborhood" inside an otherwise Spanish page).
-     * Drop the default locale once messages_en.properties is complete. The
-     * time zone is the user's own (see {@link UserLocaleContextResolver});
-     * the default only applies to a visitor whose browser has not said yet.
+     * Locale and time zone of every request (see {@link UserLocaleContextResolver}).
+     * The locale is the one saved on the user's account, or for a visitor the
+     * one negotiated with the browser's {@code Accept-Language}; Spanish is
+     * only the fallback for a browser that asks for no language the site has.
+     * The default zone only applies to a visitor whose browser has not
+     * reported one yet.
      */
     @Bean
     public LocaleResolver localeResolver() {
         final UserLocaleContextResolver resolver = new UserLocaleContextResolver();
-        resolver.setDefaultLocale(Locale.of("es"));
+        resolver.setDefaultLocale(Locale.of(AppLocale.ES.getCode()));
         resolver.setDefaultTimeZone(TimeZone.getTimeZone(User.DEFAULT_TIMEZONE));
         return resolver;
     }

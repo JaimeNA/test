@@ -1,7 +1,7 @@
 /**
  * Tutor search assistant (Wizard frontend).
- * Gestiona la navegación paso a paso, selección visual de opciones,
- * cálculo de progreso y presentación de la pantalla de resultados mockup.
+ * Drives the step by step navigation, the visual selection of options, the
+ * progress indicator and the mockup results screen.
  */
 (function () {
   "use strict";
@@ -41,7 +41,7 @@
     });
   }
 
-  // Escucha cambios en los radios de selección
+  // Tracks changes on the selection radios
   document.addEventListener("change", function (e) {
     if (e.target.matches("input[type='radio']")) {
       updateCardsSelection();
@@ -80,15 +80,14 @@
         $btnPrev.disabled = (step === 1);
       }
 
+      // Both labels come from the bundles through the button's data attributes.
       if ($btnNext) {
-        if (step === TOTAL_QUESTION_STEPS) {
-          $btnNext.querySelector("span:first-child").textContent = "Ver tutores recomendados";
-        } else {
-          $btnNext.querySelector("span:first-child").textContent = "Continuar";
-        }
+        $btnNext.querySelector("span:first-child").textContent = step === TOTAL_QUESTION_STEPS
+          ? $btnNext.dataset.finishLabel
+          : $btnNext.dataset.nextLabel;
       }
     } else {
-      // Pantalla final de resultados (Paso 5)
+      // Final results screen (step 5)
       if ($progressTrack) $progressTrack.hidden = true;
       if ($wizardNav) $wizardNav.hidden = true;
       buildExploreLink();
@@ -105,7 +104,7 @@
     if (radios.length > 0) {
       var hasChecked = Array.from(radios).some(function (r) { return r.checked; });
       if (!hasChecked) {
-        // Selecciona la primera opción por defecto si no seleccionó ninguna
+        // Picks the first option by default when none was selected
         radios[0].checked = true;
         updateCardsSelection();
       }
@@ -154,7 +153,7 @@
     });
   }
 
-  // Inicialización
+  // Initialization
   updateCardsSelection();
   renderStep(currentStep);
 
