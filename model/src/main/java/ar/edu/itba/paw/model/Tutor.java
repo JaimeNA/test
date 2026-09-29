@@ -33,6 +33,7 @@ public class Tutor {
     private final boolean published;
     private final short minutesPerClass;
     private final Set<Modality> modalities;
+    private final Set<TutorCategory> categories;
     private final Neighborhood neighborhood;
     private final OffsetDateTime createdAt;
     private final List<TutorLanguage> languages;
@@ -47,6 +48,7 @@ public class Tutor {
         this.published = builder.published;
         this.minutesPerClass = builder.minutesPerClass;
         this.modalities = Collections.unmodifiableSet(builder.modalities);
+        this.categories = Collections.unmodifiableSet(builder.categories);
         this.neighborhood = builder.neighborhood;
         this.createdAt = builder.createdAt;
         this.languages = Collections.unmodifiableList(builder.languages);
@@ -63,6 +65,8 @@ public class Tutor {
     public Set<Modality> getModalities() { return modalities; }
     public boolean isVirtual() { return modalities.contains(Modality.VIRTUAL); }
     public boolean isPresencial() { return modalities.contains(Modality.PRESENCIAL); }
+    /** What the tutor specializes in; empty when they picked none. */
+    public Set<TutorCategory> getCategories() { return categories; }
     /** Where the tutor teaches in person; {@code null} when they only teach online. */
     public Neighborhood getNeighborhood() { return neighborhood; }
     /** One photo per user: the tutor page shows the account's photo, null if they never uploaded one. */
@@ -181,6 +185,7 @@ public class Tutor {
                 .published(published)
                 .minutesPerClass(minutesPerClass)
                 .modalities(modalities)
+                .categories(categories)
                 .neighborhood(neighborhood)
                 .createdAt(createdAt)
                 .languages(languages)
@@ -214,6 +219,7 @@ public class Tutor {
         private boolean published;
         private short minutesPerClass = DEFAULT_MINUTES_PER_CLASS;
         private Set<Modality> modalities = EnumSet.of(Modality.VIRTUAL);
+        private Set<TutorCategory> categories = EnumSet.noneOf(TutorCategory.class);
         private Neighborhood neighborhood;
         private OffsetDateTime createdAt;
         private List<TutorLanguage> languages = Collections.emptyList();
@@ -230,6 +236,7 @@ public class Tutor {
         public Builder published(final boolean published) { this.published = published; return this; }
         public Builder minutesPerClass(final short minutesPerClass) { this.minutesPerClass = minutesPerClass; return this; }
         public Builder modalities(final Set<Modality> modalities) { this.modalities = modalities; return this; }
+        public Builder categories(final Set<TutorCategory> categories) { this.categories = categories; return this; }
         public Builder neighborhood(final Neighborhood neighborhood) { this.neighborhood = neighborhood; return this; }
         public Builder createdAt(final OffsetDateTime createdAt) { this.createdAt = createdAt; return this; }
         public Builder languages(final List<TutorLanguage> languages) { this.languages = languages; return this; }
