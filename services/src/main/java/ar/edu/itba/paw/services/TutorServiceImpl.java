@@ -20,6 +20,7 @@ import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.RatingSummary;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.TutorPublication;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
@@ -28,6 +29,7 @@ import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
+import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.persistence.TutorDao;
@@ -74,6 +76,7 @@ public class TutorServiceImpl implements TutorService {
             throw new AlreadyTutorException(userId);
         }
         requireNoRepeatedLanguage(publication.getLanguages());
+        requireAtMostMaxCategories(publication.getCategories());
 
         // assignRole doubles as the existence check: it throws UserNotFoundException
         // for an unknown id, so no separate lookup is needed.
@@ -100,6 +103,8 @@ public class TutorServiceImpl implements TutorService {
         tutorDao.createLanguages(tutor.getId(), publication.getLanguages(),
                 publication.getHourlyRate(), TutorLanguage.DEFAULT_CURRENCY);
 
+        tutorDao.createCategories(tutor.getId(), publication.getCategories());
+
         final List<WeeklyTimeRange> availability = WeeklyTimeRange.merge(publication.getAvailability());
         tutorDao.createAvailability(tutor.getId(), availability);
 
@@ -121,6 +126,17 @@ public class TutorServiceImpl implements TutorService {
             if (!seen.add(offer.getLanguage())) {
                 throw new DuplicateTutorLanguageException(offer.getLanguage());
             }
+        }
+    }
+
+    /**
+     * The form already caps the categories, but the rule is the domain's, not
+     * the web layer's: any caller of the service gets the same answer instead
+     * of a profile with more categories than allowed.
+     */
+    private static void requireAtMostMaxCategories(final Set<TutorCategory> categories) {
+        if (categories.size() > TutorCategory.MAX_PER_TUTOR) {
+            throw new TooManyCategoriesException(categories.size(), TutorCategory.MAX_PER_TUTOR);
         }
     }
 
@@ -181,6 +197,7 @@ public class TutorServiceImpl implements TutorService {
         final Tutor current = tutorDao.findPublishedById(tutorId)
                 .orElseThrow(() -> new TutorNotFoundException(tutorId));
         requireNoRepeatedLanguage(publication.getLanguages());
+        requireAtMostMaxCategories(publication.getCategories());
 
         final Neighborhood neighborhood = resolveNeighborhood(publication.getEffectiveNeighborhoodId());
 
@@ -194,6 +211,8 @@ public class TutorServiceImpl implements TutorService {
 
         tutorDao.updateLanguages(tutorId, publication.getLanguages(), publication.getHourlyRate(),
                 TutorLanguage.DEFAULT_CURRENCY);
+
+        tutorDao.updateCategories(tutorId, publication.getCategories());
 
         final List<WeeklyTimeRange> availability = WeeklyTimeRange.merge(publication.getAvailability());
         tutorDao.updateAvailability(tutorId, availability);
