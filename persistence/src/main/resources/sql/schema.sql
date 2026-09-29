@@ -93,6 +93,22 @@ CREATE TABLE IF NOT EXISTS tutor_modalities (
 	FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
+-- What a tutor specializes in (business, exams, legal...): one row per
+-- category, same pattern as tutor_modalities. The values mirror the
+-- TutorCategory enum. How many a tutor may carry (TutorCategory.MAX_PER_TUTOR)
+-- is enforced by the form and the service, not here: a CHECK cannot count the
+-- rows of its own table.
+CREATE TABLE IF NOT EXISTS tutor_categories (
+    tutor_id BIGINT NOT NULL,
+    category VARCHAR(30) NOT NULL,
+    PRIMARY KEY (tutor_id, category),
+    CONSTRAINT tutor_categories_check CHECK (category IN (
+        'BUSINESS', 'INTERNATIONAL_EXAM', 'TRAVEL_TOURISM', 'MIGRATION', 'CITIZENSHIP',
+        'CONVERSATION', 'JOB_INTERVIEWS', 'TECH_IT', 'LEGAL', 'HEALTH', 'CUSTOMER_SERVICE',
+        'PUBLIC_SPEAKING_PRO', 'PUBLIC_SPEAKING_EVENTS', 'WRITING', 'ACADEMIC')),
+	FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+
 -- min_level/max_level bound the range of levels the tutor teaches for that
 -- language (not the level the student is after). CEFR codes ('A1'..'C2')
 -- sort lexicographically the same as their actual level, so the filter

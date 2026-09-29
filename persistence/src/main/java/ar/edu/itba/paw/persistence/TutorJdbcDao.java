@@ -25,6 +25,7 @@ import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
@@ -49,6 +50,9 @@ public class TutorJdbcDao implements TutorDao {
             "INSERT INTO availability_rules (tutor_id, weekday, time_start, time_end) "
             + "VALUES (:tutorId, :weekday, :timeStart, :timeEnd)";
 
+    private static final String INSERT_CATEGORY =
+            "INSERT INTO tutor_categories (tutor_id, category) VALUES (:tutorId, :category)";
+
     private static final String UPDATE_PROFILE =
             "UPDATE tutor_profiles SET headline = :headline, presentation = :presentation, "
             + "neighborhood_id = :neighborhoodId WHERE tutor_id = :tutorId";
@@ -56,6 +60,8 @@ public class TutorJdbcDao implements TutorDao {
     private static final String DELETE_MODALITIES = "DELETE FROM tutor_modalities WHERE tutor_id = :tutorId";
 
     private static final String DELETE_LANGUAGES = "DELETE FROM tutor_languages WHERE tutor_id = :tutorId";
+
+    private static final String DELETE_CATEGORIES = "DELETE FROM tutor_categories WHERE tutor_id = :tutorId";
 
     /**
      * Expires the currently active slots, with valid_until as an exclusive
@@ -72,10 +78,10 @@ public class TutorJdbcDao implements TutorDao {
             + "WHERE tutor_id = :tutorId AND valid_until IS NULL";
 
     /**
-     * Profile + the user owning it + one row per language; the extractor
-     * groups them. offers_virtual/offers_presencial are scalar subqueries
-     * (not joins): a tutor has at most 2 rows in tutor_modalities, so an
-     * EXISTS per value does not multiply rows against the languages join.
+     * Profile + the user owning it + one row per (language, category); the
+     * extractor groups them. offers_virtual/offers_presencial are scalar
+     * subqueries (not joins): a tutor has at most 2 rows in tutor_modalities,
+     * so an EXISTS per value does not multiply rows against the languages join.
      */
     private static final String SELECT_TUTOR_COLUMNS =
             "p.tutor_id AS tutor_id, p.headline AS headline, p.presentation AS presentation, "
@@ -88,7 +94,8 @@ public class TutorJdbcDao implements TutorDao {
             + "u.profile_image_id AS profile_image_id, "
             + "u.created_at AS user_created_at, "
             + "l.tutor_language_id AS tutor_language_id, l.language_code AS language_code, "
-            + "l.min_level AS min_level, l.max_level AS max_level, l.hourly_rate AS hourly_rate, l.currency AS currency";
+            + "l.min_level AS min_level, l.max_level AS max_level, l.hourly_rate AS hourly_rate, l.currency AS currency, "
+            + "c.category AS category";
 
     private static final String FROM_TUTOR_JOINS =
             " FROM tutor_profiles p"
@@ -96,10 +103,18 @@ public class TutorJdbcDao implements TutorDao {
             + " JOIN tutor_languages l ON l.tutor_id = p.tutor_id"
             + " LEFT JOIN neighborhoods n ON n.neighborhood_id = p.neighborhood_id";
 
+    /**
+     * Only in the queries that load whole tutors (never in FROM_TUTOR_JOINS,
+     * which the COUNT and the id query share): a LEFT JOIN, so a tutor with no
+     * categories still comes out. The extractor groups the rows.
+     */
+    private static final String CATEGORIES_JOIN =
+            " LEFT JOIN tutor_categories c ON c.tutor_id = p.tutor_id";
+
     private static final String SELECT_BY_ID =
-            "SELECT " + SELECT_TUTOR_COLUMNS + FROM_TUTOR_JOINS
+            "SELECT " + SELECT_TUTOR_COLUMNS + FROM_TUTOR_JOINS + CATEGORIES_JOIN
             + " WHERE p.tutor_id = :tutorId AND p.published = TRUE"
-            + " ORDER BY l.language_code";
+            + " ORDER BY l.language_code, c.category";
 
     /**
      * Slots active today: valid_until is an exclusive bound, so a slot
@@ -129,9 +144,9 @@ public class TutorJdbcDao implements TutorDao {
             + " u.name AS sort_name, p.created_at AS sort_created" + FROM_TUTOR_JOINS;
  
     private static final String SEARCH_PAGE_BY_IDS =
-            "SELECT " + SELECT_TUTOR_COLUMNS + FROM_TUTOR_JOINS
+            "SELECT " + SELECT_TUTOR_COLUMNS + FROM_TUTOR_JOINS + CATEGORIES_JOIN
             + " WHERE p.tutor_id IN (:ids)"
-            + " ORDER BY p.tutor_id, l.language_code";
+            + " ORDER BY p.tutor_id, l.language_code, c.category";
 
     private static final ResultSetExtractor<List<Tutor>> TUTORS_EXTRACTOR = new TutorResultSetExtractor();
 
@@ -230,6 +245,27 @@ public class TutorJdbcDao implements TutorDao {
                                 final String currency) {
         jdbcTemplate.update(DELETE_LANGUAGES, new MapSqlParameterSource("tutorId", tutorId));
         createLanguages(tutorId, offers, hourlyRate, currency);
+    }
+
+    @Override
+    public void createCategories(final long tutorId, final Set<TutorCategory> categories) {
+        if (categories.isEmpty()) {
+            return;
+        }
+
+        final SqlParameterSource[] batch = categories.stream()
+                .map(category -> new MapSqlParameterSource()
+                        .addValue("tutorId", tutorId)
+                        .addValue("category", category.name()))
+                .toArray(SqlParameterSource[]::new);
+
+        jdbcTemplate.batchUpdate(INSERT_CATEGORY, batch);
+    }
+
+    @Override
+    public void updateCategories(final long tutorId, final Set<TutorCategory> categories) {
+        jdbcTemplate.update(DELETE_CATEGORIES, new MapSqlParameterSource("tutorId", tutorId));
+        createCategories(tutorId, categories);
     }
 
     @Override
