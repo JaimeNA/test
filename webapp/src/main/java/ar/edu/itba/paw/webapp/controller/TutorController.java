@@ -25,6 +25,7 @@ import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.NeighborhoodService;
@@ -71,6 +72,8 @@ public class TutorController {
     private ModelAndView withCatalogs(final ModelAndView mav) {
         return mav.addObject("allLanguages", Language.values())
                 .addObject("allLevels", ProficiencyLevel.values())
+                .addObject("allCategories", TutorCategory.values())
+                .addObject("maxCategories", TutorCategory.MAX_PER_TUTOR)
                 .addObject("allNeighborhoods", neighborhoodService.listAll());
     }
 
