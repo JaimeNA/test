@@ -248,6 +248,23 @@ class ReservationServiceImplTest {
     }
 
     /**
+     * Behavior only: the exact cutoff instant is an implementation detail,
+     * so this checks that the service returns whatever the DAO reports, not
+     * what argument it was called with (no Mockito.verify/captor).
+     */
+    @Test
+    void expireStalePendingReservationsReturnsWhatTheDaoDeleted() {
+        // Arrange
+        when(reservationDao.expireStalePendingReservations(any())).thenReturn(4);
+
+        // Act
+        final int expired = reservationService.expireStalePendingReservations();
+
+        // Assert
+        assertEquals(4, expired);
+    }
+
+    /**
      * The bug this test pins down: picking 09:00 and 14:00 used to travel as the
      * single span 09:00-15:00 and book the five hours in between, which the
      * tutor never offered.

@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -168,6 +169,18 @@ public class ReservationServiceImpl implements ReservationService {
                 () -> emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), reservation, goal)));
         
         return reservation;
+    }
+
+    @Scheduled(fixedRate = EXPIRE_PENDING_SWEEP_FIXED_RATE_MS)
+    @Transactional
+    @Override
+    public int expireStalePendingReservations() {
+        final OffsetDateTime cutoff = OffsetDateTime.now().minusHours(PENDING_EXPIRATION_HOURS);
+        final int expired = reservationDao.expireStalePendingReservations(cutoff);
+        if (expired > 0) {
+            LOGGER.info("Expired {} stale pending reservation(s) older than {}h", expired, PENDING_EXPIRATION_HOURS);
+        }
+        return expired;
     }
 
     @Transactional(readOnly = true)
