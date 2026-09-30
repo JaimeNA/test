@@ -25,6 +25,7 @@ import ar.edu.itba.paw.model.ReservationWithCounterpart;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.UserClasses;
 import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
@@ -233,7 +234,15 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Transactional(readOnly = true)
     @Override
-    public Page<ReservationWithCounterpart> getByStudentIdWithTutorName(final long studentId, final int page, final int pageSize) {
+    public UserClasses getClasses(final long userId, final int studentPage, final int studentPageSize,
+                                  final int tutorPage, final int tutorPageSize) {
+        return new UserClasses(
+                getByStudentIdWithTutorName(userId, studentPage, studentPageSize),
+                getByTutorIdWithStudentName(userId, tutorPage, tutorPageSize));
+    }
+
+    private Page<ReservationWithCounterpart> getByStudentIdWithTutorName(final long studentId, final int page,
+                                                                         final int pageSize) {
         final int totalItems = reservationDao.countByStudentId(studentId);
         final List<ReservationWithCounterpart> items = totalItems == 0
                 ? Collections.emptyList()
@@ -241,10 +250,9 @@ public class ReservationServiceImpl implements ReservationService {
         return new Page<>(items, page, pageSize, totalItems);
     }
 
-    /** Same as {@link #getByStudentIdWithTutorName(long, int, int)}, from the tutor's side. */
-    @Transactional(readOnly = true)
-    @Override
-    public Page<ReservationWithCounterpart> getByTutorIdWithStudentName(final long tutorId, final int page, final int pageSize) {
+    /** Same as {@link #getByStudentIdWithTutorName}, from the tutor's side. */
+    private Page<ReservationWithCounterpart> getByTutorIdWithStudentName(final long tutorId, final int page,
+                                                                         final int pageSize) {
         final int totalItems = reservationDao.countByTutorId(tutorId);
         final List<ReservationWithCounterpart> items = totalItems == 0
                 ? Collections.emptyList()

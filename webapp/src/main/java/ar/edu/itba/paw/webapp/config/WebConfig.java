@@ -48,7 +48,6 @@ import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.webapp.converter.StringToTimeSlotConverter;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
-import ar.edu.itba.paw.webapp.i18n.UserLocaleContextResolver;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import ar.edu.itba.paw.webapp.interceptor.VerificationInterceptor;
 
@@ -135,26 +134,7 @@ public class WebConfig implements WebMvcConfigurer {
         final ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasenames("i18n/messages", "i18n/email_messages");
         messageSource.setDefaultEncoding(StandardCharsets.UTF_8.name());
-        // A key missing from a locale bundle falls back to the default bundle
-        // (messages.properties, Spanish), not to the server's JVM locale.
-        messageSource.setFallbackToSystemLocale(false);
         return messageSource;
-    }
-
-    /**
-     * Locale and time zone of every request (see {@link UserLocaleContextResolver}).
-     * The locale is the one saved on the user's account, or for a visitor the
-     * one negotiated with the browser's {@code Accept-Language}; Spanish is
-     * only the fallback for a browser that asks for no language the site has.
-     * The default zone only applies to a visitor whose browser has not
-     * reported one yet.
-     */
-    @Bean
-    public LocaleResolver localeResolver() {
-        final UserLocaleContextResolver resolver = new UserLocaleContextResolver();
-        resolver.setDefaultLocale(Locale.of(AppLocale.ES.getCode()));
-        resolver.setDefaultTimeZone(TimeZone.getTimeZone(User.DEFAULT_TIMEZONE));
-        return resolver;
     }
 
     @Bean

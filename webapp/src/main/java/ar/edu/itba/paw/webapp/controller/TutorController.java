@@ -201,8 +201,8 @@ public class TutorController {
         final Tutor tutor = tutorService.getPublishedById(currentUser.getUserId());// VARIAS LLAMADAS A SERVICE PARA
                                                                                    // HACER UNA VISTA
         return editView(tutor)// editView llama a withCatalogs, que llama a neighborhoodService.listAll()
-                .addObject(PROFILE_FORM_ATTRIBUTE, TutorProfileForm.of(tutor));
-    }
+                .addObject(PROFILE_FORM_ATTRIBUTE, TutorProfileForm.of(tutor));//ESTA MAL? listAll SOLO TRAE UNA LISTA FIJA DE BARRIOS PARA UN SELECT CASCADA
+    }//SE PODRIA SOLUCIONAR HACIENDO QUE LOS BARRIOS SEAN UN ENUM, PERO SERIA IDEAL EVITAR ESO
 
     @RequestMapping(value = "/tutor/profile/edit", method = RequestMethod.POST)
     @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")

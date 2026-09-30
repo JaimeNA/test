@@ -312,6 +312,11 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-slotgrid-label { height: 21px; font-family: var(--paw-font-mono); font-size: 10px; line-height: 12px; opacity: 0.75; }
 .paw-slotgrid-day { flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .paw-slotgrid-dayname { font-family: var(--paw-font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; text-align: center; height: 23px; }
+/* days that wrapped around to next week: a gold dot on the header, and a dashed line where this week starts */
+.paw-slotgrid-nextweek-mark { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--paw-gold); margin-left: 4px; vertical-align: middle; }
+.paw-slotgrid-day-nextweek .paw-slotgrid-dayname { color: var(--paw-gold); opacity: 1; }
+.paw-slotgrid-day-nextweek + .paw-slotgrid-day:not(.paw-slotgrid-day-nextweek) { position: relative; }
+.paw-slotgrid-day-nextweek + .paw-slotgrid-day:not(.paw-slotgrid-day-nextweek)::before { content: ""; position: absolute; top: 0; bottom: 0; left: -3px; border-left: 1px dashed var(--paw-gold); }
 .paw-slotgrid-cell { height: 18px; border-radius: 2px; cursor: pointer; background: rgba(0,0,0,0.1); }
 .paw-slotgrid-cell-free { background: rgba(255,255,255,0.85); }
 .paw-slotgrid-cell-busy { background: rgba(0,0,0,0.28); cursor: not-allowed; }

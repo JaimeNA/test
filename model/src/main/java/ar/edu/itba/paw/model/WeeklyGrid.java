@@ -68,6 +68,21 @@ public final class WeeklyGrid {
         return dates;
     }
 
+    /**
+     * Per column, Monday first, whether its date falls in the week after the
+     * one {@code firstDay} is in: the columns before {@code firstDay}'s weekday
+     * wrap around to next week, and the view flags them so they are not read
+     * as this week's.
+     */
+    public List<Boolean> getNextWeek() {
+        final int firstWeekday = weekdayOf(firstDay);
+        final List<Boolean> nextWeek = new ArrayList<>(DAYS);
+        for (int day = 0; day < DAYS; day++) {
+            nextWeek.add(day < firstWeekday);
+        }
+        return nextWeek;
+    }
+
     /** {@code [day][block]}, true where something was marked. The view reads it cell by cell. */
     public boolean[][] getCells() { return cells; }
 
