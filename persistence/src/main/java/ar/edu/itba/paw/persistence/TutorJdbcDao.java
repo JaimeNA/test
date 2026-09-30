@@ -31,7 +31,6 @@ import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
-import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
@@ -56,9 +55,6 @@ public class TutorJdbcDao implements TutorDao {
             "INSERT INTO availability_rules (tutor_id, weekday, time_start, time_end) "
             + "VALUES (:tutorId, :weekday, :timeStart, :timeEnd)";
 
-    private static final String INSERT_CATEGORY =
-            "INSERT INTO tutor_categories (tutor_id, category) VALUES (:tutorId, :category)";
-
     private static final String UPDATE_PROFILE =
             "UPDATE tutor_profiles SET headline = :headline, presentation = :presentation, "
             + "neighborhood_id = :neighborhoodId WHERE tutor_id = :tutorId";
@@ -66,8 +62,6 @@ public class TutorJdbcDao implements TutorDao {
     private static final String DELETE_MODALITIES = "DELETE FROM tutor_modalities WHERE tutor_id = :tutorId";
 
     private static final String DELETE_LANGUAGES = "DELETE FROM tutor_languages WHERE tutor_id = :tutorId";
-
-    private static final String DELETE_CATEGORIES = "DELETE FROM tutor_categories WHERE tutor_id = :tutorId";
 
     /**
      * Expires the currently active slots, with valid_until as an exclusive
@@ -251,27 +245,6 @@ public class TutorJdbcDao implements TutorDao {
                                 final String currency) {
         jdbcTemplate.update(DELETE_LANGUAGES, new MapSqlParameterSource("tutorId", tutorId));
         createLanguages(tutorId, offers, hourlyRate, currency);
-    }
-
-    @Override
-    public void createCategories(final long tutorId, final Set<TutorCategory> categories) {
-        if (categories.isEmpty()) {
-            return;
-        }
-
-        final SqlParameterSource[] batch = categories.stream()
-                .map(category -> new MapSqlParameterSource()
-                        .addValue("tutorId", tutorId)
-                        .addValue("category", category.name()))
-                .toArray(SqlParameterSource[]::new);
-
-        jdbcTemplate.batchUpdate(INSERT_CATEGORY, batch);
-    }
-
-    @Override
-    public void updateCategories(final long tutorId, final Set<TutorCategory> categories) {
-        jdbcTemplate.update(DELETE_CATEGORIES, new MapSqlParameterSource("tutorId", tutorId));
-        createCategories(tutorId, categories);
     }
 
     @Override

@@ -13,16 +13,17 @@ import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
-import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 
 /**
  * Owner of the tables of the tutor aggregate: {@code tutor_profiles},
- * {@code tutor_modalities}, {@code tutor_languages}, {@code tutor_categories}
- * and {@code availability_rules}. It reads them joining {@code users}, which
- * belongs to {@code UserDao}, to avoid one query per listed tutor.
+ * {@code tutor_modalities}, {@code tutor_languages} and
+ * {@code availability_rules}. It reads them joining {@code users}, which
+ * belongs to {@code UserDao}, to avoid one query per listed tutor. It also
+ * joins {@code tutor_categories} to complete the {@code Tutor} entity, but
+ * never writes it: that table's sole owner is {@code TutorCategoryDao}.
  */
 public interface TutorDao {
 
@@ -37,9 +38,6 @@ public interface TutorDao {
 
     /** Inserts all of the tutor's languages in a single batch statement. */
     void createLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
-
-    /** Inserts all of the tutor's categories in a single batch statement; an empty set inserts nothing. */
-    void createCategories(long tutorId, Set<TutorCategory> categories);
 
     /** Inserts all the availability slots in a single batch statement. */
     void createAvailability(long tutorId, List<WeeklyTimeRange> ranges);
@@ -60,13 +58,6 @@ public interface TutorDao {
      * deleting them is safe.
      */
     void updateLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
-
-    /**
-     * Atomic replacement (DELETE + INSERT batch) of the tutor's categories; an
-     * empty set leaves the tutor with none. Nothing references
-     * {@code tutor_categories} from outside, so deleting them is safe.
-     */
-    void updateCategories(long tutorId, Set<TutorCategory> categories);
 
     /**
      * Replaces the current weekly availability with the given slots. Unlike

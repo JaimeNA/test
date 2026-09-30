@@ -38,6 +38,7 @@ import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
+import ar.edu.itba.paw.persistence.TutorCategoryDao;
 import ar.edu.itba.paw.persistence.TutorDao;
 
 @Service
@@ -57,17 +58,20 @@ public class TutorServiceImpl implements TutorService {
     private static final String NO_HEADLINE = null;
 
     private final TutorDao tutorDao;
+    private final TutorCategoryDao tutorCategoryDao;
     private final UserService userService;
     private final NeighborhoodService neighborhoodService;
     private final LanguageNameMatcher languageNameMatcher;
     private final ReviewService reviewService;
 
     @Autowired
-    public TutorServiceImpl(final TutorDao tutorDao, final UserService userService,
+    public TutorServiceImpl(final TutorDao tutorDao, final TutorCategoryDao tutorCategoryDao,
+            final UserService userService,
             final NeighborhoodService neighborhoodService,
             final LanguageNameMatcher languageNameMatcher,
             final ReviewService reviewService) {
         this.tutorDao = tutorDao;
+        this.tutorCategoryDao = tutorCategoryDao;
         this.userService = userService;
         this.neighborhoodService = neighborhoodService;
         this.languageNameMatcher = languageNameMatcher;
@@ -111,7 +115,7 @@ public class TutorServiceImpl implements TutorService {
         tutorDao.createLanguages(tutor.getId(), publication.getLanguages(),
                 publication.getHourlyRate(), TutorLanguage.DEFAULT_CURRENCY);
 
-        tutorDao.createCategories(tutor.getId(), publication.getCategories());
+        tutorCategoryDao.createCategories(tutor.getId(), publication.getCategories());
 
         final List<WeeklyTimeRange> availability = WeeklyTimeRange.merge(publication.getAvailability());
         tutorDao.createAvailability(tutor.getId(), availability);
@@ -220,7 +224,7 @@ public class TutorServiceImpl implements TutorService {
         tutorDao.updateLanguages(tutorId, publication.getLanguages(), publication.getHourlyRate(),
                 TutorLanguage.DEFAULT_CURRENCY);
 
-        tutorDao.updateCategories(tutorId, publication.getCategories());
+        tutorCategoryDao.updateCategories(tutorId, publication.getCategories());
 
         final List<WeeklyTimeRange> availability = WeeklyTimeRange.merge(publication.getAvailability());
         tutorDao.updateAvailability(tutorId, availability);

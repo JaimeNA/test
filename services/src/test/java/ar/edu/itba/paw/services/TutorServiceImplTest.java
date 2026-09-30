@@ -40,6 +40,7 @@ import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
+import ar.edu.itba.paw.persistence.TutorCategoryDao;
 import ar.edu.itba.paw.persistence.TutorDao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -73,6 +74,9 @@ class TutorServiceImplTest {
 
     @Mock
     private TutorDao tutorDao;
+
+    @Mock
+    private TutorCategoryDao tutorCategoryDao;
 
     @Mock
     private UserService userService;

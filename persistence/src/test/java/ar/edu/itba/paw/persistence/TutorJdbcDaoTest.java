@@ -225,59 +225,6 @@ class TutorJdbcDaoTest {
         assertEquals(Collections.singletonList("de"), codes);
     }
 
-    // ---- createCategories / updateCategories -----------------------------
-
-    @Test
-    void createCategoriesInsertsEveryChosenCategory() {
-        // Arrange
-        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
-
-        // Act
-        tutorDao.createCategories(tutorId, EnumSet.of(TutorCategory.LEGAL, TutorCategory.BUSINESS));
-
-        // Assert
-        assertEquals(Arrays.asList("BUSINESS", "LEGAL"), storedCategories());
-    }
-
-    @Test
-    void createCategoriesInsertsNothingForAnEmptySet() {
-        // Arrange
-        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
-
-        // Act
-        tutorDao.createCategories(tutorId, EnumSet.noneOf(TutorCategory.class));
-
-        // Assert
-        assertTrue(storedCategories().isEmpty());
-    }
-
-    @Test
-    void updateCategoriesReplacesThePreviousSet() {
-        // Arrange
-        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
-        insertCategory(tutorId, TutorCategory.BUSINESS);
-        insertCategory(tutorId, TutorCategory.LEGAL);
-
-        // Act
-        tutorDao.updateCategories(tutorId, EnumSet.of(TutorCategory.HEALTH));
-
-        // Assert
-        assertEquals(Collections.singletonList("HEALTH"), storedCategories());
-    }
-
-    @Test
-    void updateCategoriesWithAnEmptySetLeavesTheTutorWithNone() {
-        // Arrange
-        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
-        insertCategory(tutorId, TutorCategory.BUSINESS);
-
-        // Act
-        tutorDao.updateCategories(tutorId, EnumSet.noneOf(TutorCategory.class));
-
-        // Assert
-        assertTrue(storedCategories().isEmpty());
-    }
-
     @Test
     void findPublishedByIdReturnsTheTutorsCategories() {
         // Arrange
@@ -1052,11 +999,6 @@ class TutorJdbcDaoTest {
     private List<String> storedModalities() {
         return jdbcTemplate.getJdbcOperations().queryForList(
                 "SELECT modality FROM tutor_modalities WHERE tutor_id = ? ORDER BY modality", String.class, tutorId);
-    }
-
-    private List<String> storedCategories() {
-        return jdbcTemplate.getJdbcOperations().queryForList(
-                "SELECT category FROM tutor_categories WHERE tutor_id = ? ORDER BY category", String.class, tutorId);
     }
 
     /**
