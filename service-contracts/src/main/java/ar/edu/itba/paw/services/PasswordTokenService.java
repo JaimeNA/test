@@ -3,8 +3,8 @@ package ar.edu.itba.paw.services;
 import java.util.List;
 import java.util.Optional;
 
-import ar.edu.itba.paw.models.Token;
-import ar.edu.itba.paw.models.User;
+import ar.edu.itba.paw.model.Token;
+import ar.edu.itba.paw.model.User;
 
 public interface PasswordTokenService {
     void createPasswordResetTokenForUser(final String email);

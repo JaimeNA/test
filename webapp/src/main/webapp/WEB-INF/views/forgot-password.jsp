@@ -19,7 +19,7 @@
 
                 <header class="paw-header">
                     <span class="paw-eyebrow">
-                        <spring:message code="Global.brand" />
+                        <spring:message code="forgotPassword.eyebrow" />
                     </span>
 
                     <spring:message var="forgotPasswordHeading"
@@ -33,7 +33,7 @@
                 </header>
 
                 <c:url var="resetPasswordUrl" value="/forgot-password" />
-                <form action="${resetPasswordUrl}" method="post" class="paw-auth-form">
+                <form modelAttribute="forgotPasswordForm" action="${resetPasswordUrl}" method="post" class="paw-auth-form">
 
                     <input type="hidden"
                         name="${_csrf.parameterName}"
@@ -65,7 +65,7 @@
 
                     <div class="paw-newtutor-footer">
                         <spring:message var="cancelBtnText"
-                            code="ForgotPassword.back" />
+                            code="forgotPassword.back" />
                         <ui:button
                             text="${cancelBtnText}"
                             type="ghost"

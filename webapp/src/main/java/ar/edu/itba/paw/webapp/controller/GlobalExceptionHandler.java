@@ -18,6 +18,7 @@ import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.ImageNotFoundException;
+import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
@@ -54,6 +55,11 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public void imageNotFound() {
         // 404 with no body: callers requesting a missing image do not need HTML.
+    }
+
+    @ExceptionHandler(UserNotFoundException.class)
+    public ModelAndView userNotFound() {
+        return new ModelAndView("redirect:/");
     }
 
     /**

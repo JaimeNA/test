@@ -112,6 +112,24 @@ public class EmailServiceImpl implements EmailService {
     }
 
     @Override
+    public void sendChangePasswordEmail(User user, String resetToken) {
+
+        String resetUrl = baseUrl + "/reset-password?token=" + resetToken;
+
+        final Context thymeleafContext = new Context(localeOf(user));
+        thymeleafContext.setVariable("recipientName", user.getName());
+        thymeleafContext.setVariable("actionUrl", resetUrl);
+        final String htmlBody = thymeleafTemplateEngine.process("reset-password", thymeleafContext);
+        final String subject = messageSource.getMessage("email.resetPassword.title", null, thymeleafContext.getLocale());
+        try {
+            sendHtmlMessage(user.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send reset password email to {}", user.getEmail(), e);
+        }
+    }
+
+
+    @Override
     public void sendVerificationEmail(User user, String resetToken) {
 
         String resetUrl = baseUrl + "/verify-email?token=" + resetToken;
@@ -124,7 +142,7 @@ public class EmailServiceImpl implements EmailService {
         try {
             sendHtmlMessage(user.getEmail(), subject, htmlBody);
         } catch (MessagingException e) {
-            LOGGER.error("Failed to send welcome email to {}", user.getEmail(), e);
+            LOGGER.error("Failed to send verify email email to {}", user.getEmail(), e);
         }
     }
 

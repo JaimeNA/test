@@ -253,6 +253,7 @@ public class WebConfig implements WebMvcConfigurer {
                     "/not-verified",
                     "/login",
                     "/register",
+                    "/forgot-password",
                     "/send-verification-email",
                     "/verification-status",
                     "/verify-email",

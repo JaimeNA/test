@@ -12,7 +12,15 @@
 <div class="paw-auth-wrap">
 
     <div class="paw-auth-card">
+    
+    <c:if test="${not empty message}">
+        <div class="paw-alert paw-alert-success">
+            <spring:message code="${message}" />
+        </div>
+    </c:if>
+    
     <a class="paw-auth-back" href="<c:url value='/'/>"><spring:message code="login.to.home" /></a>
+    
     <header class="paw-header">
         <span class="paw-eyebrow"><spring:message code="login.eyebrow" /></span>
         <spring:message var="loginHeadingText" code="login.heading" htmlEscape="false" />
@@ -28,11 +36,6 @@
     <c:if test="${param.error != null}">
         <div class="paw-alert paw-alert-error" role="alert">
             <spring:message code="login.error" />
-        </div>
-    </c:if>
-    <c:if test="${param.logout != null}">
-        <div class="paw-alert paw-alert-success" role="status">
-            <spring:message code="login.logoutSuccess" />
         </div>
     </c:if>
 
@@ -71,11 +74,9 @@
                 <form:checkbox path="rememberMe" id="login-remember" cssClass="paw-checkbox" />
                 <spring:message code="login.rememberMe" />
             </label>
-            <!--
             <a class="paw-inline-link" href="<c:url value='/forgot-password'/>">
                 <spring:message code="login.forgotPassword" />
             </a>
-            -->
         </div>
 
         <div class="paw-newtutor-footer">

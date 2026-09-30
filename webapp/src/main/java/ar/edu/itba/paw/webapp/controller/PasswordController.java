@@ -1,9 +1,11 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import javax.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -13,8 +15,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.UserService;
-import ar.edu.itba.paw.services.VerificationTokenService;
+import ar.edu.itba.paw.services.PasswordTokenService;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
+import ar.edu.itba.paw.webapp.form.LoginForm;
 import ar.edu.itba.paw.webapp.form.ForgotPasswordForm;
 
 @Controller
@@ -39,7 +42,9 @@ public class PasswordController {
 
 
     @RequestMapping(value = "/forgot-password")
-    public ModelAndView showForgotPasswordPage() {
+    public ModelAndView forgotPassword(
+        @ModelAttribute("forgotPasswordForm") final ForgotPasswordForm form
+        ) {
 
         ModelAndView mv = new ModelAndView("forgot-password");
 
@@ -47,15 +52,18 @@ public class PasswordController {
     }
 
     @RequestMapping(value = "/forgot-password", method = RequestMethod.POST)
-    public ModelAndView resetPassword(
-        @Valid @ModelAttribute ForgotPasswordForm form
+    public ModelAndView forgotPassword(
+        @Valid @ModelAttribute ForgotPasswordForm form,
+        final BindingResult errors
     ) {
-
+        if (errors.hasErrors()) {
+            return forgotPassword(form);
+        }
         passwordTokenService.createPasswordResetTokenForUser(form.getEmail());
 
         ModelAndView mv = new ModelAndView("login");
-        
-        mv.addObject("message", "EmailSent.authForm.email");
+        mv.addObject("loginForm", new LoginForm());
+        mv.addObject("message", "forgotPassword.emailSent");
 
         return mv;
     }
