@@ -1,603 +1,245 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-    <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
-        <%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
-            <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
-                <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
+<%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 
-                    <ui:pageHead />
+<ui:pageHead />
 
-                    <body class="paw-page" data-has-results="${hasResults eq true}">
-                        <ui:navbar />
+<body class="paw-page">
+    <ui:navbar />
 
-                        <div class="paw-container paw-container-narrow">
-                            <div class="paw-assistant-top">
-                                <a href="<c:url value='/'/>"
-                                    class="paw-btn paw-btn-ghost paw-btn-sm paw-assistant-back">
-                                    <span aria-hidden="true">&larr;</span>
-                                    <span>
-                                        <spring:message code="assistant.back" />
-                                    </span>
-                                </a>
+    <div class="paw-container paw-container-narrow">
+        <div class="paw-assistant-top">
+            <a href="<c:url value='/'/>" class="paw-btn paw-btn-ghost paw-btn-sm paw-assistant-back">
+                <span aria-hidden="true">&larr;</span>
+                <span><spring:message code="assistant.back" /></span>
+            </a>
+        </div>
+
+        <header class="paw-header paw-assistant-header">
+            <span class="paw-eyebrow"><spring:message code="assistant.eyebrow" /></span>
+            <spring:message var="assistantHeading" code="assistant.title" htmlEscape="false" />
+            <ui:heading level="1" text="${assistantHeading}" />
+            <p class="paw-assistant-subtitle"><spring:message code="assistant.subtitle" /></p>
+        </header>
+
+        <%-- With recommendations the wizard starts hidden; "edit answers" brings it back with the same answers checked. --%>
+        <div id="assistant-wizard" <c:if test="${matches ne null}">hidden</c:if>>
+            <div class="paw-wizard-progress">
+                <div class="paw-wizard-progress-info">
+                    <span class="paw-wizard-step-label">
+                        <spring:message code="assistant.step" /> <strong id="step-number"></strong>
+                        <spring:message code="assistant.stepOf" /> <span id="step-total"></span>
+                    </span>
+                    <span class="paw-wizard-percent" id="step-percent"></span>
+                </div>
+                <div class="paw-wizard-track" id="wizard-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+                    <div class="paw-wizard-fill" id="wizard-fill"></div>
+                </div>
+            </div>
+
+            <form method="get" action="<c:url value='/assistant'/>" id="wizard-form">
+                <div class="paw-wizard-body">
+
+                    <!-- STEP 1: Language -->
+                    <ui:wizardStep titleCode="assistant.step1.title" descCode="assistant.step1.desc">
+                        <ui:optionGroup columns="3" labelCode="assistant.step1.title">
+                            <c:forEach var="lang" items="${allLanguages}">
+                                <spring:message var="flagCode" code="language.${lang}.flag" htmlEscape="false" />
+                                <label class="paw-selection-card paw-lang-card">
+                                    <input type="radio" name="language" value="<c:out value='${lang}'/>" class="paw-sr-only"
+                                           <c:if test="${assistantForm.language eq lang}">checked</c:if>>
+                                    <div class="paw-selection-card-inner">
+                                        <span class="paw-lang-flag-lg"
+                                              style="background-image:url('https://flagcdn.com/w40/<c:out value='${flagCode}'/>.png');"
+                                              aria-hidden="true"></span>
+                                        <span class="paw-selection-card-title"><spring:message code="language.${lang}" /></span>
+                                    </div>
+                                </label>
+                            </c:forEach>
+                        </ui:optionGroup>
+                    </ui:wizardStep>
+
+                    <!-- STEP 2: Categories. Optional and multiple: a tutor meets it having any of them, as in the listing. -->
+                    <ui:wizardStep titleCode="assistant.step2.title" descCode="assistant.step2.desc" hidden="true">
+                        <spring:message var="categoriesLabel" code="assistant.step2.title" htmlEscape="false" />
+                        <div class="paw-option-pills" role="group" aria-label="<c:out value='${categoriesLabel}'/>">
+                            <c:forEach var="category" items="${allCategories}">
+                                <label class="paw-checkbox-pill">
+                                    <input type="checkbox" name="categories" value="<c:out value='${category}'/>"
+                                           <c:if test="${assistantForm.categories.contains(category)}">checked</c:if>>
+                                    <span><spring:message code="category.${category}" /></span>
+                                </label>
+                            </c:forEach>
+                        </div>
+                    </ui:wizardStep>
+
+                    <!-- STEP 3: Level. Each option sends the CEFR level the tutor must cover. -->
+                    <ui:wizardStep titleCode="assistant.step3.title" descCode="assistant.step3.desc" hidden="true">
+                        <ui:optionGroup columns="1" labelCode="assistant.step3.title">
+                            <ui:optionCard name="level" value="A1" checked="${assistantForm.level eq 'A1'}"
+                                           titleCode="assistant.level.beginner.title" descCode="assistant.level.beginner.desc"
+                                           badgeClass="paw-badge-green">
+                                <jsp:attribute name="icon">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                    </svg>
+                                </jsp:attribute>
+                            </ui:optionCard>
+
+                            <ui:optionCard name="level" value="B1" checked="${assistantForm.level eq 'B1'}"
+                                           titleCode="assistant.level.intermediate.title" descCode="assistant.level.intermediate.desc"
+                                           badgeClass="paw-badge-gold">
+                                <jsp:attribute name="icon">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                                    </svg>
+                                </jsp:attribute>
+                            </ui:optionCard>
+
+                            <ui:optionCard name="level" value="C1" checked="${assistantForm.level eq 'C1'}"
+                                           titleCode="assistant.level.advanced.title" descCode="assistant.level.advanced.desc"
+                                           badgeClass="paw-badge-indigo">
+                                <jsp:attribute name="icon">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="12" cy="8" r="7"></circle>
+                                        <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
+                                    </svg>
+                                </jsp:attribute>
+                            </ui:optionCard>
+                        </ui:optionGroup>
+                    </ui:wizardStep>
+
+                    <!-- STEP 4: Preferences. Every group has a "no preference" option (empty value), checked by default. -->
+                    <ui:wizardStep titleCode="assistant.step4.title" descCode="assistant.step4.desc" hidden="true">
+                        <ui:prefBlock titleCode="assistant.modality.title">
+                            <ui:optionGroup columns="3" labelCode="assistant.modality.title">
+                                <ui:optionCard name="modality" value="VIRTUAL" checked="${assistantForm.modality eq 'VIRTUAL'}"
+                                               titleCode="assistant.modality.online.title" descCode="assistant.modality.online.desc" />
+                                <ui:optionCard name="modality" value="PRESENCIAL" checked="${assistantForm.modality eq 'PRESENCIAL'}"
+                                               titleCode="assistant.modality.presencial.title" descCode="assistant.modality.presencial.desc" />
+                                <ui:optionCard name="modality" value="" checked="${empty assistantForm.modality}"
+                                               titleCode="assistant.modality.both.title" descCode="assistant.modality.both.desc" />
+                            </ui:optionGroup>
+                        </ui:prefBlock>
+
+                        <ui:prefBlock titleCode="assistant.time.title">
+                            <div class="paw-option-pills">
+                                <c:forEach var="band" items="${allBands}">
+                                    <label class="paw-checkbox-pill">
+                                        <input type="checkbox" name="bands" value="<c:out value='${band}'/>"
+                                               <c:if test="${assistantForm.bands.contains(band)}">checked</c:if>>
+                                        <span><spring:message code="band.${band}" /></span>
+                                    </label>
+                                </c:forEach>
+                                <label class="paw-checkbox-pill">
+                                    <input type="checkbox" name="weekend" value="true"
+                                           <c:if test="${assistantForm.weekend}">checked</c:if>>
+                                    <span><spring:message code="assistant.time.weekend" /></span>
+                                </label>
                             </div>
+                        </ui:prefBlock>
 
-                            <header class="paw-header paw-assistant-header">
-                                <span class="paw-eyebrow">
-                                    <spring:message code="assistant.eyebrow" />
-                                </span>
-                                <spring:message var="assistantHeading" code="assistant.title" htmlEscape="false" />
-                                <ui:heading level="1" text="${assistantHeading}" />
-                                <p class="paw-assistant-subtitle">
-                                    <spring:message code="assistant.subtitle" />
-                                </p>
-                            </header>
+                        <ui:prefBlock titleCode="assistant.price.title">
+                            <spring:message var="hourlySuffix" code="tutor.detail.hourlySuffix" htmlEscape="false" />
+                            <ui:optionGroup columns="3" labelCode="assistant.price.title">
+                                <ui:optionCard name="maxPrice" value="${assistantForm.lowBudget}"
+                                               checked="${assistantForm.maxPrice eq assistantForm.lowBudget}"
+                                               titleCode="assistant.price.low">
+                                    <jsp:attribute name="detail">
+                                        <spring:message code="assistant.price.upTo" />
+                                        <ui:price amount="${assistantForm.lowBudget}" suffix="${hourlySuffix}" />
+                                    </jsp:attribute>
+                                </ui:optionCard>
+                                <ui:optionCard name="maxPrice" value="${assistantForm.standardBudget}"
+                                               checked="${assistantForm.maxPrice eq assistantForm.standardBudget}"
+                                               titleCode="assistant.price.mid">
+                                    <jsp:attribute name="detail">
+                                        <spring:message code="assistant.price.upTo" />
+                                        <ui:price amount="${assistantForm.standardBudget}" suffix="${hourlySuffix}" />
+                                    </jsp:attribute>
+                                </ui:optionCard>
+                                <ui:optionCard name="maxPrice" value="" checked="${empty assistantForm.maxPrice}"
+                                               titleCode="assistant.price.high" />
+                            </ui:optionGroup>
+                        </ui:prefBlock>
+                    </ui:wizardStep>
 
-                            <!-- Progress indicator -->
-                            <div class="paw-wizard-progress" id="wizard-progress">
-                                <div class="paw-wizard-progress-info">
-                                    <span class="paw-wizard-step-label">
-                                        <spring:message code="assistant.step" /> <strong id="step-number">1</strong>
-                                        <spring:message code="assistant.stepOf" /> 4
-                                    </span>
-                                    <span class="paw-wizard-percent" id="step-percent">25%</span>
-                                </div>
-                                <div class="paw-wizard-track" role="progressbar" aria-valuenow="25" aria-valuemin="0"
-                                    aria-valuemax="100">
-                                    <div class="paw-wizard-fill" id="wizard-fill" style="width: 25%;"></div>
-                                </div>
-                            </div>
+                </div>
+            </form>
 
-                            <!-- Wizard Steps Container -->
-                            <form method="get" action="<c:url value='/assistant'/>" id="wizard-form">
-                            <div class="paw-wizard-body" id="wizard-body">
+            <div class="paw-wizard-nav">
+                <button type="button" class="paw-btn paw-btn-ghost" id="btn-wizard-prev">
+                    &larr; <spring:message code="assistant.btnPrev" />
+                </button>
 
-                                <!-- STEP 1: Language -->
-                                <section class="paw-wizard-step" id="step-1" data-step="1">
-                                    <div class="paw-step-head">
-                                        <h2 class="paw-step-title">
-                                            <spring:message code="assistant.step1.title" />
-                                        </h2>
-                                        <p class="paw-step-desc">
-                                            <spring:message code="assistant.step1.desc" />
-                                        </p>
-                                    </div>
+                <spring:message var="nextText" code="assistant.btnNext" htmlEscape="false" />
+                <spring:message var="finishText" code="assistant.btnFinish" htmlEscape="false" />
+                <button type="button" class="paw-btn paw-btn-primary" id="btn-wizard-next"
+                        data-next-label="<c:out value='${nextText}'/>"
+                        data-finish-label="<c:out value='${finishText}'/>">
+                    <span><c:out value="${nextText}" /></span>
+                    <span aria-hidden="true">&rarr;</span>
+                </button>
+            </div>
+        </div>
 
-                                    <div class="paw-cards-grid paw-cards-grid-3" role="radiogroup"
-                                        aria-label="<spring:message code='assistant.step1.title' />">
-                                        <c:forEach var="lang" items="${allLanguages}">
-                                            <spring:message var="flagCode" code="language.${lang}.flag"
-                                                htmlEscape="false" />
-                                            <label class="paw-selection-card paw-lang-card">
-                                                <input type="radio" name="selectedLanguage" value="${lang}"
-                                                    class="paw-sr-only">
-                                                <div class="paw-selection-card-inner">
-                                                    <span class="paw-lang-flag-lg"
-                                                        style="background-image:url('https://flagcdn.com/w40/<c:out value='${flagCode}'/>.png');"
-                                                        aria-hidden="true"></span>
-                                                    <span class="paw-selection-card-title">
-                                                        <spring:message code="language.${lang}" />
-                                                    </span>
-                                                </div>
-                                            </label>
-                                        </c:forEach>
-                                    </div>
-                                </section>
-
-                                <!-- STEP 2: Goal -->
-                                <section class="paw-wizard-step" id="step-2" data-step="2" hidden>
-                                    <div class="paw-step-head">
-                                        <h2 class="paw-step-title">
-                                            <spring:message code="assistant.step2.title" />
-                                        </h2>
-                                        <p class="paw-step-desc">
-                                            <spring:message code="assistant.step2.desc" />
-                                        </p>
-                                    </div>
-
-                                    <div class="paw-cards-grid paw-cards-grid-2" role="radiogroup"
-                                        aria-label="<spring:message code='assistant.step2.title' />">
-                                        <!-- Goal 1: Learn from scratch -->
-                                        <label class="paw-selection-card">
-                                            <input type="radio" name="selectedGoal" value="basics" class="paw-sr-only">
-                                            <div class="paw-selection-card-inner">
-                                                <div class="paw-card-icon-badge" aria-hidden="true">
-                                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-                                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                        stroke-linejoin="round">
-                                                        <path
-                                                            d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z">
-                                                        </path>
-                                                        <path
-                                                            d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z">
-                                                        </path>
-                                                        <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"></path>
-                                                        <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path>
-                                                    </svg>
-                                                </div>
-                                                <div class="paw-selection-card-content">
-                                                    <span class="paw-selection-card-title">
-                                                        <spring:message code="assistant.goal.basics.title" />
-                                                    </span>
-                                                    <span class="paw-selection-card-desc">
-                                                        <spring:message code="assistant.goal.basics.desc" />
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </label>
-
-                                        <!-- Goal 2: Conversation and fluency -->
-                                        <label class="paw-selection-card">
-                                            <input type="radio" name="selectedGoal" value="conversation"
-                                                class="paw-sr-only">
-                                            <div class="paw-selection-card-inner">
-                                                <div class="paw-card-icon-badge" aria-hidden="true">
-                                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-                                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                        stroke-linejoin="round">
-                                                        <path
-                                                            d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z">
-                                                        </path>
-                                                    </svg>
-                                                </div>
-                                                <div class="paw-selection-card-content">
-                                                    <span class="paw-selection-card-title">
-                                                        <spring:message code="assistant.goal.conversation.title" />
-                                                    </span>
-                                                    <span class="paw-selection-card-desc">
-                                                        <spring:message code="assistant.goal.conversation.desc" />
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </label>
-
-                                        <!-- Goal 3: Exams -->
-                                        <label class="paw-selection-card">
-                                            <input type="radio" name="selectedGoal" value="exams" class="paw-sr-only">
-                                            <div class="paw-selection-card-inner">
-                                                <div class="paw-card-icon-badge" aria-hidden="true">
-                                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-                                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                        stroke-linejoin="round">
-                                                        <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
-                                                        <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
-                                                    </svg>
-                                                </div>
-                                                <div class="paw-selection-card-content">
-                                                    <span class="paw-selection-card-title">
-                                                        <spring:message code="assistant.goal.exams.title" />
-                                                    </span>
-                                                    <span class="paw-selection-card-desc">
-                                                        <spring:message code="assistant.goal.exams.desc" />
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </label>
-
-                                        <!-- Goal 4: Career -->
-                                        <label class="paw-selection-card">
-                                            <input type="radio" name="selectedGoal" value="career" class="paw-sr-only">
-                                            <div class="paw-selection-card-inner">
-                                                <div class="paw-card-icon-badge" aria-hidden="true">
-                                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-                                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                        stroke-linejoin="round">
-                                                        <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-                                                        <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-                                                    </svg>
-                                                </div>
-                                                <div class="paw-selection-card-content">
-                                                    <span class="paw-selection-card-title">
-                                                        <spring:message code="assistant.goal.career.title" />
-                                                    </span>
-                                                    <span class="paw-selection-card-desc">
-                                                        <spring:message code="assistant.goal.career.desc" />
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </label>
-
-                                        <!-- Goal 5: Travel -->
-                                        <label class="paw-selection-card">
-                                            <input type="radio" name="selectedGoal" value="travel" class="paw-sr-only">
-                                            <div class="paw-selection-card-inner">
-                                                <div class="paw-card-icon-badge" aria-hidden="true">
-                                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-                                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                        stroke-linejoin="round">
-                                                        <circle cx="12" cy="12" r="10"></circle>
-                                                        <line x1="2" y1="12" x2="22" y2="12"></line>
-                                                        <path
-                                                            d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
-                                                        </path>
-                                                    </svg>
-                                                </div>
-                                                <div class="paw-selection-card-content">
-                                                    <span class="paw-selection-card-title">
-                                                        <spring:message code="assistant.goal.travel.title" />
-                                                    </span>
-                                                    <span class="paw-selection-card-desc">
-                                                        <spring:message code="assistant.goal.travel.desc" />
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </label>
-
-                                        <!-- Goal 6: Other / General learning -->
-                                        <label class="paw-selection-card">
-                                            <input type="radio" name="selectedGoal" value="other" class="paw-sr-only">
-                                            <div class="paw-selection-card-inner">
-                                                <div class="paw-card-icon-badge" aria-hidden="true">
-                                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-                                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                        stroke-linejoin="round">
-                                                        <line x1="4" y1="21" x2="4" y2="14"></line>
-                                                        <line x1="4" y1="10" x2="4" y2="3"></line>
-                                                        <line x1="12" y1="21" x2="12" y2="12"></line>
-                                                        <line x1="12" y1="8" x2="12" y2="3"></line>
-                                                        <line x1="20" y1="21" x2="20" y2="16"></line>
-                                                        <line x1="20" y1="12" x2="20" y2="3"></line>
-                                                        <line x1="1" y1="14" x2="7" y2="14"></line>
-                                                        <line x1="9" y1="8" x2="15" y2="8"></line>
-                                                        <line x1="17" y1="16" x2="23" y2="16"></line>
-                                                    </svg>
-                                                </div>
-                                                <div class="paw-selection-card-content">
-                                                    <span class="paw-selection-card-title">
-                                                        <spring:message code="assistant.goal.other.title" />
-                                                    </span>
-                                                    <span class="paw-selection-card-desc">
-                                                        <spring:message code="assistant.goal.other.desc" />
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </label>
-                                    </div>
-                                </section>
-
-                                <!-- STEP 3: Level -->
-                                <section class="paw-wizard-step" id="step-3" data-step="3" hidden>
-                                    <div class="paw-step-head">
-                                        <h2 class="paw-step-title">
-                                            <spring:message code="assistant.step3.title" />
-                                        </h2>
-                                        <p class="paw-step-desc">
-                                            <spring:message code="assistant.step3.desc" />
-                                        </p>
-                                    </div>
-
-                                    <div class="paw-cards-grid paw-cards-grid-1" role="radiogroup"
-                                        aria-label="<spring:message code='assistant.step3.title' />">
-                                        <label class="paw-selection-card paw-level-card">
-                                            <input type="radio" name="selectedLevel" value="beginner"
-                                                class="paw-sr-only">
-                                            <div class="paw-selection-card-inner">
-                                                <div class="paw-card-icon-badge paw-badge-green" aria-hidden="true">
-                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-                                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                        stroke-linejoin="round">
-                                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                                                    </svg>
-                                                </div>
-                                                <div class="paw-selection-card-content">
-                                                    <span class="paw-selection-card-title">
-                                                        <spring:message code="assistant.level.beginner.title" />
-                                                    </span>
-                                                    <span class="paw-selection-card-desc">
-                                                        <spring:message code="assistant.level.beginner.desc" />
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </label>
-
-                                        <label class="paw-selection-card paw-level-card">
-                                            <input type="radio" name="selectedLevel" value="intermediate"
-                                                class="paw-sr-only">
-                                            <div class="paw-selection-card-inner">
-                                                <div class="paw-card-icon-badge paw-badge-gold" aria-hidden="true">
-                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-                                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                        stroke-linejoin="round">
-                                                        <polygon
-                                                            points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2">
-                                                        </polygon>
-                                                    </svg>
-                                                </div>
-                                                <div class="paw-selection-card-content">
-                                                    <span class="paw-selection-card-title">
-                                                        <spring:message code="assistant.level.intermediate.title" />
-                                                    </span>
-                                                    <span class="paw-selection-card-desc">
-                                                        <spring:message code="assistant.level.intermediate.desc" />
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </label>
-
-                                        <label class="paw-selection-card paw-level-card">
-                                            <input type="radio" name="selectedLevel" value="advanced"
-                                                class="paw-sr-only">
-                                            <div class="paw-selection-card-inner">
-                                                <div class="paw-card-icon-badge paw-badge-indigo" aria-hidden="true">
-                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-                                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                                        stroke-linejoin="round">
-                                                        <circle cx="12" cy="8" r="7"></circle>
-                                                        <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88">
-                                                        </polyline>
-                                                    </svg>
-                                                </div>
-                                                <div class="paw-selection-card-content">
-                                                    <span class="paw-selection-card-title">
-                                                        <spring:message code="assistant.level.advanced.title" />
-                                                    </span>
-                                                    <span class="paw-selection-card-desc">
-                                                        <spring:message code="assistant.level.advanced.desc" />
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </label>
-                                    </div>
-                                </section>
-
-                                <!-- STEP 4: Preferences -->
-                                <section class="paw-wizard-step" id="step-4" data-step="4" hidden>
-                                    <div class="paw-step-head">
-                                        <h2 class="paw-step-title">
-                                            <spring:message code="assistant.step4.title" />
-                                        </h2>
-                                        <p class="paw-step-desc">
-                                            <spring:message code="assistant.step4.desc" />
-                                        </p>
-                                    </div>
-
-                                    <!-- Modality -->
-                                    <div class="paw-pref-block">
-                                        <h3 class="paw-pref-label">
-                                            <spring:message code="assistant.modality.title" />
-                                        </h3>
-                                        <div class="paw-cards-grid paw-cards-grid-3" role="radiogroup"
-                                            aria-label="<spring:message code='assistant.modality.title' />">
-                                            <label class="paw-selection-card">
-                                                <input type="radio" name="selectedModality" value="VIRTUAL"
-                                                    class="paw-sr-only" checked>
-                                                <div class="paw-selection-card-inner">
-                                                    <span class="paw-selection-card-title">
-                                                        <spring:message code="assistant.modality.online.title" />
-                                                    </span>
-                                                    <span class="paw-selection-card-desc">
-                                                        <spring:message code="assistant.modality.online.desc" />
-                                                    </span>
-                                                </div>
-                                            </label>
-
-                                            <label class="paw-selection-card">
-                                                <input type="radio" name="selectedModality" value="PRESENCIAL"
-                                                    class="paw-sr-only">
-                                                <div class="paw-selection-card-inner">
-                                                    <span class="paw-selection-card-title">
-                                                        <spring:message code="assistant.modality.presencial.title" />
-                                                    </span>
-                                                    <span class="paw-selection-card-desc">
-                                                        <spring:message code="assistant.modality.presencial.desc" />
-                                                    </span>
-                                                </div>
-                                            </label>
-
-                                            <label class="paw-selection-card">
-                                                <input type="radio" name="selectedModality" value="BOTH"
-                                                    class="paw-sr-only">
-                                                <div class="paw-selection-card-inner">
-                                                    <span class="paw-selection-card-title">
-                                                        <spring:message code="assistant.modality.both.title" />
-                                                    </span>
-                                                    <span class="paw-selection-card-desc">
-                                                        <spring:message code="assistant.modality.both.desc" />
-                                                    </span>
-                                                </div>
-                                            </label>
-                                        </div>
-                                    </div>
-
-                                    <!-- Time band -->
-                                    <div class="paw-pref-block">
-                                        <h3 class="paw-pref-label">
-                                            <spring:message code="assistant.time.title" />
-                                        </h3>
-                                        <div class="paw-time-pills">
-                                            <label class="paw-checkbox-pill">
-                                                <input type="checkbox" name="selectedBands" value="MORNING" checked>
-                                                <span>
-                                                    <spring:message code="assistant.time.morning" />
-                                                </span>
-                                            </label>
-                                            <label class="paw-checkbox-pill">
-                                                <input type="checkbox" name="selectedBands" value="AFTERNOON">
-                                                <span>
-                                                    <spring:message code="assistant.time.afternoon" />
-                                                </span>
-                                            </label>
-                                            <label class="paw-checkbox-pill">
-                                                <input type="checkbox" name="selectedBands" value="EVENING">
-                                                <span>
-                                                    <spring:message code="assistant.time.evening" />
-                                                </span>
-                                            </label>
-                                            <label class="paw-checkbox-pill">
-                                                <input type="checkbox" name="selectedBands" value="WEEKEND">
-                                                <span>
-                                                    <spring:message code="assistant.time.weekend" />
-                                                </span>
-                                            </label>
-                                        </div>
-                                    </div>
-
-                                    <!-- Budget -->
-                                    <div class="paw-pref-block">
-                                        <h3 class="paw-pref-label">
-                                            <spring:message code="assistant.price.title" />
-                                        </h3>
-                                        <div class="paw-cards-grid paw-cards-grid-3" role="radiogroup"
-                                            aria-label="<spring:message code='assistant.price.title' />">
-                                            <label class="paw-selection-card">
-                                                <input type="radio" name="selectedPrice" value="5000"
-                                                    class="paw-sr-only">
-                                                <div class="paw-selection-card-inner">
-                                                    <span class="paw-selection-card-title">
-                                                        <spring:message code="assistant.price.low" />
-                                                    </span>
-                                                </div>
-                                            </label>
-                                            <label class="paw-selection-card">
-                                                <input type="radio" name="selectedPrice" value="10000"
-                                                    class="paw-sr-only" checked>
-                                                <div class="paw-selection-card-inner">
-                                                    <span class="paw-selection-card-title">
-                                                        <spring:message code="assistant.price.mid" />
-                                                    </span>
-                                                </div>
-                                            </label>
-                                            <label class="paw-selection-card">
-                                                <input type="radio" name="selectedPrice" value="any"
-                                                    class="paw-sr-only">
-                                                <div class="paw-selection-card-inner">
-                                                    <span class="paw-selection-card-title">
-                                                        <spring:message code="assistant.price.high" />
-                                                    </span>
-                                                </div>
-                                            </label>
-                                        </div>
-                                    </div>
-                                </section>
-
-                                <!-- STEP 5: Results screen -->
-                                <section class="paw-wizard-step" id="step-5" data-step="5" hidden>
-                                    <div class="paw-results-header">
-                                        <span class="paw-results-badge">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"
-                                                aria-hidden="true">
-                                                <polygon
-                                                    points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2">
-                                                </polygon>
-                                            </svg>
-                                            <span>
-                                                <spring:message code="assistant.results.badge" />
-                                            </span>
-                                        </span>
-                                        <h2 class="paw-step-title">
-                                            <spring:message code="assistant.results.title" />
-                                        </h2>
-                                        <p class="paw-step-desc">
-                                            <spring:message code="assistant.results.desc" />
-                                        </p>
-                                    </div>
-
-                                    <div class="paw-assistant-results-list">
-                                        <c:choose>
-                                            <c:when test="${not empty recommendedTutors}">
-                                                <c:forEach var="match" items="${recommendedTutors}">
-                                                    <c:set var="t" value="${match.tutor}" />
-                                                    <c:choose>
-                                                        <c:when test="${not empty t.profileImageId}">
-                                                            <c:set var="photoUrl" value="/images/${t.profileImageId}" />
-                                                        </c:when>
-                                                        <c:otherwise>
-                                                            <c:set var="photoUrl" value="/assets/images/tutors/placeholder.svg" />
-                                                        </c:otherwise>
-                                                    </c:choose>
-                                                    <div class="paw-mock-tutor-card">
-                                                        <div class="paw-mock-tutor-main">
-                                                            <div class="paw-mock-photo">
-                                                                <img src="<c:url value='${photoUrl}'/>" alt="<c:out value='${t.user.name}'/>" width="76" height="76">
-                                                                <span class="paw-match-tag"><c:out value="${match.affinityPercent}"/>%
-                                                                    <spring:message code="assistant.results.match" />
-                                                                </span>
-                                                            </div>
-                                                            <div class="paw-mock-info">
-                                                                <div class="paw-mock-name-row">
-                                                                    <h3 class="paw-mock-name"><c:out value="${t.user.name}"/></h3>
-                                                                    <c:if test="${t.rating.count > 0}">
-                                                                        <span class="paw-mock-rating">★
-                                                                            <fmt:formatNumber value="${t.rating.average}" minFractionDigits="1" maxFractionDigits="1" />
-                                                                            <small>(<spring:message code="assistant.results.reviews" arguments="${t.rating.count}" />)</small>
-                                                                        </span>
-                                                                    </c:if>
-                                                                </div>
-                                                                <c:if test="${not empty t.presentation}">
-                                                                    <p class="paw-mock-bio"><c:out value="${t.presentation}" /></p>
-                                                                </c:if>
-                                                                <div class="paw-mock-badges">
-                                                                    <c:if test="${t.virtual and t.presencial}">
-                                                                        <span class="paw-mock-pill"><spring:message code="assistant.results.bothModalities" /></span>
-                                                                    </c:if>
-                                                                    <c:if test="${t.virtual and not t.presencial}">
-                                                                        <span class="paw-mock-pill"><spring:message code="assistant.modality.online.title" /></span>
-                                                                    </c:if>
-                                                                    <c:if test="${t.presencial and not t.virtual}">
-                                                                        <span class="paw-mock-pill"><spring:message code="assistant.modality.presencial.title" /></span>
-                                                                    </c:if>
-                                                                    <c:forEach var="lang" items="${t.languages}">
-                                                                        <span class="paw-mock-pill"><spring:message code="language.${lang.language}" /></span>
-                                                                    </c:forEach>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="paw-mock-tutor-side">
-                                                            <div class="paw-mock-price-wrap">
-                                                                <ui:price amount="${t.hourlyRate}" />
-                                                                <span class="paw-span">
-                                                                    <spring:message code="tutor.detail.hourlySuffix" />
-                                                                </span>
-                                                            </div>
-                                                            <a href="<c:url value='/tutors/${t.id}'/>" class="paw-btn paw-btn-primary paw-btn-sm">
-                                                                <spring:message code="assistant.results.viewProfile" />
-                                                            </a>
-                                                        </div>
-                                                    </div>
-                                                </c:forEach>
-                                            </c:when>
-                                            <c:otherwise>
-                                                <p class="paw-empty-state"><spring:message code="assistant.results.empty" /></p>
-                                            </c:otherwise>
-                                        </c:choose>
-                                    </div>
-
-                                    <!-- Final action buttons -->
-                                    <div class="paw-results-actions">
-                                        <a href="<c:url value='/'/>" class="paw-btn paw-btn-primary"
-                                            id="btn-explore-matches">
-                                            <spring:message code="assistant.btnExploreAll" />
-                                        </a>
-                                        <button type="button" class="paw-btn paw-btn-ghost" id="btn-restart-wizard">
-                                            <spring:message code="assistant.btnRestart" />
-                                        </button>
-                                    </div>
-                                </section>
-
-                            </div>
-                            </form>
-
-                            <!-- Wizard Bottom Navigation Bar -->
-                            <div class="paw-wizard-nav" id="wizard-nav">
-                                <button type="button" class="paw-btn paw-btn-ghost" id="btn-wizard-prev" disabled>
-                                    &larr;
-                                    <spring:message code="assistant.btnPrev" />
-                                </button>
-
-                                <spring:message var="nextText" code="assistant.btnNext" htmlEscape="false" />
-                                <spring:message var="finishText" code="assistant.btnFinish" htmlEscape="false" />
-                                <button type="button" class="paw-btn paw-btn-primary" id="btn-wizard-next"
-                                    data-next-label="<c:out value='${nextText}'/>"
-                                    data-finish-label="<c:out value='${finishText}'/>">
-                                    <span>
-                                        <c:out value="${nextText}" />
-                                    </span>
-                                    <span aria-hidden="true">&rarr;</span>
-                                </button>
-                            </div>
-
+        <c:if test="${matches ne null}">
+            <section class="paw-assistant-results" id="assistant-results">
+                <c:choose>
+                    <c:when test="${not empty matches}">
+                        <div class="paw-results-header">
+                            <span class="paw-results-badge">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                                </svg>
+                                <span><spring:message code="assistant.results.badge" /></span>
+                            </span>
+                            <h2 class="paw-step-title"><spring:message code="assistant.results.title" /></h2>
+                            <p class="paw-step-desc"><spring:message code="assistant.results.desc" /></p>
                         </div>
 
-                        <script src="<c:url value='/assets/js/assistant.js'/>"></script>
-                        <ui:footer />
-                    </body>
+                        <div class="paw-tutor-list">
+                            <c:forEach var="match" items="${matches}">
+                                <ui:tutorCard tutor="${match.tutor}" affinity="${match.affinityPercent}" />
+                            </c:forEach>
+                        </div>
+                    </c:when>
+                    <c:otherwise>
+                        <div class="paw-tutor-empty">
+                            <p><spring:message code="assistant.results.empty" /></p>
+                        </div>
+                    </c:otherwise>
+                </c:choose>
 
-                    </html>
+                <%-- The listing with the answers it can filter by: c:param does the encoding. --%>
+                <c:url var="exploreUrl" value="/">
+                    <c:param name="language" value="${assistantForm.language}" />
+                    <c:forEach var="category" items="${assistantForm.categories}"><c:param name="categories" value="${category}" /></c:forEach>
+                    <c:if test="${not empty assistantForm.level}"><c:param name="level" value="${assistantForm.level}" /></c:if>
+                    <c:if test="${not empty assistantForm.modality}"><c:param name="modalities" value="${assistantForm.modality}" /></c:if>
+                    <c:if test="${not empty assistantForm.maxPrice}"><c:param name="maxPrice" value="${assistantForm.maxPrice}" /></c:if>
+                </c:url>
+                <div class="paw-results-actions">
+                    <a href="<c:out value='${exploreUrl}'/>" class="paw-btn paw-btn-primary">
+                        <spring:message code="assistant.btnExploreAll" />
+                    </a>
+                    <button type="button" class="paw-btn paw-btn-ghost" id="btn-edit-answers">
+                        <spring:message code="assistant.btnEditAnswers" />
+                    </button>
+                    <a href="<c:url value='/assistant'/>" class="paw-btn paw-btn-ghost">
+                        <spring:message code="assistant.btnRestart" />
+                    </a>
+                </div>
+            </section>
+        </c:if>
+    </div>
+
+    <script src="<c:url value='/assets/js/assistant.js'/>"></script>
+    <ui:footer />
+</body>
+
+</html>

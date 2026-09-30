@@ -32,6 +32,7 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorMatch;
 import ar.edu.itba.paw.model.TutorPublication;
+import ar.edu.itba.paw.model.TutorRecommendationCriteria;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
@@ -504,22 +505,18 @@ class TutorServiceImplTest {
     @Test
     void recommendReturnsTutorsRankedWithAffinityScore() {
         // Arrange
-        final Tutor tutor = publishedTutor();
-        final Map<Long, Integer> ranked = new java.util.LinkedHashMap<>();
-        ranked.put(USER_ID, 85);
-
-        when(tutorDao.recommend(Language.EN, ProficiencyLevel.B1,
-                Collections.singleton(Modality.VIRTUAL), Collections.emptySet(), false,
-                new BigDecimal("6000"), 3)).thenReturn(ranked);
-        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(tutor));
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+                .level(ProficiencyLevel.B1)
+                .modality(Modality.VIRTUAL)
+                .maxHourlyRate(new BigDecimal("6000"))
+                .build();
+        when(tutorDao.recommend(criteria))
+                .thenReturn(Collections.singletonList(new TutorMatch(publishedTutor(), 85)));
         when(reviewService.getSummaries(Collections.singletonList(USER_ID)))
                 .thenReturn(Collections.emptyMap());
 
         // Act
-        final List<TutorMatch> matches = tutorService.recommend(
-                Language.EN, ProficiencyLevel.B1,
-                Collections.singleton(Modality.VIRTUAL), Collections.emptySet(), false,
-                new BigDecimal("6000"), 3);
+        final List<TutorMatch> matches = tutorService.recommend(criteria);
 
         // Assert
         assertEquals(1, matches.size());
@@ -530,17 +527,48 @@ class TutorServiceImplTest {
     @Test
     void recommendReturnsEmptyListWhenDaoReturnsNoRankedTutors() {
         // Arrange
-        when(tutorDao.recommend(any(), any(), any(), any(), anyBoolean(), any(), any(int.class)))
-                .thenReturn(Collections.emptyMap());
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+                .level(ProficiencyLevel.B1)
+                .build();
+        when(tutorDao.recommend(criteria)).thenReturn(Collections.emptyList());
 
         // Act
-        final List<TutorMatch> matches = tutorService.recommend(
-                Language.EN, ProficiencyLevel.B1,
-                Collections.emptySet(), Collections.emptySet(), false,
-                null, 3);
+        final List<TutorMatch> matches = tutorService.recommend(criteria);
 
         // Assert
         assertTrue(matches.isEmpty());
+    }
+
+    @Test
+    void recommendComposesTheRatingSummaryOfEachRecommendedTutorAndKeepsItsAffinity() {
+        // Arrange
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN).build();
+        final RatingSummary summary = new RatingSummary(new BigDecimal("4.5"), 8);
+        when(tutorDao.recommend(criteria))
+                .thenReturn(Collections.singletonList(new TutorMatch(Tutor.builder(1L).build(), 66)));
+        when(reviewService.getSummaries(eq(List.of(1L)))).thenReturn(Map.of(1L, summary));
+
+        // Act
+        final List<TutorMatch> matches = tutorService.recommend(criteria);
+
+        // Assert
+        assertEquals(summary, matches.get(0).getTutor().getRating());
+        assertEquals(66, matches.get(0).getAffinityPercent());
+    }
+
+    @Test
+    void recommendGivesAnEmptyRatingToTutorsWithoutReviews() {
+        // Arrange
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN).build();
+        when(tutorDao.recommend(criteria))
+                .thenReturn(Collections.singletonList(new TutorMatch(Tutor.builder(1L).build(), 100)));
+        when(reviewService.getSummaries(eq(List.of(1L)))).thenReturn(Collections.emptyMap());
+
+        // Act
+        final List<TutorMatch> matches = tutorService.recommend(criteria);
+
+        // Assert
+        assertEquals(RatingSummary.EMPTY, matches.get(0).getTutor().getRating());
     }
 
     // ---- categories --------------------------------------------------------

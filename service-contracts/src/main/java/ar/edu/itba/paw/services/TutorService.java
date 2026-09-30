@@ -1,17 +1,12 @@
 package ar.edu.itba.paw.services;
 
-import java.math.BigDecimal;
 import java.util.List;
-import java.util.Set;
 
-import ar.edu.itba.paw.model.Language;
-import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Page;
-import ar.edu.itba.paw.model.ProficiencyLevel;
-import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorMatch;
 import ar.edu.itba.paw.model.TutorPublication;
+import ar.edu.itba.paw.model.TutorRecommendationCriteria;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 
 public interface TutorService {
@@ -151,12 +146,10 @@ public interface TutorService {
     Tutor updateProfile(long tutorId, TutorPublication publication);
 
     /**
-     * Returns the top {@code limit} tutors ranked by how well they match the
-     * wizard criteria (language, level, modality, time bands, budget). Always
-     * returns up to {@code limit} results — even if the affinity is 0 — unless
-     * the database has fewer published tutors than that.
+     * The tutors teaching the assistant's language, ranked by how many of the
+     * other answers (level, modality, schedule, budget) they meet, with their
+     * rating. Up to {@link TutorRecommendationCriteria#getLimit()} of them,
+     * even if their affinity is 0: only the language filters.
      */
-    List<TutorMatch> recommend(Language language, ProficiencyLevel level,
-            Set<Modality> modalities, Set<TimeBand> timeBands, boolean weekend,
-            BigDecimal maxHourlyRate, int limit);
+    List<TutorMatch> recommend(TutorRecommendationCriteria criteria);
 }

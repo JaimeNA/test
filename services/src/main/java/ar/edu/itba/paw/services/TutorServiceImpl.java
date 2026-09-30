@@ -1,7 +1,5 @@
 package ar.edu.itba.paw.services;
 
-import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -17,18 +15,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
-import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Page;
-import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.RatingSummary;
 import ar.edu.itba.paw.model.Role;
-import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.TutorMatch;
 import ar.edu.itba.paw.model.TutorPublication;
+import ar.edu.itba.paw.model.TutorRecommendationCriteria;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
@@ -183,10 +179,14 @@ public class TutorServiceImpl implements TutorService {
         final List<Long> ids = tutors.stream().map(Tutor::getId).collect(Collectors.toList());
         final Map<Long, RatingSummary> summaries = reviewService.getSummaries(ids);
         return tutors.stream()
-                .map(tutor -> tutor.toBuilder()
-                        .rating(summaries.getOrDefault(tutor.getId(), RatingSummary.EMPTY))
-                        .build())
+                .map(tutor -> withRating(tutor, summaries))
                 .collect(Collectors.toList());
+    }
+
+    private static Tutor withRating(final Tutor tutor, final Map<Long, RatingSummary> summaries) {
+        return tutor.toBuilder()
+                .rating(summaries.getOrDefault(tutor.getId(), RatingSummary.EMPTY))
+                .build();
     }
 
     @Transactional(readOnly = true)
@@ -237,31 +237,16 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional(readOnly = true)
     @Override
-    public List<TutorMatch> recommend(final Language language, final ProficiencyLevel level,
-            final Set<Modality> modalities, final Set<TimeBand> timeBands, final boolean weekend,
-            final BigDecimal maxHourlyRate, final int limit) {
-        final Map<Long, Integer> ranked = tutorDao.recommend(
-                language, level, modalities, timeBands, weekend, maxHourlyRate, limit);
-
-        if (ranked.isEmpty()) {
-            return Collections.emptyList();
+    public List<TutorMatch> recommend(final TutorRecommendationCriteria criteria) {
+        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+        if (matches.isEmpty()) {
+            return matches;
         }
-
-        // With limit = 3, fetching each tutor individually is acceptable:
-        // the DAO's findPublishedById brings the user + languages joined in.
-        final List<Long> ids = new ArrayList<>(ranked.keySet());
-        final Map<Long, Tutor> tutorMap = new java.util.LinkedHashMap<>();
-        for (final long id : ids) {
-            tutorDao.findPublishedById(id).ifPresent(t -> tutorMap.put(id, t));
-        }
-
-        return withRatings(
-                ids.stream()
-                    .filter(tutorMap::containsKey)
-                    .map(tutorMap::get)
-                    .collect(Collectors.toList())
-        ).stream()
-                .map(tutor -> new TutorMatch(tutor, ranked.getOrDefault(tutor.getId(), 0)))
+        final Map<Long, RatingSummary> summaries = reviewService.getSummaries(matches.stream()
+                .map(match -> match.getTutor().getId())
+                .collect(Collectors.toList()));
+        return matches.stream()
+                .map(match -> new TutorMatch(withRating(match.getTutor(), summaries), match.getAffinityPercent()))
                 .collect(Collectors.toList());
     }
 }

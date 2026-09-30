@@ -1644,7 +1644,6 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     transform: translateY(-2px);
     box-shadow: 0 4px 12px rgba(22, 21, 15, 0.05);
 }
-.paw-selection-card.paw-card-selected,
 .paw-selection-card:has(input[type="radio"]:checked) {
     border-color: var(--paw-teal);
     background: #f2f7f5;
@@ -1725,7 +1724,7 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     color: var(--paw-muted);
     margin: 0;
 }
-.paw-time-pills {
+.paw-option-pills {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -1744,7 +1743,13 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     display: none !important;
 }
 
-/* Results Screen (Step 5 Mockup) */
+/* Recommendations: the tutor cards of the listing, with their affinity */
+.paw-assistant-results {
+    margin-top: 24px;
+}
+.paw-assistant-results[hidden] {
+    display: none;
+}
 .paw-results-header {
     text-align: center;
     display: flex;
@@ -1764,117 +1769,19 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     font-size: 13px;
     font-weight: 600;
 }
-.paw-assistant-results-list {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-.paw-mock-tutor-card {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: var(--paw-surface);
-    border: 1px solid var(--paw-line);
-    border-radius: 14px;
-    padding: 20px 22px;
-    gap: 20px;
-    box-shadow: 0 2px 8px rgba(22, 21, 15, 0.03);
-    transition: all 0.2s ease;
-}
-.paw-mock-tutor-card:hover {
-    border-color: var(--paw-border-strong);
-    box-shadow: 0 6px 16px rgba(22, 21, 15, 0.06);
-    transform: translateY(-2px);
-}
-.paw-mock-tutor-main {
-    display: flex;
-    gap: 18px;
-    align-items: flex-start;
-}
-.paw-mock-photo {
-    position: relative;
-    flex-shrink: 0;
-}
-.paw-mock-photo img {
-    width: 68px;
-    height: 68px;
-    border-radius: 50%;
-    object-fit: cover;
-    border: 2px solid var(--paw-teal);
-    background: var(--paw-cream);
-}
 .paw-match-tag {
     position: absolute;
-    bottom: -6px;
-    left: 50%;
-    transform: translateX(-50%);
+    top: 12px;
+    left: 12px;
+    z-index: 1;
     background: var(--paw-teal);
     color: var(--paw-cream);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
-    padding: 2px 7px;
+    padding: 3px 9px;
     border-radius: 999px;
     white-space: nowrap;
     box-shadow: 0 2px 4px rgba(0,0,0,0.15);
-}
-.paw-mock-info {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-.paw-mock-name-row {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-}
-.paw-mock-name {
-    font-size: 17px;
-    font-weight: 600;
-    margin: 0;
-    color: var(--paw-ink);
-}
-.paw-mock-rating {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--paw-orange);
-}
-.paw-mock-rating small {
-    color: var(--paw-muted);
-    font-weight: normal;
-}
-.paw-mock-bio {
-    font-size: 13px;
-    color: var(--paw-ink-soft);
-    margin: 0;
-    line-height: 1.45;
-    max-width: 52ch;
-}
-.paw-mock-badges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 4px;
-}
-.paw-mock-pill {
-    font-size: 11px;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: var(--paw-cream);
-    color: var(--paw-muted);
-    border: 1px solid var(--paw-line);
-}
-.paw-mock-tutor-side {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 12px;
-    flex-shrink: 0;
-}
-.paw-mock-price-wrap {
-    text-align: right;
-    display: flex;
-    flex-direction: column;
-    line-height: 1.1;
 }
 .paw-results-actions {
     display: flex;
@@ -1882,21 +1789,6 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     gap: 14px;
     margin-top: 30px;
     flex-wrap: wrap;
-}
-
-@media (max-width: 768px) {
-    .paw-mock-tutor-card {
-        flex-direction: column;
-        align-items: flex-start;
-    }
-    .paw-mock-tutor-side {
-        width: 100%;
-        flex-direction: row;
-        justify-content: space-between;
-        align-items: center;
-        border-top: 1px dashed var(--paw-line);
-        padding-top: 14px;
-    }
 }
 
 .paw-sr-only {

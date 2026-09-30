@@ -2,18 +2,16 @@ package ar.edu.itba.paw.persistence;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
-import ar.edu.itba.paw.model.ProficiencyLevel;
-import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
+import ar.edu.itba.paw.model.TutorMatch;
+import ar.edu.itba.paw.model.TutorRecommendationCriteria;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
@@ -92,13 +90,12 @@ public interface TutorDao {
     Optional<Tutor> findPublishedById(long tutorId);
 
     /**
-     * Returns the top {@code limit} published tutors ranked by affinity with
-     * the given wizard criteria. The affinity is a score computed in SQL based
-     * on how many criteria each tutor satisfies. The result is a map from
-     * tutor id to affinity percentage (0–100). Every published tutor is
-     * eligible, even if it matches none of the criteria (affinity 0).
+     * The published tutors teaching the criteria's language, best affinity
+     * first and at most {@link TutorRecommendationCriteria#getLimit()} of them.
+     * The affinity (0–100) is the share of the other preferences each tutor
+     * meets, computed in SQL; a tutor meeting none is still eligible. Each
+     * tutor comes with its user, all its languages and its categories, as in
+     * {@link #search}.
      */
-    Map<Long, Integer> recommend(Language language, ProficiencyLevel level,
-            Set<Modality> modalities, Set<TimeBand> timeBands, boolean weekend,
-            BigDecimal maxHourlyRate, int limit);
+    List<TutorMatch> recommend(TutorRecommendationCriteria criteria);
 }
