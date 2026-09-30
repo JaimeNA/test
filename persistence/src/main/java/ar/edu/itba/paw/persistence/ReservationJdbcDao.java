@@ -93,6 +93,13 @@ public class ReservationJdbcDao implements ReservationDao {
     private static final String COUNT_BY_TUTOR_ID =
             "SELECT COUNT(*) FROM reservations WHERE tutor_id = :tutorId";
 
+    private static final String COUNT_PENDING_BY_TUTOR_AND_STUDENT =
+            "SELECT COUNT(*) FROM reservations "
+            + "WHERE tutor_id = :tutorId AND student_id = :studentId AND state = 'PENDING'";
+
+    private static final String DELETE_STALE_PENDING =
+            "DELETE FROM reservations WHERE state = 'PENDING' AND created_at < :cutoff";
+
     private static final String LOCK_TUTOR_FOR_BOOKING =
             "SELECT tutor_id FROM tutor_profiles WHERE tutor_id = :tutorId FOR UPDATE";
 
@@ -269,6 +276,20 @@ public class ReservationJdbcDao implements ReservationDao {
     public int countByTutorId(final long tutorId) {
         return jdbcTemplate.queryForObject(
                 COUNT_BY_TUTOR_ID, new MapSqlParameterSource("tutorId", tutorId), Integer.class);
+    }
+
+    @Override
+    public int countPendingByTutorAndStudent(final long tutorId, final long studentId) {
+        return jdbcTemplate.queryForObject(
+                COUNT_PENDING_BY_TUTOR_AND_STUDENT,
+                new MapSqlParameterSource().addValue("tutorId", tutorId).addValue("studentId", studentId),
+                Integer.class);
+    }
+
+    @Override
+    public int expireStalePendingReservations(final OffsetDateTime cutoff) {
+        return jdbcTemplate.update(DELETE_STALE_PENDING,
+                new MapSqlParameterSource().addValue("cutoff", Timestamp.from(cutoff.toInstant())));
     }
 
     @Override

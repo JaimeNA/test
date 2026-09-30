@@ -60,6 +60,19 @@ public interface ReservationDao {
 
     boolean hasOverlappingReservation(long tutorId, OffsetDateTime timeStart, OffsetDateTime timeEnd);
 
+    /** How many PENDING requests this exact student has open against this exact tutor. */
+    int countPendingByTutorAndStudent(long tutorId, long studentId);
+
+    /**
+     * Deletes every PENDING reservation created before {@code cutoff}: a
+     * request the tutor never answered, expiring the same way a cancel does
+     * (the row disappears, no CANCELLED write). One bulk statement, not a
+     * loop over individually-fetched rows.
+     *
+     * @return how many rows were deleted.
+     */
+    int expireStalePendingReservations(OffsetDateTime cutoff);
+
     /** Records that a CONFIRMED reservation's class happened, once, right when it is first confirmed. */
     void recordClass(long reservationId, long tutorId, long studentId, OffsetDateTime timeEnd);
 

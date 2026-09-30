@@ -303,6 +303,43 @@ class ReservationJdbcDaoTest {
         assertEquals(2, count);
     }
 
+    @Test
+    void countPendingByTutorAndStudentCountsOnlyThatPairsPendingRows() {
+        // Arrange
+        final long otherStudentId = insertUser("other-student@example.com", "Other Student");
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(16, 0), utc(17, 0), CONFIRMED);
+        insertReservation(tutorId, otherStudentId, utc(10, 0), utc(11, 0), PENDING);
+
+        // Act
+        final int count = reservationDao.countPendingByTutorAndStudent(tutorId, studentId);
+
+        // Assert
+        assertEquals(2, count);
+    }
+
+    @Test
+    void expireStalePendingReservationsDeletesOnlyOldPendingRows() {
+        // Arrange
+        final OffsetDateTime cutoff = OffsetDateTime.now().minusHours(48);
+        final long stalePending = insertReservationCreatedAt(
+                tutorId, studentId, utc(10, 0), utc(11, 0), PENDING, cutoff.minusHours(1));
+        final long freshPending = insertReservationCreatedAt(
+                tutorId, studentId, utc(14, 0), utc(15, 0), PENDING, cutoff.plusHours(1));
+        final long staleConfirmed = insertReservationCreatedAt(
+                tutorId, studentId, utc(16, 0), utc(17, 0), CONFIRMED, cutoff.minusHours(1));
+
+        // Act
+        final int expired = reservationDao.expireStalePendingReservations(cutoff);
+
+        // Assert
+        assertEquals(1, expired);
+        assertEquals(0, countReservations(stalePending));
+        assertEquals(1, countReservations(freshPending));
+        assertEquals(1, countReservations(staleConfirmed));
+    }
+
     /** Nothing exercised the OFFSET before this test: page 1 and page 2 with pageSize 1 must not return the same row. */
     @Test
     void findByStudentIdWithTutorNamePageTwoSkipsTheNewestReservation() {
@@ -457,6 +494,19 @@ class ReservationJdbcDaoTest {
                 + "VALUES (?, ?, 'en', ?, ?, ?, ?, ?)",
                 forTutorId, forStudentId, Timestamp.from(start.toInstant()), Timestamp.from(end.toInstant()),
                 state, PRICE, CURRENCY);
+        return jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT MAX(reservation_id) FROM reservations", Long.class);
+    }
+
+    private long insertReservationCreatedAt(final long forTutorId, final long forStudentId,
+                                             final OffsetDateTime start, final OffsetDateTime end,
+                                             final String state, final OffsetDateTime createdAt) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO reservations "
+                + "(tutor_id, student_id, language_code, time_start, time_end, state, price, currency, created_at) "
+                + "VALUES (?, ?, 'en', ?, ?, ?, ?, ?, ?)",
+                forTutorId, forStudentId, Timestamp.from(start.toInstant()), Timestamp.from(end.toInstant()),
+                state, PRICE, CURRENCY, Timestamp.from(createdAt.toInstant()));
         return jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT MAX(reservation_id) FROM reservations", Long.class);
     }
