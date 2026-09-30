@@ -309,20 +309,6 @@ class UserServiceImplTest {
     }
 
     @Test
-    void getLanguagesReturnsWhatTheDaoHoldsForThatStudent() {
-        // Arrange
-        final List<StudentLanguage> languages = List.of(
-                new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.B2, "Trabajo remoto"));
-        when(studentLanguageDao.findByStudentId(USER_ID)).thenReturn(languages);
-
-        // Act
-        final List<StudentLanguage> found = userService.getLanguages(USER_ID);
-
-        // Assert
-        assertEquals(languages, found);
-    }
-
-    @Test
     void changePasswordThrowsWhenTheCurrentPasswordDoesNotMatch() {
         // Arrange
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()));

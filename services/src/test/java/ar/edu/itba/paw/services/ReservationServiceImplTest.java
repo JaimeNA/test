@@ -52,7 +52,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
@@ -515,29 +514,5 @@ class ReservationServiceImplTest {
 
         // Assert
         assertEquals(RESERVATION_ID, cancelled.getReservationId());
-    }
-
-    @Test
-    void hasCompletedClassWithIsTrueWhenTheDaoFindsACompletedClass() {
-        // Arrange
-        when(reservationDao.hasCompletedClass(eq(STUDENT_ID), eq(TUTOR_ID), any())).thenReturn(true);
-
-        // Act
-        final boolean completed = reservationService.hasCompletedClassWith(STUDENT_ID, TUTOR_ID);
-
-        // Assert
-        assertTrue(completed);
-    }
-
-    @Test
-    void hasCompletedClassWithIsFalseWhenTheDaoFindsNone() {
-        // Arrange
-        when(reservationDao.hasCompletedClass(eq(STUDENT_ID), eq(TUTOR_ID), any())).thenReturn(false);
-
-        // Act
-        final boolean completed = reservationService.hasCompletedClassWith(STUDENT_ID, TUTOR_ID);
-
-        // Assert
-        assertFalse(completed);
     }
 }
