@@ -303,6 +303,43 @@ class ReservationJdbcDaoTest {
         assertEquals(2, count);
     }
 
+    @Test
+    void countPendingByTutorAndStudentCountsOnlyThatPairsPendingRows() {
+        // Arrange
+        final long otherStudentId = insertUser("other-student@example.com", "Other Student");
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(16, 0), utc(17, 0), CONFIRMED);
+        insertReservation(tutorId, otherStudentId, utc(10, 0), utc(11, 0), PENDING);
+
+        // Act
+        final int count = reservationDao.countPendingByTutorAndStudent(tutorId, studentId);
+
+        // Assert
+        assertEquals(2, count);
+    }
+
+    @Test
+    void expireStalePendingReservationsDeletesOnlyOldPendingRows() {
+        // Arrange
+        final OffsetDateTime cutoff = OffsetDateTime.now().minusHours(48);
+        final long stalePending = insertReservationCreatedAt(
+                tutorId, studentId, utc(10, 0), utc(11, 0), PENDING, cutoff.minusHours(1));
+        final long freshPending = insertReservationCreatedAt(
+                tutorId, studentId, utc(14, 0), utc(15, 0), PENDING, cutoff.plusHours(1));
+        final long staleConfirmed = insertReservationCreatedAt(
+                tutorId, studentId, utc(16, 0), utc(17, 0), CONFIRMED, cutoff.minusHours(1));
+
+        // Act
+        final int expired = reservationDao.expireStalePendingReservations(cutoff);
+
+        // Assert
+        assertEquals(1, expired);
+        assertEquals(0, countReservations(stalePending));
+        assertEquals(1, countReservations(freshPending));
+        assertEquals(1, countReservations(staleConfirmed));
+    }
+
     /** Nothing exercised the OFFSET before this test: page 1 and page 2 with pageSize 1 must not return the same row. */
     @Test
     void findByStudentIdWithTutorNamePageTwoSkipsTheNewestReservation() {
@@ -335,17 +372,38 @@ class ReservationJdbcDaoTest {
     }
 
     @Test
-    void confirmChangesTheStateToConfirmed() {
+    void confirmChangesTheStateToConfirmedAndReportsOneRowAffected() {
         // Arrange
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        reservationDao.confirm(reservationId);
+        final int affected = reservationDao.confirm(reservationId);
 
         // Assert
+        assertEquals(1, affected);
         final String state = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT state FROM reservations WHERE reservation_id = ?", String.class, reservationId);
         assertEquals(CONFIRMED, state);
+    }
+
+    /**
+     * A concurrent actor (the tutor cancelling, or the stale-PENDING sweep)
+     * can remove or change the row between the service's read and this
+     * write: the WHERE clause has to re-check the state itself, not trust
+     * what the caller read earlier, or a confirm on a row that is no longer
+     * PENDING would silently affect zero rows while the caller still thinks
+     * it succeeded.
+     */
+    @Test
+    void confirmReportsZeroRowsWhenTheReservationIsNoLongerPending() {
+        // Arrange
+        final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
+
+        // Act
+        final int affected = reservationDao.confirm(reservationId);
+
+        // Assert
+        assertEquals(0, affected);
     }
 
     /** Cancelling deletes the row outright: no CANCELLED state is ever persisted. */
@@ -457,6 +515,19 @@ class ReservationJdbcDaoTest {
                 + "VALUES (?, ?, 'en', ?, ?, ?, ?, ?)",
                 forTutorId, forStudentId, Timestamp.from(start.toInstant()), Timestamp.from(end.toInstant()),
                 state, PRICE, CURRENCY);
+        return jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT MAX(reservation_id) FROM reservations", Long.class);
+    }
+
+    private long insertReservationCreatedAt(final long forTutorId, final long forStudentId,
+                                             final OffsetDateTime start, final OffsetDateTime end,
+                                             final String state, final OffsetDateTime createdAt) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO reservations "
+                + "(tutor_id, student_id, language_code, time_start, time_end, state, price, currency, created_at) "
+                + "VALUES (?, ?, 'en', ?, ?, ?, ?, ?, ?)",
+                forTutorId, forStudentId, Timestamp.from(start.toInstant()), Timestamp.from(end.toInstant()),
+                state, PRICE, CURRENCY, Timestamp.from(createdAt.toInstant()));
         return jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT MAX(reservation_id) FROM reservations", Long.class);
     }

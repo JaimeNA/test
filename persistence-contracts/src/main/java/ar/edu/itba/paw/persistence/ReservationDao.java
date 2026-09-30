@@ -42,7 +42,16 @@ public interface ReservationDao {
     /** Cancelling a reservation deletes it: a cancelled class is not kept around. */
     void delete(long reservationId);
 
-    void confirm(long reservationId);
+    /**
+     * Confirms a PENDING reservation. Guarded on {@code state = 'PENDING'} in
+     * the WHERE clause, not just the id: a concurrent cancel or the stale-
+     * PENDING sweep can remove or change the row between the caller's read
+     * and this write, and the caller needs the real row count to tell a
+     * successful confirm from a no-op on a row that no longer qualifies.
+     *
+     * @return how many rows were updated: 0 or 1.
+     */
+    int confirm(long reservationId);
 
     /**
      * The pending or confirmed reservations of a tutor that touch the
@@ -59,6 +68,19 @@ public interface ReservationDao {
     void lockForBooking(long tutorId);
 
     boolean hasOverlappingReservation(long tutorId, OffsetDateTime timeStart, OffsetDateTime timeEnd);
+
+    /** How many PENDING requests this exact student has open against this exact tutor. */
+    int countPendingByTutorAndStudent(long tutorId, long studentId);
+
+    /**
+     * Deletes every PENDING reservation created before {@code cutoff}: a
+     * request the tutor never answered, expiring the same way a cancel does
+     * (the row disappears, no CANCELLED write). One bulk statement, not a
+     * loop over individually-fetched rows.
+     *
+     * @return how many rows were deleted.
+     */
+    int expireStalePendingReservations(OffsetDateTime cutoff);
 
     /** Records that a CONFIRMED reservation's class happened, once, right when it is first confirmed. */
     void recordClass(long reservationId, long tutorId, long studentId, OffsetDateTime timeEnd);

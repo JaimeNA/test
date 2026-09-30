@@ -39,7 +39,10 @@ import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
+import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
+import ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException;
+import ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException;
 import ar.edu.itba.paw.model.exceptions.ReservationRejectedException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
@@ -84,6 +87,19 @@ class ReservationServiceImplTest {
     private static final LocalDate A_MONDAY = LocalDate.of(9999, 7, 12)
             .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     private static final OffsetDateTime MONDAY_MORNING = onMonday(9, 0);
+
+    /**
+     * A Monday guaranteed to fall inside the booking window (tomorrow..+7
+     * days): used only by the tests that must actually succeed, or that must
+     * fail on a gate *after* the window check. Every other existing test
+     * keeps using the far-future MONDAY_MORNING on purpose, since it must
+     * fail on an *earlier* gate (availability/language/conflict) regardless
+     * of the window.
+     */
+    private static final LocalDate NEAR_MONDAY = LocalDate.now().plusDays(1)
+            .with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
+    private static final OffsetDateTime NEAR_MONDAY_MORNING =
+            ZonedDateTime.of(NEAR_MONDAY, LocalTime.of(9, 0), TUTOR_ZONE).toOffsetDateTime();
 
     @Mock
     private ReservationDao reservationDao;
@@ -164,7 +180,7 @@ class ReservationServiceImplTest {
         when(reservationDao.hasOverlappingReservation(anyLong(), any(), any())).thenReturn(false);
 
         // Act
-        final Reservation reservation = book(MONDAY_MORNING, MONDAY_MORNING.plusHours(1));
+        final Reservation reservation = book(NEAR_MONDAY_MORNING, NEAR_MONDAY_MORNING.plusHours(1));
 
         // Assert
         assertEquals(RESERVATION_ID, reservation.getReservationId());
@@ -180,13 +196,73 @@ class ReservationServiceImplTest {
         // Arrange
         givenTutorWithGapInAgenda();
         when(reservationDao.hasOverlappingReservation(anyLong(), any(), any())).thenReturn(false);
-        final OffsetDateTime start = MONDAY_MORNING.atZoneSameInstant(MADRID).toOffsetDateTime();
+        final OffsetDateTime start = NEAR_MONDAY_MORNING.atZoneSameInstant(MADRID).toOffsetDateTime();
 
         // Act
         final Reservation reservation = book(start, start.plusHours(1));
 
         // Assert
         assertEquals(RESERVATION_ID, reservation.getReservationId());
+    }
+
+    /**
+     * MONDAY_MORNING is year 9999 on purpose (see its javadoc): it matches
+     * the tutor's weekly agenda and no other reservation touches it, so the
+     * only gate left standing between it and the insert is the window check.
+     */
+    @Test
+    void aSpanBeyondTheBookingWindowIsRefused() {
+        // Arrange
+        givenTutorWithGapInAgenda();
+
+        // Act
+        final ReservationRejectedException rejected = assertThrows(
+                ReservationOutsideBookingWindowException.class,
+                () -> book(MONDAY_MORNING, MONDAY_MORNING.plusHours(1)));
+
+        // Assert
+        assertEquals(ReservationRejection.BOOKING_WINDOW_EXCEEDED, rejected.getRejection());
+        assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    /**
+     * Uses NEAR_MONDAY_MORNING (see Task 2's fixture), not the far-future
+     * one: this must fail on the pending-cap gate, which sits before the
+     * window gate, so the date has to be inside the window or it would be
+     * ambiguous which gate actually fired.
+     */
+    @Test
+    void aStudentWithTooManyPendingRequestsIsRefused() {
+        // Arrange
+        givenTutorWithGapInAgenda();
+        when(reservationDao.countPendingByTutorAndStudent(TUTOR_ID, STUDENT_ID))
+                .thenReturn(ReservationService.MAX_PENDING_PER_STUDENT_TUTOR);
+
+        // Act
+        final ReservationRejectedException rejected = assertThrows(
+                ReservationTooManyPendingRequestsException.class,
+                () -> book(NEAR_MONDAY_MORNING, NEAR_MONDAY_MORNING.plusHours(1)));
+
+        // Assert
+        assertEquals(ReservationRejection.TOO_MANY_PENDING_REQUESTS, rejected.getRejection());
+        assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    /**
+     * Behavior only: the exact cutoff instant is an implementation detail,
+     * so this checks that the service returns whatever the DAO reports, not
+     * what argument it was called with (no Mockito.verify/captor).
+     */
+    @Test
+    void expireStalePendingReservationsReturnsWhatTheDaoDeleted() {
+        // Arrange
+        when(reservationDao.expireStalePendingReservations(any())).thenReturn(4);
+
+        // Act
+        final int expired = reservationService.expireStalePendingReservations();
+
+        // Assert
+        assertEquals(4, expired);
     }
 
     /**
@@ -514,5 +590,33 @@ class ReservationServiceImplTest {
 
         // Assert
         assertEquals(RESERVATION_ID, cancelled.getReservationId());
+    }
+
+    /**
+     * Between this method's read (getById) and its write (confirm), a
+     * concurrent actor — the tutor's own cancel, or the stale-PENDING sweep —
+     * can remove or change the row. The DAO's row count is how the service
+     * finds out its write never actually happened, instead of sending a
+     * confirmation email and recording a class for a reservation that is
+     * already gone.
+     */
+    @Test
+    void confirmReservationThrowsWhenTheRowIsNoLongerPendingAtConfirmTime() {
+        // Arrange
+        final Reservation pending = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.PENDING);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pending));
+        when(reservationDao.confirm(RESERVATION_ID)).thenReturn(0);
+        // Only reached if the 0-row confirm is NOT caught: proves the thrown
+        // exception comes from that check, not from these being unstubbed.
+        lenient().when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
+        lenient().when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+
+        // Act
+        final ReservationNotFoundException thrown = assertThrows(ReservationNotFoundException.class,
+                () -> reservationService.confirmReservation(RESERVATION_ID));
+
+        // Assert
+        assertEquals(RESERVATION_ID, thrown.getReservationId());
     }
 }
