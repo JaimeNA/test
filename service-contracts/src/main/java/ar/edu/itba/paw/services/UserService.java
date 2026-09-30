@@ -73,6 +73,8 @@ public interface UserService {
      */
     void changePassword(long userId, String currentPassword, String newPassword);
 
+    void changePasswordBytToken(String token, String newPassword);
+
     Boolean isPasswordEmpty(User usr);
 
     /**

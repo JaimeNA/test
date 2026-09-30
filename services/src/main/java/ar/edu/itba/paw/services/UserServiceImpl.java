@@ -8,6 +8,7 @@ import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
@@ -27,6 +28,7 @@ import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException;
+import ar.edu.itba.paw.model.exceptions.InvalidPasswordTokenException;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -43,6 +45,8 @@ public class UserServiceImpl implements UserService {
 
     private final VerificationTokenService verificationTokenService;
 
+    private final PasswordTokenService passwordTokenService;
+
     private final StudentLanguageDao studentLanguageDao;
 
     @Autowired
@@ -52,13 +56,15 @@ public class UserServiceImpl implements UserService {
         final RoleService roleService,
         final ImageService imageService,
         final StudentLanguageDao studentLanguageDao, 
-        final VerificationTokenService verificationTokenService) {
+        final VerificationTokenService verificationTokenService,
+        @Lazy final PasswordTokenService passwordTokenService) {
         this.userDao = userDao;
         this.passwordEncoder = passwordEncoder;
         this.roleService = roleService;
         this.imageService = imageService;
         this.studentLanguageDao = studentLanguageDao;
         this.verificationTokenService = verificationTokenService;
+        this.passwordTokenService = passwordTokenService;
     }
 
     /**
@@ -182,6 +188,25 @@ public class UserServiceImpl implements UserService {
         userDao.updatePassword(userId, passwordEncoder.encode(newPassword));
         LOGGER.info("Password changed: userId={}", userId);
     }
+
+    @Transactional
+    @Override
+    public void changePasswordBytToken(String token, String newPassword) {
+        final Token passwordToken = passwordTokenService.findByToken(token)
+            .orElseThrow(() -> new InvalidPasswordTokenException());
+
+        final Long userId = passwordToken.getUserId();
+
+        final User user = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+
+        userDao.updatePassword(userId, passwordEncoder.encode(newPassword));
+        LOGGER.info("Password changed: userId={}", userId);
+
+        // Token is one time use only
+        passwordTokenService.delete(passwordToken.getTokenId());
+    }
+
+
 	@Override
     public Boolean isPasswordEmpty(User usr) {
         return usr != null && passwordEncoder.matches("", usr.getPassword());

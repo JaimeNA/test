@@ -11,6 +11,8 @@ public interface PasswordTokenService {
     
     void delete(final Long tokenId);
 
+    boolean isValidPasswordResetToken(String token);
+
     Optional<Token> findByUserId(final Long userId);
     Optional<Token> findByToken(final String token);
 

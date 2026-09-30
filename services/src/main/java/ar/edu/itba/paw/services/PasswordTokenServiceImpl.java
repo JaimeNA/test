@@ -62,16 +62,28 @@ public class PasswordTokenServiceImpl implements PasswordTokenService {
 
         passwordTokenDao.createToken(user.getUserId(), token, expiryDate);
 
-        // eventPublisher.publishEvent(new AfterCommitMailEvent(() -> emailService.sendChangePasswordEmail(
-        //         user,
-        //         token
-        //     )));
+        eventPublisher.publishEvent(new AfterCommitMailEvent(() -> emailService.sendChangePasswordEmail(
+                user,
+                token
+            )));
     }
 
     @Override
     @Transactional
     public void delete(final Long tokenId) {
         passwordTokenDao.delete(tokenId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isValidPasswordResetToken(String token) {
+        final Optional<Token> passTokenOpt = passwordTokenDao.findByToken(token);
+
+        if (!passTokenOpt.isPresent())
+            return false;
+
+        final Token passToken = passTokenOpt.get();
+        return !isTokenExpired(passToken);
     }
 
     @Override

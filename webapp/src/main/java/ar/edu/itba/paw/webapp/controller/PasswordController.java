@@ -18,6 +18,7 @@ import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.services.PasswordTokenService;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.webapp.form.LoginForm;
+import ar.edu.itba.paw.webapp.form.ResetPasswordForm;
 import ar.edu.itba.paw.webapp.form.ForgotPasswordForm;
 
 @Controller
@@ -68,64 +69,39 @@ public class PasswordController {
         return mv;
     }
 
-    // @RequestMapping(value = "/changePassword", method = RequestMethod.POST)
-    // public ModelAndView changePassword(
-    //     @AuthenticationPrincipal PawAuthUser authUser,
-    //     @Valid @ModelAttribute UpdatePasswordForm form,
-    //     final BindingResult errors,
-    //     RedirectAttributes redirectAttributes
-    //     ) {
+    @RequestMapping(value = "/reset-password", method = RequestMethod.POST)
+    public ModelAndView resetPassword(
+        @Valid @ModelAttribute ResetPasswordForm form,
+        final BindingResult errors
+        ) {
 
-    //     // Return to the same page if an error occurs
-    //     if (errors.hasErrors()) {
-    //         ModelAndView mv = new ModelAndView("update-password");
-    //         mv.addObject("updatePasswordForm", form);
-    //         return mv;
-    //     }
+        // Return to the same page if an error occurs
+        if (errors.hasErrors()) {
+            ModelAndView mv = new ModelAndView("reset-password");
+            mv.addObject("resetPasswordForm", form);
+            return mv;
+        }
 
-    //     if (!passwordTokenService.isValidPasswordResetToken(form.getToken())) {
-    //         ModelAndView mv = new ModelAndView("redirect:/login");
-    //         return mv;
-    //     }
+        userService.changePasswordBytToken(form.getToken(), form.getNewPassword());
 
-    //     final Optional<Token> passTokenOpt = passwordTokenService.findByToken(form.getToken());
+        ModelAndView mv = new ModelAndView("redirect:/");
+        return mv;
+    }
 
-    //     // We already know it exists
-    //     final Token passToken = passTokenOpt.get();
+    @RequestMapping(value = "/reset-password")
+    public ModelAndView resetPasswordPage(
+        @ModelAttribute ResetPasswordForm form) {
 
-    //     userService.updatePassword(passToken.getUserId(), form.getNewPassword());
+        ModelAndView mv = new ModelAndView();
 
-    //     // Reset the form on success
-    //     form = new UpdatePasswordForm(); 
-        
-    //     if (authUser == null) {
-    //         // If no user, go to login
-    //         ModelAndView mv = new ModelAndView("redirect:/login");
-    //         redirectAttributes.addFlashAttribute("message", "UpdatedPassword.authForm.password");
-    //         return mv;
-    //     }
-        
-    //     ModelAndView mv = new ModelAndView("redirect:/");
-    //     redirectAttributes.addFlashAttribute("message", "UpdatedPassword.authForm.password");
+        if(!passwordTokenService.isValidPasswordResetToken(form.getToken())) {
+            mv.setViewName("redirect:/login");
+            return mv;
+        }
 
-    //     return mv;
-    // }
+        mv.setViewName("reset-password");
+        mv.addObject("resetPasswordForm", form);
 
-    // @RequestMapping(value = "/changePassword")
-    // public ModelAndView showChangePasswordPage(
-    //     @ModelAttribute UpdatePasswordForm form) {
-
-    //     ModelAndView mv = new ModelAndView();
-
-    //     if(!passwordTokenService.isValidPasswordResetToken(form.getToken())) {
-            
-    //         mv.setViewName("redirect:/login");
-    //         return mv;
-    //     }
-
-    //     mv.setViewName("update-password");
-    //     mv.addObject("updatePasswordForm", form);
-
-    //     return mv;
-    // }
+        return mv;
+    }
 }
