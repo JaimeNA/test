@@ -2,12 +2,16 @@ package ar.edu.itba.paw.persistence;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
+import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
@@ -28,7 +32,7 @@ public interface TutorDao {
      * con {@code users}.
      */
     Tutor createProfile(User user, String headline, String presentation, boolean published,
-                        short minutesPerClass, Set<Modality> modalities, Neighborhood neighborhood);
+            short minutesPerClass, Set<Modality> modalities, Neighborhood neighborhood);
 
     /** Inserta todos los idiomas del tutor en una sola sentencia batch. */
     void createLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
@@ -43,7 +47,7 @@ public interface TutorDao {
      * afuera, asi que borrarlas es seguro.
      */
     void updateProfile(long tutorId, String headline, String presentation, Set<Modality> modalities,
-                       Neighborhood neighborhood);
+            Neighborhood neighborhood);
 
     /**
      * Reemplazo atomico (DELETE + INSERT batch) de los idiomas ofrecidos.
@@ -75,4 +79,15 @@ public interface TutorDao {
 
     /** El perfil publicado con ese id, con su usuario, idiomas y disponibilidad. */
     Optional<Tutor> findPublishedById(long tutorId);
+
+    /**
+     * Returns the top {@code limit} published tutors ranked by affinity with
+     * the given wizard criteria. The affinity is a score computed in SQL based
+     * on how many criteria each tutor satisfies. The result is a map from
+     * tutor id to affinity percentage (0–100). Every published tutor is
+     * eligible, even if it matches none of the criteria (affinity 0).
+     */
+    Map<Long, Integer> recommend(Language language, ProficiencyLevel level,
+            Set<Modality> modalities, Set<TimeBand> timeBands, boolean weekend,
+            BigDecimal maxHourlyRate, int limit);
 }

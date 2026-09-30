@@ -25,6 +25,7 @@ import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorMatch;
 import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.NeighborhoodService;
@@ -53,10 +54,10 @@ public class TutorController {
 
     @Autowired
     public TutorController(final TutorService tutorService, final TutorDetailView tutorDetailView,
-                           final NeighborhoodService neighborhoodService,
-                           final UserService userService,
-                           final SessionPrincipalRefresher sessionPrincipalRefresher,
-                           final ReviewService reviewService) {
+            final NeighborhoodService neighborhoodService,
+            final UserService userService,
+            final SessionPrincipalRefresher sessionPrincipalRefresher,
+            final ReviewService reviewService) {
         this.tutorService = tutorService;
         this.userService = userService;
         this.tutorDetailView = tutorDetailView;
@@ -75,14 +76,15 @@ public class TutorController {
     }
 
     @RequestMapping("/")
-    public ModelAndView tutorList(//VARIAS LLAMADAS A SERVICE PARA HACER UNA VISTA
-        @ModelAttribute("searchForm") final TutorSearchForm searchForm,
-        @ModelAttribute("currentUser") final User currentUser) {
+    public ModelAndView tutorList(// VARIAS LLAMADAS A SERVICE PARA HACER UNA VISTA
+            @ModelAttribute("searchForm") final TutorSearchForm searchForm,
+            @ModelAttribute("currentUser") final User currentUser) {
 
         // Needed both to build "tutors for you" (toCriteria) and to decide
         // whether that button is shown at all (userLanguages below).
         final List<StudentLanguage> userLanguages = currentUser == null
-                ? Collections.emptyList() : userService.getLanguages(currentUser.getUserId());
+                ? Collections.emptyList()
+                : userService.getLanguages(currentUser.getUserId());
         final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria(userLanguages));
 
         final ModelAndView mav = withCatalogs(new ModelAndView("tutores"))
@@ -93,14 +95,83 @@ public class TutorController {
                 .addObject("tutors", tutors);
 
         // If password was never changed, tell the user
-		mav.addObject("changePsswdModal", userService.isPasswordEmpty(currentUser));
+        mav.addObject("changePsswdModal", userService.isPasswordEmpty(currentUser));
 
         return mav;
     }
 
     @RequestMapping(value = "/assistant", method = RequestMethod.GET)
-    public ModelAndView assistant() {
-        return withCatalogs(new ModelAndView("assistant"));
+    public ModelAndView assistant(
+            @RequestParam(name = "selectedLanguage", required = false) final Language selectedLanguage,
+            @RequestParam(name = "selectedLevel", required = false) final String selectedLevel,
+            @RequestParam(name = "selectedModality", required = false) final String selectedModality,
+            @RequestParam(name = "selectedBands", required = false) final String[] selectedBands,
+            @RequestParam(name = "selectedPrice", required = false) final String selectedPrice) {
+
+        final ModelAndView mav = withCatalogs(new ModelAndView("assistant"));
+
+        // No language param means the wizard is loading fresh — no results to compute.
+        if (selectedLanguage == null) {
+            return mav;
+        }
+
+        // Map the wizard's level string (beginner/intermediate/advanced) to a CEFR level.
+        final ProficiencyLevel level = mapWizardLevel(selectedLevel);
+
+        // Resolve modality.
+        final java.util.Set<Modality> modalities = resolveModalities(selectedModality);
+
+        // Resolve time bands and weekend flag.
+        final java.util.Set<TimeBand> timeBands = java.util.EnumSet.noneOf(TimeBand.class);
+        boolean weekend = false;
+        if (selectedBands != null) {
+            for (final String band : selectedBands) {
+                if ("WEEKEND".equalsIgnoreCase(band)) {
+                    weekend = true;
+                } else {
+                    try {
+                        timeBands.add(TimeBand.valueOf(band.toUpperCase()));
+                    } catch (IllegalArgumentException ignored) {
+                        // ignore unmapped band string
+                    }
+                }
+            }
+        }
+
+        // Resolve max price.
+        final java.math.BigDecimal maxPrice = "any".equals(selectedPrice) || selectedPrice == null
+                ? null
+                : new java.math.BigDecimal(selectedPrice);
+
+        final java.util.List<ar.edu.itba.paw.model.TutorMatch> matches = tutorService.recommend(
+                selectedLanguage, level, modalities, timeBands, weekend, maxPrice, 3);
+
+        return mav.addObject("recommendedTutors", matches)
+                  .addObject("hasResults", true);
+    }
+
+    /** Maps the wizard's user-friendly level names to CEFR codes. */
+    private static ProficiencyLevel mapWizardLevel(final String wizardLevel) {
+        if (wizardLevel == null) {
+            return null;
+        }
+        switch (wizardLevel) {
+            case "beginner":     return ProficiencyLevel.A1;
+            case "intermediate": return ProficiencyLevel.B1;
+            case "advanced":     return ProficiencyLevel.C1;
+            default:             return null;
+        }
+    }
+
+    private static java.util.Set<Modality> resolveModalities(final String selectedModality) {
+        if (selectedModality == null || "BOTH".equals(selectedModality)) {
+            return java.util.Collections.emptySet();
+        }
+        try {
+            return java.util.EnumSet.of(Modality.valueOf(selectedModality));
+        } catch (IllegalArgumentException e) {
+            return java.util.Collections.emptySet();
+        }
     }
 
     /**
@@ -115,8 +186,7 @@ public class TutorController {
             @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm reservationForm,
             @RequestParam(name = "reviewPage", defaultValue = "1") final int reviewPage,
             @ModelAttribute("currentUser") final User currentUser,
-            final ZoneId viewerZone
-    ) {
+            final ZoneId viewerZone) {
         return tutorDetailView.of(id, viewerZone, currentUser, reviewPage);
     }
 
@@ -132,8 +202,7 @@ public class TutorController {
             final BindingResult errors,
             @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm reservationForm,
             @ModelAttribute("currentUser") final User currentUser,
-            final ZoneId viewerZone
-    ) {
+            final ZoneId viewerZone) {
         if (errors.hasErrors()) {
             return tutorDetailView.of(id, viewerZone, currentUser, 1, form);
         }
@@ -153,8 +222,7 @@ public class TutorController {
             @Valid @ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form,
             final BindingResult errors,
             final RedirectAttributes redirectAttributes,
-            @ModelAttribute("currentUser") final User currentUser
-    ) {
+            @ModelAttribute("currentUser") final User currentUser) {
         if (errors.hasErrors()) {
             return newTutor(form);
         }
@@ -180,8 +248,9 @@ public class TutorController {
     @RequestMapping(value = "/tutor/profile/edit", method = RequestMethod.GET)
     @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
     public ModelAndView editTutorProfile(@ModelAttribute("currentUser") final User currentUser) {
-        final Tutor tutor = tutorService.getPublishedById(currentUser.getUserId());//VARIAS LLAMADAS A SERVICE PARA HACER UNA VISTA
-        return editView(tutor)//editView llama a withCatalogs, que llama a neighborhoodService.listAll()
+        final Tutor tutor = tutorService.getPublishedById(currentUser.getUserId());// VARIAS LLAMADAS A SERVICE PARA
+                                                                                   // HACER UNA VISTA
+        return editView(tutor)// editView llama a withCatalogs, que llama a neighborhoodService.listAll()
                 .addObject(PROFILE_FORM_ATTRIBUTE, TutorProfileForm.of(tutor));
     }
 
@@ -190,13 +259,12 @@ public class TutorController {
     public ModelAndView updateTutorProfile(
             @Valid @ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form,
             final BindingResult errors,
-            @ModelAttribute("currentUser") final User currentUser
-    ) {
+            @ModelAttribute("currentUser") final User currentUser) {
         if (errors.hasErrors()) {
             // Same reason as editTutorProfile: the view reads tutor.profileImageId
             // for the existing photo, which the resubmitted form never carries.
             final Tutor current = tutorService.getPublishedById(currentUser.getUserId());
-            return editView(current);//VARIAS LLAMADAS A SERVICE PARA HACER UNA VISTA, lo mismo que arriba
+            return editView(current);// VARIAS LLAMADAS A SERVICE PARA HACER UNA VISTA, lo mismo que arriba
         }
 
         final Tutor tutor = tutorService.updateProfile(currentUser.getUserId(), form.toPublication());

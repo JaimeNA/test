@@ -1,7 +1,8 @@
 /**
  * Tutor search assistant (Wizard frontend).
  * Drives the step by step navigation, the visual selection of options, the
- * progress indicator and the mockup results screen.
+ * progress indicator and — on the last step — submits the form to the server
+ * which returns the page with the real recommendations in step 5.
  */
 (function () {
   "use strict";
@@ -18,6 +19,10 @@
   var $btnNext = document.getElementById("btn-wizard-next");
   var $btnRestart = document.getElementById("btn-restart-wizard");
   var $btnExploreMatches = document.getElementById("btn-explore-matches");
+  var $wizardForm = document.getElementById("wizard-form");
+
+  // If the server returned results (hasResults === true), jump to step 5.
+  var hasResults = document.body.getAttribute("data-has-results") === "true";
 
   var state = {
     language: "",
@@ -129,9 +134,14 @@
   if ($btnNext) {
     $btnNext.addEventListener("click", function () {
       if (validateCurrentStep()) {
-        if (currentStep < 5) {
+        if (currentStep < TOTAL_QUESTION_STEPS) {
           currentStep++;
           renderStep(currentStep);
+        } else if (currentStep === TOTAL_QUESTION_STEPS) {
+          // Submit the form to the server on the last question step.
+          if ($wizardForm) {
+            $wizardForm.submit();
+          }
         }
       }
     });
@@ -148,13 +158,25 @@
 
   if ($btnRestart) {
     $btnRestart.addEventListener("click", function () {
-      currentStep = 1;
-      renderStep(currentStep);
+      // Navigate back to the assistant without query params (clean slate).
+      var base = window.location.pathname;
+      window.location.href = base;
     });
   }
 
   // Initialization
   updateCardsSelection();
+  if (hasResults) {
+    if (window.location.search) {
+      var searchParams = new URLSearchParams(window.location.search);
+      if (searchParams.has("selectedLanguage")) state.language = searchParams.get("selectedLanguage");
+      if (searchParams.has("selectedGoal")) state.goal = searchParams.get("selectedGoal");
+      if (searchParams.has("selectedLevel")) state.level = searchParams.get("selectedLevel");
+      if (searchParams.has("selectedModality")) state.modality = searchParams.get("selectedModality");
+      if (searchParams.has("selectedPrice")) state.price = searchParams.get("selectedPrice");
+    }
+    currentStep = 5;
+  }
   renderStep(currentStep);
 
 })();

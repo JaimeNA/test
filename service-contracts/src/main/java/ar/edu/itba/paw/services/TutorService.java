@@ -1,7 +1,16 @@
 package ar.edu.itba.paw.services;
 
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Set;
+
+import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorMatch;
 import ar.edu.itba.paw.model.TutorPublication;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 
@@ -14,11 +23,41 @@ public interface TutorService {
      * profile ends up complete, or not created at all.
      *
      * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException
-     *         if there is no user with that id.
+     *                                                                          if
+     *                                                                          there
+     *                                                                          is
+     *                                                                          no
+     *                                                                          user
+     *                                                                          with
+     *                                                                          that
+     *                                                                          id.
      * @throws ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException
-     *         if the tutor is in-person and the chosen neighborhood is not in the catalog.
+     *                                                                          if
+     *                                                                          the
+     *                                                                          tutor
+     *                                                                          is
+     *                                                                          in-person
+     *                                                                          and
+     *                                                                          the
+     *                                                                          chosen
+     *                                                                          neighborhood
+     *                                                                          is
+     *                                                                          not
+     *                                                                          in
+     *                                                                          the
+     *                                                                          catalog.
      * @throws ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException
-     *         if the same language appears more than once in the publication.
+     *                                                                          if
+     *                                                                          the
+     *                                                                          same
+     *                                                                          language
+     *                                                                          appears
+     *                                                                          more
+     *                                                                          than
+     *                                                                          once
+     *                                                                          in
+     *                                                                          the
+     *                                                                          publication.
      */
     Tutor publish(long userId, TutorPublication publication);
 
@@ -32,7 +71,10 @@ public interface TutorService {
      * The published profile with that id, with its languages and availability.
      *
      * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
-     *         if there is no published tutor with that id.
+     *                                                                 if there is
+     *                                                                 no published
+     *                                                                 tutor with
+     *                                                                 that id.
      */
     Tutor getPublishedById(long tutorId);
 
@@ -42,16 +84,59 @@ public interface TutorService {
      * transaction. The photo: if {@code publication} does not carry a new
      * one, the profile keeps the one it already had.
      *
-     * <p>Ownership (that the principal owns {@code tutorId}) is not checked
+     * <p>
+     * Ownership (that the principal owns {@code tutorId}) is not checked
      * here: the security configuration already guarantees it (CLAUDE.md,
-     * "no re-chequear en el service lo que la configuracion ya garantiza").</p>
+     * "no re-chequear en el service lo que la configuracion ya garantiza").
+     * </p>
      *
      * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
-     *         if there is no published tutor with that id.
+     *                                                                          if
+     *                                                                          there
+     *                                                                          is
+     *                                                                          no
+     *                                                                          published
+     *                                                                          tutor
+     *                                                                          with
+     *                                                                          that
+     *                                                                          id.
      * @throws ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException
-     *         if the tutor is in-person and the chosen neighborhood is not in the catalog.
+     *                                                                          if
+     *                                                                          the
+     *                                                                          tutor
+     *                                                                          is
+     *                                                                          in-person
+     *                                                                          and
+     *                                                                          the
+     *                                                                          chosen
+     *                                                                          neighborhood
+     *                                                                          is
+     *                                                                          not
+     *                                                                          in
+     *                                                                          the
+     *                                                                          catalog.
      * @throws ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException
-     *         if the same language appears more than once in the publication.
+     *                                                                          if
+     *                                                                          the
+     *                                                                          same
+     *                                                                          language
+     *                                                                          appears
+     *                                                                          more
+     *                                                                          than
+     *                                                                          once
+     *                                                                          in
+     *                                                                          the
+     *                                                                          publication.
      */
     Tutor updateProfile(long tutorId, TutorPublication publication);
+
+    /**
+     * Returns the top {@code limit} tutors ranked by how well they match the
+     * wizard criteria (language, level, modality, time bands, budget). Always
+     * returns up to {@code limit} results — even if the affinity is 0 — unless
+     * the database has fewer published tutors than that.
+     */
+    List<TutorMatch> recommend(Language language, ProficiencyLevel level,
+            Set<Modality> modalities, Set<TimeBand> timeBands, boolean weekend,
+            BigDecimal maxHourlyRate, int limit);
 }

@@ -99,7 +99,8 @@ class TutorJdbcDaoTest {
         // Assert
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT headline, presentation, published, minutes_per_class, neighborhood_id "
-                + "FROM tutor_profiles WHERE tutor_id = ?", tutorId);
+                        + "FROM tutor_profiles WHERE tutor_id = ?",
+                tutorId);
         assertEquals(tutorId, tutor.getId());
         assertEquals("Headline", row.get("headline"));
         assertEquals("My presentation", row.get("presentation"));
@@ -154,7 +155,8 @@ class TutorJdbcDaoTest {
         // Assert
         final List<Map<String, Object>> rows = jdbcTemplate.getJdbcOperations().queryForList(
                 "SELECT language_code, min_level, max_level, hourly_rate, currency "
-                + "FROM tutor_languages WHERE tutor_id = ? ORDER BY language_code", tutorId);
+                        + "FROM tutor_languages WHERE tutor_id = ? ORDER BY language_code",
+                tutorId);
         assertEquals(2, rows.size());
         assertEquals("de", rows.get(0).get("language_code"));
         assertEquals("A1", rows.get(0).get("min_level"));
@@ -188,7 +190,8 @@ class TutorJdbcDaoTest {
     @Test
     void updateProfileReplacesPresentationModalitiesAndNeighborhood() {
         // Arrange
-        insertProfile(tutorId, "Old headline", "Old presentation", true, Modality.PRESENCIAL, BELGRANO.getId(), JANUARY);
+        insertProfile(tutorId, "Old headline", "Old presentation", true, Modality.PRESENCIAL, BELGRANO.getId(),
+                JANUARY);
 
         // Act
         tutorDao.updateProfile(tutorId, "New headline", "New presentation",
@@ -236,7 +239,7 @@ class TutorJdbcDaoTest {
         final OffsetDateTime classStart = OffsetDateTime.of(2026, 1, 5, 8, 0, 0, 0, ZoneOffset.UTC);
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO reservations (tutor_id, student_id, language_code, availability_id, time_start, "
-                + "time_end, state, price, currency) VALUES (?, ?, 'en', ?, ?, ?, 'CONFIRMED', ?, ?)",
+                        + "time_end, state, price, currency) VALUES (?, ?, 'en', ?, ?, ?, 'CONFIRMED', ?, ?)",
                 tutorId, studentId, oldAvailabilityId,
                 Timestamp.from(classStart.toInstant()), Timestamp.from(classStart.plusHours(1).toInstant()),
                 new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY);
@@ -272,7 +275,7 @@ class TutorJdbcDaoTest {
         // Assert
         final List<Short> currentWeekdays = jdbcTemplate.getJdbcOperations().queryForList(
                 "SELECT weekday FROM availability_rules a WHERE a.tutor_id = ? AND "
-                + TutorJdbcDao.CURRENT_AVAILABILITY,
+                        + TutorJdbcDao.CURRENT_AVAILABILITY,
                 Short.class, tutorId);
         assertTrue(currentWeekdays.contains(TUESDAY));
         assertFalse(currentWeekdays.contains(MONDAY));
@@ -513,7 +516,10 @@ class TutorJdbcDaoTest {
         assertEquals(expected, count);
     }
 
-    /** "aleman" is in neither name nor presentation: only the queryLanguage OR matches. */
+    /**
+     * "aleman" is in neither name nor presentation: only the queryLanguage OR
+     * matches.
+     */
     @Test
     void searchMatchesTheQueryLanguageEvenWhenTheTextDoesNot() {
         // Arrange
@@ -579,7 +585,10 @@ class TutorJdbcDaoTest {
         assertEquals(expectedEmail, found.get(0).getUser().getEmail());
     }
 
-    /** Monday is only morning and the evening is only Tuesday: nobody offers both together. */
+    /**
+     * Monday is only morning and the evening is only Tuesday: nobody offers both
+     * together.
+     */
     @Test
     void searchByWeekdayAndTimeBandRequiresBothOnTheSameTutor() {
         // Arrange
@@ -617,11 +626,14 @@ class TutorJdbcDaoTest {
         assertEquals(firstName, found.get(0).getUser().getName());
     }
 
-    /** A tutor with two languages takes one slot of the page and comes with both loaded. */
+    /**
+     * A tutor with two languages takes one slot of the page and comes with both
+     * loaded.
+     */
     @ParameterizedTest
     @CsvSource({ "1, bruno@example.com, 1", "2, carla@example.com, 2" })
     void searchPaginatesWithoutSplittingATutorAcrossPages(final int page, final String expectedEmail,
-                                                         final int expectedLanguages) {
+            final int expectedLanguages) {
         // Arrange
         insertTwoTutorsOneWithTwoLanguages();
 
@@ -711,17 +723,20 @@ class TutorJdbcDaoTest {
         assertEquals(1, tutor.getLanguages().size());
         assertEquals(Language.EN, tutor.getLanguages().get(0).getLanguage());
         assertEquals(Collections.singletonList(
-                        new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(11, 0))),
+                new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(11, 0))),
                 tutor.getAvailability());
     }
 
-    /** One photo per user: the tutor page shows the photo on the users row, there is no tutor-side copy. */
+    /**
+     * One photo per user: the tutor page shows the photo on the users row, there is
+     * no tutor-side copy.
+     */
     @Test
     void findPublishedByIdCarriesTheUsersProfilePhoto() {
         // Arrange
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO images (content_type, size_bytes, bytes) VALUES (?, ?, ?)",
-                "image/png", 3, new byte[] {1, 2, 3});
+                "image/png", 3, new byte[] { 1, 2, 3 });
         final long imageId = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT MAX(image_id) FROM images", Long.class);
         jdbcTemplate.getJdbcOperations().update(
@@ -746,6 +761,59 @@ class TutorJdbcDaoTest {
 
         // Assert
         assertFalse(found.isPresent());
+    }
+
+    @Test
+    void recommendRanksByAffinityScoreAmongTutorsOfDesiredLanguage() {
+        // Arrange: 3 tutors: t1 and t2 teach EN (different affinities), t3 teaches DE
+        final long t1 = insertUser("t1@example.com", "Tutor One");
+        insertProfile(t1, null, "Presentation 1", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(t1, "en", "A1", "C2", "5000");
+
+        final long t2 = insertUser("t2@example.com", "Tutor Two");
+        insertProfile(t2, null, "Presentation 2", true, Modality.PRESENCIAL, null, JANUARY);
+        insertLanguage(t2, "en", "C1", "C2", "15000");
+
+        final long t3 = insertUser("t3@example.com", "Tutor Three");
+        insertProfile(t3, null, "Presentation 3", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(t3, "de", "A1", "C2", "4000");
+
+        // Act: search for EN, A1, VIRTUAL, maxPrice 6000
+        final Map<Long, Integer> recommendations = tutorDao.recommend(
+                Language.EN, ProficiencyLevel.A1,
+                Collections.singleton(Modality.VIRTUAL),
+                Collections.emptySet(), false,
+                new BigDecimal("6000"), 3);
+
+        // Assert
+        assertEquals(2, recommendations.size());
+        final List<Long> rankedIds = new java.util.ArrayList<>(recommendations.keySet());
+        assertEquals(t1, rankedIds.get(0));
+        assertEquals(t2, rankedIds.get(1));
+        // t1 matches level, modality, price (3 out of 3 preferences = 100%)
+        assertEquals(100, recommendations.get(t1));
+        // t2 matches none of the preferences = 0%, but is still returned because it teaches EN
+        assertEquals(0, recommendations.get(t2));
+        // t3 is excluded because it does not teach EN
+        assertFalse(recommendations.containsKey(t3));
+    }
+
+    @Test
+    void recommendReturnsEmptyWhenNoTutorTeachesTheDesiredLanguage() {
+        // Arrange
+        final long t1 = insertUser("t1@example.com", "Tutor One");
+        insertProfile(t1, null, "Presentation 1", true, Modality.PRESENCIAL, null, JANUARY);
+        insertLanguage(t1, "de", "C1", "C2", "12000");
+
+        // Act: search for EN (which nobody teaches)
+        final Map<Long, Integer> recommendations = tutorDao.recommend(
+                Language.EN, ProficiencyLevel.A1,
+                Collections.singleton(Modality.VIRTUAL),
+                Collections.emptySet(), false,
+                new BigDecimal("5000"), 3);
+
+        // Assert: no tutors teaching EN exist
+        assertTrue(recommendations.isEmpty());
     }
 
     // ---- fixture helpers (raw SQL only) ----------------------------------
@@ -774,7 +842,10 @@ class TutorJdbcDaoTest {
                 new StudentLanguage(0, Language.PT, ProficiencyLevel.B2, null));
     }
 
-    /** @return {carla's id, diego's id}, the two tutors {@link #learningEnAndPt()} matches. */
+    /**
+     * @return {carla's id, diego's id}, the two tutors {@link #learningEnAndPt()}
+     *         matches.
+     */
     private long[] insertForYouScenario() {
         final long carla = insertUser(CARLA_EMAIL, "Carla Diaz");
         insertProfile(carla, null, "English tutor", true, Modality.VIRTUAL, null, JANUARY);
@@ -807,7 +878,7 @@ class TutorJdbcDaoTest {
     }
 
     private long tutorWith(final String email, final String name, final boolean published,
-                           final Modality modality, final String languageCode) {
+            final Modality modality, final String languageCode) {
         final long id = insertUser(email, name);
         insertProfile(id, null, "Presentation of " + name, published, modality, null, JANUARY);
         insertLanguage(id, languageCode, "A1", "C2", "8000");
@@ -829,11 +900,11 @@ class TutorJdbcDaoTest {
     }
 
     private void insertProfile(final long id, final String headline, final String presentation,
-                               final boolean published, final Modality modality, final Long neighborhoodId,
-                               final OffsetDateTime createdAt) {
+            final boolean published, final Modality modality, final Long neighborhoodId,
+            final OffsetDateTime createdAt) {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO tutor_profiles (tutor_id, headline, presentation, published, minutes_per_class, "
-                + "neighborhood_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        + "neighborhood_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 id, headline, presentation, published, 60, neighborhoodId, Timestamp.from(createdAt.toInstant()));
         insertModality(id, modality);
     }
@@ -844,10 +915,10 @@ class TutorJdbcDaoTest {
     }
 
     private void insertLanguage(final long id, final String languageCode, final String minLevel,
-                                final String maxLevel, final String hourlyRate) {
+            final String maxLevel, final String hourlyRate) {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO tutor_languages (tutor_id, language_code, min_level, max_level, hourly_rate, currency) "
-                + "VALUES (?, ?, ?, ?, ?, ?)",
+                        + "VALUES (?, ?, ?, ?, ?, ?)",
                 id, languageCode, minLevel, maxLevel, new BigDecimal(hourlyRate), TutorLanguage.DEFAULT_CURRENCY);
     }
 

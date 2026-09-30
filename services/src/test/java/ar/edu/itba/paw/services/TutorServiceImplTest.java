@@ -27,6 +27,7 @@ import ar.edu.itba.paw.model.RatingSummary;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorMatch;
 import ar.edu.itba.paw.model.TutorPublication;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
@@ -160,7 +161,7 @@ class TutorServiceImplTest {
     void publishStoresTheUploadedPhotoOnTheAccountAndCreatesTheProfileForTheUpdatedUser() {
         // Arrange
         final Tutor created = publishedTutor();
-        final byte[] photoBytes = {1, 2, 3};
+        final byte[] photoBytes = { 1, 2, 3 };
         final User updatedUser = userWithPhoto();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
         when(userService.updateProfilePhoto(USER_ID, photoBytes)).thenReturn(updatedUser);
@@ -174,7 +175,10 @@ class TutorServiceImplTest {
         assertEquals(created, published);
     }
 
-    /** No upload, no photo change: updateProfilePhoto is not stubbed, so a call would return null and fail below. */
+    /**
+     * No upload, no photo change: updateProfilePhoto is not stubbed, so a call
+     * would return null and fail below.
+     */
     @Test
     void publishLeavesTheAccountsPhotoAloneWhenNoneIsUploaded() {
         // Arrange
@@ -191,7 +195,10 @@ class TutorServiceImplTest {
         assertEquals(created, published);
     }
 
-    /** A virtual-only tutor: the neighborhood id is never resolved (findById is not stubbed). */
+    /**
+     * A virtual-only tutor: the neighborhood id is never resolved (findById is not
+     * stubbed).
+     */
     @Test
     void publishIgnoresTheNeighborhoodForAVirtualOnlyTutor() {
         // Arrange
@@ -266,7 +273,9 @@ class TutorServiceImplTest {
         assertEquals(Language.EN, thrown.getLanguage());
     }
 
-    /** publish's return value carries the account's full role set, TUTOR included. */
+    /**
+     * publish's return value carries the account's full role set, TUTOR included.
+     */
     @Test
     void publishReturnsATutorWhoseUserHoldsTheTutorRole() {
         // Arrange
@@ -304,7 +313,10 @@ class TutorServiceImplTest {
         assertTrue(page.isHasPrevious());
     }
 
-    /** With a zero count the page query is skipped altogether (search is not stubbed). */
+    /**
+     * With a zero count the page query is skipped altogether (search is not
+     * stubbed).
+     */
     @Test
     void searchReturnsAnEmptyPageWhenNoTutorMatches() {
         // Arrange
@@ -426,7 +438,7 @@ class TutorServiceImplTest {
     void updateProfileStoresTheNewPhotoOnTheAccountWhenOneIsGiven() {
         // Arrange
         final Tutor existing = publishedTutor();
-        final byte[] photoBytes = {1, 2, 3};
+        final byte[] photoBytes = { 1, 2, 3 };
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(existing));
         when(userService.updateProfilePhoto(USER_ID, photoBytes)).thenReturn(userWithPhoto());
 
@@ -464,7 +476,9 @@ class TutorServiceImplTest {
         assertEquals(UNKNOWN_NEIGHBORHOOD_ID, thrown.getNeighborhoodId());
     }
 
-    /** Same regression as publishThrowsWhenALanguageIsRepeated, for the edit path. */
+    /**
+     * Same regression as publishThrowsWhenALanguageIsRepeated, for the edit path.
+     */
     @Test
     void updateProfileThrowsWhenALanguageIsRepeated() {
         // Arrange
@@ -481,5 +495,47 @@ class TutorServiceImplTest {
 
         // Assert
         assertEquals(Language.EN, thrown.getLanguage());
+    }
+
+    @Test
+    void recommendReturnsTutorsRankedWithAffinityScore() {
+        // Arrange
+        final Tutor tutor = publishedTutor();
+        final Map<Long, Integer> ranked = new java.util.LinkedHashMap<>();
+        ranked.put(USER_ID, 85);
+
+        when(tutorDao.recommend(Language.EN, ProficiencyLevel.B1,
+                Collections.singleton(Modality.VIRTUAL), Collections.emptySet(), false,
+                new BigDecimal("6000"), 3)).thenReturn(ranked);
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(tutor));
+        when(reviewService.getSummaries(Collections.singletonList(USER_ID)))
+                .thenReturn(Collections.emptyMap());
+
+        // Act
+        final List<TutorMatch> matches = tutorService.recommend(
+                Language.EN, ProficiencyLevel.B1,
+                Collections.singleton(Modality.VIRTUAL), Collections.emptySet(), false,
+                new BigDecimal("6000"), 3);
+
+        // Assert
+        assertEquals(1, matches.size());
+        assertEquals(USER_ID, matches.get(0).getTutor().getId());
+        assertEquals(85, matches.get(0).getAffinityPercent());
+    }
+
+    @Test
+    void recommendReturnsEmptyListWhenDaoReturnsNoRankedTutors() {
+        // Arrange
+        when(tutorDao.recommend(any(), any(), any(), any(), anyBoolean(), any(), any(int.class)))
+                .thenReturn(Collections.emptyMap());
+
+        // Act
+        final List<TutorMatch> matches = tutorService.recommend(
+                Language.EN, ProficiencyLevel.B1,
+                Collections.emptySet(), Collections.emptySet(), false,
+                null, 3);
+
+        // Assert
+        assertTrue(matches.isEmpty());
     }
 }

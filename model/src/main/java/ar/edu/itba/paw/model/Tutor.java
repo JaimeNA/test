@@ -54,23 +54,72 @@ public class Tutor {
         this.rating = builder.rating;
     }
 
-    public long getId() { return id; }
-    public User getUser() { return user; }
-    public String getHeadline() { return headline; }
-    public String getPresentation() { return presentation; }
-    public boolean isPublished() { return published; }
-    public short getMinutesPerClass() { return minutesPerClass; }
-    public Set<Modality> getModalities() { return modalities; }
-    public boolean isVirtual() { return modalities.contains(Modality.VIRTUAL); }
-    public boolean isPresencial() { return modalities.contains(Modality.PRESENCIAL); }
-    /** Where the tutor teaches in person; {@code null} when they only teach online. */
-    public Neighborhood getNeighborhood() { return neighborhood; }
-    /** One photo per user: the tutor page shows the account's photo, null if they never uploaded one. */
-    public Long getProfileImageId() { return user.getProfileImageId(); }
-    public OffsetDateTime getCreatedAt() { return createdAt; }
-    public List<TutorLanguage> getLanguages() { return languages; }
-    public List<WeeklyTimeRange> getAvailability() { return availability; }
-    public RatingSummary getRating() { return rating; }
+    public long getId() {
+        return id;
+    }
+
+    public User getUser() {
+        return user;
+    }
+
+    public String getHeadline() {
+        return headline;
+    }
+
+    public String getPresentation() {
+        return presentation;
+    }
+
+    public boolean isPublished() {
+        return published;
+    }
+
+    public short getMinutesPerClass() {
+        return minutesPerClass;
+    }
+
+    public Set<Modality> getModalities() {
+        return modalities;
+    }
+
+    public boolean isVirtual() {
+        return modalities.contains(Modality.VIRTUAL);
+    }
+
+    public boolean isPresencial() {
+        return modalities.contains(Modality.PRESENCIAL);
+    }
+
+    /**
+     * Where the tutor teaches in person; {@code null} when they only teach online.
+     */
+    public Neighborhood getNeighborhood() {
+        return neighborhood;
+    }
+
+    /**
+     * One photo per user: the tutor page shows the account's photo, null if they
+     * never uploaded one.
+     */
+    public Long getProfileImageId() {
+        return user.getProfileImageId();
+    }
+
+    public OffsetDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public List<TutorLanguage> getLanguages() {
+        return languages;
+    }
+
+    public List<WeeklyTimeRange> getAvailability() {
+        return availability;
+    }
+
+    public RatingSummary getRating() {
+        return rating;
+    }
 
     /**
      * Shop-window price: the tutor charges per language, and the card shows
@@ -156,7 +205,10 @@ public class Tutor {
         return moment.getHour() * 60 + moment.getMinute();
     }
 
-    /** End of the span in minutes from the start of its day, or -1 if it spills over. */
+    /**
+     * End of the span in minutes from the start of its day, or -1 if it spills
+     * over.
+     */
     private static int spanEndMinutes(final ZonedDateTime start, final ZonedDateTime end) {
         if (end.getSecond() != 0 || end.getNano() != 0) {
             return -1;
@@ -190,8 +242,10 @@ public class Tutor {
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof Tutor)) return false;
+        if (this == o)
+            return true;
+        if (!(o instanceof Tutor))
+            return false;
         return id == ((Tutor) o).id;
     }
 
@@ -224,18 +278,63 @@ public class Tutor {
             this.id = id;
         }
 
-        public Builder user(final User user) { this.user = user; return this; }
-        public Builder headline(final String headline) { this.headline = headline; return this; }
-        public Builder presentation(final String presentation) { this.presentation = presentation; return this; }
-        public Builder published(final boolean published) { this.published = published; return this; }
-        public Builder minutesPerClass(final short minutesPerClass) { this.minutesPerClass = minutesPerClass; return this; }
-        public Builder modalities(final Set<Modality> modalities) { this.modalities = modalities; return this; }
-        public Builder neighborhood(final Neighborhood neighborhood) { this.neighborhood = neighborhood; return this; }
-        public Builder createdAt(final OffsetDateTime createdAt) { this.createdAt = createdAt; return this; }
-        public Builder languages(final List<TutorLanguage> languages) { this.languages = languages; return this; }
-        public Builder availability(final List<WeeklyTimeRange> availability) { this.availability = availability; return this; }
-        public Builder rating(final RatingSummary rating) { this.rating = rating; return this; }
+        public Builder user(final User user) {
+            this.user = user;
+            return this;
+        }
 
-        public Tutor build() { return new Tutor(this); }
+        public Builder headline(final String headline) {
+            this.headline = headline;
+            return this;
+        }
+
+        public Builder presentation(final String presentation) {
+            this.presentation = presentation;
+            return this;
+        }
+
+        public Builder published(final boolean published) {
+            this.published = published;
+            return this;
+        }
+
+        public Builder minutesPerClass(final short minutesPerClass) {
+            this.minutesPerClass = minutesPerClass;
+            return this;
+        }
+
+        public Builder modalities(final Set<Modality> modalities) {
+            this.modalities = modalities;
+            return this;
+        }
+
+        public Builder neighborhood(final Neighborhood neighborhood) {
+            this.neighborhood = neighborhood;
+            return this;
+        }
+
+        public Builder createdAt(final OffsetDateTime createdAt) {
+            this.createdAt = createdAt;
+            return this;
+        }
+
+        public Builder languages(final List<TutorLanguage> languages) {
+            this.languages = languages;
+            return this;
+        }
+
+        public Builder availability(final List<WeeklyTimeRange> availability) {
+            this.availability = availability;
+            return this;
+        }
+
+        public Builder rating(final RatingSummary rating) {
+            this.rating = rating;
+            return this;
+        }
+
+        public Tutor build() {
+            return new Tutor(this);
+        }
     }
 }

@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.services;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -15,12 +17,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
+import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.RatingSummary;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.TutorLanguage;
+import ar.edu.itba.paw.model.TutorMatch;
 import ar.edu.itba.paw.model.TutorPublication;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
@@ -37,10 +43,15 @@ public class TutorServiceImpl implements TutorService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TutorServiceImpl.class);
 
-    /** Publishing a profile is exactly what creating it does: it is born visible. */
+    /**
+     * Publishing a profile is exactly what creating it does: it is born visible.
+     */
     private static final boolean PUBLISHED_ON_CREATION = true;
 
-    /** Sign-up doesn't ask for a headline yet; the profile shows its presentation instead. */
+    /**
+     * Sign-up doesn't ask for a headline yet; the profile shows its presentation
+     * instead.
+     */
     private static final String NO_HEADLINE = null;
 
     private final TutorDao tutorDao;
@@ -51,9 +62,9 @@ public class TutorServiceImpl implements TutorService {
 
     @Autowired
     public TutorServiceImpl(final TutorDao tutorDao, final UserService userService,
-                            final NeighborhoodService neighborhoodService,
-                            final LanguageNameMatcher languageNameMatcher,
-                            final ReviewService reviewService) {
+            final NeighborhoodService neighborhoodService,
+            final LanguageNameMatcher languageNameMatcher,
+            final ReviewService reviewService) {
         this.tutorDao = tutorDao;
         this.userService = userService;
         this.neighborhoodService = neighborhoodService;
@@ -203,5 +214,35 @@ public class TutorServiceImpl implements TutorService {
                 .toBuilder()
                 .user(account)
                 .build();
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<TutorMatch> recommend(final Language language, final ProficiencyLevel level,
+            final Set<Modality> modalities, final Set<TimeBand> timeBands, final boolean weekend,
+            final BigDecimal maxHourlyRate, final int limit) {
+        final Map<Long, Integer> ranked = tutorDao.recommend(
+                language, level, modalities, timeBands, weekend, maxHourlyRate, limit);
+
+        if (ranked.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // With limit = 3, fetching each tutor individually is acceptable:
+        // the DAO's findPublishedById brings the user + languages joined in.
+        final List<Long> ids = new ArrayList<>(ranked.keySet());
+        final Map<Long, Tutor> tutorMap = new java.util.LinkedHashMap<>();
+        for (final long id : ids) {
+            tutorDao.findPublishedById(id).ifPresent(t -> tutorMap.put(id, t));
+        }
+
+        return withRatings(
+                ids.stream()
+                    .filter(tutorMap::containsKey)
+                    .map(tutorMap::get)
+                    .collect(Collectors.toList())
+        ).stream()
+                .map(tutor -> new TutorMatch(tutor, ranked.getOrDefault(tutor.getId(), 0)))
+                .collect(Collectors.toList());
     }
 }
