@@ -64,13 +64,22 @@
   function applyHourRangeVisibility() {
     hideRowsOutsideRange(grid, Number($startHour.value), Number($endHour.value));
   }
+  function pruneAvailabilityOutsideRange(startH, endH) {
+    Array.from(editAvailability).forEach(function (key) {
+      var slot = Number(key.split("-")[1]);
+      var hour = Math.floor(slot / 2);
+      if (hour < startH || hour >= endH) editAvailability.delete(key);
+    });
+  }
   $startHour.addEventListener("change", function () {
     if (Number($startHour.value) >= Number($endHour.value)) $endHour.value = Number($startHour.value) + 1;
-    applyHourRangeVisibility();
+    pruneAvailabilityOutsideRange(Number($startHour.value), Number($endHour.value));
+    paintEditGrid();
   });
   $endHour.addEventListener("change", function () {
     if (Number($endHour.value) <= Number($startHour.value)) $startHour.value = Number($endHour.value) - 1;
-    applyHourRangeVisibility();
+    pruneAvailabilityOutsideRange(Number($startHour.value), Number($endHour.value));
+    paintEditGrid();
   });
 
   // ---- editable grid (drag-select) ------------------------------
