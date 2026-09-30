@@ -363,57 +363,76 @@ class ReservationJdbcDaoTest {
 
     @Test
     void recordClassInsertsAClassRecord() {
+        // Arrange
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
 
+        // Act
         reservationDao.recordClass(reservationId, tutorId, studentId, utc(11, 0));
 
+        // Assert
         assertEquals(1, countClassRecords(reservationId));
     }
 
     @Test
     void hasCompletedClassIsTrueWhenTheRecordedClassAlreadyEnded() {
+        // Arrange
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
         insertClassRecord(reservationId, tutorId, studentId, utc(11, 0));
 
+        // Act
         final boolean completed = reservationDao.hasCompletedClass(studentId, tutorId, utc(11, 0).plusSeconds(1));
 
+        // Assert
         assertTrue(completed);
     }
 
     @Test
     void hasCompletedClassIsFalseWhenTheRecordedClassHasNotEndedYet() {
+        // Arrange
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
         insertClassRecord(reservationId, tutorId, studentId, utc(11, 0));
 
+        // Act
         final boolean completed = reservationDao.hasCompletedClass(studentId, tutorId, utc(11, 0).minusSeconds(1));
 
+        // Assert
         assertFalse(completed);
     }
 
     @Test
     void hasCompletedClassIsFalseWithNoRecordAtAll() {
+        // Arrange: tutor and student from @BeforeEach, no class record between them
+
+        // Act
         final boolean completed = reservationDao.hasCompletedClass(studentId, tutorId, utc(11, 0));
 
+        // Assert
         assertFalse(completed);
     }
 
     @Test
     void deleteClassRecordIfUpcomingRemovesAFutureRecord() {
+        // Arrange
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
         insertClassRecord(reservationId, tutorId, studentId, utc(11, 0));
 
+        // Act
         reservationDao.deleteClassRecordIfUpcoming(reservationId, utc(11, 0).minusSeconds(1));
 
+        // Assert
         assertEquals(0, countClassRecords(reservationId));
     }
 
     @Test
     void deleteClassRecordIfUpcomingLeavesAPastRecordUntouched() {
+        // Arrange
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
         insertClassRecord(reservationId, tutorId, studentId, utc(11, 0));
 
+        // Act
         reservationDao.deleteClassRecordIfUpcoming(reservationId, utc(11, 0).plusSeconds(1));
 
+        // Assert
         assertEquals(1, countClassRecords(reservationId));
     }
 

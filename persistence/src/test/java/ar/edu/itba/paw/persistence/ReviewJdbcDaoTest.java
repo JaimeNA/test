@@ -19,6 +19,7 @@ import ar.edu.itba.paw.model.RatingSummary;
 import ar.edu.itba.paw.model.Review;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,8 +50,12 @@ class ReviewJdbcDaoTest {
 
     @Test
     void createInsertsAReviewReadableAsARow() {
+        // Arrange: tutor and student from @BeforeEach, no review between them yet
+
+        // Act
         reviewDao.create(tutorId, studentId, 4, "Muy buena tutora.");
 
+        // Assert
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT tutor_id, student_id, rating, comment FROM reviews WHERE tutor_id = ? AND student_id = ?",
                 tutorId, studentId);
@@ -63,30 +68,41 @@ class ReviewJdbcDaoTest {
     /** The one positive-path test of the JOIN against users: the author's name has to come from the read, not be assumed. */
     @Test
     void findByTutorAndStudentMapsEveryColumnIncludingTheAuthorName() {
+        // Arrange
         insertReview(tutorId, studentId, 4, "Muy buena tutora.");
 
-        final Review found = reviewDao.findByTutorAndStudent(tutorId, studentId).orElseThrow(AssertionError::new);
+        // Act
+        final Optional<Review> found = reviewDao.findByTutorAndStudent(tutorId, studentId);
 
-        assertEquals(tutorId, found.getTutorId());
-        assertEquals(studentId, found.getStudentId());
-        assertEquals("Ana Perez", found.getAuthorName());
-        assertEquals(4, found.getRating());
-        assertEquals("Muy buena tutora.", found.getComment());
+        // Assert
+        final Review review = found.orElseThrow(AssertionError::new);
+        assertEquals(tutorId, review.getTutorId());
+        assertEquals(studentId, review.getStudentId());
+        assertEquals("Ana Perez", review.getAuthorName());
+        assertEquals(4, review.getRating());
+        assertEquals("Muy buena tutora.", review.getComment());
     }
 
     @Test
     void findByTutorAndStudentIsEmptyWhenThereIsNoReview() {
+        // Arrange: tutor and student from @BeforeEach, no review between them
+
+        // Act
         final Optional<Review> found = reviewDao.findByTutorAndStudent(tutorId, studentId);
 
+        // Assert
         assertTrue(found.isEmpty());
     }
 
     @Test
     void updateChangesRatingAndComment() {
+        // Arrange
         insertReview(tutorId, studentId, 2, "Meh.");
 
+        // Act
         reviewDao.update(tutorId, studentId, 5, "Mejoró mucho.");
 
+        // Assert
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT rating, comment FROM reviews WHERE tutor_id = ? AND student_id = ?", tutorId, studentId);
         assertEquals(5, ((Number) row.get("rating")).intValue());
@@ -95,39 +111,54 @@ class ReviewJdbcDaoTest {
 
     @Test
     void createTwiceForTheSamePairViolatesTheUniqueConstraint() {
+        // Arrange
         insertReview(tutorId, studentId, 3, null);
 
-        assertThrows(DataIntegrityViolationException.class,
+        // Act
+        final DataIntegrityViolationException thrown = assertThrows(DataIntegrityViolationException.class,
                 () -> reviewDao.create(tutorId, studentId, 4, "Otra vez"));
+
+        // Assert
+        assertNotNull(thrown);
+        final int stored = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT rating FROM reviews WHERE tutor_id = ? AND student_id = ?", Integer.class, tutorId, studentId);
+        assertEquals(3, stored);
     }
 
     @Test
     void findByTutorPaginatesNewestEditFirst() {
+        // Arrange
         final long otherStudentId = insertUser("other@example.com", "Otro Alumno");
         final long olderReviewStudent = studentId;
         insertReviewAt(tutorId, olderReviewStudent, 3, "Primera", "2026-01-01T00:00:00Z");
         insertReviewAt(tutorId, otherStudentId, 5, "Segunda", "2026-02-01T00:00:00Z");
 
+        // Act
         final List<Review> firstPage = reviewDao.findByTutor(tutorId, 1, 1);
 
+        // Assert
         assertEquals(1, firstPage.size());
         assertEquals("Segunda", firstPage.get(0).getComment());
     }
 
     @Test
     void countByTutorCountsOnlyThatTutorsReviews() {
+        // Arrange
         final long otherTutorId = insertUser("other-tutor@example.com", "Otro Tutor");
         insertTutorProfile(otherTutorId);
         insertReview(otherTutorId, studentId, 5, null);
         insertReview(tutorId, studentId, 4, null);
 
+        // Act
         final int count = reviewDao.countByTutor(tutorId);
 
+        // Assert
         assertEquals(1, count);
     }
 
     @Test
     void getSummariesAveragesAndCountsPerTutorSkippingTutorsWithNone() {
+        // Arrange
         final long otherTutorId = insertUser("other-tutor@example.com", "Otro Tutor");
         insertTutorProfile(otherTutorId);
         final long secondStudentId = insertUser("second-student@example.com", "Otro Alumno");
@@ -136,9 +167,11 @@ class ReviewJdbcDaoTest {
         final long untouchedTutorId = insertUser("untouched-tutor@example.com", "Sin Reseñas");
         insertTutorProfile(untouchedTutorId);
 
+        // Act
         final Map<Long, RatingSummary> summaries = reviewDao.getSummaries(
                 List.of(tutorId, otherTutorId, untouchedTutorId));
 
+        // Assert
         // 4 and 5 average to a fractional 4.5: proves AVG isn't silently
         // truncated to an integer on HSQLDB (see SELECT_SUMMARIES's CAST).
         assertEquals(0, new BigDecimal("4.5").compareTo(summaries.get(tutorId).getAverage()));
@@ -148,9 +181,14 @@ class ReviewJdbcDaoTest {
     }
 
     @Test
-    void getSummariesWithAnEmptyListNeverQueriesTheDatabase() {
-        final Map<Long, RatingSummary> summaries = reviewDao.getSummaries(List.of());
+    void getSummariesWithAnEmptyListReturnsAnEmptyMap() {
+        // Arrange
+        final List<Long> noTutors = List.of();
 
+        // Act
+        final Map<Long, RatingSummary> summaries = reviewDao.getSummaries(noTutors);
+
+        // Assert
         assertTrue(summaries.isEmpty());
     }
 

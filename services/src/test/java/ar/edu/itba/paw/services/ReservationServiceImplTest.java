@@ -459,9 +459,11 @@ class ReservationServiceImplTest {
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(past));
 
         // Act
-        // Assert
-        assertThrows(ReservationAlreadyPastException.class,
+        final ReservationAlreadyPastException thrown = assertThrows(ReservationAlreadyPastException.class,
                 () -> reservationService.cancelByTutor(RESERVATION_ID));
+
+        // Assert
+        assertEquals(RESERVATION_ID, thrown.getReservationId());
     }
 
     /**
@@ -492,9 +494,11 @@ class ReservationServiceImplTest {
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(past));
 
         // Act
-        // Assert
-        assertThrows(ReservationAlreadyPastException.class,
+        final ReservationAlreadyPastException thrown = assertThrows(ReservationAlreadyPastException.class,
                 () -> reservationService.cancelByStudent(RESERVATION_ID));
+
+        // Assert
+        assertEquals(RESERVATION_ID, thrown.getReservationId());
     }
 
     /**
@@ -541,8 +545,10 @@ class ReservationServiceImplTest {
         when(reservationDao.hasCompletedClass(eq(STUDENT_ID), eq(TUTOR_ID), any())).thenReturn(true);
 
         // Act
+        final boolean completed = reservationService.hasCompletedClassWith(STUDENT_ID, TUTOR_ID);
+
         // Assert
-        assertTrue(reservationService.hasCompletedClassWith(STUDENT_ID, TUTOR_ID));
+        assertTrue(completed);
     }
 
     @Test
@@ -551,7 +557,9 @@ class ReservationServiceImplTest {
         when(reservationDao.hasCompletedClass(eq(STUDENT_ID), eq(TUTOR_ID), any())).thenReturn(false);
 
         // Act
+        final boolean completed = reservationService.hasCompletedClassWith(STUDENT_ID, TUTOR_ID);
+
         // Assert
-        assertFalse(reservationService.hasCompletedClassWith(STUDENT_ID, TUTOR_ID));
+        assertFalse(completed);
     }
 }
