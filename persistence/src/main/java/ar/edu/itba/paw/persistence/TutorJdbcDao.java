@@ -6,7 +6,6 @@ import java.sql.Timestamp;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,13 +23,12 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Repository;
 
-import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
-import ar.edu.itba.paw.model.ProficiencyLevel;
-import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorMatch;
+import ar.edu.itba.paw.model.TutorRecommendationCriteria;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
@@ -149,6 +147,15 @@ public class TutorJdbcDao implements TutorDao {
             + " ORDER BY p.tutor_id, l.language_code, c.category";
 
     private static final ResultSetExtractor<List<Tutor>> TUTORS_EXTRACTOR = new TutorResultSetExtractor();
+
+    /** Tutor id to affinity, keeping the ranking order of the result set. */
+    private static final ResultSetExtractor<Map<Long, Integer>> AFFINITY_EXTRACTOR = rs -> {
+        final Map<Long, Integer> affinityById = new LinkedHashMap<>();
+        while (rs.next()) {
+            affinityById.put(rs.getLong("tutor_id"), rs.getInt("affinity"));
+        }
+        return affinityById;
+    };
 
     private static final RowMapper<WeeklyTimeRange> AVAILABILITY_MAPPER = (rs, rowNum) ->
             new WeeklyTimeRange(
@@ -285,11 +292,19 @@ public class TutorJdbcDao implements TutorDao {
         final List<Long> ids = jdbcTemplate.query(idsSql, query.pageParams(),
                 (rs, rowNum) -> rs.getLong("tutor_id"));
 
+        // Second query, get the actual objects
+        return findByIdsInOrder(ids);
+    }
+
+    /**
+     * The full tutors of an already ranked page of ids, in that same order:
+     * the ids query resolved it in SQL, this only preserves it.
+     */
+    private List<Tutor> findByIdsInOrder(final List<Long> ids) {
         if (ids.isEmpty()) {
             return Collections.emptyList();
         }
 
-        // Second query, get the actual objects
         final List<Tutor> tutors = jdbcTemplate.query(
                 SEARCH_PAGE_BY_IDS, new MapSqlParameterSource("ids", ids), TUTORS_EXTRACTOR);
 
@@ -328,117 +343,16 @@ public class TutorJdbcDao implements TutorDao {
     }
 
     @Override
-    public Map<Long, Integer> recommend(final Language language, final ProficiencyLevel level,
-                    final Set<Modality> modalities, final Set<TimeBand> timeBands, final boolean weekend,
-                    final BigDecimal maxHourlyRate, final int limit) {
+    public List<TutorMatch> recommend(final TutorRecommendationCriteria criteria) {
+        final TutorRecommendationQuery query = new TutorRecommendationQuery(criteria);
 
-        final MapSqlParameterSource params = new MapSqlParameterSource();
-        final List<String> scoreClauses = new ArrayList<>();
-        int totalCriteria = 0;
+        // 1 + 1 queries, as in search: the ranked ids with their affinity first...
+        final Map<Long, Integer> affinityById = jdbcTemplate.query(
+                query.sql(), query.params(), AFFINITY_EXTRACTOR);
 
-        final StringBuilder where = new StringBuilder(" WHERE p.published = TRUE");
-        if (language != null) {
-            where.append(" AND EXISTS ("
-                    + "SELECT 1 FROM tutor_languages tl WHERE tl.tutor_id = p.tutor_id"
-                    + " AND tl.language_code = :recLanguage"
-                    + ")");
-            params.addValue("recLanguage", language.getCode());
-        }
-
-        // 1. Level match: a tutor teaching that language covers this level.
-        if (level != null) {
-            totalCriteria++;
-            if (language != null) {
-                scoreClauses.add("CASE WHEN EXISTS ("
-                        + "SELECT 1 FROM tutor_languages tl WHERE tl.tutor_id = p.tutor_id"
-                        + " AND tl.language_code = :recLanguage"
-                        + " AND tl.min_level <= :recLevel AND tl.max_level >= :recLevel"
-                        + ") THEN 1 ELSE 0 END");
-            } else {
-                scoreClauses.add("CASE WHEN EXISTS ("
-                        + "SELECT 1 FROM tutor_languages tl WHERE tl.tutor_id = p.tutor_id"
-                        + " AND tl.min_level <= :recLevel AND tl.max_level >= :recLevel"
-                        + ") THEN 1 ELSE 0 END");
-            }
-            params.addValue("recLevel", level.name());
-        }
-
-        // 2. Modality match: the tutor offers at least one of the requested modalities.
-        if (!modalities.isEmpty()) {
-            totalCriteria++;
-            scoreClauses.add("CASE WHEN EXISTS ("
-                    + "SELECT 1 FROM tutor_modalities tm WHERE tm.tutor_id = p.tutor_id"
-                    + " AND tm.modality IN (:recModalities)"
-                    + ") THEN 1 ELSE 0 END");
-            params.addValue("recModalities", modalities.stream()
-                    .map(Modality::name).collect(Collectors.toList()));
-        }
-
-        // 3. Time band / weekend match: the tutor has availability in at least one of the
-        //    selected time bands or on weekends.
-        if (!timeBands.isEmpty() || weekend) {
-            totalCriteria++;
-            final List<String> scheduleClauses = new ArrayList<>();
-            int bandIdx = 0;
-            for (final TimeBand band : timeBands) {
-                final String startParam = "recBandStart" + bandIdx;
-                final String endParam = "recBandEnd" + bandIdx;
-                scheduleClauses.add("(a.time_start < :" + endParam
-                        + " AND a.time_end > :" + startParam + ")");
-                params.addValue(startParam, Time.valueOf(band.getStart()));
-                params.addValue(endParam, Time.valueOf(band.getEnd()));
-                bandIdx++;
-            }
-            if (weekend) {
-                scheduleClauses.add("a.weekday IN (5, 6)");
-            }
-            scoreClauses.add("CASE WHEN EXISTS ("
-                    + "SELECT 1 FROM availability_rules a WHERE a.tutor_id = p.tutor_id AND"
-                    + CURRENT_AVAILABILITY
-                    + " AND (" + String.join(" OR ", scheduleClauses) + ")"
-                    + ") THEN 1 ELSE 0 END");
-        }
-
-        // 4. Price match: the tutor's rate for the selected language is within budget.
-        if (maxHourlyRate != null) {
-            totalCriteria++;
-            if (language != null) {
-                scoreClauses.add("CASE WHEN EXISTS ("
-                        + "SELECT 1 FROM tutor_languages tl WHERE tl.tutor_id = p.tutor_id"
-                        + " AND tl.language_code = :recLanguage"
-                        + " AND tl.hourly_rate <= :recMaxRate"
-                        + ") THEN 1 ELSE 0 END");
-            } else {
-                scoreClauses.add("CASE WHEN EXISTS ("
-                        + "SELECT 1 FROM tutor_languages tl WHERE tl.tutor_id = p.tutor_id"
-                        + " AND tl.hourly_rate <= :recMaxRate"
-                        + ") THEN 1 ELSE 0 END");
-            }
-            params.addValue("recMaxRate", maxHourlyRate);
-        }
-
-        // Build the score expression: if no criteria specified, everyone scores 100.
-        final String scoreExpr;
-        if (totalCriteria == 0) {
-            scoreExpr = "100";
-        } else {
-            scoreExpr = "CAST((" + String.join(" + ", scoreClauses)
-                    + ") * 100 / " + totalCriteria + " AS INTEGER)";
-        }
-
-        final String sql = "SELECT p.tutor_id AS tutor_id, "
-                + scoreExpr + " AS affinity"
-                + " FROM tutor_profiles p"
-                + where.toString()
-                + " ORDER BY affinity DESC, p.created_at DESC, p.tutor_id DESC"
-                + " LIMIT :recLimit";
-        params.addValue("recLimit", limit);
-
-        final Map<Long, Integer> result = new LinkedHashMap<>();
-        jdbcTemplate.query(sql, params, (rs, rowNum) -> {
-            result.put(rs.getLong("tutor_id"), rs.getInt("affinity"));
-            return null;
-        });
-        return result;
+        // ...then the full tutors, in that same order.
+        return findByIdsInOrder(new ArrayList<>(affinityById.keySet())).stream()
+                .map(tutor -> new TutorMatch(tutor, affinityById.get(tutor.getId())))
+                .collect(Collectors.toList());
     }
 }

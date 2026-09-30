@@ -1,8 +1,10 @@
 package ar.edu.itba.paw.persistence;
 
 import java.math.BigDecimal;
+import java.sql.Date;
 import java.sql.Time;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -37,6 +39,8 @@ import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
+import ar.edu.itba.paw.model.TutorMatch;
+import ar.edu.itba.paw.model.TutorRecommendationCriteria;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.User;
@@ -948,24 +952,25 @@ class TutorJdbcDaoTest {
         insertProfile(t3, null, "Presentation 3", true, Modality.VIRTUAL, null, JANUARY);
         insertLanguage(t3, "de", "A1", "C2", "4000");
 
-        // Act: search for EN, A1, VIRTUAL, maxPrice 6000
-        final Map<Long, Integer> recommendations = tutorDao.recommend(
-                Language.EN, ProficiencyLevel.A1,
-                Collections.singleton(Modality.VIRTUAL),
-                Collections.emptySet(), false,
-                new BigDecimal("6000"), 3);
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+                .level(ProficiencyLevel.A1)
+                .modality(Modality.VIRTUAL)
+                .maxHourlyRate(new BigDecimal("6000"))
+                .build();
+
+        // Act
+        final List<TutorMatch> recommendations = tutorDao.recommend(criteria);
 
         // Assert
-        assertEquals(2, recommendations.size());
-        final List<Long> rankedIds = new java.util.ArrayList<>(recommendations.keySet());
-        assertEquals(t1, rankedIds.get(0));
-        assertEquals(t2, rankedIds.get(1));
-        // t1 matches level, modality, price (3 out of 3 preferences = 100%)
-        assertEquals(100, recommendations.get(t1));
-        // t2 matches none of the preferences = 0%, but is still returned because it teaches EN
-        assertEquals(0, recommendations.get(t2));
+        final List<Long> rankedIds = recommendations.stream()
+                .map(match -> match.getTutor().getId())
+                .collect(Collectors.toList());
         // t3 is excluded because it does not teach EN
-        assertFalse(recommendations.containsKey(t3));
+        assertEquals(Arrays.asList(t1, t2), rankedIds);
+        // t1 matches level, modality, price (3 out of 3 preferences = 100%)
+        assertEquals(100, recommendations.get(0).getAffinityPercent());
+        // t2 matches none of the preferences = 0%, but is still returned because it teaches EN
+        assertEquals(0, recommendations.get(1).getAffinityPercent());
     }
 
     @Test
@@ -975,18 +980,183 @@ class TutorJdbcDaoTest {
         insertProfile(t1, null, "Presentation 1", true, Modality.PRESENCIAL, null, JANUARY);
         insertLanguage(t1, "de", "C1", "C2", "12000");
 
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+                .level(ProficiencyLevel.A1)
+                .modality(Modality.VIRTUAL)
+                .maxHourlyRate(new BigDecimal("5000"))
+                .build();
+
         // Act: search for EN (which nobody teaches)
-        final Map<Long, Integer> recommendations = tutorDao.recommend(
-                Language.EN, ProficiencyLevel.A1,
-                Collections.singleton(Modality.VIRTUAL),
-                Collections.emptySet(), false,
-                new BigDecimal("5000"), 3);
+        final List<TutorMatch> recommendations = tutorDao.recommend(criteria);
 
         // Assert: no tutors teaching EN exist
         assertTrue(recommendations.isEmpty());
     }
 
+    // ---- recommend: one preference at a time -----------------------------
+
+    @ParameterizedTest
+    @CsvSource({ "LEGAL,100", "BUSINESS,0", "BUSINESS;LEGAL,100" })
+    void recommendCountsTheCategoriesWhenTheTutorHasAnyOfThem(
+            final String chosen, final int expectedAffinity) {
+        // Arrange
+        final long tutor = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        insertCategory(tutor, TutorCategory.LEGAL);
+        insertCategory(tutor, TutorCategory.HEALTH);
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+                .categories(categoriesOf(chosen))
+                .build();
+
+        // Act
+        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+
+        // Assert
+        assertEquals(expectedAffinity, affinityOf(matches, tutor));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "A2,0", "B1,100", "B2,100", "C1,0" })
+    void recommendCountsTheLevelOnlyWhenTheTutorRangeCoversIt(
+            final ProficiencyLevel level, final int expectedAffinity) {
+        // Arrange
+        final long tutor = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(tutor, null, "Presentation", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(tutor, "en", "B1", "B2", "8000");
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+                .level(level)
+                .build();
+
+        // Act
+        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+
+        // Assert
+        assertEquals(expectedAffinity, affinityOf(matches, tutor));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "MORNING,07:00:00,09:00:00,100",
+            "MORNING,11:00:00,13:00:00,100",
+            "MORNING,12:00:00,14:00:00,0",
+            "AFTERNOON,19:00:00,21:00:00,0",
+            "EVENING,19:00:00,21:00:00,100"
+    })
+    void recommendCountsTheTimeBandOnlyWhenASlotOverlapsIt(final TimeBand band, final String slotStart,
+            final String slotEnd, final int expectedAffinity) {
+        // Arrange
+        final long tutor = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        insertAvailability(tutor, MONDAY, slotStart, slotEnd);
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+                .timeBands(Collections.singleton(band))
+                .build();
+
+        // Act
+        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+
+        // Assert
+        assertEquals(expectedAffinity, affinityOf(matches, tutor));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "0,0", "4,0", "5,100", "6,100" })
+    void recommendCountsWeekendOnlyForSaturdayAndSundaySlots(
+            final short weekday, final int expectedAffinity) {
+        // Arrange
+        final long tutor = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        insertAvailability(tutor, weekday, "10:00:00", "11:00:00");
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+                .weekend(true)
+                .build();
+
+        // Act
+        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+
+        // Assert
+        assertEquals(expectedAffinity, affinityOf(matches, tutor));
+    }
+
+    @Test
+    void recommendIgnoresExpiredAvailability() {
+        // Arrange
+        final long tutor = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        insertExpiredAvailability(tutor, MONDAY, "08:00:00", "10:00:00");
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+                .timeBands(Collections.singleton(TimeBand.MORNING))
+                .build();
+
+        // Act
+        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+
+        // Assert
+        assertEquals(0, affinityOf(matches, tutor));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "5000,0", "6000,100", "7000,100" })
+    void recommendCountsThePriceOnlyWhenTheRateIsWithinBudget(
+            final BigDecimal maxPrice, final int expectedAffinity) {
+        // Arrange
+        final long tutor = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(tutor, null, "Presentation", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(tutor, "en", "A1", "C2", "6000");
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+                .maxHourlyRate(maxPrice)
+                .build();
+
+        // Act
+        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+
+        // Assert
+        assertEquals(expectedAffinity, affinityOf(matches, tutor));
+    }
+
+    /**
+     * The German row is cheap and covers C1, but the student asks for English:
+     * neither preference may be met through a language that was not chosen.
+     */
+    @Test
+    void recommendEvaluatesLevelAndPriceOnTheRequestedLanguageOnly() {
+        // Arrange
+        final long tutor = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(tutor, null, "Presentation", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(tutor, "en", "A1", "A2", "9000");
+        insertLanguage(tutor, "de", "A1", "C2", "1000");
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+                .level(ProficiencyLevel.C1)
+                .maxHourlyRate(new BigDecimal("2000"))
+                .build();
+
+        // Act
+        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+
+        // Assert
+        assertEquals(0, affinityOf(matches, tutor));
+    }
+
+    @Test
+    void recommendIgnoresUnpublishedProfiles() {
+        // Arrange
+        final long visible = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        tutorWith("draft@example.com", "Draft", false, Modality.VIRTUAL, "en");
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN).build();
+
+        // Act
+        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+
+        // Assert
+        final List<Long> ids = matches.stream().map(match -> match.getTutor().getId()).collect(Collectors.toList());
+        assertEquals(Collections.singletonList(visible), ids);
+    }
+
     // ---- fixture helpers (raw SQL only) ----------------------------------
+
+    private static int affinityOf(final List<TutorMatch> matches, final long tutorId) {
+        return matches.stream()
+                .filter(match -> match.getTutor().getId() == tutorId)
+                .mapToInt(TutorMatch::getAffinityPercent)
+                .findFirst()
+                .orElse(-1);
+    }
 
     private static TutorSearchCriteria.Builder criteria() {
         return TutorSearchCriteria.builder();
@@ -1117,5 +1287,14 @@ class TutorJdbcDaoTest {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO availability_rules (tutor_id, weekday, time_start, time_end) VALUES (?, ?, ?, ?)",
                 id, weekday, Time.valueOf(start), Time.valueOf(end));
+    }
+
+    /** A slot retired yesterday: valid_until is an exclusive bound, so it is no longer current today. */
+    private void insertExpiredAvailability(final long id, final short weekday, final String start, final String end) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO availability_rules (tutor_id, weekday, time_start, time_end, valid_from, valid_until) "
+                        + "VALUES (?, ?, ?, ?, ?, ?)",
+                id, weekday, Time.valueOf(start), Time.valueOf(end),
+                Date.valueOf(LocalDate.now().minusDays(10)), Date.valueOf(LocalDate.now().minusDays(1)));
     }
 }

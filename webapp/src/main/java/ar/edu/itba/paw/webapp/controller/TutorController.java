@@ -26,7 +26,6 @@ import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
-import ar.edu.itba.paw.model.TutorMatch;
 import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.NeighborhoodService;
@@ -34,6 +33,7 @@ import ar.edu.itba.paw.services.ReviewService;
 import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
+import ar.edu.itba.paw.webapp.form.AssistantForm;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 import ar.edu.itba.paw.webapp.form.ReviewForm;
 import ar.edu.itba.paw.webapp.form.TutorProfileForm;
@@ -45,6 +45,8 @@ public class TutorController {
     private static final String NEW_VIEW = "tutor-new";
     private static final String EDIT_VIEW = "tutor-edit";
     private static final String PROFILE_FORM_ATTRIBUTE = "tutorProfileForm";
+    private static final String ASSISTANT_VIEW = "assistant";
+    private static final String ASSISTANT_FORM_ATTRIBUTE = "assistantForm";
 
     private final TutorService tutorService;
     private final UserService userService;
@@ -103,78 +105,23 @@ public class TutorController {
         return mav;
     }
 
+    /** The search assistant, before it has any answers. */
     @RequestMapping(value = "/assistant", method = RequestMethod.GET)
-    public ModelAndView assistant(
-            @RequestParam(name = "selectedLanguage", required = false) final Language selectedLanguage,
-            @RequestParam(name = "selectedLevel", required = false) final String selectedLevel,
-            @RequestParam(name = "selectedModality", required = false) final String selectedModality,
-            @RequestParam(name = "selectedBands", required = false) final String[] selectedBands,
-            @RequestParam(name = "selectedPrice", required = false) final String selectedPrice) {
-
-        final ModelAndView mav = withCatalogs(new ModelAndView("assistant"));
-
-        // No language param means the wizard is loading fresh — no results to compute.
-        if (selectedLanguage == null) {
-            return mav;
-        }
-
-        // Map the wizard's level string (beginner/intermediate/advanced) to a CEFR level.
-        final ProficiencyLevel level = mapWizardLevel(selectedLevel);
-
-        // Resolve modality.
-        final java.util.Set<Modality> modalities = resolveModalities(selectedModality);
-
-        // Resolve time bands and weekend flag.
-        final java.util.Set<TimeBand> timeBands = java.util.EnumSet.noneOf(TimeBand.class);
-        boolean weekend = false;
-        if (selectedBands != null) {
-            for (final String band : selectedBands) {
-                if ("WEEKEND".equalsIgnoreCase(band)) {
-                    weekend = true;
-                } else {
-                    try {
-                        timeBands.add(TimeBand.valueOf(band.toUpperCase()));
-                    } catch (IllegalArgumentException ignored) {
-                        // ignore unmapped band string
-                    }
-                }
-            }
-        }
-
-        // Resolve max price.
-        final java.math.BigDecimal maxPrice = "any".equals(selectedPrice) || selectedPrice == null
-                ? null
-                : new java.math.BigDecimal(selectedPrice);
-
-        final java.util.List<ar.edu.itba.paw.model.TutorMatch> matches = tutorService.recommend(
-                selectedLanguage, level, modalities, timeBands, weekend, maxPrice, 3);
-
-        return mav.addObject("recommendedTutors", matches)
-                  .addObject("hasResults", true);
+    public ModelAndView assistant(@ModelAttribute(ASSISTANT_FORM_ATTRIBUTE) final AssistantForm form) {
+        return new ModelAndView(ASSISTANT_VIEW)
+                .addObject("allLanguages", Language.values())
+                .addObject("allCategories", TutorCategory.values())
+                .addObject("allBands", TimeBand.values());
     }
 
-    /** Maps the wizard's user-friendly level names to CEFR codes. */
-    private static ProficiencyLevel mapWizardLevel(final String wizardLevel) {
-        if (wizardLevel == null) {
-            return null;
-        }
-        switch (wizardLevel) {
-            case "beginner":     return ProficiencyLevel.A1;
-            case "intermediate": return ProficiencyLevel.B1;
-            case "advanced":     return ProficiencyLevel.C1;
-            default:             return null;
-        }
-    }
-
-    private static java.util.Set<Modality> resolveModalities(final String selectedModality) {
-        if (selectedModality == null || "BOTH".equals(selectedModality)) {
-            return java.util.Collections.emptySet();
-        }
-        try {
-            return java.util.EnumSet.of(Modality.valueOf(selectedModality));
-        } catch (IllegalArgumentException e) {
-            return java.util.Collections.emptySet();
-        }
+    /**
+     * The assistant's answers, submitted as the query string of its GET form.
+     * The language is the one required answer, so its presence is what selects
+     * this mapping; a value that fails to convert or validate is a 400.
+     */
+    @RequestMapping(value = "/assistant", method = RequestMethod.GET, params = "language")
+    public ModelAndView recommend(@Valid @ModelAttribute(ASSISTANT_FORM_ATTRIBUTE) final AssistantForm form) {
+        return assistant(form).addObject("matches", tutorService.recommend(form.toCriteria()));
     }
 
     /**
