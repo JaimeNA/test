@@ -174,13 +174,14 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public void changePassword(final long userId, final String currentPassword, final String newPassword) {
+    public User changePassword(final long userId, final String currentPassword, final String newPassword) {
         final User user = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
         if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
             throw new IncorrectPasswordException(userId);
         }
         userDao.updatePassword(userId, passwordEncoder.encode(newPassword));
         LOGGER.info("Password changed: userId={}", userId);
+        return reload(userId);
     }
 	@Override
     public Boolean isPasswordEmpty(User usr) {

@@ -66,12 +66,13 @@ public interface UserService {
     List<StudentLanguage> getLanguages(long userId);
 
     /**
-     * Changes the password after checking the current one matches.
+     * Changes the password after checking the current one matches. Returns
+     * the user as it now reads, new password hash included.
      *
      * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
      * @throws ar.edu.itba.paw.model.exceptions.IncorrectPasswordException if currentPassword doesn't match.
      */
-    void changePassword(long userId, String currentPassword, String newPassword);
+    User changePassword(long userId, String currentPassword, String newPassword);
 
     Boolean isPasswordEmpty(User usr);
 
