@@ -211,7 +211,7 @@ public class UserServiceImpl implements UserService {
         // Remove token once we are done
         verificationTokenService.delete(verificationToken.getTokenId());
 
-        return userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        return findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
     }
 }
 
