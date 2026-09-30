@@ -82,39 +82,35 @@ public class ReservationServiceImpl implements ReservationService {
             final OffsetDateTime timeStart,
             final OffsetDateTime timeEnd
     ) {
-        // 0. Serialize concurrent bookings for this tutor. The overlap check
-        // (step 4) and the insert (step 7) must be atomic; a row lock on the
-        // tutor is the portable way to get that (no EXCLUDE constraint on the
-        // HSQLDB the tests run on).
+        // Serialize concurrent bookings for this tutor: the overlap check and
+        // the insert below must be atomic, and a row lock on the tutor is the
+        // portable way to get that (no EXCLUDE constraint on the HSQLDB the
+        // tests run on).
         reservationDao.lockForBooking(tutorId);
 
-        // 1. Fetch the tutor (throws TutorNotFoundException if not found or not published)
         final Tutor tutor = tutorService.getPublishedById(tutorId);
 
-        // 2. A tutor cannot book a class with themselves.
         if (tutor.getUser().getUserId() == studentId) {
             throw new ReservationSelfBookingException(tutorId);
         }
 
-        // 3. Nothing can be booked once it has already happened.
         if (timeStart.isBefore(OffsetDateTime.now())) {
             throw new ReservationInThePastException(tutorId);
         }
 
-        // 4. Resolve the tutor's offer for the requested language; reject it outright
+        // Resolve the tutor's offer for the requested language; reject it outright
         // instead of silently falling back to whichever language happens to be first.
         final TutorLanguage offer = tutor.getLanguages().stream()
                 .filter(l -> l.getLanguage() == language)
                 .findFirst()
                 .orElseThrow(() -> new TutorLanguageNotOfferedException(tutorId, language));
 
-        // 5. The whole span has to be inside the agenda the tutor published.
+        // The whole span has to be inside the agenda the tutor published.
         // The client only paints the grid; the booked hours are decided here.
         if (!tutor.coversSpan(timeStart, timeEnd)) {
             throw new ReservationOutsideAvailabilityException(tutorId);
         }
 
-        // 6. Check for overlapping reservations
         if (reservationDao.hasOverlappingReservation(tutorId, timeStart, timeEnd)) {
             throw new ReservationConflictException(tutorId);
         }
@@ -126,7 +122,7 @@ public class ReservationServiceImpl implements ReservationService {
         final String currency = offer.getCurrency();
         final Long availabilityId = null;
 
-        // 7. Persist the reservation, pending the tutor's decision. No email
+        // Persist the reservation, pending the tutor's decision. No email
         // goes out here: the tutor accepts or declines it from their "my
         // classes" tab, and that is what triggers the first notification.
         final Reservation reservation = reservationDao.create(
