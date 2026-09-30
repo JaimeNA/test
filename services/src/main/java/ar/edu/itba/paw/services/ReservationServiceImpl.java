@@ -304,7 +304,13 @@ public class ReservationServiceImpl implements ReservationService {
         final Reservation reservation = getById(reservationId);
 
         if (reservation.getState() != ReservationState.CONFIRMED) {
-            reservationDao.confirm(reservationId);
+            // A concurrent cancel or the stale-PENDING sweep can remove or
+            // change this row between the read above and this write: a 0-row
+            // update means there is nothing left to confirm, so nothing gets
+            // recorded and no email goes out for it.
+            if (reservationDao.confirm(reservationId) == 0) {
+                throw new ReservationNotFoundException(reservationId);
+            }
             reservationDao.recordClass(reservationId, reservation.getTutorId(), reservation.getStudentId(),
                     reservation.getTimeEnd());
             LOGGER.info("Reservation confirmed: id={}", reservationId);

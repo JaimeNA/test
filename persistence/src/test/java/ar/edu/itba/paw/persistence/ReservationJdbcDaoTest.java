@@ -372,17 +372,38 @@ class ReservationJdbcDaoTest {
     }
 
     @Test
-    void confirmChangesTheStateToConfirmed() {
+    void confirmChangesTheStateToConfirmedAndReportsOneRowAffected() {
         // Arrange
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        reservationDao.confirm(reservationId);
+        final int affected = reservationDao.confirm(reservationId);
 
         // Assert
+        assertEquals(1, affected);
         final String state = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT state FROM reservations WHERE reservation_id = ?", String.class, reservationId);
         assertEquals(CONFIRMED, state);
+    }
+
+    /**
+     * A concurrent actor (the tutor cancelling, or the stale-PENDING sweep)
+     * can remove or change the row between the service's read and this
+     * write: the WHERE clause has to re-check the state itself, not trust
+     * what the caller read earlier, or a confirm on a row that is no longer
+     * PENDING would silently affect zero rows while the caller still thinks
+     * it succeeded.
+     */
+    @Test
+    void confirmReportsZeroRowsWhenTheReservationIsNoLongerPending() {
+        // Arrange
+        final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
+
+        // Act
+        final int affected = reservationDao.confirm(reservationId);
+
+        // Assert
+        assertEquals(0, affected);
     }
 
     /** Cancelling deletes the row outright: no CANCELLED state is ever persisted. */

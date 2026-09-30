@@ -38,6 +38,7 @@ import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
+import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException;
 import ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException;
@@ -612,6 +613,34 @@ class ReservationServiceImplTest {
 
         // Assert
         assertEquals(RESERVATION_ID, cancelled.getReservationId());
+    }
+
+    /**
+     * Between this method's read (getById) and its write (confirm), a
+     * concurrent actor — the tutor's own cancel, or the stale-PENDING sweep —
+     * can remove or change the row. The DAO's row count is how the service
+     * finds out its write never actually happened, instead of sending a
+     * confirmation email and recording a class for a reservation that is
+     * already gone.
+     */
+    @Test
+    void confirmReservationThrowsWhenTheRowIsNoLongerPendingAtConfirmTime() {
+        // Arrange
+        final Reservation pending = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.PENDING);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pending));
+        when(reservationDao.confirm(RESERVATION_ID)).thenReturn(0);
+        // Only reached if the 0-row confirm is NOT caught: proves the thrown
+        // exception comes from that check, not from these being unstubbed.
+        lenient().when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
+        lenient().when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+
+        // Act
+        final ReservationNotFoundException thrown = assertThrows(ReservationNotFoundException.class,
+                () -> reservationService.confirmReservation(RESERVATION_ID));
+
+        // Assert
+        assertEquals(RESERVATION_ID, thrown.getReservationId());
     }
 
     @Test

@@ -104,7 +104,7 @@ public class ReservationJdbcDao implements ReservationDao {
             "SELECT tutor_id FROM tutor_profiles WHERE tutor_id = :tutorId FOR UPDATE";
 
     private static final String UPDATE_CONFIRM =
-            "UPDATE reservations SET state = :state WHERE reservation_id = :reservationId";
+            "UPDATE reservations SET state = :state WHERE reservation_id = :reservationId AND state = 'PENDING'";
 
     private static final String INSERT_CLASS_RECORD =
             "INSERT INTO class_records (reservation_id, tutor_id, student_id, time_end) "
@@ -309,11 +309,11 @@ public class ReservationJdbcDao implements ReservationDao {
     }
 
     @Override
-    public void confirm(final long reservationId) {
+    public int confirm(final long reservationId) {
         final MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("reservationId", reservationId)
                 .addValue("state", ReservationState.CONFIRMED.name());
-        jdbcTemplate.update(UPDATE_CONFIRM, params);
+        return jdbcTemplate.update(UPDATE_CONFIRM, params);
     }
 
     @Override

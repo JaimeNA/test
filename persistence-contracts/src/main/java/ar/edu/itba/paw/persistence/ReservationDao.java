@@ -42,7 +42,16 @@ public interface ReservationDao {
     /** Cancelling a reservation deletes it: a cancelled class is not kept around. */
     void delete(long reservationId);
 
-    void confirm(long reservationId);
+    /**
+     * Confirms a PENDING reservation. Guarded on {@code state = 'PENDING'} in
+     * the WHERE clause, not just the id: a concurrent cancel or the stale-
+     * PENDING sweep can remove or change the row between the caller's read
+     * and this write, and the caller needs the real row count to tell a
+     * successful confirm from a no-op on a row that no longer qualifies.
+     *
+     * @return how many rows were updated: 0 or 1.
+     */
+    int confirm(long reservationId);
 
     /**
      * The pending or confirmed reservations of a tutor that touch the
