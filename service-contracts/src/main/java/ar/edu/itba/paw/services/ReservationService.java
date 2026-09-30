@@ -7,9 +7,8 @@ import java.util.List;
 
 import ar.edu.itba.paw.model.BookingCalendar;
 import ar.edu.itba.paw.model.Language;
-import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.Reservation;
-import ar.edu.itba.paw.model.ReservationWithCounterpart;
+import ar.edu.itba.paw.model.UserClasses;
 import ar.edu.itba.paw.model.WeeklyGrid;
 
 public interface ReservationService {
@@ -71,11 +70,13 @@ public interface ReservationService {
      */
     List<Reservation> getByStudentId(long studentId);
 
-    /** The student's "my classes" tab, each row carrying the tutor's name, paginated. */
-    Page<ReservationWithCounterpart> getByStudentIdWithTutorName(long studentId, int page, int pageSize);
-
-    /** The tutor's "my classes" tab, each row carrying the student's name, paginated. */
-    Page<ReservationWithCounterpart> getByTutorIdWithStudentName(long tutorId, int page, int pageSize);
+    /**
+     * The "my classes" screen: the classes the user booked as a student (each
+     * row carrying the tutor's name) and the ones booked with them as a tutor
+     * (each row carrying the student's name), both paginated independently. The
+     * tutor side is simply empty for someone who never published a profile.
+     */
+    UserClasses getClasses(long userId, int studentPage, int studentPageSize, int tutorPage, int tutorPageSize);
 
     /**
      * Cancels (deletes) a reservation on behalf of the tutor, pending or
