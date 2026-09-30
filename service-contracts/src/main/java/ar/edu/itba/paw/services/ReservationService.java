@@ -10,9 +10,18 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
+import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.WeeklyGrid;
 
 public interface ReservationService {
+
+    /**
+     * How many days ahead of now a class may start: one day (nothing of
+     * today is ever offered, see {@link #getBookingCalendar}) plus the seven
+     * days the booking calendar paints. Kept as one constant so the grid and
+     * the server-side check it backs can never drift apart.
+     */
+    int MAX_BOOKING_DAYS_AHEAD = 1 + TimeSlot.DAYS_PER_WEEK;
 
     /**
      * Creates a reservation for a class with the given tutor, on behalf of
@@ -28,6 +37,8 @@ public interface ReservationService {
      *         is not fully covered by the agenda the tutor published.
      * @throws ar.edu.itba.paw.model.exceptions.ReservationConflictException if the span overlaps an active reservation.
      * @throws ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException if the student is the tutor themselves.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException if the span starts more
+     *         than {@link #MAX_BOOKING_DAYS_AHEAD} days from now.
      */
     Reservation createReservation(
             long tutorId,

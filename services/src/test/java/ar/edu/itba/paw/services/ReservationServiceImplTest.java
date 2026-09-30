@@ -39,6 +39,7 @@ import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
+import ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException;
 import ar.edu.itba.paw.model.exceptions.ReservationRejectedException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
@@ -84,6 +85,19 @@ class ReservationServiceImplTest {
     private static final LocalDate A_MONDAY = LocalDate.of(9999, 7, 12)
             .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     private static final OffsetDateTime MONDAY_MORNING = onMonday(9, 0);
+
+    /**
+     * A Monday guaranteed to fall inside the booking window (tomorrow..+7
+     * days): used only by the tests that must actually succeed, or that must
+     * fail on a gate *after* the window check. Every other existing test
+     * keeps using the far-future MONDAY_MORNING on purpose, since it must
+     * fail on an *earlier* gate (availability/language/conflict) regardless
+     * of the window.
+     */
+    private static final LocalDate NEAR_MONDAY = LocalDate.now().plusDays(1)
+            .with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
+    private static final OffsetDateTime NEAR_MONDAY_MORNING =
+            ZonedDateTime.of(NEAR_MONDAY, LocalTime.of(9, 0), TUTOR_ZONE).toOffsetDateTime();
 
     @Mock
     private ReservationDao reservationDao;
@@ -164,7 +178,7 @@ class ReservationServiceImplTest {
         when(reservationDao.hasOverlappingReservation(anyLong(), any(), any())).thenReturn(false);
 
         // Act
-        final Reservation reservation = book(MONDAY_MORNING, MONDAY_MORNING.plusHours(1));
+        final Reservation reservation = book(NEAR_MONDAY_MORNING, NEAR_MONDAY_MORNING.plusHours(1));
 
         // Assert
         assertEquals(RESERVATION_ID, reservation.getReservationId());
@@ -180,13 +194,33 @@ class ReservationServiceImplTest {
         // Arrange
         givenTutorWithGapInAgenda();
         when(reservationDao.hasOverlappingReservation(anyLong(), any(), any())).thenReturn(false);
-        final OffsetDateTime start = MONDAY_MORNING.atZoneSameInstant(MADRID).toOffsetDateTime();
+        final OffsetDateTime start = NEAR_MONDAY_MORNING.atZoneSameInstant(MADRID).toOffsetDateTime();
 
         // Act
         final Reservation reservation = book(start, start.plusHours(1));
 
         // Assert
         assertEquals(RESERVATION_ID, reservation.getReservationId());
+    }
+
+    /**
+     * MONDAY_MORNING is year 9999 on purpose (see its javadoc): it matches
+     * the tutor's weekly agenda and no other reservation touches it, so the
+     * only gate left standing between it and the insert is the window check.
+     */
+    @Test
+    void aSpanBeyondTheBookingWindowIsRefused() {
+        // Arrange
+        givenTutorWithGapInAgenda();
+
+        // Act
+        final ReservationRejectedException rejected = assertThrows(
+                ReservationOutsideBookingWindowException.class,
+                () -> book(MONDAY_MORNING, MONDAY_MORNING.plusHours(1)));
+
+        // Assert
+        assertEquals(ReservationRejection.BOOKING_WINDOW_EXCEEDED, rejected.getRejection());
+        assertEquals(TUTOR_ID, rejected.getTutorId());
     }
 
     /**

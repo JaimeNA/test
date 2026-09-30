@@ -32,6 +32,7 @@ import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
+import ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
 import ar.edu.itba.paw.persistence.ReservationDao;
 
@@ -113,6 +114,13 @@ public class ReservationServiceImpl implements ReservationService {
 
         if (reservationDao.hasOverlappingReservation(tutorId, timeStart, timeEnd)) {
             throw new ReservationConflictException(tutorId);
+        }
+
+        // Nothing beyond the window the calendar actually shows may be
+        // booked, even if it matches the weekly pattern: the agenda is
+        // recurring, so a far-future date always "covers" the span above.
+        if (timeStart.isAfter(OffsetDateTime.now().plusDays(MAX_BOOKING_DAYS_AHEAD))) {
+            throw new ReservationOutsideBookingWindowException(tutorId);
         }
 
         final User student = userService.findById(studentId)

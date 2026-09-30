@@ -20,5 +20,8 @@ public enum ReservationRejection {
     PAST_START,
 
     /** The tutor does not teach the requested language. */
-    LANGUAGE_NOT_OFFERED
+    LANGUAGE_NOT_OFFERED,
+
+    /** The span starts further ahead than the calendar the tutor page shows. */
+    BOOKING_WINDOW_EXCEEDED
 }
