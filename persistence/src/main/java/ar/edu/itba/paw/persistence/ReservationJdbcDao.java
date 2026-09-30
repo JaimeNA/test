@@ -93,11 +93,18 @@ public class ReservationJdbcDao implements ReservationDao {
     private static final String COUNT_BY_TUTOR_ID =
             "SELECT COUNT(*) FROM reservations WHERE tutor_id = :tutorId";
 
+    private static final String COUNT_PENDING_BY_TUTOR_AND_STUDENT =
+            "SELECT COUNT(*) FROM reservations "
+            + "WHERE tutor_id = :tutorId AND student_id = :studentId AND state = 'PENDING'";
+
+    private static final String DELETE_STALE_PENDING =
+            "DELETE FROM reservations WHERE state = 'PENDING' AND created_at < :cutoff";
+
     private static final String LOCK_TUTOR_FOR_BOOKING =
             "SELECT tutor_id FROM tutor_profiles WHERE tutor_id = :tutorId FOR UPDATE";
 
     private static final String UPDATE_CONFIRM =
-            "UPDATE reservations SET state = :state WHERE reservation_id = :reservationId";
+            "UPDATE reservations SET state = :state WHERE reservation_id = :reservationId AND state = 'PENDING'";
 
     private static final String INSERT_CLASS_RECORD =
             "INSERT INTO class_records (reservation_id, tutor_id, student_id, time_end) "
@@ -272,6 +279,20 @@ public class ReservationJdbcDao implements ReservationDao {
     }
 
     @Override
+    public int countPendingByTutorAndStudent(final long tutorId, final long studentId) {
+        return jdbcTemplate.queryForObject(
+                COUNT_PENDING_BY_TUTOR_AND_STUDENT,
+                new MapSqlParameterSource().addValue("tutorId", tutorId).addValue("studentId", studentId),
+                Integer.class);
+    }
+
+    @Override
+    public int expireStalePendingReservations(final OffsetDateTime cutoff) {
+        return jdbcTemplate.update(DELETE_STALE_PENDING,
+                new MapSqlParameterSource().addValue("cutoff", Timestamp.from(cutoff.toInstant())));
+    }
+
+    @Override
     public void lockForBooking(final long tutorId) {
         // queryForList: no row for an unknown tutor is fine (the service still
         // throws TutorNotFoundException from its own lookup). FOR UPDATE holds
@@ -288,11 +309,11 @@ public class ReservationJdbcDao implements ReservationDao {
     }
 
     @Override
-    public void confirm(final long reservationId) {
+    public int confirm(final long reservationId) {
         final MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("reservationId", reservationId)
                 .addValue("state", ReservationState.CONFIRMED.name());
-        jdbcTemplate.update(UPDATE_CONFIRM, params);
+        return jdbcTemplate.update(UPDATE_CONFIRM, params);
     }
 
     @Override

@@ -24,6 +24,7 @@ import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.TutorPublication;
 import ar.edu.itba.paw.webapp.form.validation.NeighborhoodRequiredWhenPresencial;
@@ -46,6 +47,11 @@ public class TutorProfileForm {
     // binder keeps the default and @NotEmpty catches it.
     @NotEmpty
     private Set<Modality> modalities = EnumSet.noneOf(Modality.class);
+
+    // Optional: a tutor may pick none. The cap is checked here and again in the
+    // service (TooManyCategoriesException), which is the one that owns the rule.
+    @Size(max = TutorCategory.MAX_PER_TUTOR)
+    private Set<TutorCategory> categories = EnumSet.noneOf(TutorCategory.class);
 
     // The id of a catalog neighborhood (see NeighborhoodService). Required only
     // for in-person tutors: enforced by @NeighborhoodRequiredWhenPresencial.
@@ -70,6 +76,7 @@ public class TutorProfileForm {
         final TutorProfileForm form = new TutorProfileForm();
         form.setHourlyRate(tutor.getHourlyRate());
         form.setModalities(new HashSet<>(tutor.getModalities()));
+        form.setCategories(new HashSet<>(tutor.getCategories()));
         form.setNeighborhoodId(tutor.getNeighborhood() == null ? null : tutor.getNeighborhood().getId());
         form.setPresentation(tutor.getPresentation());
         form.setLanguages(tutor.getLanguages().stream()
@@ -106,6 +113,9 @@ public class TutorProfileForm {
     public Set<Modality> getModalities() { return modalities; }
     public void setModalities(final Set<Modality> modalities) { this.modalities = modalities; }
 
+    public Set<TutorCategory> getCategories() { return categories; }
+    public void setCategories(final Set<TutorCategory> categories) { this.categories = categories; }
+
     public Long getNeighborhoodId() { return neighborhoodId; }
     public void setNeighborhoodId(final Long neighborhoodId) { this.neighborhoodId = neighborhoodId; }
 
@@ -129,6 +139,7 @@ public class TutorProfileForm {
         return TutorPublication.builder()
                 .presentation(getPresentation())
                 .modalities(getModalities())
+                .categories(getCategories())
                 .neighborhoodId(getNeighborhoodId())
                 .hourlyRate(getHourlyRate())
                 .languages(offers)
@@ -144,7 +155,7 @@ public class TutorProfileForm {
         try {
             return profilePhoto.getBytes();
         } catch (final IOException e) {
-            throw new UncheckedIOException("No se pudo leer la foto de perfil subida", e);
+            throw new UncheckedIOException("Could not read the uploaded profile photo", e);
         }
     }
 

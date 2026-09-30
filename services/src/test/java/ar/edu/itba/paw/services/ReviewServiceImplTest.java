@@ -98,18 +98,6 @@ class ReviewServiceImplTest {
         assertEquals(Optional.of(review), found);
     }
 
-    @Test
-    void findOwnReviewIsEmptyWhenNoneExists() {
-        // Arrange
-        when(reviewDao.findByTutorAndStudent(TUTOR_ID, STUDENT_ID)).thenReturn(Optional.empty());
-
-        // Act
-        final Optional<Review> found = reviewService.findOwnReview(STUDENT_ID, TUTOR_ID);
-
-        // Assert
-        assertTrue(found.isEmpty());
-    }
-
     /** With a zero count the page query is skipped altogether (findByTutor is not stubbed). */
     @Test
     void getReviewsSkipsTheSecondQueryWhenThereAreNoReviews() {

@@ -1,7 +1,5 @@
 package ar.edu.itba.paw.services;
 
-import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -17,25 +15,26 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
-import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Page;
-import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.RatingSummary;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.Tutor;
-import ar.edu.itba.paw.model.TimeBand;
+import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.TutorMatch;
 import ar.edu.itba.paw.model.TutorPublication;
+import ar.edu.itba.paw.model.TutorRecommendationCriteria;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
+import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
+import ar.edu.itba.paw.persistence.TutorCategoryDao;
 import ar.edu.itba.paw.persistence.TutorDao;
 
 @Service
@@ -55,17 +54,20 @@ public class TutorServiceImpl implements TutorService {
     private static final String NO_HEADLINE = null;
 
     private final TutorDao tutorDao;
+    private final TutorCategoryDao tutorCategoryDao;
     private final UserService userService;
     private final NeighborhoodService neighborhoodService;
     private final LanguageNameMatcher languageNameMatcher;
     private final ReviewService reviewService;
 
     @Autowired
-    public TutorServiceImpl(final TutorDao tutorDao, final UserService userService,
+    public TutorServiceImpl(final TutorDao tutorDao, final TutorCategoryDao tutorCategoryDao,
+            final UserService userService,
             final NeighborhoodService neighborhoodService,
             final LanguageNameMatcher languageNameMatcher,
             final ReviewService reviewService) {
         this.tutorDao = tutorDao;
+        this.tutorCategoryDao = tutorCategoryDao;
         this.userService = userService;
         this.neighborhoodService = neighborhoodService;
         this.languageNameMatcher = languageNameMatcher;
@@ -82,6 +84,7 @@ public class TutorServiceImpl implements TutorService {
             throw new AlreadyTutorException(userId);
         }
         requireNoRepeatedLanguage(publication.getLanguages());
+        requireAtMostMaxCategories(publication.getCategories());
 
         // assignRole doubles as the existence check: it throws UserNotFoundException
         // for an unknown id, so no separate lookup is needed.
@@ -108,6 +111,8 @@ public class TutorServiceImpl implements TutorService {
         tutorDao.createLanguages(tutor.getId(), publication.getLanguages(),
                 publication.getHourlyRate(), TutorLanguage.DEFAULT_CURRENCY);
 
+        tutorCategoryDao.createCategories(tutor.getId(), publication.getCategories());
+
         final List<WeeklyTimeRange> availability = WeeklyTimeRange.merge(publication.getAvailability());
         tutorDao.createAvailability(tutor.getId(), availability);
 
@@ -129,6 +134,17 @@ public class TutorServiceImpl implements TutorService {
             if (!seen.add(offer.getLanguage())) {
                 throw new DuplicateTutorLanguageException(offer.getLanguage());
             }
+        }
+    }
+
+    /**
+     * The form already caps the categories, but the rule is the domain's, not
+     * the web layer's: any caller of the service gets the same answer instead
+     * of a profile with more categories than allowed.
+     */
+    private static void requireAtMostMaxCategories(final Set<TutorCategory> categories) {
+        if (categories.size() > TutorCategory.MAX_PER_TUTOR) {
+            throw new TooManyCategoriesException(categories.size(), TutorCategory.MAX_PER_TUTOR);
         }
     }
 
@@ -167,10 +183,14 @@ public class TutorServiceImpl implements TutorService {
         final List<Long> ids = tutors.stream().map(Tutor::getId).collect(Collectors.toList());
         final Map<Long, RatingSummary> summaries = reviewService.getSummaries(ids);
         return tutors.stream()
-                .map(tutor -> tutor.toBuilder()
-                        .rating(summaries.getOrDefault(tutor.getId(), RatingSummary.EMPTY))
-                        .build())
+                .map(tutor -> withRating(tutor, summaries))
                 .collect(Collectors.toList());
+    }
+
+    private static Tutor withRating(final Tutor tutor, final Map<Long, RatingSummary> summaries) {
+        return tutor.toBuilder()
+                .rating(summaries.getOrDefault(tutor.getId(), RatingSummary.EMPTY))
+                .build();
     }
 
     @Transactional(readOnly = true)
@@ -189,6 +209,7 @@ public class TutorServiceImpl implements TutorService {
         final Tutor current = tutorDao.findPublishedById(tutorId)
                 .orElseThrow(() -> new TutorNotFoundException(tutorId));
         requireNoRepeatedLanguage(publication.getLanguages());
+        requireAtMostMaxCategories(publication.getCategories());
 
         final Neighborhood neighborhood = resolveNeighborhood(publication.getEffectiveNeighborhoodId());
 
@@ -202,6 +223,8 @@ public class TutorServiceImpl implements TutorService {
 
         tutorDao.updateLanguages(tutorId, publication.getLanguages(), publication.getHourlyRate(),
                 TutorLanguage.DEFAULT_CURRENCY);
+
+        tutorCategoryDao.updateCategories(tutorId, publication.getCategories());
 
         final List<WeeklyTimeRange> availability = WeeklyTimeRange.merge(publication.getAvailability());
         tutorDao.updateAvailability(tutorId, availability);
@@ -218,31 +241,16 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional(readOnly = true)
     @Override
-    public List<TutorMatch> recommend(final Language language, final ProficiencyLevel level,
-            final Set<Modality> modalities, final Set<TimeBand> timeBands, final boolean weekend,
-            final BigDecimal maxHourlyRate, final int limit) {
-        final Map<Long, Integer> ranked = tutorDao.recommend(
-                language, level, modalities, timeBands, weekend, maxHourlyRate, limit);
-
-        if (ranked.isEmpty()) {
-            return Collections.emptyList();
+    public List<TutorMatch> recommend(final TutorRecommendationCriteria criteria) {
+        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+        if (matches.isEmpty()) {
+            return matches;
         }
-
-        // With limit = 3, fetching each tutor individually is acceptable:
-        // the DAO's findPublishedById brings the user + languages joined in.
-        final List<Long> ids = new ArrayList<>(ranked.keySet());
-        final Map<Long, Tutor> tutorMap = new java.util.LinkedHashMap<>();
-        for (final long id : ids) {
-            tutorDao.findPublishedById(id).ifPresent(t -> tutorMap.put(id, t));
-        }
-
-        return withRatings(
-                ids.stream()
-                    .filter(tutorMap::containsKey)
-                    .map(tutorMap::get)
-                    .collect(Collectors.toList())
-        ).stream()
-                .map(tutor -> new TutorMatch(tutor, ranked.getOrDefault(tutor.getId(), 0)))
+        final Map<Long, RatingSummary> summaries = reviewService.getSummaries(matches.stream()
+                .map(match -> match.getTutor().getId())
+                .collect(Collectors.toList()));
+        return matches.stream()
+                .map(match -> new TutorMatch(withRating(match.getTutor(), summaries), match.getAffinityPercent()))
                 .collect(Collectors.toList());
     }
 }

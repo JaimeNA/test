@@ -105,6 +105,18 @@
                                 </c:forEach>
                             </div>
                         </div>
+                        <details class="paw-field"<c:if test="${not empty searchForm.categories}"> open</c:if>>
+                            <summary class="paw-field-label"><spring:message code="tutors.filterCategories" /></summary>
+                            <div class="paw-filters-modality">
+                                <c:forEach var="categoryOption" items="${allCategories}">
+                                    <label class="paw-checkbox-pill">
+                                        <input type="checkbox" name="categories" value="<c:out value='${categoryOption}'/>"
+                                               <c:if test="${searchForm.categories.contains(categoryOption)}">checked</c:if>>
+                                        <span><spring:message code="category.${categoryOption}" /></span>
+                                    </label>
+                                </c:forEach>
+                            </div>
+                        </details>
                         <div class="paw-field">
                             <span class="paw-field-label"><spring:message code="tutors.filterAvailable" /></span>
                             <div class="paw-filters-day-band">
@@ -224,8 +236,10 @@
                             <c:when test="${tutors.totalItems > 0}">
                                 <p><spring:message code="tutors.emptyPage" arguments="${tutors.totalItems}" /></p>
                                 <spring:message var="goToFirstPageText" code="tutors.goToFirstPage" htmlEscape="false" />
-                                <ui:button text="${goToFirstPageText}" type="ghost" size="md"
-                                           href="<ui:searchLink form='${searchForm}' page='1'/>" />
+                                <%-- A custom tag is not evaluated inside another custom tag's
+                                     attribute, so the URL is captured first. --%>
+                                <c:set var="firstPageUrl"><ui:searchLink form="${searchForm}" page="1" /></c:set>
+                                <ui:button text="${goToFirstPageText}" type="ghost" size="md" href="${firstPageUrl}" />
                             </c:when>
                             <c:when test="${searchForm.filtered}">
                                 <p><spring:message code="tutors.noMatchingFilters" /></p>

@@ -7,12 +7,34 @@ import java.util.List;
 
 import ar.edu.itba.paw.model.BookingCalendar;
 import ar.edu.itba.paw.model.Language;
-import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.Reservation;
-import ar.edu.itba.paw.model.ReservationWithCounterpart;
+import ar.edu.itba.paw.model.TimeSlot;
+import ar.edu.itba.paw.model.UserClasses;
 import ar.edu.itba.paw.model.WeeklyGrid;
 
 public interface ReservationService {
+
+    /**
+     * How many days ahead of now a class may start: one day (nothing of
+     * today is ever offered, see {@link #getBookingCalendar}) plus the seven
+     * days the booking calendar paints. Kept as one constant so the grid and
+     * the server-side check it backs can never drift apart.
+     */
+    int MAX_BOOKING_DAYS_AHEAD = 1 + TimeSlot.DAYS_PER_WEEK;
+
+    /**
+     * How many PENDING requests a single student may have open against the
+     * same tutor at once. Without a cap, one student could occupy the
+     * tutor's whole agenda with requests that are never accepted or
+     * declined (see {@link #createReservation}).
+     */
+    int MAX_PENDING_PER_STUDENT_TUTOR = 3;
+
+    /** How long an unanswered PENDING request may sit before it is auto-expired. */
+    int PENDING_EXPIRATION_HOURS = 48;
+
+    /** How often the expiration sweep runs: every hour. */
+    long EXPIRE_PENDING_SWEEP_FIXED_RATE_MS = 60 * 60 * 1000L;
 
     /**
      * Creates a reservation for a class with the given tutor, on behalf of
@@ -28,6 +50,10 @@ public interface ReservationService {
      *         is not fully covered by the agenda the tutor published.
      * @throws ar.edu.itba.paw.model.exceptions.ReservationConflictException if the span overlaps an active reservation.
      * @throws ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException if the student is the tutor themselves.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException if the span starts more
+     *         than {@link #MAX_BOOKING_DAYS_AHEAD} days from now.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException if the student
+     *         already has {@link #MAX_PENDING_PER_STUDENT_TUTOR} PENDING requests with this tutor.
      */
     Reservation createReservation(
             long tutorId,
@@ -71,11 +97,13 @@ public interface ReservationService {
      */
     List<Reservation> getByStudentId(long studentId);
 
-    /** The student's "my classes" tab, each row carrying the tutor's name, paginated. */
-    Page<ReservationWithCounterpart> getByStudentIdWithTutorName(long studentId, int page, int pageSize);
-
-    /** The tutor's "my classes" tab, each row carrying the student's name, paginated. */
-    Page<ReservationWithCounterpart> getByTutorIdWithStudentName(long tutorId, int page, int pageSize);
+    /**
+     * The "my classes" screen: the classes the user booked as a student (each
+     * row carrying the tutor's name) and the ones booked with them as a tutor
+     * (each row carrying the student's name), both paginated independently. The
+     * tutor side is simply empty for someone who never published a profile.
+     */
+    UserClasses getClasses(long userId, int studentPage, int studentPageSize, int tutorPage, int tutorPageSize);
 
     /**
      * Cancels (deletes) a reservation on behalf of the tutor, pending or
@@ -105,4 +133,13 @@ public interface ReservationService {
 
     /** Whether the student has at least one CONFIRMED, already-ended class with this tutor. */
     boolean hasCompletedClassWith(long studentId, long tutorId);
+
+    /**
+     * Deletes every PENDING request older than {@link #PENDING_EXPIRATION_HOURS},
+     * freeing the slots it held. Runs on a fixed schedule; also callable directly
+     * for tests and for an on-demand admin trigger if one is ever added.
+     *
+     * @return how many requests were expired.
+     */
+    int expireStalePendingReservations();
 }

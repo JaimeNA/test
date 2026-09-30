@@ -312,6 +312,11 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-slotgrid-label { height: 21px; font-family: var(--paw-font-mono); font-size: 10px; line-height: 12px; opacity: 0.75; }
 .paw-slotgrid-day { flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .paw-slotgrid-dayname { font-family: var(--paw-font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; text-align: center; height: 23px; }
+/* days that wrapped around to next week: a gold dot on the header, and a dashed line where this week starts */
+.paw-slotgrid-nextweek-mark { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--paw-gold); margin-left: 4px; vertical-align: middle; }
+.paw-slotgrid-day-nextweek .paw-slotgrid-dayname { color: var(--paw-gold); opacity: 1; }
+.paw-slotgrid-day-nextweek + .paw-slotgrid-day:not(.paw-slotgrid-day-nextweek) { position: relative; }
+.paw-slotgrid-day-nextweek + .paw-slotgrid-day:not(.paw-slotgrid-day-nextweek)::before { content: ""; position: absolute; top: 0; bottom: 0; left: -3px; border-left: 1px dashed var(--paw-gold); }
 .paw-slotgrid-cell { height: 18px; border-radius: 2px; cursor: pointer; background: rgba(0,0,0,0.1); }
 .paw-slotgrid-cell-free { background: rgba(255,255,255,0.85); }
 .paw-slotgrid-cell-busy { background: rgba(0,0,0,0.28); cursor: not-allowed; }
@@ -591,6 +596,11 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-newtutor-modality-row { display: grid; grid-template-columns: 1fr 2fr; gap: 18px; align-items: start; }
 .paw-modality-toggles { display: flex; gap: 8px; }
 .paw-mode-toggle { flex: 1; justify-content: center; padding: 11px 16px; font-size: 14px; }
+
+.paw-category-toggles { flex-wrap: wrap; }
+.paw-category-toggles .paw-mode-toggle { flex: 0 1 auto; padding: 9px 14px; font-size: 13px; }
+.paw-category-toggles .paw-mode-toggle:disabled { opacity: 0.45; cursor: not-allowed; }
+.paw-filters-grid summary { cursor: pointer; }
 
 .paw-newtutor-avail-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-bottom: 8px; }
 .paw-newtutor-hours { display: flex; align-items: center; gap: 10px; }
@@ -1639,7 +1649,6 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     transform: translateY(-2px);
     box-shadow: 0 4px 12px rgba(22, 21, 15, 0.05);
 }
-.paw-selection-card.paw-card-selected,
 .paw-selection-card:has(input[type="radio"]:checked) {
     border-color: var(--paw-teal);
     background: #f2f7f5;
@@ -1720,7 +1729,7 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     color: var(--paw-muted);
     margin: 0;
 }
-.paw-time-pills {
+.paw-option-pills {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -1739,7 +1748,13 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     display: none !important;
 }
 
-/* Results Screen (Step 5 Mockup) */
+/* Recommendations: the tutor cards of the listing, with their affinity */
+.paw-assistant-results {
+    margin-top: 24px;
+}
+.paw-assistant-results[hidden] {
+    display: none;
+}
 .paw-results-header {
     text-align: center;
     display: flex;
@@ -1759,117 +1774,19 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     font-size: 13px;
     font-weight: 600;
 }
-.paw-assistant-results-list {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-.paw-mock-tutor-card {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: var(--paw-surface);
-    border: 1px solid var(--paw-line);
-    border-radius: 14px;
-    padding: 20px 22px;
-    gap: 20px;
-    box-shadow: 0 2px 8px rgba(22, 21, 15, 0.03);
-    transition: all 0.2s ease;
-}
-.paw-mock-tutor-card:hover {
-    border-color: var(--paw-border-strong);
-    box-shadow: 0 6px 16px rgba(22, 21, 15, 0.06);
-    transform: translateY(-2px);
-}
-.paw-mock-tutor-main {
-    display: flex;
-    gap: 18px;
-    align-items: flex-start;
-}
-.paw-mock-photo {
-    position: relative;
-    flex-shrink: 0;
-}
-.paw-mock-photo img {
-    width: 68px;
-    height: 68px;
-    border-radius: 50%;
-    object-fit: cover;
-    border: 2px solid var(--paw-teal);
-    background: var(--paw-cream);
-}
 .paw-match-tag {
     position: absolute;
-    bottom: -6px;
-    left: 50%;
-    transform: translateX(-50%);
+    top: 12px;
+    left: 12px;
+    z-index: 1;
     background: var(--paw-teal);
     color: var(--paw-cream);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
-    padding: 2px 7px;
+    padding: 3px 9px;
     border-radius: 999px;
     white-space: nowrap;
     box-shadow: 0 2px 4px rgba(0,0,0,0.15);
-}
-.paw-mock-info {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-.paw-mock-name-row {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-}
-.paw-mock-name {
-    font-size: 17px;
-    font-weight: 600;
-    margin: 0;
-    color: var(--paw-ink);
-}
-.paw-mock-rating {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--paw-orange);
-}
-.paw-mock-rating small {
-    color: var(--paw-muted);
-    font-weight: normal;
-}
-.paw-mock-bio {
-    font-size: 13px;
-    color: var(--paw-ink-soft);
-    margin: 0;
-    line-height: 1.45;
-    max-width: 52ch;
-}
-.paw-mock-badges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 4px;
-}
-.paw-mock-pill {
-    font-size: 11px;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: var(--paw-cream);
-    color: var(--paw-muted);
-    border: 1px solid var(--paw-line);
-}
-.paw-mock-tutor-side {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 12px;
-    flex-shrink: 0;
-}
-.paw-mock-price-wrap {
-    text-align: right;
-    display: flex;
-    flex-direction: column;
-    line-height: 1.1;
 }
 .paw-results-actions {
     display: flex;
@@ -1877,21 +1794,6 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     gap: 14px;
     margin-top: 30px;
     flex-wrap: wrap;
-}
-
-@media (max-width: 768px) {
-    .paw-mock-tutor-card {
-        flex-direction: column;
-        align-items: flex-start;
-    }
-    .paw-mock-tutor-side {
-        width: 100%;
-        flex-direction: row;
-        justify-content: space-between;
-        align-items: center;
-        border-top: 1px dashed var(--paw-line);
-        padding-top: 14px;
-    }
 }
 
 .paw-sr-only {

@@ -33,12 +33,16 @@ import ar.edu.itba.paw.model.ReservationWithCounterpart;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.UserClasses;
 import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
+import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
+import ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException;
+import ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException;
 import ar.edu.itba.paw.model.exceptions.ReservationRejectedException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
@@ -51,7 +55,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
@@ -84,6 +87,19 @@ class ReservationServiceImplTest {
     private static final LocalDate A_MONDAY = LocalDate.of(9999, 7, 12)
             .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     private static final OffsetDateTime MONDAY_MORNING = onMonday(9, 0);
+
+    /**
+     * A Monday guaranteed to fall inside the booking window (tomorrow..+7
+     * days): used only by the tests that must actually succeed, or that must
+     * fail on a gate *after* the window check. Every other existing test
+     * keeps using the far-future MONDAY_MORNING on purpose, since it must
+     * fail on an *earlier* gate (availability/language/conflict) regardless
+     * of the window.
+     */
+    private static final LocalDate NEAR_MONDAY = LocalDate.now().plusDays(1)
+            .with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
+    private static final OffsetDateTime NEAR_MONDAY_MORNING =
+            ZonedDateTime.of(NEAR_MONDAY, LocalTime.of(9, 0), TUTOR_ZONE).toOffsetDateTime();
 
     @Mock
     private ReservationDao reservationDao;
@@ -164,7 +180,7 @@ class ReservationServiceImplTest {
         when(reservationDao.hasOverlappingReservation(anyLong(), any(), any())).thenReturn(false);
 
         // Act
-        final Reservation reservation = book(MONDAY_MORNING, MONDAY_MORNING.plusHours(1));
+        final Reservation reservation = book(NEAR_MONDAY_MORNING, NEAR_MONDAY_MORNING.plusHours(1));
 
         // Assert
         assertEquals(RESERVATION_ID, reservation.getReservationId());
@@ -180,13 +196,73 @@ class ReservationServiceImplTest {
         // Arrange
         givenTutorWithGapInAgenda();
         when(reservationDao.hasOverlappingReservation(anyLong(), any(), any())).thenReturn(false);
-        final OffsetDateTime start = MONDAY_MORNING.atZoneSameInstant(MADRID).toOffsetDateTime();
+        final OffsetDateTime start = NEAR_MONDAY_MORNING.atZoneSameInstant(MADRID).toOffsetDateTime();
 
         // Act
         final Reservation reservation = book(start, start.plusHours(1));
 
         // Assert
         assertEquals(RESERVATION_ID, reservation.getReservationId());
+    }
+
+    /**
+     * MONDAY_MORNING is year 9999 on purpose (see its javadoc): it matches
+     * the tutor's weekly agenda and no other reservation touches it, so the
+     * only gate left standing between it and the insert is the window check.
+     */
+    @Test
+    void aSpanBeyondTheBookingWindowIsRefused() {
+        // Arrange
+        givenTutorWithGapInAgenda();
+
+        // Act
+        final ReservationRejectedException rejected = assertThrows(
+                ReservationOutsideBookingWindowException.class,
+                () -> book(MONDAY_MORNING, MONDAY_MORNING.plusHours(1)));
+
+        // Assert
+        assertEquals(ReservationRejection.BOOKING_WINDOW_EXCEEDED, rejected.getRejection());
+        assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    /**
+     * Uses NEAR_MONDAY_MORNING (see Task 2's fixture), not the far-future
+     * one: this must fail on the pending-cap gate, which sits before the
+     * window gate, so the date has to be inside the window or it would be
+     * ambiguous which gate actually fired.
+     */
+    @Test
+    void aStudentWithTooManyPendingRequestsIsRefused() {
+        // Arrange
+        givenTutorWithGapInAgenda();
+        when(reservationDao.countPendingByTutorAndStudent(TUTOR_ID, STUDENT_ID))
+                .thenReturn(ReservationService.MAX_PENDING_PER_STUDENT_TUTOR);
+
+        // Act
+        final ReservationRejectedException rejected = assertThrows(
+                ReservationTooManyPendingRequestsException.class,
+                () -> book(NEAR_MONDAY_MORNING, NEAR_MONDAY_MORNING.plusHours(1)));
+
+        // Assert
+        assertEquals(ReservationRejection.TOO_MANY_PENDING_REQUESTS, rejected.getRejection());
+        assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    /**
+     * Behavior only: the exact cutoff instant is an implementation detail,
+     * so this checks that the service returns whatever the DAO reports, not
+     * what argument it was called with (no Mockito.verify/captor).
+     */
+    @Test
+    void expireStalePendingReservationsReturnsWhatTheDaoDeleted() {
+        // Arrange
+        when(reservationDao.expireStalePendingReservations(any())).thenReturn(4);
+
+        // Act
+        final int expired = reservationService.expireStalePendingReservations();
+
+        // Assert
+        assertEquals(4, expired);
     }
 
     /**
@@ -387,71 +463,48 @@ class ReservationServiceImplTest {
     }
 
     @Test
-    void getByStudentIdWithTutorNameReturnsThePageWithTheTotalCount() {
+    void getClassesReturnsEachSideWithItsOwnPage() {
         // Arrange
-        final List<ReservationWithCounterpart> found = List.of(
+        final List<ReservationWithCounterpart> asStudent = List.of(
                 new ReservationWithCounterpart(persisted(), "Bruno Diaz", "tutor@example.com"));
+        final List<ReservationWithCounterpart> asTutor = List.of(
+                new ReservationWithCounterpart(persisted(), "Ana Perez", "student@example.com"));
         when(reservationDao.countByStudentId(STUDENT_ID)).thenReturn(5);
-        when(reservationDao.findByStudentIdWithTutorName(STUDENT_ID, 2, 1)).thenReturn(found);
+        when(reservationDao.findByStudentIdWithTutorName(STUDENT_ID, 2, 1)).thenReturn(asStudent);
+        when(reservationDao.countByTutorId(STUDENT_ID)).thenReturn(3);
+        when(reservationDao.findByTutorIdWithStudentName(STUDENT_ID, 1, 2)).thenReturn(asTutor);
 
         // Act
-        final Page<ReservationWithCounterpart> page = reservationService.getByStudentIdWithTutorName(STUDENT_ID, 2, 1);
+        final UserClasses classes = reservationService.getClasses(STUDENT_ID, 2, 1, 1, 2);
 
         // Assert
-        assertEquals(found, page.getItems());
-        assertEquals(5, page.getTotalItems());
-        assertEquals(2, page.getPage());
-        assertEquals(1, page.getPageSize());
+        assertEquals(asStudent, classes.getStudentClasses().getItems());
+        assertEquals(5, classes.getStudentClasses().getTotalItems());
+        assertEquals(2, classes.getStudentClasses().getPage());
+        assertEquals(1, classes.getStudentClasses().getPageSize());
+        assertEquals(asTutor, classes.getTutorClasses().getItems());
+        assertEquals(3, classes.getTutorClasses().getTotalItems());
+        assertEquals(1, classes.getTutorClasses().getPage());
+        assertEquals(2, classes.getTutorClasses().getPageSize());
     }
 
-    /** With a zero count the page query is skipped altogether (findByStudentIdWithTutorName is not stubbed). */
+    /** With a zero count the page queries are skipped altogether (the find methods are not stubbed). */
     @Test
-    void getByStudentIdWithTutorNameReturnsAnEmptyPageWhenTheStudentHasNoReservations() {
+    void getClassesReturnsEmptyPagesWhenTheUserHasNoReservations() {
         // Arrange
         when(reservationDao.countByStudentId(STUDENT_ID)).thenReturn(0);
+        when(reservationDao.countByTutorId(STUDENT_ID)).thenReturn(0);
 
         // Act
-        final Page<ReservationWithCounterpart> page =
-                reservationService.getByStudentIdWithTutorName(STUDENT_ID, 1, Page.DEFAULT_PAGE_SIZE);
+        final UserClasses classes =
+                reservationService.getClasses(STUDENT_ID, 1, Page.DEFAULT_PAGE_SIZE, 1, Page.DEFAULT_PAGE_SIZE);
 
         // Assert
-        assertTrue(page.isEmpty());
-        assertEquals(0, page.getTotalItems());
+        assertTrue(classes.getStudentClasses().isEmpty());
+        assertEquals(0, classes.getStudentClasses().getTotalItems());
+        assertTrue(classes.getTutorClasses().isEmpty());
+        assertEquals(0, classes.getTutorClasses().getTotalItems());
     }
-
-    @Test
-    void getByTutorIdWithStudentNameReturnsThePageWithTheTotalCount() {
-        // Arrange
-        final List<ReservationWithCounterpart> found = List.of(
-                new ReservationWithCounterpart(persisted(), "Ana Perez", "student@example.com"));
-        when(reservationDao.countByTutorId(TUTOR_ID)).thenReturn(3);
-        when(reservationDao.findByTutorIdWithStudentName(TUTOR_ID, 1, 2)).thenReturn(found);
-
-        // Act
-        final Page<ReservationWithCounterpart> page = reservationService.getByTutorIdWithStudentName(TUTOR_ID, 1, 2);
-
-        // Assert
-        assertEquals(found, page.getItems());
-        assertEquals(3, page.getTotalItems());
-        assertEquals(1, page.getPage());
-        assertEquals(2, page.getPageSize());
-    }
-
-    /** With a zero count the page query is skipped altogether (findByTutorIdWithStudentName is not stubbed). */
-    @Test
-    void getByTutorIdWithStudentNameReturnsAnEmptyPageWhenTheTutorHasNoReservations() {
-        // Arrange
-        when(reservationDao.countByTutorId(TUTOR_ID)).thenReturn(0);
-
-        // Act
-        final Page<ReservationWithCounterpart> page =
-                reservationService.getByTutorIdWithStudentName(TUTOR_ID, 1, Page.DEFAULT_PAGE_SIZE);
-
-        // Assert
-        assertTrue(page.isEmpty());
-        assertEquals(0, page.getTotalItems());
-    }
-
     @Test
     void cancelByTutorThrowsWhenTheClassAlreadyEnded() {
         // Arrange
@@ -459,9 +512,11 @@ class ReservationServiceImplTest {
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(past));
 
         // Act
-        // Assert
-        assertThrows(ReservationAlreadyPastException.class,
+        final ReservationAlreadyPastException thrown = assertThrows(ReservationAlreadyPastException.class,
                 () -> reservationService.cancelByTutor(RESERVATION_ID));
+
+        // Assert
+        assertEquals(RESERVATION_ID, thrown.getReservationId());
     }
 
     /**
@@ -492,9 +547,11 @@ class ReservationServiceImplTest {
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(past));
 
         // Act
-        // Assert
-        assertThrows(ReservationAlreadyPastException.class,
+        final ReservationAlreadyPastException thrown = assertThrows(ReservationAlreadyPastException.class,
                 () -> reservationService.cancelByStudent(RESERVATION_ID));
+
+        // Assert
+        assertEquals(RESERVATION_ID, thrown.getReservationId());
     }
 
     /**
@@ -535,23 +592,31 @@ class ReservationServiceImplTest {
         assertEquals(RESERVATION_ID, cancelled.getReservationId());
     }
 
+    /**
+     * Between this method's read (getById) and its write (confirm), a
+     * concurrent actor — the tutor's own cancel, or the stale-PENDING sweep —
+     * can remove or change the row. The DAO's row count is how the service
+     * finds out its write never actually happened, instead of sending a
+     * confirmation email and recording a class for a reservation that is
+     * already gone.
+     */
     @Test
-    void hasCompletedClassWithIsTrueWhenTheDaoFindsACompletedClass() {
+    void confirmReservationThrowsWhenTheRowIsNoLongerPendingAtConfirmTime() {
         // Arrange
-        when(reservationDao.hasCompletedClass(eq(STUDENT_ID), eq(TUTOR_ID), any())).thenReturn(true);
+        final Reservation pending = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.PENDING);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pending));
+        when(reservationDao.confirm(RESERVATION_ID)).thenReturn(0);
+        // Only reached if the 0-row confirm is NOT caught: proves the thrown
+        // exception comes from that check, not from these being unstubbed.
+        lenient().when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
+        lenient().when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
 
         // Act
-        // Assert
-        assertTrue(reservationService.hasCompletedClassWith(STUDENT_ID, TUTOR_ID));
-    }
+        final ReservationNotFoundException thrown = assertThrows(ReservationNotFoundException.class,
+                () -> reservationService.confirmReservation(RESERVATION_ID));
 
-    @Test
-    void hasCompletedClassWithIsFalseWhenTheDaoFindsNone() {
-        // Arrange
-        when(reservationDao.hasCompletedClass(eq(STUDENT_ID), eq(TUTOR_ID), any())).thenReturn(false);
-
-        // Act
         // Assert
-        assertFalse(reservationService.hasCompletedClassWith(STUDENT_ID, TUTOR_ID));
+        assertEquals(RESERVATION_ID, thrown.getReservationId());
     }
 }

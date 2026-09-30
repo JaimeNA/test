@@ -164,7 +164,13 @@ public class ProfileController {
             return viewWithCatalogs().addObject("activeTab", "password");
         }
 
-        userService.changePassword(currentUser.getUserId(), form.getCurrentPassword(), form.getNewPassword());
+        final User updatedUser = userService.changePassword(currentUser.getUserId(),
+                form.getCurrentPassword(), form.getNewPassword());
+
+        // Same staleness as updateProfile: the session principal keeps the
+        // old hash, so isPasswordEmpty(currentUser) would keep showing the
+        // "change your password" modal to a migrated user until re-login.
+        sessionPrincipalRefresher.refresh(updatedUser);
 
         return new ModelAndView("redirect:/profile");
     }

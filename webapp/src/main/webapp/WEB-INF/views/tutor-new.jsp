@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
     <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+        <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
         <%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
             <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
                 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
@@ -117,6 +118,27 @@
                                     </div>
 
                                     <div class="paw-field">
+                                        <span class="paw-field-label" id="nt-categories-label">
+                                            <spring:message code="tutor.new.categoriesLabel" arguments="${maxCategories}" />
+                                            <span id="nt-categories-count" aria-live="polite"><c:out value="${fn:length(tutorProfileForm.categories)}" />/<c:out value="${maxCategories}" /></span>
+                                        </span>
+                                        <div class="paw-modality-toggles paw-category-toggles" id="nt-categories" role="group"
+                                             aria-labelledby="nt-categories-label" data-max="<c:out value='${maxCategories}'/>">
+                                            <c:forEach var="category" items="${allCategories}">
+                                                <button type="button" class="paw-mode-toggle" data-category="<c:out value='${category}'/>">
+                                                    <spring:message code="category.${category}" />
+                                                </button>
+                                            </c:forEach>
+                                        </div>
+                                        <form:errors path="categories" element="span" cssClass="paw-field-error" />
+                                        <div id="nt-categories-fields" hidden>
+                                            <c:forEach var="category" items="${tutorProfileForm.categories}">
+                                                <input type="hidden" name="categories" value="<c:out value='${category}'/>">
+                                            </c:forEach>
+                                        </div>
+                                    </div>
+
+                                    <div class="paw-field">
                                         <label class="paw-field-label" for="nt-description">
                                             <spring:message code="tutor.new.descriptionLabel" />
                                         </label>
@@ -200,6 +222,7 @@
                         <script src="<c:url value='/assets/js/parla.js'/>"></script>
                         <script src="<c:url value='/assets/js/combobox.js'/>"></script>
                         <script src="<c:url value='/assets/js/tutor-new.js'/>"></script>
+                        <script src="<c:url value='/assets/js/tutor-categories.js'/>"></script>
                         <ui:footer />
                     </body>
 

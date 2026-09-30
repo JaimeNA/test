@@ -5,7 +5,6 @@ import java.time.Duration;
 import java.util.Optional;
 import java.sql.Timestamp;
 import java.util.UUID;
-import javax.sql.DataSource;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +20,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Token;
 
+/**
+ * Setup and verification go through raw SQL: every test makes exactly one
+ * call to the DAO, the one its name promises.
+ */
 @Rollback
 @Transactional
 @ExtendWith(SpringExtension.class)
@@ -28,7 +31,7 @@ import ar.edu.itba.paw.model.Token;
 public class VerificationTokenJdbcDaoTest {
 
     private static final int EXPIRATION = 60 * 24;
- 
+
     @Autowired
     private VerificationTokenJdbcDao verificationTokenDao;
 
@@ -56,8 +59,12 @@ public class VerificationTokenJdbcDaoTest {
 
     @Test
     public void testCreateVerificationToken() {
+        // Arrange: the user from @BeforeEach has no token yet
+
+        // Act
         final Token token = verificationTokenDao.createToken(userId, tkn, expirationDate);
 
+        // Assert
         Assertions.assertNotNull(token);
         Assertions.assertEquals(expirationDate, token.getExpirationDate());
         Assertions.assertEquals(tkn, token.getToken());
@@ -66,10 +73,13 @@ public class VerificationTokenJdbcDaoTest {
 
     @Test
     public void testFindByUserId() {
-        verificationTokenDao.createToken(userId, tkn, expirationDate);
+        // Arrange
+        insertToken(userId, tkn, expirationDate);
 
-        Optional<Token> result = verificationTokenDao.findByUserId(userId);
+        // Act
+        final Optional<Token> result = verificationTokenDao.findByUserId(userId);
 
+        // Assert
         Assertions.assertTrue(result.isPresent());
         Assertions.assertEquals(expirationDate, result.get().getExpirationDate());
         Assertions.assertEquals(tkn, result.get().getToken());
@@ -77,13 +87,23 @@ public class VerificationTokenJdbcDaoTest {
 
     @Test
     public void testFindByToken() {
-        verificationTokenDao.createToken(userId, tkn, expirationDate);
+        // Arrange
+        insertToken(userId, tkn, expirationDate);
 
-        Optional<Token> result = verificationTokenDao.findByToken(tkn);
+        // Act
+        final Optional<Token> result = verificationTokenDao.findByToken(tkn);
 
+        // Assert
         Assertions.assertTrue(result.isPresent());
         Assertions.assertEquals(expirationDate, result.get().getExpirationDate());
         Assertions.assertEquals(userId, result.get().getUserId());
+    }
+
+    private void insertToken(final long ownerId, final String token, final Instant expiresAt) {
+        jdbcTemplate.getJdbcOperations().update(
+            "INSERT INTO verification_tokens (user_id, token, expiration_date) VALUES (?, ?, ?)",
+            ownerId, token, Timestamp.from(expiresAt)
+        );
     }
 
 }

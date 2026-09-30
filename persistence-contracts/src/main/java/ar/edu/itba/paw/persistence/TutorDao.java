@@ -2,92 +2,91 @@ package ar.edu.itba.paw.persistence;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
-import ar.edu.itba.paw.model.ProficiencyLevel;
-import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorMatch;
+import ar.edu.itba.paw.model.TutorRecommendationCriteria;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 
 /**
- * Dueno de las tablas del agregado tutor: {@code tutor_profiles},
- * {@code tutor_languages} y {@code availability_rules}. Las lee joineando
- * {@code users}, que es de {@code UserDao}, para no hacer una consulta por
- * tutor listado.
+ * Owner of the tables of the tutor aggregate: {@code tutor_profiles},
+ * {@code tutor_modalities}, {@code tutor_languages} and
+ * {@code availability_rules}. It reads them joining {@code users}, which
+ * belongs to {@code UserDao}, to avoid one query per listed tutor. It also
+ * joins {@code tutor_categories} to complete the {@code Tutor} entity, but
+ * never writes it: that table's sole owner is {@code TutorCategoryDao}.
  */
 public interface TutorDao {
 
     /**
-     * Crea el perfil del usuario dado y lo devuelve tal como quedo la fila,
-     * todavia sin sus colecciones (idiomas y disponibilidad se insertan
-     * aparte). El id es el del usuario: {@code tutor_profiles} comparte PK
-     * con {@code users}.
+     * Creates the profile of the given user and returns it as the row was
+     * left, still without its collections (languages, categories and
+     * availability are inserted separately). The id is the user's: {@code
+     * tutor_profiles} shares its PK with {@code users}.
      */
     Tutor createProfile(User user, String headline, String presentation, boolean published,
             short minutesPerClass, Set<Modality> modalities, Neighborhood neighborhood);
 
-    /** Inserta todos los idiomas del tutor en una sola sentencia batch. */
+    /** Inserts all of the tutor's languages in a single batch statement. */
     void createLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
 
-    /** Inserta todas las franjas de disponibilidad en una sola sentencia batch. */
+    /** Inserts all the availability slots in a single batch statement. */
     void createAvailability(long tutorId, List<WeeklyTimeRange> ranges);
 
     /**
-     * Reemplaza presentacion, modalidades y barrio de un perfil ya
-     * publicado. Las modalidades se reemplazan atomicamente (DELETE +
-     * INSERT batch de {@code tutor_modalities}): nada las referencia desde
-     * afuera, asi que borrarlas es seguro.
+     * Replaces presentation, modalities and neighborhood of an already
+     * published profile. Modalities are replaced atomically (DELETE + INSERT
+     * batch of {@code tutor_modalities}): nothing references them from
+     * outside, so deleting them is safe.
      */
     void updateProfile(long tutorId, String headline, String presentation, Set<Modality> modalities,
             Neighborhood neighborhood);
 
     /**
-     * Reemplazo atomico (DELETE + INSERT batch) de los idiomas ofrecidos.
-     * Igual que {@link #createLanguages}, pero sobre un perfil que ya tenia
-     * idiomas cargados: nada referencia {@code tutor_languages} desde
-     * afuera, asi que borrarlas es seguro.
+     * Atomic replacement (DELETE + INSERT batch) of the offered languages.
+     * Same as {@link #createLanguages}, but over a profile that already had
+     * languages: nothing references {@code tutor_languages} from outside, so
+     * deleting them is safe.
      */
     void updateLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
 
     /**
-     * Reemplaza la disponibilidad semanal vigente por las franjas dadas. A
-     * diferencia de los otros dos reemplazos, esto no borra las filas
-     * anteriores: {@code reservations.availability_id} las referencia con
-     * {@code ON DELETE RESTRICT}, asi que un DELETE fallaria en cuanto
-     * existiera una reserva sobre la agenda vieja. En cambio, las expira
-     * ({@code valid_until}) e inserta las nuevas desde hoy.
+     * Replaces the current weekly availability with the given slots. Unlike
+     * the other replacements, this does not delete the previous rows:
+     * {@code reservations.availability_id} references them with
+     * {@code ON DELETE RESTRICT}, so a DELETE would fail as soon as a
+     * reservation existed over the old agenda. Instead it expires them
+     * ({@code valid_until}) and inserts the new ones from today.
      */
     void updateAvailability(long tutorId, List<WeeklyTimeRange> ranges);
 
     /**
-     * Pagina de tutores publicados que cumplen los criterios, ordenada y
-     * acotada en SQL. Cada tutor viene con su usuario y todos sus idiomas;
-     * la disponibilidad no (el listado no la muestra).
+     * Page of published tutors matching the criteria, ordered and bounded in
+     * SQL. Each tutor comes with its user, all its languages and its
+     * categories; the availability does not (the listing does not show it).
      */
     List<Tutor> search(TutorSearchCriteria criteria);
 
-    /** Cuantos tutores cumplen los criterios, ignorando pagina y orden. */
+    /** How many tutors match the criteria, ignoring page and order. */
     int count(TutorSearchCriteria criteria);
 
-    /** El perfil publicado con ese id, con su usuario, idiomas y disponibilidad. */
+    /** The published profile with that id, with its user, languages, categories and availability. */
     Optional<Tutor> findPublishedById(long tutorId);
 
     /**
-     * Returns the top {@code limit} published tutors ranked by affinity with
-     * the given wizard criteria. The affinity is a score computed in SQL based
-     * on how many criteria each tutor satisfies. The result is a map from
-     * tutor id to affinity percentage (0–100). Every published tutor is
-     * eligible, even if it matches none of the criteria (affinity 0).
+     * The published tutors teaching the criteria's language, best affinity
+     * first and at most {@link TutorRecommendationCriteria#getLimit()} of them.
+     * The affinity (0–100) is the share of the other preferences each tutor
+     * meets, computed in SQL; a tutor meeting none is still eligible. Each
+     * tutor comes with its user, all its languages and its categories, as in
+     * {@link #search}.
      */
-    Map<Long, Integer> recommend(Language language, ProficiencyLevel level,
-            Set<Modality> modalities, Set<TimeBand> timeBands, boolean weekend,
-            BigDecimal maxHourlyRate, int limit);
+    List<TutorMatch> recommend(TutorRecommendationCriteria criteria);
 }

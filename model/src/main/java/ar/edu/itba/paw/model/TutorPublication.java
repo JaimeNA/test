@@ -7,18 +7,19 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Todo lo que hace falta para publicar un perfil de tutor en una sola
- * operacion: los datos de la persona, los idiomas que ensena, su
- * disponibilidad semanal y (opcionalmente) la foto de perfil.
+ * Everything needed to publish a tutor profile in a single operation: the
+ * person's data, the languages taught, the categories, the weekly
+ * availability and (optionally) the profile photo.
  *
- * Es el objeto de entrada de {@code TutorService#publish}: la capa web arma
- * uno a partir del form y el service lo reparte entre usuario, perfil,
- * idiomas, disponibilidad e imagen dentro de una unica transaccion.
+ * It is the input of {@code TutorService#publish}: the web layer builds one
+ * from the form and the service splits it among user, profile, languages,
+ * categories, availability and image inside a single transaction.
  */
 public class TutorPublication {
 
     private final String presentation;
     private final Set<Modality> modalities;
+    private final Set<TutorCategory> categories;
     private final Long neighborhoodId;
     private final BigDecimal hourlyRate;
     private final List<LanguageOffer> languages;
@@ -28,6 +29,7 @@ public class TutorPublication {
     private TutorPublication(final Builder builder) {
         this.presentation = builder.presentation;
         this.modalities = Collections.unmodifiableSet(builder.modalities);
+        this.categories = Collections.unmodifiableSet(builder.categories);
         this.neighborhoodId = builder.neighborhoodId;
         this.hourlyRate = builder.hourlyRate;
         this.languages = Collections.unmodifiableList(builder.languages);
@@ -37,6 +39,7 @@ public class TutorPublication {
 
     public String getPresentation() { return presentation; }
     public Set<Modality> getModalities() { return modalities; }
+    public Set<TutorCategory> getCategories() { return categories; }
     public Long getNeighborhoodId() { return neighborhoodId; }
     public BigDecimal getHourlyRate() { return hourlyRate; }
     public List<LanguageOffer> getLanguages() { return languages; }
@@ -60,6 +63,7 @@ public class TutorPublication {
 
         private String presentation;
         private Set<Modality> modalities = EnumSet.of(Modality.VIRTUAL);
+        private Set<TutorCategory> categories = EnumSet.noneOf(TutorCategory.class);
         private Long neighborhoodId;
         private BigDecimal hourlyRate = BigDecimal.ZERO;
         private List<LanguageOffer> languages = Collections.emptyList();
@@ -70,6 +74,7 @@ public class TutorPublication {
 
         public Builder presentation(final String presentation) { this.presentation = presentation; return this; }
         public Builder modalities(final Set<Modality> modalities) { this.modalities = modalities; return this; }
+        public Builder categories(final Set<TutorCategory> categories) { this.categories = categories; return this; }
         public Builder neighborhoodId(final Long neighborhoodId) { this.neighborhoodId = neighborhoodId; return this; }
         public Builder hourlyRate(final BigDecimal hourlyRate) { this.hourlyRate = hourlyRate; return this; }
         public Builder languages(final List<LanguageOffer> languages) { this.languages = languages; return this; }

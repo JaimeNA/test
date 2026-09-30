@@ -106,6 +106,16 @@
                             <span><c:out value="${tutor.neighborhood.name}" /></span>
                         </div>
                     </c:if>
+                    <c:if test="${not empty tutor.categories}">
+                        <div class="paw-detail-meta-row">
+                            <span class="paw-detail-meta-k"><spring:message code="tutor.detail.categories" /></span>
+                            <span class="paw-detail-langs">
+                                <c:forEach var="category" items="${tutor.categories}">
+                                    <span class="paw-lang-chip"><span class="paw-lang-name"><spring:message code="category.${category}" /></span></span>
+                                </c:forEach>
+                            </span>
+                        </div>
+                    </c:if>
                     <div class="paw-detail-meta-row">
                         <span class="paw-detail-meta-k"><spring:message code="tutor.detail.agenda" /></span>
                         <span>
@@ -264,6 +274,10 @@
                     <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-busy"></span><spring:message code="tutor.detail.legendBusy" /></span>
                     <c:if test="${!isOwnProfile}">
                         <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-sel"></span><spring:message code="tutor.detail.legendSelection" /></span>
+                    </c:if>
+                    <%-- Wrapped days always start on Monday: when the first column is not next week, none is. --%>
+                    <c:if test="${availability.nextWeek[0]}">
+                        <span class="paw-legend-item"><span class="paw-slotgrid-nextweek-mark" aria-hidden="true"></span><spring:message code="calendar.nextWeek" /></span>
                     </c:if>
                 </div>
             </div>

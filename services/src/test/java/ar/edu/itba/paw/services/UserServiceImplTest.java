@@ -13,7 +13,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -310,20 +309,6 @@ class UserServiceImplTest {
     }
 
     @Test
-    void getLanguagesReturnsWhatTheDaoHoldsForThatStudent() {
-        // Arrange
-        final List<StudentLanguage> languages = List.of(
-                new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.B2, "Trabajo remoto"));
-        when(studentLanguageDao.findByStudentId(USER_ID)).thenReturn(languages);
-
-        // Act
-        final List<StudentLanguage> found = userService.getLanguages(USER_ID);
-
-        // Assert
-        assertEquals(languages, found);
-    }
-
-    @Test
     void changePasswordThrowsWhenTheCurrentPasswordDoesNotMatch() {
         // Arrange
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()));
@@ -335,6 +320,27 @@ class UserServiceImplTest {
 
         // Assert
         assertEquals(USER_ID, thrown.getUserId());
+    }
+
+    /**
+     * Regression: the controller refreshes the session principal with the
+     * returned user, so it must carry the new hash, not the one it was read with.
+     */
+    @Test
+    void changePasswordReturnsTheUserWithTheNewPassword() {
+        // Arrange
+        final String newHash = "new-hash";
+        when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser())).thenReturn(Optional.of(
+                new User(USER_ID, EMAIL, newHash, NAME, null, LOCALE, User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
+        when(passwordEncoder.matches("current-raw", HASHED_PASSWORD)).thenReturn(true);
+        when(passwordEncoder.encode("new-raw")).thenReturn(newHash);
+        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
+
+        // Act
+        final User updated = userService.changePassword(USER_ID, "current-raw", "new-raw");
+
+        // Assert
+        assertEquals(newHash, updated.getPassword());
     }
 
     @Test

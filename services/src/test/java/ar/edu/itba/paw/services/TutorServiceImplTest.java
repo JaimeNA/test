@@ -13,6 +13,8 @@ import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -27,15 +29,19 @@ import ar.edu.itba.paw.model.RatingSummary;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorMatch;
 import ar.edu.itba.paw.model.TutorPublication;
+import ar.edu.itba.paw.model.TutorRecommendationCriteria;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
+import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
+import ar.edu.itba.paw.persistence.TutorCategoryDao;
 import ar.edu.itba.paw.persistence.TutorDao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -69,6 +75,9 @@ class TutorServiceImplTest {
 
     @Mock
     private TutorDao tutorDao;
+
+    @Mock
+    private TutorCategoryDao tutorCategoryDao;
 
     @Mock
     private UserService userService;
@@ -500,22 +509,18 @@ class TutorServiceImplTest {
     @Test
     void recommendReturnsTutorsRankedWithAffinityScore() {
         // Arrange
-        final Tutor tutor = publishedTutor();
-        final Map<Long, Integer> ranked = new java.util.LinkedHashMap<>();
-        ranked.put(USER_ID, 85);
-
-        when(tutorDao.recommend(Language.EN, ProficiencyLevel.B1,
-                Collections.singleton(Modality.VIRTUAL), Collections.emptySet(), false,
-                new BigDecimal("6000"), 3)).thenReturn(ranked);
-        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(tutor));
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+                .level(ProficiencyLevel.B1)
+                .modality(Modality.VIRTUAL)
+                .maxHourlyRate(new BigDecimal("6000"))
+                .build();
+        when(tutorDao.recommend(criteria))
+                .thenReturn(Collections.singletonList(new TutorMatch(publishedTutor(), 85)));
         when(reviewService.getSummaries(Collections.singletonList(USER_ID)))
                 .thenReturn(Collections.emptyMap());
 
         // Act
-        final List<TutorMatch> matches = tutorService.recommend(
-                Language.EN, ProficiencyLevel.B1,
-                Collections.singleton(Modality.VIRTUAL), Collections.emptySet(), false,
-                new BigDecimal("6000"), 3);
+        final List<TutorMatch> matches = tutorService.recommend(criteria);
 
         // Assert
         assertEquals(1, matches.size());
@@ -526,16 +531,106 @@ class TutorServiceImplTest {
     @Test
     void recommendReturnsEmptyListWhenDaoReturnsNoRankedTutors() {
         // Arrange
-        when(tutorDao.recommend(any(), any(), any(), any(), anyBoolean(), any(), any(int.class)))
-                .thenReturn(Collections.emptyMap());
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+                .level(ProficiencyLevel.B1)
+                .build();
+        when(tutorDao.recommend(criteria)).thenReturn(Collections.emptyList());
 
         // Act
-        final List<TutorMatch> matches = tutorService.recommend(
-                Language.EN, ProficiencyLevel.B1,
-                Collections.emptySet(), Collections.emptySet(), false,
-                null, 3);
+        final List<TutorMatch> matches = tutorService.recommend(criteria);
 
         // Assert
         assertTrue(matches.isEmpty());
+    }
+
+    @Test
+    void recommendComposesTheRatingSummaryOfEachRecommendedTutorAndKeepsItsAffinity() {
+        // Arrange
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN).build();
+        final RatingSummary summary = new RatingSummary(new BigDecimal("4.5"), 8);
+        when(tutorDao.recommend(criteria))
+                .thenReturn(Collections.singletonList(new TutorMatch(Tutor.builder(1L).build(), 66)));
+        when(reviewService.getSummaries(eq(List.of(1L)))).thenReturn(Map.of(1L, summary));
+
+        // Act
+        final List<TutorMatch> matches = tutorService.recommend(criteria);
+
+        // Assert
+        assertEquals(summary, matches.get(0).getTutor().getRating());
+        assertEquals(66, matches.get(0).getAffinityPercent());
+    }
+
+    @Test
+    void recommendGivesAnEmptyRatingToTutorsWithoutReviews() {
+        // Arrange
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN).build();
+        when(tutorDao.recommend(criteria))
+                .thenReturn(Collections.singletonList(new TutorMatch(Tutor.builder(1L).build(), 100)));
+        when(reviewService.getSummaries(eq(List.of(1L)))).thenReturn(Collections.emptyMap());
+
+        // Act
+        final List<TutorMatch> matches = tutorService.recommend(criteria);
+
+        // Assert
+        assertEquals(RatingSummary.EMPTY, matches.get(0).getTutor().getRating());
+    }
+
+    // ---- categories --------------------------------------------------------
+
+    private static Set<TutorCategory> firstCategories(final int howMany) {
+        return Arrays.stream(TutorCategory.values())
+                .limit(howMany)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(TutorCategory.class)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { 0, 1, TutorCategory.MAX_PER_TUTOR })
+    void publishAcceptsUpToTheMaximumNumberOfCategories(final int chosen) {
+        // Arrange
+        final Tutor created = publishedTutor();
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.empty());
+        when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
+        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), any()))
+                .thenReturn(created);
+        final TutorPublication publication = basePublication().categories(firstCategories(chosen)).build();
+
+        // Act
+        final Tutor published = tutorService.publish(USER_ID, publication);
+
+        // Assert
+        assertEquals(created, published);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { TutorCategory.MAX_PER_TUTOR + 1, 15 })
+    void publishThrowsWhenMoreThanTheMaximumCategoriesAreChosen(final int chosen) {
+        // Arrange
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.empty());
+        final TutorPublication tooMany = basePublication().categories(firstCategories(chosen)).build();
+
+        // Act
+        final TooManyCategoriesException thrown = assertThrows(TooManyCategoriesException.class,
+                () -> tutorService.publish(USER_ID, tooMany));
+
+        // Assert
+        assertEquals(chosen, thrown.getChosen());
+        assertEquals(TutorCategory.MAX_PER_TUTOR, thrown.getMax());
+    }
+
+    /** Same regression as publishThrowsWhenMoreThanTheMaximumCategoriesAreChosen, for the edit path. */
+    @ParameterizedTest
+    @ValueSource(ints = { TutorCategory.MAX_PER_TUTOR + 1, 15 })
+    void updateProfileThrowsWhenMoreThanTheMaximumCategoriesAreChosen(final int chosen) {
+        // Arrange
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(publishedTutor()));
+        final TutorPublication tooMany = basePublication().categories(firstCategories(chosen)).build();
+
+        // Act
+        final TooManyCategoriesException thrown = assertThrows(TooManyCategoriesException.class,
+                () -> tutorService.updateProfile(USER_ID, tooMany));
+
+        // Assert
+        assertEquals(chosen, thrown.getChosen());
+        assertEquals(TutorCategory.MAX_PER_TUTOR, thrown.getMax());
     }
 }

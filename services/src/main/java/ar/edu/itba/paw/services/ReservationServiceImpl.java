@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +25,7 @@ import ar.edu.itba.paw.model.ReservationWithCounterpart;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.UserClasses;
 import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
@@ -32,6 +34,8 @@ import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
+import ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException;
+import ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
 import ar.edu.itba.paw.persistence.ReservationDao;
 
@@ -82,41 +86,51 @@ public class ReservationServiceImpl implements ReservationService {
             final OffsetDateTime timeStart,
             final OffsetDateTime timeEnd
     ) {
-        // 0. Serialize concurrent bookings for this tutor. The overlap check
-        // (step 4) and the insert (step 7) must be atomic; a row lock on the
-        // tutor is the portable way to get that (no EXCLUDE constraint on the
-        // HSQLDB the tests run on).
+        // Serialize concurrent bookings for this tutor: the overlap check and
+        // the insert below must be atomic, and a row lock on the tutor is the
+        // portable way to get that (no EXCLUDE constraint on the HSQLDB the
+        // tests run on).
         reservationDao.lockForBooking(tutorId);
 
-        // 1. Fetch the tutor (throws TutorNotFoundException if not found or not published)
         final Tutor tutor = tutorService.getPublishedById(tutorId);
 
-        // 2. A tutor cannot book a class with themselves.
         if (tutor.getUser().getUserId() == studentId) {
             throw new ReservationSelfBookingException(tutorId);
         }
 
-        // 3. Nothing can be booked once it has already happened.
         if (timeStart.isBefore(OffsetDateTime.now())) {
             throw new ReservationInThePastException(tutorId);
         }
 
-        // 4. Resolve the tutor's offer for the requested language; reject it outright
+        // Resolve the tutor's offer for the requested language; reject it outright
         // instead of silently falling back to whichever language happens to be first.
         final TutorLanguage offer = tutor.getLanguages().stream()
                 .filter(l -> l.getLanguage() == language)
                 .findFirst()
                 .orElseThrow(() -> new TutorLanguageNotOfferedException(tutorId, language));
 
-        // 5. The whole span has to be inside the agenda the tutor published.
+        // The whole span has to be inside the agenda the tutor published.
         // The client only paints the grid; the booked hours are decided here.
         if (!tutor.coversSpan(timeStart, timeEnd)) {
             throw new ReservationOutsideAvailabilityException(tutorId);
         }
 
-        // 6. Check for overlapping reservations
+        // Cap how many unanswered requests this student can pile up against
+        // this same tutor: without this, one student could occupy the
+        // tutor's whole agenda with requests that are never resolved.
+        if (reservationDao.countPendingByTutorAndStudent(tutorId, studentId) >= MAX_PENDING_PER_STUDENT_TUTOR) {
+            throw new ReservationTooManyPendingRequestsException(tutorId);
+        }
+
         if (reservationDao.hasOverlappingReservation(tutorId, timeStart, timeEnd)) {
             throw new ReservationConflictException(tutorId);
+        }
+
+        // Nothing beyond the window the calendar actually shows may be
+        // booked, even if it matches the weekly pattern: the agenda is
+        // recurring, so a far-future date always "covers" the span above.
+        if (timeStart.isAfter(OffsetDateTime.now().plusDays(MAX_BOOKING_DAYS_AHEAD))) {
+            throw new ReservationOutsideBookingWindowException(tutorId);
         }
 
         final User student = userService.findById(studentId)
@@ -126,7 +140,7 @@ public class ReservationServiceImpl implements ReservationService {
         final String currency = offer.getCurrency();
         final Long availabilityId = null;
 
-        // 7. Persist the reservation, pending the tutor's decision. No email
+        // Persist the reservation, pending the tutor's decision. No email
         // goes out here: the tutor accepts or declines it from their "my
         // classes" tab, and that is what triggers the first notification.
         final Reservation reservation = reservationDao.create(
@@ -156,6 +170,18 @@ public class ReservationServiceImpl implements ReservationService {
                 () -> emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), reservation, goal)));
         
         return reservation;
+    }
+
+    @Scheduled(fixedRate = EXPIRE_PENDING_SWEEP_FIXED_RATE_MS)
+    @Transactional
+    @Override
+    public int expireStalePendingReservations() {
+        final OffsetDateTime cutoff = OffsetDateTime.now().minusHours(PENDING_EXPIRATION_HOURS);
+        final int expired = reservationDao.expireStalePendingReservations(cutoff);
+        if (expired > 0) {
+            LOGGER.info("Expired {} stale pending reservation(s) older than {}h", expired, PENDING_EXPIRATION_HOURS);
+        }
+        return expired;
     }
 
     @Transactional(readOnly = true)
@@ -208,7 +234,15 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Transactional(readOnly = true)
     @Override
-    public Page<ReservationWithCounterpart> getByStudentIdWithTutorName(final long studentId, final int page, final int pageSize) {
+    public UserClasses getClasses(final long userId, final int studentPage, final int studentPageSize,
+                                  final int tutorPage, final int tutorPageSize) {
+        return new UserClasses(
+                getByStudentIdWithTutorName(userId, studentPage, studentPageSize),
+                getByTutorIdWithStudentName(userId, tutorPage, tutorPageSize));
+    }
+
+    private Page<ReservationWithCounterpart> getByStudentIdWithTutorName(final long studentId, final int page,
+                                                                         final int pageSize) {
         final int totalItems = reservationDao.countByStudentId(studentId);
         final List<ReservationWithCounterpart> items = totalItems == 0
                 ? Collections.emptyList()
@@ -216,10 +250,9 @@ public class ReservationServiceImpl implements ReservationService {
         return new Page<>(items, page, pageSize, totalItems);
     }
 
-    /** Same as {@link #getByStudentIdWithTutorName(long, int, int)}, from the tutor's side. */
-    @Transactional(readOnly = true)
-    @Override
-    public Page<ReservationWithCounterpart> getByTutorIdWithStudentName(final long tutorId, final int page, final int pageSize) {
+    /** Same as {@link #getByStudentIdWithTutorName}, from the tutor's side. */
+    private Page<ReservationWithCounterpart> getByTutorIdWithStudentName(final long tutorId, final int page,
+                                                                         final int pageSize) {
         final int totalItems = reservationDao.countByTutorId(tutorId);
         final List<ReservationWithCounterpart> items = totalItems == 0
                 ? Collections.emptyList()
@@ -279,7 +312,13 @@ public class ReservationServiceImpl implements ReservationService {
         final Reservation reservation = getById(reservationId);
 
         if (reservation.getState() != ReservationState.CONFIRMED) {
-            reservationDao.confirm(reservationId);
+            // A concurrent cancel or the stale-PENDING sweep can remove or
+            // change this row between the read above and this write: a 0-row
+            // update means there is nothing left to confirm, so nothing gets
+            // recorded and no email goes out for it.
+            if (reservationDao.confirm(reservationId) == 0) {
+                throw new ReservationNotFoundException(reservationId);
+            }
             reservationDao.recordClass(reservationId, reservation.getTutorId(), reservation.getStudentId(),
                     reservation.getTimeEnd());
             LOGGER.info("Reservation confirmed: id={}", reservationId);

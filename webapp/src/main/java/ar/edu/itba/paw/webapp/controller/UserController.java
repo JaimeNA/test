@@ -21,16 +21,22 @@ import ar.edu.itba.paw.webapp.auth.PawUserDetails;
 import ar.edu.itba.paw.webapp.form.RegisterForm;
 import ar.edu.itba.paw.webapp.form.LoginForm;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
+import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.model.User;
 
 @Controller
 public class UserController {
 
     private final UserService userService;
+    private final SessionPrincipalRefresher sessionPrincipalRefresher;
 
     @Autowired
-    public UserController(final UserService userService) {
+    public UserController(
+        final UserService userService,
+        final SessionPrincipalRefresher sessionPrincipalRefresher
+    ) {
         this.userService = userService;
+        this.sessionPrincipalRefresher = sessionPrincipalRefresher;
     }
 
     // Not a class-level @ModelAttribute: createUser's redirect would expose it
@@ -78,27 +84,10 @@ public class UserController {
                 viewerLocale.getLanguage(),
                 viewerZone,
                 form.getProfilePhotoBytes());
-
-        logInAfterRegistration(user, request);
+        
+        sessionPrincipalRefresher.refresh(user);
 
         return new ModelAndView("redirect:/");
     }
 
-    /**
-     * Registering counts as logging in: build the session Authentication
-     * ourselves instead of bouncing the new user to /login. The session id is
-     * rotated first so a session fixed before registration (e.g. planted by
-     * an attacker via a shared link) can't ride along as an authenticated one.
-     */
-    private void logInAfterRegistration(final User user, final HttpServletRequest request) {
-        request.getSession();
-        request.changeSessionId();
-
-        final PawUserDetails userDetails = new PawUserDetails(user);
-        final UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(userDetails,
-                null, userDetails.getAuthorities());
-        authentication.setDetails(new WebAuthenticationDetails(request));
-
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-    }
 }
