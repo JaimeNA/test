@@ -592,6 +592,11 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-modality-toggles { display: flex; gap: 8px; }
 .paw-mode-toggle { flex: 1; justify-content: center; padding: 11px 16px; font-size: 14px; }
 
+.paw-category-toggles { flex-wrap: wrap; }
+.paw-category-toggles .paw-mode-toggle { flex: 0 1 auto; padding: 9px 14px; font-size: 13px; }
+.paw-category-toggles .paw-mode-toggle:disabled { opacity: 0.45; cursor: not-allowed; }
+.paw-filters-grid summary { cursor: pointer; }
+
 .paw-newtutor-avail-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-bottom: 8px; }
 .paw-newtutor-hours { display: flex; align-items: center; gap: 10px; }
 .paw-newtutor-hours select.paw-input-sm { width: auto; }

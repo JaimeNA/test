@@ -11,6 +11,7 @@ import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TimeBand;
+import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.TutorSortField;
 
@@ -36,6 +37,7 @@ public class TutorSearchForm {
     /** Id of a neighborhood from the catalog. An unreadable or nonexistent value does not filter. */
     private Long neighborhood;
     private Set<Modality> modalities = Collections.emptySet();
+    private Set<TutorCategory> categories = Collections.emptySet();
     private Short day;
     private TimeBand band;
     private BigDecimal maxPrice;
@@ -60,6 +62,9 @@ public class TutorSearchForm {
 
     public Set<Modality> getModalities() { return modalities; }
     public void setModalities(final Set<Modality> modalities) { this.modalities = modalities; }
+
+    public Set<TutorCategory> getCategories() { return categories; }
+    public void setCategories(final Set<TutorCategory> categories) { this.categories = categories; }
 
     public Short getDay() {
         return day != null && day >= FIRST_WEEKDAY && day <= LAST_WEEKDAY ? day : null;
@@ -106,8 +111,8 @@ public class TutorSearchForm {
     /** If something is filtered, the empty listing offers to clear instead of publish. */
     public boolean isFiltered() {
         return !getQ().isEmpty() || language != null || level != null || neighborhood != null
-                || !effectiveModalities().isEmpty() || getDay() != null || band != null || isPriceCapped()
-                || forYou;
+                || !effectiveModalities().isEmpty() || !categories.isEmpty() || getDay() != null || band != null
+                || isPriceCapped() || forYou;
     }
 
     /** Neither or both modalities checked are equivalent to not filtering. */
@@ -129,6 +134,7 @@ public class TutorSearchForm {
                 .studentLanguages(applyForYou ? forYouLanguages : Collections.emptyList())
                 .neighborhoodId(neighborhood)
                 .modalities(effectiveModalities())
+                .categories(categories)
                 .maxHourlyRate(isPriceCapped() ? getMaxPrice() : null)
                 .weekday(getDay())
                 .timeBand(band)

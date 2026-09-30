@@ -58,6 +58,16 @@ public interface TutorService {
      *                                                                          in
      *                                                                          the
      *                                                                          publication.
+     * @throws ar.edu.itba.paw.model.exceptions.TooManyCategoriesException
+     *                                                                          if
+     *                                                                          the
+     *                                                                          publication
+     *                                                                          chooses
+     *                                                                          more
+     *                                                                          categories
+     *                                                                          than
+     *                                                                          {@code
+     *                                                                          TutorCategory.MAX_PER_TUTOR}.
      */
     Tutor publish(long userId, TutorPublication publication);
 
@@ -127,6 +137,16 @@ public interface TutorService {
      *                                                                          in
      *                                                                          the
      *                                                                          publication.
+     * @throws ar.edu.itba.paw.model.exceptions.TooManyCategoriesException
+     *                                                                          if
+     *                                                                          the
+     *                                                                          publication
+     *                                                                          chooses
+     *                                                                          more
+     *                                                                          categories
+     *                                                                          than
+     *                                                                          {@code
+     *                                                                          TutorCategory.MAX_PER_TUTOR}.
      */
     Tutor updateProfile(long tutorId, TutorPublication publication);
 

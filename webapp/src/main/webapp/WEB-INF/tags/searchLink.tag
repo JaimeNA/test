@@ -12,6 +12,7 @@
   <c:if test="${not empty form.level}"><c:param name="level" value="${form.level}" /></c:if>
   <c:if test="${not empty form.neighborhood}"><c:param name="neighborhood" value="${form.neighborhood}" /></c:if>
   <c:forEach var="modalityOption" items="${form.modalities}"><c:param name="modalities" value="${modalityOption}" /></c:forEach>
+  <c:forEach var="categoryOption" items="${form.categories}"><c:param name="categories" value="${categoryOption}" /></c:forEach>
   <c:if test="${not empty form.day}"><c:param name="day" value="${form.day}" /></c:if>
   <c:if test="${not empty form.band}"><c:param name="band" value="${form.band}" /></c:if>
   <c:if test="${form.priceCapped}"><c:param name="maxPrice" value="${form.maxPrice}" /></c:if>

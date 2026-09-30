@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TimeBand;
+import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.TutorSortField;
 
@@ -145,6 +146,15 @@ final class TutorSearchQuery {
                     + " WHERE tm.tutor_id = p.tutor_id AND tm.modality IN (:modalities))");
             params.addValue("modalities", criteria.getModalities().stream()
                     .map(Modality::name).collect(Collectors.toList()));
+        }
+        if (!criteria.getCategories().isEmpty()) {
+            // EXISTS, not a join, for the same reason as the modalities: a tutor
+            // can match several chosen categories and must be listed (and
+            // counted) once.
+            where.append(" AND EXISTS (SELECT 1 FROM tutor_categories tc"
+                    + " WHERE tc.tutor_id = p.tutor_id AND tc.category IN (:categories))");
+            params.addValue("categories", criteria.getCategories().stream()
+                    .map(TutorCategory::name).collect(Collectors.toList()));
         }
     }
 

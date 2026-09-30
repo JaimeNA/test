@@ -8,6 +8,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,13 +23,18 @@ import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
 
 /**
- * Groups the profile-user-languages JOIN result set in memory: one row per
- * language becomes one {@link Tutor} with its list. Grouped here rather than
- * with a subquery per tutor, which would be an N+1 in disguise.
+ * Groups the profile-user-languages-categories JOIN result set in memory: the
+ * rows of one tutor (one per language and category pair) become one
+ * {@link Tutor} with its languages and its category set. Grouped here rather
+ * than with a subquery per tutor, which would be an N+1 in disguise.
+ *
+ * The two joins multiply rows, so a language shows up once per category: it
+ * is kept by its id, only the first time.
  *
  * The tutors keep the order the query returned them in: pagination and the
  * ORDER BY are the SQL's job.
@@ -38,19 +44,30 @@ final class TutorResultSetExtractor implements ResultSetExtractor<List<Tutor>> {
     @Override
     public List<Tutor> extractData(final ResultSet rs) throws SQLException, DataAccessException {
         final Map<Long, Tutor.Builder> profiles = new LinkedHashMap<>();
-        final Map<Long, List<TutorLanguage>> languages = new LinkedHashMap<>();
+        final Map<Long, Map<Long, TutorLanguage>> languages = new HashMap<>();
+        final Map<Long, Set<TutorCategory>> categories = new HashMap<>();
 
         while (rs.next()) {
             final long tutorId = rs.getLong("tutor_id");
             if (!profiles.containsKey(tutorId)) {
                 profiles.put(tutorId, mapProfile(rs, tutorId));
-                languages.put(tutorId, new ArrayList<>());
+                languages.put(tutorId, new LinkedHashMap<>());
+                categories.put(tutorId, EnumSet.noneOf(TutorCategory.class));
             }
-            languages.get(tutorId).add(mapLanguage(rs, tutorId));
+            final TutorLanguage language = mapLanguage(rs, tutorId);
+            languages.get(tutorId).putIfAbsent(language.getId(), language);
+
+            final String category = rs.getString("category");
+            if (category != null) {
+                categories.get(tutorId).add(TutorCategory.valueOf(category));
+            }
         }
 
         return profiles.entrySet().stream()
-                .map(entry -> entry.getValue().languages(languages.get(entry.getKey())).build())
+                .map(entry -> entry.getValue()
+                        .languages(new ArrayList<>(languages.get(entry.getKey()).values()))
+                        .categories(categories.get(entry.getKey()))
+                        .build())
                 .collect(Collectors.toList());
     }
 

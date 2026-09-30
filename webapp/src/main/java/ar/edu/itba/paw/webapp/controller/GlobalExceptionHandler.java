@@ -25,6 +25,7 @@ import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationRejectedException;
 import ar.edu.itba.paw.model.exceptions.ReviewAlreadyExistsException;
 import ar.edu.itba.paw.model.exceptions.ReviewNotAllowedException;
+import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException;
 import ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException;
@@ -92,6 +93,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DuplicateTutorLanguageException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public void duplicateTutorLanguage(final DuplicateTutorLanguageException e) {
+    }
+
+    /**
+     * A tutor publish/edit that chose more categories than
+     * {@code TutorCategory.MAX_PER_TUTOR}. The picker disables the rest at the
+     * limit and the form caps them too, so this is only reached by a caller
+     * that skipped both: same tampering category as duplicateTutorLanguage.
+     */
+    @ExceptionHandler(TooManyCategoriesException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public void tooManyCategories(final TooManyCategoriesException e) {
     }
 
     /**

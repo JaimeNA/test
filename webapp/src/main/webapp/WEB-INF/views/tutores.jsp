@@ -105,6 +105,18 @@
                                 </c:forEach>
                             </div>
                         </div>
+                        <details class="paw-field"<c:if test="${not empty searchForm.categories}"> open</c:if>>
+                            <summary class="paw-field-label"><spring:message code="tutors.filterCategories" /></summary>
+                            <div class="paw-filters-modality">
+                                <c:forEach var="categoryOption" items="${allCategories}">
+                                    <label class="paw-checkbox-pill">
+                                        <input type="checkbox" name="categories" value="<c:out value='${categoryOption}'/>"
+                                               <c:if test="${searchForm.categories.contains(categoryOption)}">checked</c:if>>
+                                        <span><spring:message code="category.${categoryOption}" /></span>
+                                    </label>
+                                </c:forEach>
+                            </div>
+                        </details>
                         <div class="paw-field">
                             <span class="paw-field-label"><spring:message code="tutors.filterAvailable" /></span>
                             <div class="paw-filters-day-band">

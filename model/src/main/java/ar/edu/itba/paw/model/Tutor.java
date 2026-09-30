@@ -33,6 +33,7 @@ public class Tutor {
     private final boolean published;
     private final short minutesPerClass;
     private final Set<Modality> modalities;
+    private final Set<TutorCategory> categories;
     private final Neighborhood neighborhood;
     private final OffsetDateTime createdAt;
     private final List<TutorLanguage> languages;
@@ -47,6 +48,7 @@ public class Tutor {
         this.published = builder.published;
         this.minutesPerClass = builder.minutesPerClass;
         this.modalities = Collections.unmodifiableSet(builder.modalities);
+        this.categories = Collections.unmodifiableSet(builder.categories);
         this.neighborhood = builder.neighborhood;
         this.createdAt = builder.createdAt;
         this.languages = Collections.unmodifiableList(builder.languages);
@@ -88,6 +90,11 @@ public class Tutor {
 
     public boolean isPresencial() {
         return modalities.contains(Modality.PRESENCIAL);
+    }
+
+    /** What the tutor specializes in; empty when they picked none. */
+    public Set<TutorCategory> getCategories() {
+        return categories;
     }
 
     /**
@@ -233,6 +240,7 @@ public class Tutor {
                 .published(published)
                 .minutesPerClass(minutesPerClass)
                 .modalities(modalities)
+                .categories(categories)
                 .neighborhood(neighborhood)
                 .createdAt(createdAt)
                 .languages(languages)
@@ -268,6 +276,7 @@ public class Tutor {
         private boolean published;
         private short minutesPerClass = DEFAULT_MINUTES_PER_CLASS;
         private Set<Modality> modalities = EnumSet.of(Modality.VIRTUAL);
+        private Set<TutorCategory> categories = EnumSet.noneOf(TutorCategory.class);
         private Neighborhood neighborhood;
         private OffsetDateTime createdAt;
         private List<TutorLanguage> languages = Collections.emptyList();
@@ -305,6 +314,11 @@ public class Tutor {
 
         public Builder modalities(final Set<Modality> modalities) {
             this.modalities = modalities;
+            return this;
+        }
+
+        public Builder categories(final Set<TutorCategory> categories) {
+            this.categories = categories;
             return this;
         }
 

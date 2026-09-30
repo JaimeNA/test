@@ -13,6 +13,8 @@ import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -27,6 +29,7 @@ import ar.edu.itba.paw.model.RatingSummary;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorMatch;
 import ar.edu.itba.paw.model.TutorPublication;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
@@ -34,6 +37,7 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
+import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.persistence.TutorDao;
@@ -537,5 +541,64 @@ class TutorServiceImplTest {
 
         // Assert
         assertTrue(matches.isEmpty());
+    }
+
+    // ---- categories --------------------------------------------------------
+
+    private static Set<TutorCategory> firstCategories(final int howMany) {
+        return Arrays.stream(TutorCategory.values())
+                .limit(howMany)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(TutorCategory.class)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { 0, 1, TutorCategory.MAX_PER_TUTOR })
+    void publishAcceptsUpToTheMaximumNumberOfCategories(final int chosen) {
+        // Arrange
+        final Tutor created = publishedTutor();
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.empty());
+        when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
+        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), any()))
+                .thenReturn(created);
+        final TutorPublication publication = basePublication().categories(firstCategories(chosen)).build();
+
+        // Act
+        final Tutor published = tutorService.publish(USER_ID, publication);
+
+        // Assert
+        assertEquals(created, published);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { TutorCategory.MAX_PER_TUTOR + 1, 15 })
+    void publishThrowsWhenMoreThanTheMaximumCategoriesAreChosen(final int chosen) {
+        // Arrange
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.empty());
+        final TutorPublication tooMany = basePublication().categories(firstCategories(chosen)).build();
+
+        // Act
+        final TooManyCategoriesException thrown = assertThrows(TooManyCategoriesException.class,
+                () -> tutorService.publish(USER_ID, tooMany));
+
+        // Assert
+        assertEquals(chosen, thrown.getChosen());
+        assertEquals(TutorCategory.MAX_PER_TUTOR, thrown.getMax());
+    }
+
+    /** Same regression as publishThrowsWhenMoreThanTheMaximumCategoriesAreChosen, for the edit path. */
+    @ParameterizedTest
+    @ValueSource(ints = { TutorCategory.MAX_PER_TUTOR + 1, 15 })
+    void updateProfileThrowsWhenMoreThanTheMaximumCategoriesAreChosen(final int chosen) {
+        // Arrange
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(publishedTutor()));
+        final TutorPublication tooMany = basePublication().categories(firstCategories(chosen)).build();
+
+        // Act
+        final TooManyCategoriesException thrown = assertThrows(TooManyCategoriesException.class,
+                () -> tutorService.updateProfile(USER_ID, tooMany));
+
+        // Assert
+        assertEquals(chosen, thrown.getChosen());
+        assertEquals(TutorCategory.MAX_PER_TUTOR, thrown.getMax());
     }
 }
