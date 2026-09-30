@@ -18,9 +18,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 
 /**
- * HSQLDB en modo de sintaxis PostgreSQL ("sql.syntax_pgs=true"), corriendo el
- * mismo schema.sql productivo. Sin ese modo, HSQLDB rechaza BIGSERIAL,
- * BYTEA y TIMESTAMPTZ.
+ * HSQLDB in PostgreSQL syntax mode ("sql.syntax_pgs=true"), running the same
+ * production schema.sql. Without that mode, HSQLDB rejects BIGSERIAL, BYTEA
+ * and TIMESTAMPTZ.
  */
 @Configuration
 @EnableTransactionManagement
