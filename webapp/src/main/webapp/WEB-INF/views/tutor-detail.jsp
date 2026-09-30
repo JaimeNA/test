@@ -275,6 +275,10 @@
                     <c:if test="${!isOwnProfile}">
                         <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-sel"></span><spring:message code="tutor.detail.legendSelection" /></span>
                     </c:if>
+                    <%-- Wrapped days always start on Monday: when the first column is not next week, none is. --%>
+                    <c:if test="${availability.nextWeek[0]}">
+                        <span class="paw-legend-item"><span class="paw-slotgrid-nextweek-mark" aria-hidden="true"></span><spring:message code="calendar.nextWeek" /></span>
+                    </c:if>
                 </div>
             </div>
             <%-- The grid is on the viewer's clock, not the tutor's: say which, and
