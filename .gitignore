@@ -13,3 +13,6 @@ logs/
 **/rememberme.key
 # Dummy key so the security tests run on a clean clone; the real one is never versioned.
 !webapp/src/test/resources/rememberme.key
+
+# superpowers plan-execution workspace (local only)
+.superpowers/
