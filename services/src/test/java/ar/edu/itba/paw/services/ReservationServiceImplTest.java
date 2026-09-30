@@ -40,6 +40,7 @@ import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException;
+import ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException;
 import ar.edu.itba.paw.model.exceptions.ReservationRejectedException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
@@ -220,6 +221,29 @@ class ReservationServiceImplTest {
 
         // Assert
         assertEquals(ReservationRejection.BOOKING_WINDOW_EXCEEDED, rejected.getRejection());
+        assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    /**
+     * Uses NEAR_MONDAY_MORNING (see Task 2's fixture), not the far-future
+     * one: this must fail on the pending-cap gate, which sits before the
+     * window gate, so the date has to be inside the window or it would be
+     * ambiguous which gate actually fired.
+     */
+    @Test
+    void aStudentWithTooManyPendingRequestsIsRefused() {
+        // Arrange
+        givenTutorWithGapInAgenda();
+        when(reservationDao.countPendingByTutorAndStudent(TUTOR_ID, STUDENT_ID))
+                .thenReturn(ReservationService.MAX_PENDING_PER_STUDENT_TUTOR);
+
+        // Act
+        final ReservationRejectedException rejected = assertThrows(
+                ReservationTooManyPendingRequestsException.class,
+                () -> book(NEAR_MONDAY_MORNING, NEAR_MONDAY_MORNING.plusHours(1)));
+
+        // Assert
+        assertEquals(ReservationRejection.TOO_MANY_PENDING_REQUESTS, rejected.getRejection());
         assertEquals(TUTOR_ID, rejected.getTutorId());
     }
 

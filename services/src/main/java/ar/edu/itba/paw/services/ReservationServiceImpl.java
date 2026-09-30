@@ -33,6 +33,7 @@ import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException;
+import ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
 import ar.edu.itba.paw.persistence.ReservationDao;
 
@@ -110,6 +111,13 @@ public class ReservationServiceImpl implements ReservationService {
         // The client only paints the grid; the booked hours are decided here.
         if (!tutor.coversSpan(timeStart, timeEnd)) {
             throw new ReservationOutsideAvailabilityException(tutorId);
+        }
+
+        // Cap how many unanswered requests this student can pile up against
+        // this same tutor: without this, one student could occupy the
+        // tutor's whole agenda with requests that are never resolved.
+        if (reservationDao.countPendingByTutorAndStudent(tutorId, studentId) >= MAX_PENDING_PER_STUDENT_TUTOR) {
+            throw new ReservationTooManyPendingRequestsException(tutorId);
         }
 
         if (reservationDao.hasOverlappingReservation(tutorId, timeStart, timeEnd)) {

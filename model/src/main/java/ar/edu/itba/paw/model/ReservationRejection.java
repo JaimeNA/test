@@ -23,5 +23,8 @@ public enum ReservationRejection {
     LANGUAGE_NOT_OFFERED,
 
     /** The span starts further ahead than the calendar the tutor page shows. */
-    BOOKING_WINDOW_EXCEEDED
+    BOOKING_WINDOW_EXCEEDED,
+
+    /** The student already has as many unanswered PENDING requests with this tutor as allowed. */
+    TOO_MANY_PENDING_REQUESTS
 }

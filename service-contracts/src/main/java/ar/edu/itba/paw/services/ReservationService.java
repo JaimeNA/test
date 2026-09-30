@@ -24,6 +24,14 @@ public interface ReservationService {
     int MAX_BOOKING_DAYS_AHEAD = 1 + TimeSlot.DAYS_PER_WEEK;
 
     /**
+     * How many PENDING requests a single student may have open against the
+     * same tutor at once. Without a cap, one student could occupy the
+     * tutor's whole agenda with requests that are never accepted or
+     * declined (see {@link #createReservation}).
+     */
+    int MAX_PENDING_PER_STUDENT_TUTOR = 3;
+
+    /**
      * Creates a reservation for a class with the given tutor, on behalf of
      * the given student. Pending until the tutor accepts or declines it from
      * their profile page; no email goes out for this step.
@@ -39,6 +47,8 @@ public interface ReservationService {
      * @throws ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException if the student is the tutor themselves.
      * @throws ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException if the span starts more
      *         than {@link #MAX_BOOKING_DAYS_AHEAD} days from now.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException if the student
+     *         already has {@link #MAX_PENDING_PER_STUDENT_TUTOR} PENDING requests with this tutor.
      */
     Reservation createReservation(
             long tutorId,
