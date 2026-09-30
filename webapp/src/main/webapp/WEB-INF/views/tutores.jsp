@@ -224,8 +224,10 @@
                             <c:when test="${tutors.totalItems > 0}">
                                 <p><spring:message code="tutors.emptyPage" arguments="${tutors.totalItems}" /></p>
                                 <spring:message var="goToFirstPageText" code="tutors.goToFirstPage" htmlEscape="false" />
-                                <ui:button text="${goToFirstPageText}" type="ghost" size="md"
-                                           href="<ui:searchLink form='${searchForm}' page='1'/>" />
+                                <%-- A custom tag is not evaluated inside another custom tag's
+                                     attribute, so the URL is captured first. --%>
+                                <c:set var="firstPageUrl"><ui:searchLink form="${searchForm}" page="1" /></c:set>
+                                <ui:button text="${goToFirstPageText}" type="ghost" size="md" href="${firstPageUrl}" />
                             </c:when>
                             <c:when test="${searchForm.filtered}">
                                 <p><spring:message code="tutors.noMatchingFilters" /></p>
