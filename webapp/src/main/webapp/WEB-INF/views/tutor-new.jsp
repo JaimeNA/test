@@ -3,6 +3,7 @@
         <%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
             <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
                 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
+                <%@ taglib prefix="paw" uri="http://paw.itba.edu.ar/tags/functions" %>
 
                     <spring:message var="pageTitle" code="tutor.new.pageTitle" htmlEscape="false" />
                     <ui:pageHead title="${pageTitle}" />
@@ -157,8 +158,9 @@
                                                 </span>
                                             </div>
                                         </div>
-                                        <spring:message var="agendaZoneText" code="tutor.new.agendaZoneHint"
-                                            arguments="${currentUser.timezone}" htmlEscape="false" />
+                                        <spring:message var="agendaZoneText" code="tutor.new.agendaZoneHint" htmlEscape="false">
+                                            <spring:argument value="${paw:zoneName(currentUser.timezone, pageContext.response.locale)}" />
+                                        </spring:message>
                                         <p class="paw-slotgrid-zone">
                                             <c:out value="${agendaZoneText}" />
                                         </p>

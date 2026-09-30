@@ -3,6 +3,7 @@
 <%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
+<%@ taglib prefix="paw" uri="http://paw.itba.edu.ar/tags/functions" %>
 
 <%-- The account being edited is always the principal (CLAUDE.md: no id in
      the URL, ever). Which tab opens first: the "password" tab when the
@@ -158,7 +159,7 @@
                 <ui:comboBoxField id="profile-timezone" name="timezone" label="${timezoneLabel}"
                                   placeholder="${timezonePlaceholder}" noResultsText="${timezoneNoResults}">
                     <c:forEach var="zone" items="${allTimezones}">
-                        <option value="<c:out value='${zone}'/>" <c:if test="${editProfileForm.timezone == zone}">selected</c:if>><c:out value="${zone}" /></option>
+                        <option value="<c:out value='${zone}'/>" <c:if test="${editProfileForm.timezone == zone}">selected</c:if>><c:out value="${paw:zoneName(zone, pageContext.response.locale)}" /></option>
                     </c:forEach>
                 </ui:comboBoxField>
                 <span class="paw-field-hint"><spring:message code="profile.account.timezoneHint" /></span>

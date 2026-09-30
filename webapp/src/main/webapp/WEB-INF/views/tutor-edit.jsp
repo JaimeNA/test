@@ -3,6 +3,7 @@
 <%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
+<%@ taglib prefix="paw" uri="http://paw.itba.edu.ar/tags/functions" %>
 
 <%-- Edicion de un perfil de tutor ya publicado (/tutor/profile/edit). Mismo
      widget interactivo que tutor-new.jsp (chips de idioma, grilla de
@@ -109,7 +110,9 @@
                           data-template="<c:out value='${hoursSelectedTemplate}'/>"><spring:message code="tutor.new.hoursSelected" arguments="0" /></span>
                 </div>
             </div>
-            <spring:message var="agendaZoneText" code="tutor.new.agendaZoneHint" arguments="${currentUser.timezone}" htmlEscape="false" />
+            <spring:message var="agendaZoneText" code="tutor.new.agendaZoneHint" htmlEscape="false">
+                <spring:argument value="${paw:zoneName(currentUser.timezone, pageContext.response.locale)}" />
+            </spring:message>
             <p class="paw-slotgrid-zone"><c:out value="${agendaZoneText}" /></p>
             <ui:calendarGrid gridId="edit-new" mode="edit" startHour="0" endHour="24" />
             <form:errors path="availability" element="span" cssClass="paw-field-error" />

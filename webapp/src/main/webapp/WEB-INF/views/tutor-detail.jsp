@@ -270,7 +270,9 @@
             <%-- The grid is on the viewer's clock, not the tutor's: say which, and
                  where to change it, or a 13:00 class the tutor announced as 15:00
                  reads like a bug. --%>
-            <spring:message var="zoneLabelText" code="tutor.detail.zoneLabel" arguments="${availability.zone}" htmlEscape="false" />
+            <spring:message var="zoneLabelText" code="tutor.detail.zoneLabel" htmlEscape="false">
+                <spring:argument value="${paw:zoneName(availability.zone, pageContext.response.locale)}" />
+            </spring:message>
             <p class="paw-slotgrid-zone">
                 <c:out value="${zoneLabelText}" />
                 <sec:authorize access="isAuthenticated()">

@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import java.time.ZoneId;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -98,8 +99,8 @@ public class ProfileController {
         return ProfilePhotoValidator.MAX_BYTES;
     }
 
-    private static List<String> allTimezones() {
-        return TimeZones.regionIds();
+    private static List<ZoneId> allTimezones() {
+        return TimeZones.regionsByOffset();
     }
 
     private ModelAndView viewWithCatalogs() {

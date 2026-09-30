@@ -46,7 +46,9 @@
         </div>
     </c:when>
     <c:otherwise>
-        <spring:message var="classesZoneText" code="myclasses.zoneLabel" arguments="${currentUser.timezone}" htmlEscape="false" />
+        <spring:message var="classesZoneText" code="myclasses.zoneLabel" htmlEscape="false">
+            <spring:argument value="${paw:zoneName(currentUser.timezone, pageContext.response.locale)}" />
+        </spring:message>
         <p class="paw-field-hint"><c:out value="${classesZoneText}" /></p>
 
         <div class="paw-myclasses-list">
