@@ -40,5 +40,7 @@ public interface EmailService {
             User tutor,
             Reservation reservation);
 
+    void sendChangePasswordEmail(User user, String resetToken);
+    
     void sendVerificationEmail(User user, String resetToken);
 }

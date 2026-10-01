@@ -43,8 +43,7 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
                 .invalidSessionUrl("/login")
             .and().authorizeRequests()
                 .antMatchers(HttpMethod.GET, "/", "/assistant", "/tutors/**", "/images/**", "/verification-status").permitAll()
-                .antMatchers("/login").anonymous()
-                .antMatchers("/register").anonymous()
+                .antMatchers("/login", "/register", "/forgot-password", "/reset-password").anonymous()
                 .antMatchers(HttpMethod.GET, "/classes", "/verify-email", "/not-verified").authenticated()
                 // No method filter: the GET form and its POST share the rule.
                 .antMatchers("/new-tutor").authenticated()
