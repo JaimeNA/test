@@ -87,7 +87,7 @@ public class TutorController {
 
         // Needed both to build "tutors for you" (toCriteria) and to decide
         // whether that button is shown at all (userLanguages below).
-        final List<StudentLanguage> userLanguages = currentUser == null
+        final List<StudentLanguage> userLanguages = currentUser == null //LOGICA NEGOCIO
                 ? Collections.emptyList()
                 : userService.getLanguages(currentUser.getUserId());
         final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria(userLanguages));
