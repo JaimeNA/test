@@ -27,8 +27,7 @@ import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
-import ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException;
-import ar.edu.itba.paw.model.exceptions.InvalidPasswordTokenException;
+import ar.edu.itba.paw.model.exceptions.InvalidTokenException;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -194,7 +193,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public void changePasswordBytToken(String token, String newPassword) {
         final Token passwordToken = passwordTokenService.findByToken(token)
-            .orElseThrow(() -> new InvalidPasswordTokenException());
+            .orElseThrow(() -> new InvalidTokenException(token));
 
         final Long userId = passwordToken.getUserId();
 
@@ -228,7 +227,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public User verify(final String token) {
         final Token verificationToken = verificationTokenService.findByToken(token)
-            .orElseThrow(() -> new InvalidVerificationTokenException());
+            .orElseThrow(() -> new InvalidTokenException(token));
 
         final Long userId = verificationToken.getUserId();
 
