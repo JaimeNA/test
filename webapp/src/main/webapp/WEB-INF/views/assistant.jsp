@@ -8,7 +8,7 @@
 <body class="paw-page">
     <ui:navbar />
 
-    <div class="paw-container paw-container-narrow">
+    <div class="paw-container paw-container-wide paw-assistant-container">
         <div class="paw-assistant-top">
             <a href="<c:url value='/'/>" class="paw-btn paw-btn-ghost paw-btn-sm paw-assistant-back">
                 <span aria-hidden="true">&larr;</span>
@@ -43,7 +43,7 @@
 
                     <!-- STEP 1: Language -->
                     <ui:wizardStep titleCode="assistant.step1.title" descCode="assistant.step1.desc">
-                        <ui:optionGroup columns="3" labelCode="assistant.step1.title">
+                        <ui:optionGroup columns="4" labelCode="assistant.step1.title">
                             <c:forEach var="lang" items="${allLanguages}">
                                 <spring:message var="flagCode" code="language.${lang}.flag" htmlEscape="false" />
                                 <label class="paw-selection-card paw-lang-card">
@@ -63,14 +63,51 @@
                     <!-- STEP 2: Categories. Optional and multiple: a tutor meets it having any of them, as in the listing. -->
                     <ui:wizardStep titleCode="assistant.step2.title" descCode="assistant.step2.desc" hidden="true">
                         <spring:message var="categoriesLabel" code="assistant.step2.title" htmlEscape="false" />
-                        <div class="paw-option-pills" role="group" aria-label="<c:out value='${categoriesLabel}'/>">
-                            <c:forEach var="category" items="${allCategories}">
-                                <label class="paw-checkbox-pill">
-                                    <input type="checkbox" name="categories" value="<c:out value='${category}'/>"
-                                           <c:if test="${assistantForm.categories.contains(category)}">checked</c:if>>
-                                    <span><spring:message code="category.${category}" /></span>
-                                </label>
-                            </c:forEach>
+                        <spring:message var="counterEmpty" code="assistant.step2.counter.empty" htmlEscape="false" />
+                        <spring:message var="counterSingle" code="assistant.step2.counter.single" htmlEscape="false" />
+                        <spring:message var="counterPlural" code="assistant.step2.counter.plural" htmlEscape="false" />
+                        <div class="paw-categories-container">
+                            <div class="paw-categories-header">
+                                <span class="paw-categories-hint">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <circle cx="12" cy="12" r="10"></circle>
+                                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                                    </svg>
+                                    <spring:message code="assistant.step2.hint" />
+                                </span>
+                                <div class="paw-categories-actions">
+                                    <span class="paw-categories-counter" id="categories-counter"
+                                          data-empty="<c:out value='${counterEmpty}'/>"
+                                          data-single="<c:out value='${counterSingle}'/>"
+                                          data-plural="<c:out value='${counterPlural}'/>">
+                                        <c:out value="${counterEmpty}" />
+                                    </span>
+                                    <button type="button" class="paw-categories-clear" id="categories-clear-btn" style="display: none;">
+                                        <spring:message code="assistant.step2.clear" />
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="paw-categories-grid" role="group" aria-label="<c:out value='${categoriesLabel}'/>">
+                                <c:forEach var="category" items="${allCategories}">
+                                    <label class="paw-category-card">
+                                        <input type="checkbox" name="categories" value="<c:out value='${category}'/>" class="paw-sr-only"
+                                               <c:if test="${assistantForm.categories.contains(category)}">checked</c:if>>
+                                        <div class="paw-category-card-body">
+                                            <div class="paw-category-icon" aria-hidden="true">
+                                                <ui:categoryIcon category="${category}" />
+                                            </div>
+                                            <span class="paw-category-title"><spring:message code="category.${category}" /></span>
+                                            <div class="paw-category-check" aria-hidden="true">
+                                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                                </svg>
+                                            </div>
+                                        </div>
+                                    </label>
+                                </c:forEach>
+                            </div>
                         </div>
                     </ui:wizardStep>
 
@@ -115,57 +152,61 @@
 
                     <!-- STEP 4: Preferences. Every group has a "no preference" option (empty value), checked by default. -->
                     <ui:wizardStep titleCode="assistant.step4.title" descCode="assistant.step4.desc" hidden="true">
-                        <ui:prefBlock titleCode="assistant.modality.title">
-                            <ui:optionGroup columns="3" labelCode="assistant.modality.title">
-                                <ui:optionCard name="modality" value="VIRTUAL" checked="${assistantForm.modality eq 'VIRTUAL'}"
-                                               titleCode="assistant.modality.online.title" descCode="assistant.modality.online.desc" />
-                                <ui:optionCard name="modality" value="PRESENCIAL" checked="${assistantForm.modality eq 'PRESENCIAL'}"
-                                               titleCode="assistant.modality.presencial.title" descCode="assistant.modality.presencial.desc" />
-                                <ui:optionCard name="modality" value="" checked="${empty assistantForm.modality}"
-                                               titleCode="assistant.modality.both.title" descCode="assistant.modality.both.desc" />
-                            </ui:optionGroup>
-                        </ui:prefBlock>
+                        <div class="paw-pref-grid">
+                            <ui:prefBlock titleCode="assistant.modality.title">
+                                <ui:optionGroup columns="3" labelCode="assistant.modality.title">
+                                    <ui:optionCard name="modality" value="VIRTUAL" checked="${assistantForm.modality eq 'VIRTUAL'}"
+                                                   titleCode="assistant.modality.online.title" descCode="assistant.modality.online.desc" />
+                                    <ui:optionCard name="modality" value="PRESENCIAL" checked="${assistantForm.modality eq 'PRESENCIAL'}"
+                                                   titleCode="assistant.modality.presencial.title" descCode="assistant.modality.presencial.desc" />
+                                    <ui:optionCard name="modality" value="" checked="${empty assistantForm.modality}"
+                                                   titleCode="assistant.modality.both.title" descCode="assistant.modality.both.desc" />
+                                </ui:optionGroup>
+                            </ui:prefBlock>
 
-                        <ui:prefBlock titleCode="assistant.time.title">
-                            <div class="paw-option-pills">
-                                <c:forEach var="band" items="${allBands}">
-                                    <label class="paw-checkbox-pill">
-                                        <input type="checkbox" name="bands" value="<c:out value='${band}'/>"
-                                               <c:if test="${assistantForm.bands.contains(band)}">checked</c:if>>
-                                        <span><spring:message code="band.${band}" /></span>
-                                    </label>
-                                </c:forEach>
-                                <label class="paw-checkbox-pill">
-                                    <input type="checkbox" name="weekend" value="true"
-                                           <c:if test="${assistantForm.weekend}">checked</c:if>>
-                                    <span><spring:message code="assistant.time.weekend" /></span>
-                                </label>
+                            <ui:prefBlock titleCode="assistant.price.title">
+                                <spring:message var="hourlySuffix" code="tutor.detail.hourlySuffix" htmlEscape="false" />
+                                <ui:optionGroup columns="3" labelCode="assistant.price.title">
+                                    <ui:optionCard name="maxPrice" value="${assistantForm.lowBudget}"
+                                                   checked="${assistantForm.maxPrice eq assistantForm.lowBudget}"
+                                                   titleCode="assistant.price.low">
+                                        <jsp:attribute name="detail">
+                                            <spring:message code="assistant.price.upTo" />
+                                            <ui:price amount="${assistantForm.lowBudget}" suffix="${hourlySuffix}" />
+                                        </jsp:attribute>
+                                    </ui:optionCard>
+                                    <ui:optionCard name="maxPrice" value="${assistantForm.standardBudget}"
+                                                   checked="${assistantForm.maxPrice eq assistantForm.standardBudget}"
+                                                   titleCode="assistant.price.mid">
+                                        <jsp:attribute name="detail">
+                                            <spring:message code="assistant.price.upTo" />
+                                            <ui:price amount="${assistantForm.standardBudget}" suffix="${hourlySuffix}" />
+                                        </jsp:attribute>
+                                    </ui:optionCard>
+                                    <ui:optionCard name="maxPrice" value="" checked="${empty assistantForm.maxPrice}"
+                                                   titleCode="assistant.price.high" />
+                                </ui:optionGroup>
+                            </ui:prefBlock>
+
+                            <div class="paw-pref-grid-full">
+                                <ui:prefBlock titleCode="assistant.time.title">
+                                    <div class="paw-option-pills">
+                                        <c:forEach var="band" items="${allBands}">
+                                            <label class="paw-checkbox-pill">
+                                                <input type="checkbox" name="bands" value="<c:out value='${band}'/>"
+                                                       <c:if test="${assistantForm.bands.contains(band)}">checked</c:if>>
+                                                <span><spring:message code="band.${band}" /></span>
+                                            </label>
+                                        </c:forEach>
+                                        <label class="paw-checkbox-pill">
+                                            <input type="checkbox" name="weekend" value="true"
+                                                   <c:if test="${assistantForm.weekend}">checked</c:if>>
+                                            <span><spring:message code="assistant.time.weekend" /></span>
+                                        </label>
+                                    </div>
+                                </ui:prefBlock>
                             </div>
-                        </ui:prefBlock>
-
-                        <ui:prefBlock titleCode="assistant.price.title">
-                            <spring:message var="hourlySuffix" code="tutor.detail.hourlySuffix" htmlEscape="false" />
-                            <ui:optionGroup columns="3" labelCode="assistant.price.title">
-                                <ui:optionCard name="maxPrice" value="${assistantForm.lowBudget}"
-                                               checked="${assistantForm.maxPrice eq assistantForm.lowBudget}"
-                                               titleCode="assistant.price.low">
-                                    <jsp:attribute name="detail">
-                                        <spring:message code="assistant.price.upTo" />
-                                        <ui:price amount="${assistantForm.lowBudget}" suffix="${hourlySuffix}" />
-                                    </jsp:attribute>
-                                </ui:optionCard>
-                                <ui:optionCard name="maxPrice" value="${assistantForm.standardBudget}"
-                                               checked="${assistantForm.maxPrice eq assistantForm.standardBudget}"
-                                               titleCode="assistant.price.mid">
-                                    <jsp:attribute name="detail">
-                                        <spring:message code="assistant.price.upTo" />
-                                        <ui:price amount="${assistantForm.standardBudget}" suffix="${hourlySuffix}" />
-                                    </jsp:attribute>
-                                </ui:optionCard>
-                                <ui:optionCard name="maxPrice" value="" checked="${empty assistantForm.maxPrice}"
-                                               titleCode="assistant.price.high" />
-                            </ui:optionGroup>
-                        </ui:prefBlock>
+                        </div>
                     </ui:wizardStep>
 
                 </div>

@@ -58,8 +58,42 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  // Category selection counter in step 2: all user-visible strings come from
+  // data-* attributes populated by the i18n bundle in the JSP.
+  function updateCategoryCounter() {
+    var $counter = document.getElementById("categories-counter");
+    var $clearBtn = document.getElementById("categories-clear-btn");
+    if (!$counter) return;
+
+    var count = $form.querySelectorAll("input[name='categories']:checked").length;
+    var emptyText = $counter.dataset.empty || "";
+    var singleText = $counter.dataset.single || "";
+    var pluralText = ($counter.dataset.plural || "").replace("{n}", count);
+
+    if (count === 0) {
+      $counter.textContent = emptyText;
+      $counter.classList.remove("paw-has-selection");
+      if ($clearBtn) $clearBtn.style.display = "none";
+    } else {
+      $counter.textContent = count === 1 ? singleText : pluralText;
+      $counter.classList.add("paw-has-selection");
+      if ($clearBtn) $clearBtn.style.display = "inline-flex";
+    }
+  }
+
+  var $clearBtn = document.getElementById("categories-clear-btn");
+  if ($clearBtn) {
+    $clearBtn.addEventListener("click", function () {
+      $form.querySelectorAll("input[name='categories']").forEach(function ($cb) {
+        $cb.checked = false;
+      });
+      updateCategoryCounter();
+    });
+  }
+
   $form.addEventListener("change", function () {
     $btnNext.disabled = !isAnswered($steps[currentStep]);
+    updateCategoryCounter();
   });
 
   $btnNext.addEventListener("click", function () {
@@ -83,5 +117,6 @@
   }
 
   document.getElementById("step-total").textContent = $steps.length;
+  updateCategoryCounter();
   render();
 })();

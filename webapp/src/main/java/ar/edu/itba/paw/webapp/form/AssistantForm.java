@@ -22,8 +22,8 @@ import ar.edu.itba.paw.model.TutorRecommendationCriteria;
 public class AssistantForm {
 
     /** Budget options offered on the last step; "no limit" leaves {@link #maxPrice} null. */
-    private static final BigDecimal LOW_BUDGET = new BigDecimal("5000");
-    private static final BigDecimal STANDARD_BUDGET = new BigDecimal("10000");
+    private static final BigDecimal LOW_BUDGET = new BigDecimal("15000");
+    private static final BigDecimal STANDARD_BUDGET = new BigDecimal("20000");
 
     @NotNull
     private Language language;
