@@ -15,6 +15,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
+import ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException;
 import ar.edu.itba.paw.model.Token;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.persistence.VerificationTokenDao;
@@ -70,15 +71,22 @@ public class VerificationTokenServiceImpl implements VerificationTokenService {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<Token> findByUserId(final Long userId) {
-		return verificationTokenDao.findByUserId(userId)
-                .filter(t -> !isTokenExpired(t));
+    public Token findByUserId(final Long userId) {
+        final Token token = verificationTokenDao.findByUserId(userId)
+            .orElseThrow(() -> new UserNotFoundException(userId));
+
+        if (isTokenExpired(token)) {
+            throw new InvalidVerificationTokenException(token.getToken());
+        }
+
+		return token;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<Token> findByToken(final String token) {
+    public Token findByToken(final String token) {
         return verificationTokenDao.findByToken(token)
-                .filter(t -> !isTokenExpired(t));
+            .filter(t -> !isTokenExpired(t))
+            .orElseThrow(() -> new InvalidVerificationTokenException(token));
     }
 }

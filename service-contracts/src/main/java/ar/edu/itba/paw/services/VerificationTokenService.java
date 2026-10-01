@@ -12,7 +12,7 @@ public interface VerificationTokenService {
 
     void delete(final Long tokenId);
 
-    Optional<Token> findByUserId(final Long userId);
-    Optional<Token> findByToken(final String token);
+    Token findByUserId(final Long userId);
+    Token findByToken(final String token);
 
 }

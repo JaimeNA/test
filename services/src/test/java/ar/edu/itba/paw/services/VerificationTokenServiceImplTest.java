@@ -14,6 +14,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.model.Token;
 import ar.edu.itba.paw.persistence.VerificationTokenDao;
+import ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException;
+import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @ExtendWith(MockitoExtension.class)
 public class VerificationTokenServiceImplTest {
@@ -40,11 +45,10 @@ public class VerificationTokenServiceImplTest {
         Mockito.when(verificationTokenDao.findByToken(TOKEN_VALUE)).thenReturn(Optional.of(token));
 
         // Act
-        Optional<Token> result = verificationTokenService.findByToken(TOKEN_VALUE);
+        Token result = verificationTokenService.findByToken(TOKEN_VALUE);
 
         // Assert
-        Assertions.assertTrue(result.isPresent());
-        Assertions.assertEquals(token, result.get());
+        assertEquals(token, result);
     }
 
     @Test
@@ -54,22 +58,24 @@ public class VerificationTokenServiceImplTest {
         Mockito.when(verificationTokenDao.findByToken(TOKEN_VALUE)).thenReturn(Optional.of(token));
 
         // Act
-        Optional<Token> result = verificationTokenService.findByToken(TOKEN_VALUE);
-
+        final InvalidVerificationTokenException thrown = assertThrows(InvalidVerificationTokenException.class,
+                () -> verificationTokenService.findByToken(TOKEN_VALUE));
+    
         // Assert
-        Assertions.assertFalse(result.isPresent());
+        assertEquals(TOKEN_VALUE, thrown.getToken());
     }
 
     @Test
-    public void testFindByTokenReturnsEmptyWhenTokenDoesNotExist() {
+    public void testFindByTokenThrowsWhenTokenDoesNotExist() {
         // Arrange
         Mockito.when(verificationTokenDao.findByToken(TOKEN_VALUE)).thenReturn(Optional.empty());
 
         // Act
-        Optional<Token> result = verificationTokenService.findByToken(TOKEN_VALUE);
-
+        final InvalidVerificationTokenException thrown = assertThrows(InvalidVerificationTokenException.class,
+                () -> verificationTokenService.findByToken(TOKEN_VALUE));
+    
         // Assert
-        Assertions.assertFalse(result.isPresent());
+        assertEquals(TOKEN_VALUE, thrown.getToken());
     }
 
     // findByUserId
@@ -81,23 +87,23 @@ public class VerificationTokenServiceImplTest {
         Mockito.when(verificationTokenDao.findByUserId(USER_ID)).thenReturn(Optional.of(token));
 
         // Act
-        Optional<Token> result = verificationTokenService.findByUserId(USER_ID);
+        Token result = verificationTokenService.findByUserId(USER_ID);
 
         // Assert
-        Assertions.assertTrue(result.isPresent());
-        Assertions.assertEquals(token, result.get());
+        Assertions.assertEquals(token, result);
     }
 
     @Test
-    public void testFindByUserIdReturnsEmptyWhenUserHasNoToken() {
+    public void testFindByUserIdThrowsWhenUserHasNoToken() {
         // Arrange
         Mockito.when(verificationTokenDao.findByUserId(USER_ID)).thenReturn(Optional.empty());
 
         // Act
-        Optional<Token> result = verificationTokenService.findByUserId(USER_ID);
-
+        final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
+                () -> verificationTokenService.findByUserId(USER_ID));
+    
         // Assert
-        Assertions.assertFalse(result.isPresent());
+        assertEquals(USER_ID, thrown.getUserId());
     }
 
 

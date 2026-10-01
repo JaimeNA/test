@@ -27,7 +27,6 @@ import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
-import ar.edu.itba.paw.model.exceptions.InvalidTokenException;
 import ar.edu.itba.paw.persistence.StudentLanguageDao;
 import ar.edu.itba.paw.persistence.UserDao;
 
@@ -311,19 +310,6 @@ class UserServiceImplTest {
 
         // Assert
         assertEquals(Language.EN, thrown.getLanguage());
-    }
-
-    @Test
-    void changePasswordBytTokenThrowsWhenTokenEmpty() {
-        // Arrange
-        when(passwordTokenService.findByToken(PASSWORD_TOKEN)).thenReturn(Optional.empty());
-        
-        // Act/Assert
-        final InvalidTokenException thrown = assertThrows(InvalidTokenException.class,
-                () -> userService.changePasswordBytToken(PASSWORD_TOKEN, "new-raw"));
-    
-        // Assert
-        assertEquals(PASSWORD_TOKEN, thrown.getToken());
     }
 
     @Test

@@ -14,6 +14,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
+import ar.edu.itba.paw.model.exceptions.InvalidPasswordTokenException;
 import ar.edu.itba.paw.model.Token;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.persistence.PasswordTokenDao;
@@ -88,15 +89,22 @@ public class PasswordTokenServiceImpl implements PasswordTokenService {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<Token> findByUserId(final Long userId) {
-		return passwordTokenDao.findByUserId(userId)
-                .filter(t -> !isTokenExpired(t));
+    public Token findByUserId(final Long userId) {
+        final Token token = passwordTokenDao.findByUserId(userId)
+            .orElseThrow(() -> new UserNotFoundException(userId));
+
+        if (isTokenExpired(token)) {
+            throw new InvalidPasswordTokenException(token.getToken());
+        }
+
+		return token;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<Token> findByToken(final String token) {
+    public Token findByToken(final String token) {
         return passwordTokenDao.findByToken(token)
-                .filter(t -> !isTokenExpired(t));
+            .filter(t -> !isTokenExpired(t))
+            .orElseThrow(() -> new InvalidPasswordTokenException(token));
     }
 }
