@@ -14,7 +14,7 @@
     <div class="paw-auth-card">
     
     <c:if test="${not empty message}">
-        <div class="paw-alert paw-alert-success">
+        <div class="paw-form-success" role="status">
             <spring:message code="${message}" />
         </div>
     </c:if>

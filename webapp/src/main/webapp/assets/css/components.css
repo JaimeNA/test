@@ -244,6 +244,7 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-field-error { font-size: 12px; color: var(--paw-orange); display: block; }
 .paw-form { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; }
 
+.paw-form-success { display: flex; align-items: center; gap: 8px; }
 /* ---------- Tutor card ---------- */
 .paw-tutor-wrap { display: flex; flex-direction: column; }
 .paw-tutor-card {
