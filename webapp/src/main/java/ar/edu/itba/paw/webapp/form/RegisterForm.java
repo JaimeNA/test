@@ -89,7 +89,9 @@ public class RegisterForm {
         this.profilePhoto = profilePhoto;
     }
 
-    /** Returns the uploaded photo bytes, or {@code null} if no file was uploaded. */
+    /**
+     * Returns the uploaded photo bytes, or {@code null} if no file was uploaded.
+     */
     public byte[] getProfilePhotoBytes() {
         if (profilePhoto == null || profilePhoto.isEmpty()) {
             return null;
