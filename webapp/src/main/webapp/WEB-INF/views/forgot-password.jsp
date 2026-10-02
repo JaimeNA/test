@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 
@@ -33,7 +34,7 @@
                 </header>
 
                 <c:url var="resetPasswordUrl" value="/forgot-password" />
-                <form modelAttribute="forgotPasswordForm" action="${resetPasswordUrl}" method="post" class="paw-auth-form">
+                <form:form modelAttribute="forgotPasswordForm" action="${resetPasswordUrl}" method="post" cssClass="paw-auth-form">
 
                     <input type="hidden"
                         name="${_csrf.parameterName}"
@@ -47,21 +48,13 @@
                         <spring:message var="forgotEmailPlaceholder"
                             code="forgotPassword.email.placeholder" />
 
-                        <input type="email"
-                            id="forgot-email"
-                            name="email"
-                            value="<c:out value='${userEmail}'/>"
-                            class="paw-input"
+                        <form:input path="email" id="forgot-email" type="email"
+                            cssClass="paw-input" cssErrorClass="paw-input paw-input-error"
                             placeholder="${forgotEmailPlaceholder}"
                             autocomplete="email"
-                            required />
+                            required="required" />
+                        <form:errors path="email" element="span" cssClass="paw-field-error" />
                     </div>
-
-                    <c:if test="${not empty error}">
-                        <div class="paw-field-error" role="alert">
-                            <spring:message code="UserNotFound.authForm.email" />
-                        </div>
-                    </c:if>
 
                     <div class="paw-newtutor-footer">
                         <spring:message var="cancelBtnText"
@@ -77,7 +70,7 @@
                             <spring:message code="forgotPassword.submit" />
                         </button>
                     </div>
-                </form>
+                </form:form>
             </div>
         </div>
     </div>

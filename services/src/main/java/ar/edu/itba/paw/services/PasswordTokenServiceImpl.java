@@ -52,14 +52,17 @@ public class PasswordTokenServiceImpl implements PasswordTokenService {
     @Override
     @Transactional
     public void createPasswordResetTokenForUser(final String email) {
-        
+        // An email with no account is not an error: the caller answers the
+        // same either way, so a reset request does not reveal whether it exists.
+        final Optional<User> maybeUser = userService.findByEmail(email);
+        if (!maybeUser.isPresent()) {
+            return;
+        }
+        final User user = maybeUser.get();
+
         final String token = UUID.randomUUID().toString();
 
         Instant expiryDate = Instant.now().plus(Duration.ofMinutes(EXPIRATION));
-
-        // Fetch the user and create the token
-        final User user = userService.findByEmail(email)
-            .orElseThrow(() -> new UserNotFoundException(email));
 
         passwordTokenDao.createToken(user.getUserId(), token, expiryDate);
 

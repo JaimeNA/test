@@ -17,7 +17,6 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.services.PasswordTokenService;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
-import ar.edu.itba.paw.webapp.form.LoginForm;
 import ar.edu.itba.paw.webapp.form.ResetPasswordForm;
 import ar.edu.itba.paw.webapp.form.ForgotPasswordForm;
 
@@ -55,18 +54,16 @@ public class PasswordController {
     @RequestMapping(value = "/forgot-password", method = RequestMethod.POST)
     public ModelAndView forgotPassword(
         @Valid @ModelAttribute ForgotPasswordForm form,
-        final BindingResult errors
+        final BindingResult errors,
+        final RedirectAttributes redirectAttributes
     ) {
         if (errors.hasErrors()) {
             return forgotPassword(form);
         }
         passwordTokenService.createPasswordResetTokenForUser(form.getEmail());
 
-        ModelAndView mv = new ModelAndView("login");
-        mv.addObject("loginForm", new LoginForm());
-        mv.addObject("message", "forgotPassword.emailSent");
-
-        return mv;
+        redirectAttributes.addFlashAttribute("message", "forgotPassword.emailSent");
+        return new ModelAndView("redirect:/login");
     }
 
     @RequestMapping(value = "/reset-password", method = RequestMethod.POST)

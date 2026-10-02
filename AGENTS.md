@@ -182,8 +182,11 @@ una clase completada con el tutor" son reglas del dominio (service, con su excep
 - Login automático tras registrarse, verificar la cuenta o resetear el password, invalidando la sesión
   anterior (evita session fixation). Si el login interceptó una acción, al terminar se vuelve a esa
   acción, no al home.
-- No se revela si un email tiene cuenta (ni en registro ni en reset de password): permitiría armar una
-  lista de cuentas válidas.
+- Se acepta que la app revele si un email tiene cuenta: en Parla eso no es un dato sensible, y ocultarlo
+  en el registro obligaría a resolver por mail un flujo que hoy responde en la pantalla. El registro
+  rechaza un email ya usado con un mensaje genérico y traducido ("Intenta con otro email"), sin nombrar
+  la cuenta existente. Donde ocultarlo no cuesta nada, no se revela: el reset de password responde lo
+  mismo exista o no la cuenta, y el login da el mismo error para email inexistente y password incorrecto.
 - Deshabilitar o banear un usuario corta sus sesiones activas, no sólo sus próximos logins.
 - Los recursos estáticos se excluyen con `web.ignoring()` (ni pasan por la cadena de filtros), no con
   `permitAll()`. `invalidSessionUrl` configurado.
