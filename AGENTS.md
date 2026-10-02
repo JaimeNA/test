@@ -430,9 +430,9 @@ haría fallar tests que no los prueban, con un mensaje que apunta al lugar equiv
   `create`.
 
 **Se testea comportamiento, no implementación.** Un test verifica lo que el método le promete a quien lo
-llama: el valor que devuelve, la excepción que lanza, el estado que deja. `Mockito.verify()` verifica otra
-cosa, cómo está escrito el método (a qué colaborador llamó, cuántas veces, con qué argumentos), y eso
-tiene tres problemas:
+llama: el valor que devuelve, la excepción que lanza, el estado que deja. **`Mockito.verify()` está
+prohibido, sin excepciones**, porque verifica otra cosa: cómo está escrito el método (a qué colaborador
+llamó, cuántas veces, con qué argumentos). Eso tiene tres problemas:
 
 1. Se rompe con refactors que no cambian el comportamiento: reemplazar un loop de llamadas al DAO por una
    sentencia bulk (lo que pide la regla de N+1) rompe un test que verificaba esas llamadas, aunque el
@@ -442,11 +442,12 @@ tiene tres problemas:
 3. Es tautológico: copia la implementación dentro del test, así que sólo confirma que el código está
    escrito como está escrito.
 
-Lo mismo vale para capturar interacciones con `doAnswer` + `AtomicReference`/`AtomicBoolean` o
-inspeccionar la implementación con reflection: por eso no se usan. La única interacción que es en sí
-misma comportamiento es un efecto hacia afuera que no deja otro rastro observable (que se notifique a
-alguien); si alguna vez se decide cubrir un efecto así con `verify`, se limita a ese efecto, y nunca se
-usa para afirmar qué consultas hizo el service para llegar a su resultado.
+Tampoco se usa para efectos hacia afuera, como un mail: lo que el test verificaría es el mecanismo con
+que el service lo dispara (en esta app, publicar un `AfterCommitMailEvent`), otro detalle de
+implementación que puede cambiar sin que cambie nada de lo que recibe el destinatario. Lo que decide si
+una operación procede se testea por su resultado o por la excepción que lanza. Por la misma razón está
+prohibida cualquier otra forma de capturar interacciones (`ArgumentCaptor`, `doAnswer` +
+`AtomicReference`/`AtomicBoolean`) o de inspeccionar la implementación con reflection.
 
 **Los dobles son mocks de Mockito y la clase bajo prueba es la productiva.** Nada de subclases, clases
 anónimas, stubs escritos a mano ni fakes in-memory, ni de la clase bajo prueba ni de sus colaboradores:
