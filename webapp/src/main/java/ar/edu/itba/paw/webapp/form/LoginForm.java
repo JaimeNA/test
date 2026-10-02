@@ -16,11 +16,15 @@ public class LoginForm {
     private boolean rememberMe;
 
     public String getEmail() {
-        return email;
+        return trimmed(email);
     }
 
     public void setEmail(final String email) {
         this.email = email;
+    }
+
+    private static String trimmed(final String value) {
+        return value == null ? null : value.trim();
     }
 
     public String getPassword() {

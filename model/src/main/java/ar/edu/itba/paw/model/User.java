@@ -22,7 +22,7 @@ public class User {
      * "ana@mail.com" must hit the same row and never create two.
      */
     public static String normalizeEmail(final String email) {
-        return email.trim().toLowerCase(Locale.ROOT);
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
     private final long userId;
