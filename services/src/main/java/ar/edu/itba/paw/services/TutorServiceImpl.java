@@ -19,6 +19,7 @@ import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.RatingSummary;
 import ar.edu.itba.paw.model.Role;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
@@ -164,15 +165,36 @@ public class TutorServiceImpl implements TutorService {
     @Transactional(readOnly = true)
     @Override
     public Page<Tutor> search(final TutorSearchCriteria criteria) {
+        final TutorSearchCriteria forYou = withForYouLanguages(criteria);
         // Typing a language's name (e.g. "aleman") also finds the tutors teaching it.
-        final TutorSearchCriteria resolved = languageNameMatcher.match(criteria.getQuery())
-                .map(criteria::withQueryLanguage)
-                .orElse(criteria);
+        final TutorSearchCriteria resolved = languageNameMatcher.match(forYou.getQuery())
+                .map(forYou::withQueryLanguage)
+                .orElse(forYou);
 
         final int totalItems = tutorDao.count(resolved);
         final List<Tutor> tutors = totalItems == 0 ? Collections.emptyList() : tutorDao.search(resolved);
 
         return new Page<>(withRatings(tutors), resolved.getPage(), resolved.getPageSize(), totalItems);
+    }
+
+    /**
+     * "Tutors for you": the languages the student is learning replace the
+     * language/level filters they picked by hand. A student with none loaded
+     * gets the search as filtered, so the shortcut never empties the listing.
+     */
+    private TutorSearchCriteria withForYouLanguages(final TutorSearchCriteria criteria) {
+        if (criteria.getForYouUserId() == null) {
+            return criteria;
+        }
+        final List<StudentLanguage> languages = userService.getLanguages(criteria.getForYouUserId());
+        if (languages.isEmpty()) {
+            return criteria;
+        }
+        return criteria.toBuilder()
+                .language(null)
+                .minLevel(null)
+                .studentLanguages(languages)
+                .build();
     }
 
     /** One grouped query for the whole page, never one lookup per tutor. */

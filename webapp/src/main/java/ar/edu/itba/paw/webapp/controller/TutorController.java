@@ -81,16 +81,18 @@ public class TutorController {
     }
 
     @RequestMapping("/")
-    public ModelAndView tutorList(// VARIAS LLAMADAS A SERVICE PARA HACER UNA VISTA
+    public ModelAndView tutorList(
             @ModelAttribute("searchForm") final TutorSearchForm searchForm,
             @ModelAttribute("currentUser") final User currentUser) {
 
-        // Needed both to build "tutors for you" (toCriteria) and to decide
-        // whether that button is shown at all (userLanguages below).
-        final List<StudentLanguage> userLanguages = currentUser == null //LOGICA NEGOCIO
+        final Long userId = currentUser == null ? null : currentUser.getUserId();
+        final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria(userId));
+
+        // Only to decide whether the "tutors for you" button is shown: what that
+        // button means is the service's business, resolved from the user id.
+        final List<StudentLanguage> userLanguages = currentUser == null
                 ? Collections.emptyList()
                 : userService.getLanguages(currentUser.getUserId());
-        final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria(userLanguages));
 
         final ModelAndView mav = withCatalogs(new ModelAndView("tutores"))
                 .addObject("allModalities", Modality.values())
@@ -198,11 +200,10 @@ public class TutorController {
     @RequestMapping(value = "/tutor/profile/edit", method = RequestMethod.GET)
     @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
     public ModelAndView editTutorProfile(@ModelAttribute("currentUser") final User currentUser) {
-        final Tutor tutor = tutorService.getPublishedById(currentUser.getUserId());// VARIAS LLAMADAS A SERVICE PARA
-                                                                                   // HACER UNA VISTA
-        return editView(tutor)// editView llama a withCatalogs, que llama a neighborhoodService.listAll()
-                .addObject(PROFILE_FORM_ATTRIBUTE, TutorProfileForm.of(tutor));//ESTA MAL? listAll SOLO TRAE UNA LISTA FIJA DE BARRIOS PARA UN SELECT CASCADA
-    }//SE PODRIA SOLUCIONAR HACIENDO QUE LOS BARRIOS SEAN UN ENUM, PERO SERIA IDEAL EVITAR ESO
+        final Tutor tutor = tutorService.getPublishedById(currentUser.getUserId());
+        return editView(tutor)
+                .addObject(PROFILE_FORM_ATTRIBUTE, TutorProfileForm.of(tutor));
+    }
 
     @RequestMapping(value = "/tutor/profile/edit", method = RequestMethod.POST)
     @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
@@ -214,7 +215,7 @@ public class TutorController {
             // Same reason as editTutorProfile: the view reads tutor.profileImageId
             // for the existing photo, which the resubmitted form never carries.
             final Tutor current = tutorService.getPublishedById(currentUser.getUserId());
-            return editView(current);// VARIAS LLAMADAS A SERVICE PARA HACER UNA VISTA, lo mismo que arriba
+            return editView(current);
         }
 
         final Tutor tutor = tutorService.updateProfile(currentUser.getUserId(), form.toPublication());

@@ -22,9 +22,12 @@ public class TutorSearchCriteria {
     /**
      * (language, level) pairs a student is learning ("tutors for you"): matches a
      * tutor teaching any of them, same rule as {@link #minLevel} per pair. Ignored
-     * when empty; independent of {@link #language}/{@link #minLevel}.
+     * when empty; independent of {@link #language}/{@link #minLevel}. Filled in by
+     * the service from {@link #forYouUserId}, not by the web layer.
      */
     private final List<StudentLanguage> studentLanguages;
+    /** The student who asked for "tutors for you", or null if nobody did. */
+    private final Long forYouUserId;
     private final Long neighborhoodId;
     private final BigDecimal maxHourlyRate;
     private final Short weekday;
@@ -42,6 +45,7 @@ public class TutorSearchCriteria {
         this.modalities = Collections.unmodifiableSet(b.modalities);
         this.categories = Collections.unmodifiableSet(b.categories);
         this.studentLanguages = Collections.unmodifiableList(b.studentLanguages);
+        this.forYouUserId = b.forYouUserId;
         this.neighborhoodId = b.neighborhoodId;
         this.maxHourlyRate = b.maxHourlyRate;
         this.weekday = b.weekday;
@@ -52,27 +56,30 @@ public class TutorSearchCriteria {
         this.pageSize = b.pageSize;
     }
 
-    private TutorSearchCriteria(final TutorSearchCriteria base, final Language queryLanguage) {
-        this.query = base.query;
-        this.queryLanguage = queryLanguage;
-        this.language = base.language;
-        this.minLevel = base.minLevel;
-        this.modalities = base.modalities;
-        this.categories = base.categories;
-        this.studentLanguages = base.studentLanguages;
-        this.neighborhoodId = base.neighborhoodId;
-        this.maxHourlyRate = base.maxHourlyRate;
-        this.weekday = base.weekday;
-        this.timeBand = base.timeBand;
-        this.sortField = base.sortField;
-        this.sortDirection = base.sortDirection;
-        this.page = base.page;
-        this.pageSize = base.pageSize;
+    /** A builder holding this criteria's values, to derive a variant that changes a few of them. */
+    public Builder toBuilder() {
+        return new Builder()
+                .query(query)
+                .queryLanguage(queryLanguage)
+                .language(language)
+                .minLevel(minLevel)
+                .modalities(modalities)
+                .categories(categories)
+                .studentLanguages(studentLanguages)
+                .forYouUserId(forYouUserId)
+                .neighborhoodId(neighborhoodId)
+                .maxHourlyRate(maxHourlyRate)
+                .weekday(weekday)
+                .timeBand(timeBand)
+                .sortField(sortField)
+                .sortDirection(sortDirection)
+                .page(page)
+                .pageSize(pageSize);
     }
 
     /** Same criteria, with the language the free text named (resolved by the service). */
     public TutorSearchCriteria withQueryLanguage(final Language queryLanguage) {
-        return new TutorSearchCriteria(this, queryLanguage);
+        return toBuilder().queryLanguage(queryLanguage).build();
     }
 
     public String getQuery() { return query; }
@@ -84,6 +91,7 @@ public class TutorSearchCriteria {
     /** Tutors having any of these categories; empty means no category filter. */
     public Set<TutorCategory> getCategories() { return categories; }
     public List<StudentLanguage> getStudentLanguages() { return studentLanguages; }
+    public Long getForYouUserId() { return forYouUserId; }
     /** Id of the chosen neighborhood, or null when not filtering by neighborhood. */
     public Long getNeighborhoodId() { return neighborhoodId; }
     public BigDecimal getMaxHourlyRate() { return maxHourlyRate; }
@@ -106,6 +114,7 @@ public class TutorSearchCriteria {
         private Set<Modality> modalities = Collections.emptySet();
         private Set<TutorCategory> categories = Collections.emptySet();
         private List<StudentLanguage> studentLanguages = Collections.emptyList();
+        private Long forYouUserId;
         private Long neighborhoodId;
         private BigDecimal maxHourlyRate;
         private Short weekday;
@@ -123,6 +132,7 @@ public class TutorSearchCriteria {
         public Builder minLevel(ProficiencyLevel minLevel) { this.minLevel = minLevel; return this; }
         public Builder modalities(Set<Modality> modalities) { this.modalities = modalities; return this; }
         public Builder studentLanguages(List<StudentLanguage> studentLanguages) { this.studentLanguages = studentLanguages; return this; }
+        public Builder forYouUserId(Long forYouUserId) { this.forYouUserId = forYouUserId; return this; }
         public Builder neighborhoodId(Long neighborhoodId) { this.neighborhoodId = neighborhoodId; return this; }
         public Builder categories(Set<TutorCategory> categories) { this.categories = categories; return this; }
         public Builder maxHourlyRate(BigDecimal maxHourlyRate) { this.maxHourlyRate = maxHourlyRate; return this; }

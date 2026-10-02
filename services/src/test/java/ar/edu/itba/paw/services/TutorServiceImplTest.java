@@ -27,6 +27,7 @@ import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.RatingSummary;
 import ar.edu.itba.paw.model.Role;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
@@ -51,6 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyShort;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.same;
@@ -361,6 +363,48 @@ class TutorServiceImplTest {
                 .collect(Collectors.toMap(Tutor::getId, t -> t));
         assertEquals(summaryA, byId.get(1L).getRating());
         assertEquals(RatingSummary.EMPTY, byId.get(2L).getRating());
+    }
+
+    @Test
+    void searchForYouReplacesTheChosenLanguageFiltersWithTheStudentLanguages() {
+        // Arrange
+        final List<StudentLanguage> studying = List.of(new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.B1, null));
+        final TutorSearchCriteria criteria = TutorSearchCriteria.builder()
+                .language(Language.DE)
+                .minLevel(ProficiencyLevel.C1)
+                .forYouUserId(USER_ID)
+                .build();
+        final List<Tutor> found = List.of(Tutor.builder(1L).build());
+        when(userService.getLanguages(USER_ID)).thenReturn(studying);
+        when(tutorDao.count(argThat(c -> c.getLanguage() == null && c.getMinLevel() == null
+                && c.getStudentLanguages().equals(studying)))).thenReturn(1);
+        when(tutorDao.search(argThat(c -> c.getLanguage() == null && c.getMinLevel() == null
+                && c.getStudentLanguages().equals(studying)))).thenReturn(found);
+
+        // Act
+        final Page<Tutor> page = tutorService.search(criteria);
+
+        // Assert
+        assertEquals(found, page.getItems());
+    }
+
+    @Test
+    void searchForYouWithoutStudentLanguagesKeepsTheChosenFilters() {
+        // Arrange
+        final TutorSearchCriteria criteria = TutorSearchCriteria.builder()
+                .language(Language.DE)
+                .forYouUserId(USER_ID)
+                .build();
+        final List<Tutor> found = List.of(Tutor.builder(1L).build());
+        when(userService.getLanguages(USER_ID)).thenReturn(Collections.emptyList());
+        when(tutorDao.count(criteria)).thenReturn(1);
+        when(tutorDao.search(criteria)).thenReturn(found);
+
+        // Act
+        final Page<Tutor> page = tutorService.search(criteria);
+
+        // Assert
+        assertEquals(found, page.getItems());
     }
 
     @Test
