@@ -23,18 +23,32 @@ public class ResetPasswordForm {
 
     private String token;
 
-    public String getNewPassword() { return newPassword; }
-    public void setNewPassword(final String newPassword) { this.newPassword = newPassword; }
+    public String getNewPassword() {
+        return newPassword;
+    }
 
-    public String getConfirmNewPassword() { return confirmNewPassword; }
-    public void setConfirmNewPassword(final String confirmNewPassword) { this.confirmNewPassword = confirmNewPassword; }
+    public void setNewPassword(final String newPassword) {
+        this.newPassword = newPassword;
+    }
+
+    public String getConfirmNewPassword() {
+        return confirmNewPassword;
+    }
+
+    public void setConfirmNewPassword(final String confirmNewPassword) {
+        this.confirmNewPassword = confirmNewPassword;
+    }
 
     public String getToken() {
-        return token;
+        return trimmed(token);
     }
 
     public void setToken(final String token) {
         this.token = token;
+    }
+
+    private static String trimmed(final String value) {
+        return value == null ? null : value.trim();
     }
 
 }
