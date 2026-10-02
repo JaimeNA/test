@@ -27,6 +27,8 @@ public class ImageJdbcDao implements ImageDao {
 
     private static final String SELECT_BY_ID =
             "SELECT image_id, bytes, content_type FROM images WHERE image_id = :imageId";
+    private static final String DELETE_BY_ID =
+            "DELETE FROM images WHERE image_id = :imageId";
 
     private static final RowMapper<Image> ROW_MAPPER = (rs, rowNum) -> {
         final String contentType = rs.getString("content_type");
@@ -64,5 +66,10 @@ public class ImageJdbcDao implements ImageDao {
         return jdbcTemplate.query(SELECT_BY_ID, new MapSqlParameterSource("imageId", imageId), ROW_MAPPER)
                 .stream()
                 .findFirst();
+    }
+
+    @Override
+    public void delete(final long imageId) {
+        jdbcTemplate.update(DELETE_BY_ID, new MapSqlParameterSource("imageId", imageId));
     }
 }

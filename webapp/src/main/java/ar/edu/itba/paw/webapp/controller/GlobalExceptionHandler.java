@@ -190,10 +190,9 @@ public class GlobalExceptionHandler {
         final Errors errors = new BeanPropertyBindingResult(form, "registerForm");
         errors.rejectValue("email", "register.email.alreadyRegistered");
 
-        final ModelAndView mav = new ModelAndView("register");
-        mav.addObject("registerForm", form);
-        mav.addObject(BindingResult.MODEL_KEY_PREFIX + "registerForm", errors);
-        return mav;
+        return UserController.registerView()
+                .addObject("registerForm", form)
+                .addObject(BindingResult.MODEL_KEY_PREFIX + "registerForm", errors);
     }
 
     /**

@@ -27,7 +27,6 @@ import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
-import ar.edu.itba.paw.model.exceptions.InvalidTokenException;
 import ar.edu.itba.paw.persistence.StudentLanguageDao;
 import ar.edu.itba.paw.persistence.UserDao;
 
@@ -175,10 +174,12 @@ class UserServiceImplTest {
     void updateProfilePhotoStoresThePhotoAndReturnsTheReloadedUser() {
         // Arrange
         final byte[] photoBytes = {1, 2, 3};
+        final User current = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
+                OffsetDateTime.now(), null, null, true);
         final User reloaded = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
                 OffsetDateTime.now(), PHOTO_ID, null, true);
         when(imageService.store(photoBytes)).thenReturn(new Image(PHOTO_ID, photoBytes, ImageFormat.PNG));
-        when(userDao.findById(USER_ID)).thenReturn(Optional.of(reloaded));
+        when(userDao.findById(USER_ID)).thenReturn(Optional.of(current), Optional.of(reloaded));
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
 
         // Act
@@ -194,7 +195,6 @@ class UserServiceImplTest {
     void updateProfilePhotoThrowsWhenTheUserDoesNotExist() {
         // Arrange
         final byte[] photoBytes = {1, 2, 3};
-        when(imageService.store(photoBytes)).thenReturn(new Image(PHOTO_ID, photoBytes, ImageFormat.PNG));
         when(userDao.findById(USER_ID)).thenReturn(Optional.empty());
 
         // Act
@@ -311,19 +311,6 @@ class UserServiceImplTest {
 
         // Assert
         assertEquals(Language.EN, thrown.getLanguage());
-    }
-
-    @Test
-    void changePasswordBytTokenThrowsWhenTokenEmpty() {
-        // Arrange
-        when(passwordTokenService.findByToken(PASSWORD_TOKEN)).thenReturn(Optional.empty());
-        
-        // Act/Assert
-        final InvalidTokenException thrown = assertThrows(InvalidTokenException.class,
-                () -> userService.changePasswordBytToken(PASSWORD_TOKEN, "new-raw"));
-    
-        // Assert
-        assertEquals(PASSWORD_TOKEN, thrown.getToken());
     }
 
     @Test

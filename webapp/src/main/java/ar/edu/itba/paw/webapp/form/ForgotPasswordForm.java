@@ -15,10 +15,14 @@ public class ForgotPasswordForm {
     private String email;
 
     public String getEmail() {
-        return email;
+        return trimmed(email);
     }
 
     public void setEmail(final String email) {
         this.email = email;
+    }
+
+    private static String trimmed(final String value) {
+        return value == null ? null : value.trim();
     }
 }

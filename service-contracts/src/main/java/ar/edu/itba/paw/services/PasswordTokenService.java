@@ -13,7 +13,7 @@ public interface PasswordTokenService {
 
     boolean isValidPasswordResetToken(String token);
 
-    Optional<Token> findByUserId(final Long userId);
-    Optional<Token> findByToken(final String token);
+    Token findByUserId(final Long userId);
+    Token findByToken(final String token);
 
 }

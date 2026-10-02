@@ -5,17 +5,22 @@ import ar.edu.itba.paw.model.Image;
 public interface ImageService {
 
     /**
-     * Guarda los bytes de una imagen. El formato se detecta de los bytes, no
-     * del Content-Type que declara el cliente.
+     * Stores the raw bytes of an image. The format is detected from the magic bytes,
+     * not the client-declared Content-Type.
      *
      * @throws ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException
-     *         si los bytes no son una imagen soportada.
+     *         if the bytes are not an accepted image format.
      */
     Image store(byte[] bytes);
 
     /**
      * @throws ar.edu.itba.paw.model.exceptions.ImageNotFoundException
-     *         si no existe esa imagen.
+     *         if no image exists with that id.
      */
     Image getById(long imageId);
+
+    /**
+     * Deletes the image by its identifier.
+     */
+    void delete(long imageId);
 }

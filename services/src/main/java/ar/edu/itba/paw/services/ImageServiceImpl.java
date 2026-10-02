@@ -35,4 +35,10 @@ public class ImageServiceImpl implements ImageService {
         return imageDao.findById(imageId)
                 .orElseThrow(() -> new ImageNotFoundException(imageId));
     }
+
+    @Transactional
+    @Override
+    public void delete(final long imageId) {
+        imageDao.delete(imageId);
+    }
 }

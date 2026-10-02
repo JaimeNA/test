@@ -41,7 +41,7 @@ public class UserController {
 
     // Not a class-level @ModelAttribute: createUser's redirect would expose it
     // as a ?maxPhotoBytes= query param (see ProfileController).
-    private static ModelAndView registerView() {
+    static ModelAndView registerView() {
         return new ModelAndView("register")
                 .addObject("maxPhotoBytes", ProfilePhotoValidator.MAX_BYTES);
     }

@@ -46,7 +46,7 @@ public class RegisterForm {
     }
 
     public String getName() {
-        return name;
+        return trimmed(name);
     }
 
     public void setName(final String name) {
@@ -54,11 +54,15 @@ public class RegisterForm {
     }
 
     public String getEmail() {
-        return email;
+        return trimmed(email);
     }
 
     public void setEmail(final String email) {
         this.email = email;
+    }
+
+    private static String trimmed(final String value) {
+        return value == null ? null : value.trim();
     }
 
     public String getPassword() {
@@ -85,7 +89,9 @@ public class RegisterForm {
         this.profilePhoto = profilePhoto;
     }
 
-    /** Returns the uploaded photo bytes, or {@code null} if no file was uploaded. */
+    /**
+     * Returns the uploaded photo bytes, or {@code null} if no file was uploaded.
+     */
     public byte[] getProfilePhotoBytes() {
         if (profilePhoto == null || profilePhoto.isEmpty()) {
             return null;
