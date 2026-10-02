@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.Set;
 
+import javax.validation.constraints.DecimalMax;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Positive;
 
@@ -33,6 +34,7 @@ public class AssistantForm {
     private Set<TimeBand> bands = Collections.emptySet();
     private boolean weekend;
     @Positive
+    @DecimalMax("99999999.99")
     private BigDecimal maxPrice;
 
     public Language getLanguage() { return language; }
