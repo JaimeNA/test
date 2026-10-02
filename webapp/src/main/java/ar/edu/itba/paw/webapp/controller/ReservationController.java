@@ -107,7 +107,7 @@ public class ReservationController {
      * state. Deletes it and notifies the tutor by email.
      */
     @PostMapping("/reservations/{reservationId:\\d+}/cancel-student")
-    @PreAuthorize("hasPermission(#reservationId, 'reservation', 'student')")//ACA ESTA EL ERROR QUE NOS MARCARON AYER
+    @PreAuthorize("hasPermission(#reservationId, 'reservation', 'student')")
     public ModelAndView cancelByStudent(
             @PathVariable("reservationId") final long reservationId,
             final RedirectAttributes redirectAttributes

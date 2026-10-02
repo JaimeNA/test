@@ -13,6 +13,13 @@
         <div class="paw-auth-wrap">
 
             <div class="paw-auth-card">
+
+                <c:if test="${not empty tokenError}">
+                    <div class="paw-alert paw-alert-error" role="alert">
+                        <spring:message code="forgotPassword.invalidToken" />
+                    </div>
+                </c:if>
+
                 <a class="paw-auth-back" href="<c:url value='/'/>">
                     <spring:message code="forgotPassword.back" />
                 </a>

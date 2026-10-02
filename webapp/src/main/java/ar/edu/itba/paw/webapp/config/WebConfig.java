@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.config;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.TimeZone;
 import javax.sql.DataSource;
@@ -22,6 +23,7 @@ import org.springframework.web.servlet.view.InternalResourceViewResolver;
 import org.springframework.web.multipart.commons.CommonsMultipartResolver;
 import org.springframework.web.servlet.view.JstlView;
 import org.springframework.web.servlet.LocaleResolver;
+import org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;
 import org.springframework.web.multipart.MultipartResolver;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -134,7 +136,26 @@ public class WebConfig implements WebMvcConfigurer {
         final ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasenames("i18n/messages", "i18n/email_messages");
         messageSource.setDefaultEncoding(StandardCharsets.UTF_8.name());
+        // Otherwise an unresolved locale falls back to the server's OS locale
+        // instead of the app's own default, so a server redeploy on a
+        // different machine would silently change which language users see.
+        messageSource.setFallbackToSystemLocale(false);
         return messageSource;
+    }
+
+    /**
+     * Only ES/EN are negotiated from {@code Accept-Language}: without
+     * restricting it, any browser locale (e.g. "fr") would be accepted,
+     * persisted on the user and later rejected by {@link AppLocale#fromCode}.
+     */
+    @Bean
+    public LocaleResolver localeResolver() {
+        final AcceptHeaderLocaleResolver resolver = new AcceptHeaderLocaleResolver();
+        resolver.setSupportedLocales(Arrays.asList(
+                Locale.forLanguageTag(AppLocale.ES.getCode()),
+                Locale.forLanguageTag(AppLocale.EN.getCode())));
+        resolver.setDefaultLocale(Locale.forLanguageTag(AppLocale.ES.getCode()));
+        return resolver;
     }
 
     @Bean

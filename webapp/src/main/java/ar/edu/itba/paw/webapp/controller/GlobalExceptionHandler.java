@@ -18,6 +18,7 @@ import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.ImageNotFoundException;
+import ar.edu.itba.paw.model.exceptions.InvalidPasswordTokenException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
@@ -51,7 +52,20 @@ public class GlobalExceptionHandler {
 
         return mv;
     }
-    
+
+    /**
+     * /reset-password with an expired, already-used, or forged token: the GET
+     * only checks isValidPasswordResetToken before rendering the form, which
+     * does not cover the window between GET and POST, nor a direct POST.
+     * Send the user back to request a new link instead of a raw 500.
+     */
+    @ExceptionHandler(InvalidPasswordTokenException.class)
+    public ModelAndView invalidPasswordToken(final RedirectAttributes redirectAttributes) {
+        redirectAttributes.addFlashAttribute("tokenError", true);
+        return new ModelAndView("redirect:/forgot-password");
+    }
+
+
     @ExceptionHandler(ImageNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public void imageNotFound() {
