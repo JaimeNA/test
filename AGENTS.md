@@ -181,7 +181,9 @@ una clase completada con el tutor" son reglas del dominio (service, con su excep
   sirven sólo para eso, son de un solo uso y vencen.
 - Login automático tras registrarse, verificar la cuenta o resetear el password, invalidando la sesión
   anterior (evita session fixation). Si el login interceptó una acción, al terminar se vuelve a esa
-  acción, no al home.
+  acción, no al home. La sesión que resulta es la de la cuenta dueña del token, aunque en ese browser
+  hubiera otro usuario logueado: el token prueba el control de ese mail, es de un solo uso y vence, así
+  que es el comportamiento esperado y no un cambio de cuenta indebido.
 - Se acepta que la app revele si un email tiene cuenta: en Parla eso no es un dato sensible, y ocultarlo
   en el registro obligaría a resolver por mail un flujo que hoy responde en la pantalla. El registro
   rechaza un email ya usado con un mensaje genérico y traducido ("Intenta con otro email"), sin nombrar
@@ -372,7 +374,8 @@ La vista sólo presenta: recibe el modelo y lo renderiza.
   quien hizo la acción, no el de quien recibe el mail.
 - Los links apuntan a la acción concreta (no al home) y se arman con la property `app.base-url`, nunca
   desde `HttpServletRequest`: el header `Host` lo controla el cliente (Host header injection). No llevan
-  tokens que den sesión.
+  tokens que den sesión, salvo el login automático que resulta de verificar la cuenta o resetear el
+  password (ver Spring Security).
 - El executor de `@Async` tiene que ser un `ThreadPoolTaskExecutor` acotado, con
   `setWaitForTasksToCompleteOnShutdown(true)` (un redeploy no descarta los mails en cola) y un
   `RejectedExecutionHandler` explícito (qué pasa cuando la cola se llena). Sin uno configurado, Spring usa
