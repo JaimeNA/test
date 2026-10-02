@@ -25,6 +25,8 @@ public class TutorSearchForm {
     private static final BigDecimal PRICE_FLOOR = new BigDecimal("2000");
     private static final BigDecimal DEFAULT_PRICE_CEILING = new BigDecimal("40000");
     private static final BigDecimal PRICE_STEP = new BigDecimal("500");
+    /** No tutor's hourly rate can exceed this (see TutorProfileForm.hourlyRate's @Digits(integer = 8)); anything above is a bogus value, not a real ceiling. */
+    private static final BigDecimal PRICE_CEILING_MAX = new BigDecimal("99999999.99");
 
     private static final short FIRST_WEEKDAY = 0;
     private static final short LAST_WEEKDAY = 6;
@@ -97,7 +99,9 @@ public class TutorSearchForm {
 
     /** The default, or the ceiling the user picked by hand (always > floor). */
     public BigDecimal getPriceCeiling() {
-        return priceCeiling != null && priceCeiling.compareTo(PRICE_FLOOR) > 0 ? priceCeiling : DEFAULT_PRICE_CEILING;
+        return priceCeiling != null && priceCeiling.compareTo(PRICE_FLOOR) > 0
+                && priceCeiling.compareTo(PRICE_CEILING_MAX) <= 0
+                ? priceCeiling : DEFAULT_PRICE_CEILING;
     }
     public BigDecimal getPriceStep() { return PRICE_STEP; }
 
