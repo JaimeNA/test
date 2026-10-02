@@ -33,7 +33,6 @@ import ar.edu.itba.paw.model.ReservationWithCounterpart;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
-import ar.edu.itba.paw.model.UserClasses;
 import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
@@ -463,48 +462,71 @@ class ReservationServiceImplTest {
     }
 
     @Test
-    void getClassesReturnsEachSideWithItsOwnPage() {
+    void getByStudentIdWithTutorNameReturnsThePageWithTheTotalCount() {
         // Arrange
-        final List<ReservationWithCounterpart> asStudent = List.of(
+        final List<ReservationWithCounterpart> found = List.of(
                 new ReservationWithCounterpart(persisted(), "Bruno Diaz", "tutor@example.com"));
-        final List<ReservationWithCounterpart> asTutor = List.of(
-                new ReservationWithCounterpart(persisted(), "Ana Perez", "student@example.com"));
         when(reservationDao.countByStudentId(STUDENT_ID)).thenReturn(5);
-        when(reservationDao.findByStudentIdWithTutorName(STUDENT_ID, 2, 1)).thenReturn(asStudent);
-        when(reservationDao.countByTutorId(STUDENT_ID)).thenReturn(3);
-        when(reservationDao.findByTutorIdWithStudentName(STUDENT_ID, 1, 2)).thenReturn(asTutor);
+        when(reservationDao.findByStudentIdWithTutorName(STUDENT_ID, 2, 1)).thenReturn(found);
 
         // Act
-        final UserClasses classes = reservationService.getClasses(STUDENT_ID, 2, 1, 1, 2);
+        final Page<ReservationWithCounterpart> page = reservationService.getByStudentIdWithTutorName(STUDENT_ID, 2, 1);
 
         // Assert
-        assertEquals(asStudent, classes.getStudentClasses().getItems());
-        assertEquals(5, classes.getStudentClasses().getTotalItems());
-        assertEquals(2, classes.getStudentClasses().getPage());
-        assertEquals(1, classes.getStudentClasses().getPageSize());
-        assertEquals(asTutor, classes.getTutorClasses().getItems());
-        assertEquals(3, classes.getTutorClasses().getTotalItems());
-        assertEquals(1, classes.getTutorClasses().getPage());
-        assertEquals(2, classes.getTutorClasses().getPageSize());
+        assertEquals(found, page.getItems());
+        assertEquals(5, page.getTotalItems());
+        assertEquals(2, page.getPage());
+        assertEquals(1, page.getPageSize());
     }
 
-    /** With a zero count the page queries are skipped altogether (the find methods are not stubbed). */
+    /** With a zero count the page query is skipped altogether (findByStudentIdWithTutorName is not stubbed). */
     @Test
-    void getClassesReturnsEmptyPagesWhenTheUserHasNoReservations() {
+    void getByStudentIdWithTutorNameReturnsAnEmptyPageWhenTheStudentHasNoReservations() {
         // Arrange
         when(reservationDao.countByStudentId(STUDENT_ID)).thenReturn(0);
-        when(reservationDao.countByTutorId(STUDENT_ID)).thenReturn(0);
 
         // Act
-        final UserClasses classes =
-                reservationService.getClasses(STUDENT_ID, 1, Page.DEFAULT_PAGE_SIZE, 1, Page.DEFAULT_PAGE_SIZE);
+        final Page<ReservationWithCounterpart> page =
+                reservationService.getByStudentIdWithTutorName(STUDENT_ID, 1, Page.DEFAULT_PAGE_SIZE);
 
         // Assert
-        assertTrue(classes.getStudentClasses().isEmpty());
-        assertEquals(0, classes.getStudentClasses().getTotalItems());
-        assertTrue(classes.getTutorClasses().isEmpty());
-        assertEquals(0, classes.getTutorClasses().getTotalItems());
+        assertTrue(page.isEmpty());
+        assertEquals(0, page.getTotalItems());
     }
+
+    @Test
+    void getByTutorIdWithStudentNameReturnsThePageWithTheTotalCount() {
+        // Arrange
+        final List<ReservationWithCounterpart> found = List.of(
+                new ReservationWithCounterpart(persisted(), "Ana Perez", "student@example.com"));
+        when(reservationDao.countByTutorId(TUTOR_ID)).thenReturn(3);
+        when(reservationDao.findByTutorIdWithStudentName(TUTOR_ID, 1, 2)).thenReturn(found);
+
+        // Act
+        final Page<ReservationWithCounterpart> page = reservationService.getByTutorIdWithStudentName(TUTOR_ID, 1, 2);
+
+        // Assert
+        assertEquals(found, page.getItems());
+        assertEquals(3, page.getTotalItems());
+        assertEquals(1, page.getPage());
+        assertEquals(2, page.getPageSize());
+    }
+
+    /** With a zero count the page query is skipped altogether (findByTutorIdWithStudentName is not stubbed). */
+    @Test
+    void getByTutorIdWithStudentNameReturnsAnEmptyPageWhenTheTutorHasNoReservations() {
+        // Arrange
+        when(reservationDao.countByTutorId(TUTOR_ID)).thenReturn(0);
+
+        // Act
+        final Page<ReservationWithCounterpart> page =
+                reservationService.getByTutorIdWithStudentName(TUTOR_ID, 1, Page.DEFAULT_PAGE_SIZE);
+
+        // Assert
+        assertTrue(page.isEmpty());
+        assertEquals(0, page.getTotalItems());
+    }
+
     @Test
     void cancelByTutorThrowsWhenTheClassAlreadyEnded() {
         // Arrange

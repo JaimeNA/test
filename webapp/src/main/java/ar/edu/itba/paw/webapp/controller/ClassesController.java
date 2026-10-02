@@ -8,8 +8,9 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 
+import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.ReservationWithCounterpart;
 import ar.edu.itba.paw.model.User;
-import ar.edu.itba.paw.model.UserClasses;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.webapp.form.ClassesPageForm;
 
@@ -43,14 +44,15 @@ public class ClassesController {
             @ModelAttribute("pageForm") final ClassesPageForm pageForm,
             @ModelAttribute("currentUser") final User currentUser
     ) {
-        final UserClasses userClasses = reservationService.getClasses(currentUser.getUserId(),
-                pageForm.getStudentPage(), pageForm.getStudentPageSize(),
-                pageForm.getTutorPage(), pageForm.getTutorPageSize());
+        final Page<ReservationWithCounterpart> studentClasses = reservationService.getByStudentIdWithTutorName(
+                currentUser.getUserId(), pageForm.getStudentPage(), pageForm.getStudentPageSize());
+        final Page<ReservationWithCounterpart> tutorClasses = reservationService.getByTutorIdWithStudentName(
+                currentUser.getUserId(), pageForm.getTutorPage(), pageForm.getTutorPageSize());
 
         return new ModelAndView(VIEW)
                 .addObject("tab", tab)
                 .addObject("pageForm", pageForm)
-                .addObject("studentClasses", userClasses.getStudentClasses())
-                .addObject("tutorClasses", userClasses.getTutorClasses());
+                .addObject("studentClasses", studentClasses)
+                .addObject("tutorClasses", tutorClasses);
     }
 }
