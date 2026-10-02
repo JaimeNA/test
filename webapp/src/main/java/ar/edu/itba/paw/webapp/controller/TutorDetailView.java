@@ -76,8 +76,7 @@ class TutorDetailView {
         final BookingCalendar calendar = reservationService.getBookingCalendar(tutorId, viewerZone);
         final int safeReviewPage = Math.max(reviewPage, 1);
 
-        final boolean canReview = viewer != null
-                && reservationService.hasCompletedClassWith(viewer.getUserId(), tutorId);
+        final boolean canReview = viewer != null && reviewService.canReview(viewer.getUserId(), tutorId);
 
         final ReviewForm reviewForm = boundForm != null ? boundForm : ownReviewForm(viewer, tutorId);
 

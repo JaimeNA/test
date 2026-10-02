@@ -21,6 +21,12 @@ public interface ReviewService {
      */
     void saveReview(long studentId, long tutorId, int rating, String comment);
 
+    /**
+     * Whether the student may leave (or edit) a review of this tutor: only
+     * someone who had a CONFIRMED, already-ended class with them.
+     */
+    boolean canReview(long studentId, long tutorId);
+
     /** The student's own review of this tutor, to prefill the edit form. */
     Optional<Review> findOwnReview(long studentId, long tutorId);
 

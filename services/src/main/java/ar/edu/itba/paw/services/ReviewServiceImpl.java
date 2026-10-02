@@ -37,7 +37,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Transactional
     @Override
     public void saveReview(final long studentId, final long tutorId, final int rating, final String comment) {
-        if (!reservationService.hasCompletedClassWith(studentId, tutorId)) {
+        if (!canReview(studentId, tutorId)) {
             throw new ReviewNotAllowedException(studentId, tutorId);
         }
 
@@ -56,6 +56,12 @@ public class ReviewServiceImpl implements ReviewService {
             throw new ReviewAlreadyExistsException(tutorId, studentId);
         }
         LOGGER.info("Review created: tutorId={}, studentId={}", tutorId, studentId);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public boolean canReview(final long studentId, final long tutorId) {
+        return reservationService.hasCompletedClassWith(studentId, tutorId);
     }
 
     @Transactional(readOnly = true)
