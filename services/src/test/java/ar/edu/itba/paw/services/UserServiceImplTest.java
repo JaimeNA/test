@@ -174,10 +174,12 @@ class UserServiceImplTest {
     void updateProfilePhotoStoresThePhotoAndReturnsTheReloadedUser() {
         // Arrange
         final byte[] photoBytes = {1, 2, 3};
+        final User current = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
+                OffsetDateTime.now(), null, null, true);
         final User reloaded = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
                 OffsetDateTime.now(), PHOTO_ID, null, true);
         when(imageService.store(photoBytes)).thenReturn(new Image(PHOTO_ID, photoBytes, ImageFormat.PNG));
-        when(userDao.findById(USER_ID)).thenReturn(Optional.of(reloaded));
+        when(userDao.findById(USER_ID)).thenReturn(Optional.of(current), Optional.of(reloaded));
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
 
         // Act
@@ -193,7 +195,6 @@ class UserServiceImplTest {
     void updateProfilePhotoThrowsWhenTheUserDoesNotExist() {
         // Arrange
         final byte[] photoBytes = {1, 2, 3};
-        when(imageService.store(photoBytes)).thenReturn(new Image(PHOTO_ID, photoBytes, ImageFormat.PNG));
         when(userDao.findById(USER_ID)).thenReturn(Optional.empty());
 
         // Act

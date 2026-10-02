@@ -129,19 +129,22 @@ public class UserServiceImpl implements UserService {
         final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
         requireNoRepeatedLanguage(languages);
 
-        // Not a ternary: Long ?: long (Image.getImageId() returns a primitive)
-        // forces the compiler to unbox the Long branch unconditionally, and
-        // that branch is null exactly when there is no existing photo yet.
+        final Long oldProfileImageId = current.getProfileImageId();
         final Long profileImageId;
-        if (profilePhoto == null || profilePhoto.length == 0) {
-            profileImageId = current.getProfileImageId();
-        } else {
+        final boolean hasNewPhoto = profilePhoto != null && profilePhoto.length > 0;
+        if (hasNewPhoto) {
             profileImageId = imageService.store(profilePhoto).getImageId();
+        } else {
+            profileImageId = oldProfileImageId;
         }
 
         userDao.update(userId, name, locale, timezone, profileImageId,
                 nativeLanguage == null ? null : nativeLanguage.getCode());
         studentLanguageDao.replaceAll(userId, languages);
+
+        if (hasNewPhoto && oldProfileImageId != null) {
+            imageService.delete(oldProfileImageId);
+        }
 
         LOGGER.info("Profile updated: userId={}", userId);
         return reload(userId);
@@ -150,10 +153,16 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public User updateProfilePhoto(final long userId, final byte[] profilePhoto) {
-        userDao.updateProfileImage(userId, imageService.store(profilePhoto).getImageId());
-        // Re-read instead of rebuilding by hand: an unknown id updates no row,
-        // and the empty result is what turns that into the domain error (and
-        // rolls the orphan image back with it).
+        final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        final Long oldProfileImageId = current.getProfileImageId();
+
+        final long newProfileImageId = imageService.store(profilePhoto).getImageId();
+        userDao.updateProfileImage(userId, newProfileImageId);
+
+        if (oldProfileImageId != null) {
+            imageService.delete(oldProfileImageId);
+        }
+
         final User updated = reload(userId);
 
         LOGGER.info("Profile photo updated: userId={}", userId);
