@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -36,6 +35,7 @@ import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.webapp.form.AssistantForm;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 import ar.edu.itba.paw.webapp.form.ReviewForm;
+import ar.edu.itba.paw.webapp.form.ReviewPageForm;
 import ar.edu.itba.paw.webapp.form.TutorProfileForm;
 import ar.edu.itba.paw.webapp.form.TutorSearchForm;
 
@@ -136,10 +136,10 @@ public class TutorController {
     public ModelAndView detail(
             @PathVariable("id") final long id,
             @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm reservationForm,
-            @RequestParam(name = "reviewPage", defaultValue = "1") final int reviewPage,
+            @ModelAttribute final ReviewPageForm reviewPageForm,
             @ModelAttribute("currentUser") final User currentUser,
             final ZoneId viewerZone) {
-        return tutorDetailView.of(id, viewerZone, currentUser, reviewPage);
+        return tutorDetailView.of(id, viewerZone, currentUser, reviewPageForm.getReviewPage());
     }
 
     /**

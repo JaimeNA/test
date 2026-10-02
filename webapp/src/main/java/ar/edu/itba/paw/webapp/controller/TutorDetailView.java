@@ -74,7 +74,6 @@ class TutorDetailView {
     ModelAndView of(final long tutorId, final ZoneId viewerZone, final User viewer, final int reviewPage,
                     final ReviewForm boundForm) {
         final BookingCalendar calendar = reservationService.getBookingCalendar(tutorId, viewerZone);
-        final int safeReviewPage = Math.max(reviewPage, 1);
 
         final boolean canReview = viewer != null && reviewService.canReview(viewer.getUserId(), tutorId);
 
@@ -84,7 +83,7 @@ class TutorDetailView {
                 .addObject("tutor", calendar.getTutor())
                 .addObject(AVAILABILITY_ATTRIBUTE, calendar.getAvailability())
                 .addObject(BOOKED_ATTRIBUTE, calendar.getBooked())
-                .addObject(REVIEWS_ATTRIBUTE, reviewService.getReviews(tutorId, safeReviewPage, REVIEWS_PAGE_SIZE))
+                .addObject(REVIEWS_ATTRIBUTE, reviewService.getReviews(tutorId, reviewPage, REVIEWS_PAGE_SIZE))
                 .addObject(CAN_REVIEW_ATTRIBUTE, canReview)
                 .addObject(REVIEW_FORM_ATTRIBUTE, reviewForm);
     }

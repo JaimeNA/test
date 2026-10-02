@@ -57,7 +57,7 @@ public class ReservationController {
             final ZoneId viewerZone
     ) {
         if (errors.hasErrors()) {
-            return tutorDetailView.of(id, viewerZone, currentUser, 1);//MULTIPLE SERVICE CALLS TO BUILD ONE VIEW: tutorDetailView calls tutorService.getPublishedById and reservationService.getBookedGrid
+            return tutorDetailView.of(id, viewerZone, currentUser, 1);
         }
 
         reservationService.createReservation(
