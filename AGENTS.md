@@ -100,30 +100,30 @@ negocio: la lógica que viviera en un controller sólo la ejecutaría ese endpoi
 transacción del service y no la podría reutilizar otro punto de entrada (otro controller, la tarea
 programada que expira reservas).
 
-**Varias llamadas a services en un mismo handler son normales** cuando son lecturas independientes, cada
-una una pieza de la pantalla: la página de un tutor pide el tutor con su calendario, sus reseñas
-paginadas y si el visitante puede reseñarlo; un formulario pide además los catálogos de sus selects (como
-la lista de barrios). Son llamadas paralelas: todas parten de datos del request y ninguna necesita el
-resultado de otra. Juntarlas en un método de service o en un objeto contenedor "para que sea una sola
-llamada" no resuelve nada y acopla el service a una pantalla.
+**La cantidad de llamadas a services no es el criterio.** Un handler hace las que necesite para armar su
+vista: la página de un tutor pide el tutor con su calendario, sus reseñas paginadas y si el visitante
+puede reseñarlo; un formulario pide además los catálogos de sus selects (como la lista de barrios). En
+un GET también puede pasar que una lectura necesite un dato de otra para traer la siguiente pieza de la
+pantalla, y eso no es un problema. Juntar llamadas en un método de service o en un objeto contenedor
+"para que sea una sola llamada" no resuelve nada y acopla el service a una pantalla.
 
-Lo que está mal son las **llamadas secuenciales sobre un mismo objeto o flujo**, donde el resultado de
-una alimenta a la siguiente. Casi siempre son una operación o una regla de negocio repartida en la web:
+Lo que está mal es que el controller tenga **lógica de negocio**, con especial cuidado en los POST y
+DELETE, que son los que cambian el estado:
 
-- **Escrituras que forman una sola operación**: crear algo y después agregarle sus partes, o leer una
-  entidad para verificar su estado y después modificarla ("primero busco, después actúo"). Cada llamada
-  corre en su propia transacción: si la segunda falla, la primera ya quedó commiteada, y entre la lectura
-  y la escritura el estado puede cambiar. Es **un** método del service, atómico, que lanza una excepción
-  de dominio si el recurso no existe o el estado no lo permite.
-- **Lecturas que arman la entrada de otra operación**: leer los idiomas que estudia el usuario para
-  construir con ellos el criterio de "tutores para vos" deja en la web una regla del dominio (qué
-  significa "para vos"). El controller le pasa al service quién es el usuario, y el service arma el
-  criterio.
+- **Una acción es una operación del service.** Si crear algo implica agregarle sus partes, o si
+  modificar una entidad depende de su estado actual, lo resuelve un único método del service, atómico,
+  que lanza una excepción de dominio si el recurso no existe o el estado no lo permite. Repartida en el
+  controller ("primero busco, después actúo"), la regla queda en la web y la operación se parte en
+  varias transacciones: si la segunda falla, la primera ya quedó commiteada.
+- **Las decisiones del dominio no se toman en la web**: qué datos usa una operación, si está permitida,
+  qué criterio aplica. Por ejemplo, armar el criterio de "tutores para vos" a partir de los idiomas que
+  estudia el usuario es una regla del negocio: el controller le pasa al service quién es el usuario y el
+  service arma el criterio.
 
-Usar el resultado de la operación para armar la respuesta (elegir la vista o el redirect, refrescar el
-principal de la sesión) no entra en esto: es justamente el trabajo del controller. Del mismo modo, un
-`if` que decide qué vista renderizar o re-muestra un form con errores es del controller; un `if` que
-decide algo del dominio, no.
+Usar el resultado de una operación para armar la respuesta (elegir la vista o el redirect, refrescar el
+principal de la sesión) es justamente el trabajo del controller. Del mismo modo, un `if` que decide qué
+vista renderizar o re-muestra un form con errores es del controller; un `if` que decide algo del
+dominio, no.
 
 Tampoco le corresponde al controller:
 
@@ -364,11 +364,10 @@ La vista sólo presenta: recibe el modelo y lo renderiza.
 - Notificar es parte de la operación de negocio: el mail se dispara desde el método del service que
   ejecuta la acción, así ningún flujo puede olvidarse de avisar. Uno por destinatario y acción, no uno por
   sub-elemento.
-- Un mail sólo puede salir si la operación efectivamente ocurrió, y no puede demorar el request (SMTP es
-  lento y puede fallar). Las dos cosas se resuelven en un único lugar: el service publica un
-  `AfterCommitMailEvent`, y `AfterCommitMailEventListener` (`@Async` +
-  `@TransactionalEventListener(AFTER_COMMIT)`) lo envía en el executor async recién cuando la transacción
-  commiteó; si hace rollback, el mail no sale. Todo mail nuevo pasa por ese mecanismo.
+- Enviar un mail no puede demorar el request: SMTP es lento y puede fallar. Por eso **todo método de
+  `EmailService` que envía un mail lleva `@Async`** y corre en el executor async; olvidarlo deja el
+  request bloqueado hasta que el servidor de mail responde. Como `@Async` funciona por proxy, el envío se
+  invoca desde otro bean (el service de negocio), nunca vía `this` (ver Services).
 - Se escribe en el **locale y la zona horaria guardados del destinatario**, nunca con
   `LocaleContextHolder`: en el thread async no hay request, y aun dentro del request ese locale es el de
   quien hizo la acción, no el de quien recibe el mail.
@@ -448,8 +447,8 @@ llamó, cuántas veces, con qué argumentos). Eso tiene tres problemas:
 3. Es tautológico: copia la implementación dentro del test, así que sólo confirma que el código está
    escrito como está escrito.
 
-Tampoco se usa para efectos hacia afuera, como un mail: lo que el test verificaría es el mecanismo con
-que el service lo dispara (en esta app, publicar un `AfterCommitMailEvent`), otro detalle de
+Tampoco se usa para efectos hacia afuera, como un mail: lo que el test verificaría es cómo el service
+delega el envío (a qué método de `EmailService` llama y con qué argumentos), otro detalle de
 implementación que puede cambiar sin que cambie nada de lo que recibe el destinatario. Lo que decide si
 una operación procede se testea por su resultado o por la excepción que lanza. Por la misma razón está
 prohibida cualquier otra forma de capturar interacciones (`ArgumentCaptor`, `doAnswer` +
