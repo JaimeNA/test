@@ -44,6 +44,9 @@
                                         <label class="paw-field-label">
                                             <spring:message code="tutor.new.languagesLabel" />
                                         </label>
+                                        <span class="paw-field-hint">
+                                            <spring:message code="tutor.new.languagesHint" />
+                                        </span>
                                         <div class="paw-lang-toggles">
                                             <c:forEach var="lang" items="${allLanguages}">
                                                 <button type="button" class="paw-lang-toggle" data-lang="${lang}"
