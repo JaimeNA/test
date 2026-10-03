@@ -1,8 +1,5 @@
 package ar.edu.itba.paw.webapp.form;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-
 import javax.validation.constraints.Email;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.Size;
@@ -46,7 +43,7 @@ public class RegisterForm {
     }
 
     public String getName() {
-        return trimmed(name);
+        return FormValues.trimmed(name);
     }
 
     public void setName(final String name) {
@@ -54,15 +51,11 @@ public class RegisterForm {
     }
 
     public String getEmail() {
-        return trimmed(email);
+        return FormValues.trimmed(email);
     }
 
     public void setEmail(final String email) {
         this.email = email;
-    }
-
-    private static String trimmed(final String value) {
-        return value == null ? null : value.trim();
     }
 
     public String getPassword() {
@@ -93,13 +86,6 @@ public class RegisterForm {
      * Returns the uploaded photo bytes, or {@code null} if no file was uploaded.
      */
     public byte[] getProfilePhotoBytes() {
-        if (profilePhoto == null || profilePhoto.isEmpty()) {
-            return null;
-        }
-        try {
-            return profilePhoto.getBytes();
-        } catch (final IOException e) {
-            throw new UncheckedIOException("Could not read uploaded profile photo", e);
-        }
+        return FormValues.bytesOf(profilePhoto);
     }
 }
