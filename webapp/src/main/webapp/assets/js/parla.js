@@ -35,11 +35,20 @@ window.Parla = (function () {
     });
   }
 
+  /** Formats an ISO-8601 date string (YYYY-MM-DD) into a localized full date. */
+  function formatDate(isoDate) {
+    if (!isoDate) return "";
+    var parts = String(isoDate).split("-");
+    if (parts.length !== 3) return isoDate;
+    var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    return d.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
+  }
+
   return {
     LEVEL_ORDER: LEVEL_ORDER,
     SLOT_MINUTES: SLOT_MINUTES, SLOTS_PER_DAY: SLOTS_PER_DAY,
     timeOf: timeOf, hourLabel: hourLabel, slotKey: slotKey,
     money: money, validMail: validMail, range: range,
-    locale: locale, format: format
+    locale: locale, format: format, formatDate: formatDate
   };
 })();

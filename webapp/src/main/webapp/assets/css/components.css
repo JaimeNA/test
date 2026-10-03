@@ -539,6 +539,48 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-modal-title-lg { font-family: var(--paw-font-serif); font-weight: 400; font-size: 32px; margin: 0; }
 .paw-modal-body { display: flex; flex-direction: column; gap: 18px; }
 .paw-modal-summary { margin: 0; font-size: 15px; line-height: 1.6; color: var(--paw-ink-soft); }
+.paw-modal-details {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    background: var(--paw-cream, #f7f5ef);
+    border: 1px solid var(--paw-line, #e2ded4);
+    border-radius: 8px;
+    font-size: 14px;
+}
+.paw-modal-detail-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--paw-ink);
+}
+.paw-modal-detail-icon {
+    font-size: 15px;
+    line-height: 1;
+}
+.paw-modal-notice {
+    display: flex;
+    gap: 12px;
+    padding: 12px 14px;
+    background: #eef4f2;
+    border-left: 4px solid var(--paw-teal);
+    border-radius: 0 8px 8px 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--paw-teal-dark);
+}
+.paw-modal-notice-icon {
+    font-size: 16px;
+    flex-shrink: 0;
+    line-height: 1.3;
+}
+.paw-modal-notice-text {
+    flex: 1;
+}
+.paw-modal-notice-text strong {
+    color: var(--paw-teal-dark);
+}
 .paw-modal-dark-header { background: var(--paw-ink); color: var(--paw-cream); border-bottom: 0; }
 .paw-modal-sent-header { background: var(--paw-teal); color: var(--paw-cream); border-bottom: 0; }
 .paw-modal-sent .paw-modal-body { padding: 24px 26px 28px; }

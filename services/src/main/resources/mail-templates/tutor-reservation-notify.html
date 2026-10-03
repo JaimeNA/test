@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title th:text="#{email.reservation.cancelled.tutor.title}">Booking cancelled</title>
+    <title th:text="#{email.reservation.made.tutor.title}">New booking</title>
     <th:block th:replace="~{email-fragments :: emailStyles}"></th:block>
 </head>
 
@@ -27,7 +27,7 @@
                 New class booked
             </h1>
 
-            <p th:text="#{email.reservation.made.tutor.intro(${otherPartyName})}">
+            <p th:text="#{email.reservation.made.tutor.intro(${otherPartyName}, ${dayEvery}, ${startTime}, ${endTime}, ${firstClassDate})}">
                 A student made a new booking.
             </p>
 
@@ -51,8 +51,13 @@
                     </tr>
                     <tr><td colspan="2"><hr class="info-divider"></td></tr>
                     <tr>
-                        <td class="info-box-label" th:text="#{email.reservation.field.when}">When</td>
-                        <td class="info-box-value" align="right" th:text="${when}">Jan 1, 10:00 - 11:00</td>
+                        <td class="info-box-label" th:text="#{email.reservation.field.when}">Schedule</td>
+                        <td class="info-box-value" align="right" th:text="${schedule}">Schedule</td>
+                    </tr>
+                    <tr><td colspan="2"><hr class="info-divider"></td></tr>
+                    <tr>
+                        <td class="info-box-label" th:text="#{email.reservation.field.firstClass}">First class</td>
+                        <td class="info-box-value" align="right" th:text="${firstClassDate}">Oct 6, 2026</td>
                     </tr>
                     <tr><td colspan="2"><hr class="info-divider"></td></tr>
                     <tr>

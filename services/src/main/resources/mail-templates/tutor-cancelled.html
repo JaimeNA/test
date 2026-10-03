@@ -27,7 +27,7 @@
                 Booking cancelled
             </h1>
 
-            <p th:text="#{email.reservation.cancelled.tutor.intro(${otherPartyName})}">
+            <p th:text="#{email.reservation.cancelled.tutor.intro(${otherPartyName}, ${dayEvery}, ${startTime}, ${endTime})}">
                 The student has cancelled the booking.
             </p>
 
@@ -44,8 +44,8 @@
                     </tr>
                     <tr><td colspan="2"><hr class="info-divider"></td></tr>
                     <tr>
-                        <td class="info-box-label" th:text="#{email.reservation.field.when}">When</td>
-                        <td class="info-box-value" align="right" th:text="${when}">Jan 1, 10:00 - 11:00</td>
+                        <td class="info-box-label" th:text="#{email.reservation.field.when}">Schedule</td>
+                        <td class="info-box-value" align="right" th:text="${schedule}">Schedule</td>
                     </tr>
                     <tr><td colspan="2"><hr class="info-divider"></td></tr>
                     <tr>

@@ -27,7 +27,7 @@
                 Class confirmed!
             </h1>
 
-            <p th:text="#{email.reservation.confirmed.student.intro(${otherPartyName})}">
+            <p th:text="#{email.reservation.confirmed.student.intro(${otherPartyName}, ${dayEvery}, ${startTime}, ${endTime}, ${firstClassDate})}">
                 Your tutor has confirmed your class.
             </p>
 
@@ -44,8 +44,13 @@
                     </tr>
                     <tr><td colspan="2"><hr class="info-divider"></td></tr>
                     <tr>
-                        <td class="info-box-label" th:text="#{email.reservation.field.when}">When</td>
-                        <td class="info-box-value" align="right" th:text="${when}">Jan 1, 10:00 - 11:00</td>
+                        <td class="info-box-label" th:text="#{email.reservation.field.when}">Schedule</td>
+                        <td class="info-box-value" align="right" th:text="${schedule}">Schedule</td>
+                    </tr>
+                    <tr><td colspan="2"><hr class="info-divider"></td></tr>
+                    <tr>
+                        <td class="info-box-label" th:text="#{email.reservation.field.firstClass}">First class</td>
+                        <td class="info-box-value" align="right" th:text="${firstClassDate}">Oct 6, 2026</td>
                     </tr>
                     <tr><td colspan="2"><hr class="info-divider"></td></tr>
                     <tr>
@@ -54,13 +59,8 @@
                     </tr>
                     <tr><td colspan="2"><hr class="info-divider"></td></tr>
                     <tr>
-                        <td class="info-box-label" th:text="#{email.reservation.field.totalPrice}">Total</td>
-                        <td class="info-box-value" align="right" th:text="${totalPrice}">$ 0</td>
-                    </tr>
-                    <tr><td colspan="2"><hr class="info-divider"></td></tr>
-                    <tr>
                         <td class="info-box-label" th:text="#{email.reservation.field.contact}">Contact</td>
-                        <td class="info-box-value" align="right" th:text="${tutorEmail}">tutor@mail.com</td>
+                        <td class="info-box-value" align="right" th:text="${otherPartyContact}">tutor@mail.com</td>
                     </tr>
                     <tr><td colspan="2"><hr class="info-divider"></td></tr>
                 </table>
