@@ -56,7 +56,8 @@
 
                             <div class="paw-password-wrap">
                                 <spring:message var="newPasswordPlaceholder"
-                                    code="resetPassword.newPassword.placeholder" />
+                                    code="resetPassword.newPassword.placeholder"
+                                    htmlEscape="false" />
 
                                 <form:password
                                     path="newPassword"
@@ -100,7 +101,8 @@
 
                             <div class="paw-password-wrap">
                                 <spring:message var="confirmPasswordPlaceholder"
-                                    code="resetPassword.confirmNewPassword.placeholder" />
+                                    code="resetPassword.confirmNewPassword.placeholder"
+                                    htmlEscape="false" />
 
                                 <form:password
                                     path="confirmNewPassword"
@@ -132,7 +134,8 @@
                     <div class="paw-newtutor-footer">
 
                         <spring:message var="cancelBtnText"
-                            code="resetPassword.cancelBtn" />
+                            code="resetPassword.cancelBtn"
+                            htmlEscape="false" />
 
                         <ui:button
                             text="${cancelBtnText}"

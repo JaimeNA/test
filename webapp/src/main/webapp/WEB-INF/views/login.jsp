@@ -47,7 +47,7 @@
 
         <div class="paw-field">
             <label class="paw-field-label" for="login-email"><spring:message code="login.emailLabel" /></label>
-            <spring:message var="emailPlaceholder" code="login.emailPlaceholder" />
+            <spring:message var="emailPlaceholder" code="login.emailPlaceholder" htmlEscape="false" />
             <form:input path="email" id="login-email" cssClass="paw-input"
                         placeholder="${emailPlaceholder}"
                         autocomplete="email" />
@@ -56,7 +56,7 @@
         <div class="paw-field">
             <label class="paw-field-label" for="login-password"><spring:message code="login.passwordLabel" /></label>
             <div class="paw-password-wrap">
-                <spring:message var="passwordPlaceholder" code="login.passwordPlaceholder" />
+                <spring:message var="passwordPlaceholder" code="login.passwordPlaceholder" htmlEscape="false" />
                 <form:password path="password" id="login-password" cssClass="paw-input"
                                placeholder="${passwordPlaceholder}"
                                autocomplete="current-password" />

@@ -70,8 +70,8 @@ public class PasswordController {
     @RequestMapping(value = "/reset-password", method = RequestMethod.POST)
     public ModelAndView resetPassword(
         @Valid @ModelAttribute ResetPasswordForm form,
-        final HttpServletRequest request,
-        final BindingResult errors
+        final BindingResult errors,
+        final HttpServletRequest request
         ) {
 
         // Return to the same page if an error occurs

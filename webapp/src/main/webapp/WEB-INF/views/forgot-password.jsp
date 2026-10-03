@@ -53,7 +53,8 @@
                         </label>
 
                         <spring:message var="forgotEmailPlaceholder"
-                            code="forgotPassword.email.placeholder" />
+                            code="forgotPassword.email.placeholder"
+                            htmlEscape="false" />
 
                         <form:input path="email" id="forgot-email" type="email"
                             cssClass="paw-input" cssErrorClass="paw-input paw-input-error"
@@ -65,7 +66,8 @@
 
                     <div class="paw-newtutor-footer">
                         <spring:message var="cancelBtnText"
-                            code="forgotPassword.back" />
+                            code="forgotPassword.back"
+                            htmlEscape="false" />
                         <ui:button
                             text="${cancelBtnText}"
                             type="ghost"
