@@ -1,7 +1,5 @@
 package ar.edu.itba.paw.webapp.form;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -119,7 +117,7 @@ public class TutorProfileForm {
     public Long getNeighborhoodId() { return neighborhoodId; }
     public void setNeighborhoodId(final Long neighborhoodId) { this.neighborhoodId = neighborhoodId; }
 
-    public String getPresentation() { return trimmed(presentation); }
+    public String getPresentation() { return FormValues.trimmed(presentation); }
     public void setPresentation(final String presentation) { this.presentation = presentation; }
 
     public List<TutorLanguageForm> getLanguages() { return languages; }
@@ -144,22 +142,8 @@ public class TutorProfileForm {
                 .hourlyRate(getHourlyRate())
                 .languages(offers)
                 .availability(getAvailability())
-                .profilePhoto(readPhotoBytes())
+                .profilePhoto(FormValues.bytesOf(profilePhoto))
                 .build();
     }
 
-    private byte[] readPhotoBytes() {
-        if (profilePhoto == null || profilePhoto.isEmpty()) {
-            return null;
-        }
-        try {
-            return profilePhoto.getBytes();
-        } catch (final IOException e) {
-            throw new UncheckedIOException("Could not read the uploaded profile photo", e);
-        }
-    }
-
-    private static String trimmed(final String value) {
-        return value == null ? null : value.trim();
-    }
 }

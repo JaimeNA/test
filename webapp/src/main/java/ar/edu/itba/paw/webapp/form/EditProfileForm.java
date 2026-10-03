@@ -1,7 +1,5 @@
 package ar.edu.itba.paw.webapp.form;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -63,7 +61,7 @@ public class EditProfileForm {
         return form;
     }
 
-    public String getName() { return trimmed(name); }
+    public String getName() { return FormValues.trimmed(name); }
     public void setName(final String name) { this.name = name; }
 
     public AppLocale getLocale() { return locale; }
@@ -83,17 +81,6 @@ public class EditProfileForm {
 
     /** Null when no new photo was uploaded: the service keeps the current one. */
     public byte[] getProfilePhotoBytes() {
-        if (profilePhoto == null || profilePhoto.isEmpty()) {
-            return null;
-        }
-        try {
-            return profilePhoto.getBytes();
-        } catch (final IOException e) {
-            throw new UncheckedIOException("Could not read the uploaded profile photo", e);
-        }
-    }
-
-    private static String trimmed(final String value) {
-        return value == null ? null : value.trim();
+        return FormValues.bytesOf(profilePhoto);
     }
 }
