@@ -5,7 +5,9 @@ import java.text.NumberFormat;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.chrono.IsoChronology;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.FormatStyle;
 import java.util.Locale;
 
@@ -170,11 +172,20 @@ public class EmailServiceImpl implements EmailService {
     private static String formatWhen(OffsetDateTime start, OffsetDateTime end, Locale locale, ZoneId zone) {
         final ZonedDateTime startInZone = start.atZoneSameInstant(zone);
         final ZonedDateTime endInZone = end.atZoneSameInstant(zone);
-        final DateTimeFormatter dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale);
+        final DateTimeFormatter dateFmt = dateFmtWithoutYear(locale);
         final DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("HH:mm", locale);
 
         return startInZone.format(dateFmt) + ", " + startInZone.format(timeFmt) + " - " + endInZone.format(timeFmt)
                 + " (" + zone.getId() + ")";
+    }
+
+    private static DateTimeFormatter dateFmtWithoutYear(Locale locale) {
+        final String fullPattern = DateTimeFormatterBuilder.getLocalizedDateTimePattern(
+                FormatStyle.FULL, null, IsoChronology.INSTANCE, locale);
+        final String patternWithoutYear = fullPattern
+                .replaceAll("[,/\\s]*'de'\\s*y+[^'\\w]*|[,/\\s]*y+[^'\\w]*", "")
+                .trim();
+        return DateTimeFormatter.ofPattern(patternWithoutYear, locale);
     }
 
     private static String formatPrice(BigDecimal price, String currency, Locale locale) {

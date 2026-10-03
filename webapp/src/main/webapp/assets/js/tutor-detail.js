@@ -172,8 +172,11 @@
 
   function showEnrollModal() {
     var total = Math.round(tutor.hourlyRate * minutesOf(sel) / 60);
+    var col = column(sel.day);
+    var colDate = col ? col.dataset.date : "";
+    var formattedDate = P.formatDate(colDate);
     $summary.textContent = P.format(text.summary, [
-      tutor.name, dayName(sel.day), P.timeOf(sel.from), P.timeOf(sel.to + 1), P.money(total)
+      tutor.name, dayName(sel.day), formattedDate, P.timeOf(sel.from), P.timeOf(sel.to + 1), P.money(total)
     ]);
     $confirm.disabled = false;
     enrollModal.show();
