@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.auth;
 
+import javax.servlet.http.HttpServletRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -24,5 +25,16 @@ public class SessionPrincipalRefresher {
         final PawUserDetails newPrincipal = new PawUserDetails(updatedUser);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                 newPrincipal, authentication.getCredentials(), newPrincipal.getAuthorities()));
+    }
+
+    public void refresh(final User user, final HttpServletRequest request) {
+        // Rotate the id if a session already exists (pre-login or someone else's), never create one here.
+        if (request.getSession(false) != null) {
+            request.changeSessionId();
+        }
+
+        final PawUserDetails principal = new PawUserDetails(user);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
     }
 }

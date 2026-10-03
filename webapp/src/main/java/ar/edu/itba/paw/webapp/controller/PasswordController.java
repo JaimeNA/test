@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import javax.servlet.http.HttpServletRequest;
 import javax.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -69,6 +70,7 @@ public class PasswordController {
     @RequestMapping(value = "/reset-password", method = RequestMethod.POST)
     public ModelAndView resetPassword(
         @Valid @ModelAttribute ResetPasswordForm form,
+        final HttpServletRequest request,
         final BindingResult errors
         ) {
 
@@ -79,7 +81,10 @@ public class PasswordController {
             return mv;
         }
 
-        userService.changePasswordBytToken(form.getToken(), form.getNewPassword());
+        User user = userService.changePasswordBytToken(form.getToken(), form.getNewPassword());
+
+        // Log in the user
+        sessionPrincipalRefresher.refresh(user, request);
 
         ModelAndView mv = new ModelAndView("redirect:/");
         return mv;

@@ -199,7 +199,7 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public void changePasswordBytToken(String token, String newPassword) {
+    public User changePasswordBytToken(String token, String newPassword) {
         final Token passwordToken = passwordTokenService.findByToken(token);
 
         final Long userId = passwordToken.getUserId();
@@ -211,6 +211,8 @@ public class UserServiceImpl implements UserService {
 
         // Token is one time use only
         passwordTokenService.delete(passwordToken.getTokenId());
+
+        return user;
     }
 
 
@@ -232,7 +234,7 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public User verify(final String token) {
+    public void verify(final String token) {
         final Token verificationToken = verificationTokenService.findByToken(token);
 
         final Long userId = verificationToken.getUserId();
@@ -241,8 +243,6 @@ public class UserServiceImpl implements UserService {
 
         // Remove token once we are done
         verificationTokenService.delete(verificationToken.getTokenId());
-
-        return findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
     }
 }
 

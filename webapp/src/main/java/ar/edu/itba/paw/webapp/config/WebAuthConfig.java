@@ -87,7 +87,7 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
     }
 
     @Bean
-    public PasswordEncoder passwordEncoder() {
+    static public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 }

@@ -12,12 +12,8 @@ import ar.edu.itba.paw.services.UserService;
 @Component
 public class PawUserDetailsService implements UserDetailsService {
 
-    private final UserService userService;
-
     @Autowired
-    public PawUserDetailsService(final UserService userService) {
-        this.userService = userService;
-    }
+    private UserService userService;
 
     @Override
     public UserDetails loadUserByUsername(final String email) throws UsernameNotFoundException {

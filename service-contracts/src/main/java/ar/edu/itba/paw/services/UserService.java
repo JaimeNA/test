@@ -74,7 +74,7 @@ public interface UserService {
      */
     User changePassword(long userId, String currentPassword, String newPassword);
 
-    void changePasswordBytToken(String token, String newPassword);
+    User changePasswordBytToken(String token, String newPassword);
 
     Boolean isPasswordEmpty(User usr);
 
@@ -86,6 +86,6 @@ public interface UserService {
      */
     User assignRole(long userId, Role role);
 
-    User verify(final String token);
+    void verify(final String token);
 }
 
