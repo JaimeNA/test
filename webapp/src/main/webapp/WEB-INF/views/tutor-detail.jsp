@@ -346,7 +346,7 @@
                             <spring:message code="tutor.detail.modalTitle" />
                         </h3>
                         <spring:message var="closeText" code="tutor.detail.close" htmlEscape="false" />
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${closeText}"></button>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<c:out value='${closeText}'/>"></button>
                     </div>
                     <div class="modal-body paw-modal-body">
                         <p class="paw-modal-summary" id="enroll-summary"></p>

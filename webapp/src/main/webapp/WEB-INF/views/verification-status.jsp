@@ -69,7 +69,8 @@
             <div class="paw-newtutor-footer verification-actions">
                 <spring:message
                     var="backText"
-                    code="verification.status.back" />
+                    code="verification.status.back"
+                    htmlEscape="false" />
 
                 <ui:button
                     text="${backText}"

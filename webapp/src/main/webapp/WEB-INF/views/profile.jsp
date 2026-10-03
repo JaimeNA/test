@@ -134,7 +134,7 @@
                             </div>
                             <spring:message var="goalPlaceholder" code="profile.account.goalPlaceholder" htmlEscape="false" />
                             <input type="text" class="paw-input" data-goal-input data-lang="${lang}"
-                                   placeholder="${goalPlaceholder}" maxlength="500">
+                                   placeholder="<c:out value='${goalPlaceholder}'/>" maxlength="500">
                         </div>
                     </c:forEach>
                 </div>

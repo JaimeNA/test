@@ -50,7 +50,7 @@
             </sec:authorize>
             <sec:authorize access="isAuthenticated()">
                 <spring:message var="myProfileText" code="nav.myProfile" htmlEscape="false" />
-                <a class="paw-navbar-avatar-toggle" href="<c:url value='/profile'/>" aria-label="${myProfileText}">
+                <a class="paw-navbar-avatar-toggle" href="<c:url value='/profile'/>" aria-label="<c:out value='${myProfileText}'/>">
                     <c:if test="${not empty currentUser.profileImageId}">
                         <c:set var="avatarUrl" value="/images/${currentUser.profileImageId}" />
                     </c:if>
