@@ -6,7 +6,6 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException;
@@ -23,17 +22,17 @@ public class VerificationTokenServiceImpl implements VerificationTokenService {
 
     private final EmailService emailService;
 
-    private final ApplicationEventPublisher eventPublisher;
+    private final AfterCommitMailSender afterCommitMailSender;
 
     @Autowired
     public VerificationTokenServiceImpl(
         final VerificationTokenDao verificationTokenDao,
         final EmailService emailService,
-        final ApplicationEventPublisher eventPublisher
+        final AfterCommitMailSender afterCommitMailSender
             ) {
         this.verificationTokenDao = verificationTokenDao;
         this.emailService = emailService;
-        this.eventPublisher = eventPublisher;
+        this.afterCommitMailSender = afterCommitMailSender;
     }
 
     private boolean isTokenExpired(Token verificationToken) {
@@ -50,10 +49,10 @@ public class VerificationTokenServiceImpl implements VerificationTokenService {
 
         verificationTokenDao.createToken(user.getUserId(), token, expiryDate);
 
-        eventPublisher.publishEvent(new AfterCommitMailEvent(() -> emailService.sendVerificationEmail(
+        afterCommitMailSender.sendAfterCommit(() -> emailService.sendVerificationEmail(
                 user,
                 token
-            )));
+            ));
 
     }
 
