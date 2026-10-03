@@ -365,8 +365,7 @@ La vista sólo presenta: recibe el modelo y lo renderiza.
   ejecuta la acción, así ningún flujo puede olvidarse de avisar. Uno por destinatario y acción, no uno por
   sub-elemento.
 - Un mail sólo puede salir si la operación efectivamente ocurrió, y no puede demorar el request (SMTP es
-  lento y puede fallar). Las dos cosas se resuelven sin eventos (en esta materia no se usan listeners de
-  eventos): el service llama a `AfterCommitMailSender.sendAfterCommit(...)`, que registra un
+  lento y puede fallar). Las dos cosas se resuelven sin eventos: el service llama a `AfterCommitMailSender.sendAfterCommit(...)`, que registra un
   `TransactionSynchronizationManager.registerSynchronization(...)` y recién en su callback `afterCommit()`
   le pasa el mail a `AsyncMailSender` (`@Async`), un bean distinto; si la transacción hace rollback, ese
   callback nunca corre y el mail no sale. Son dos beans separados a propósito: si
