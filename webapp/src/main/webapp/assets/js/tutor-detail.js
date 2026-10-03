@@ -43,9 +43,7 @@
   var text = {
     noSelection: panel.dataset.textNoSelection,
     selection: panel.dataset.textSelection,
-    summary: panel.dataset.textSummary,
-    firstClass: panel.dataset.textFirstClass,
-    price: panel.dataset.textPrice
+    summary: panel.dataset.textSummary
   };
 
   function cellKey(cell) { return P.slotKey(Number(cell.dataset.day), Number(cell.dataset.slot)); }
@@ -71,10 +69,6 @@
   }
 
   function dayName(day) { return column(day).dataset.dayName; }
-  function dayEvery(day) {
-    var c = column(day);
-    return c ? (c.dataset.dayEvery || c.dataset.dayName) : "";
-  }
 
   var sel = null;       // { day, from, to } - one continuous run, ends included
   var dragState = null; // { day, from, to, onSelection } - the run being drawn
@@ -116,7 +110,7 @@
 
     var run = currentRun();
     selectionLabel.textContent = run
-      ? P.format(text.selection, [dayEvery(run.day), P.timeOf(run.from), P.timeOf(run.to + 1), minutesOf(run)])
+      ? P.format(text.selection, [dayName(run.day), P.timeOf(run.from), P.timeOf(run.to + 1), minutesOf(run)])
       : text.noSelection;
   }
 
@@ -158,8 +152,6 @@
   // ---- enrollment modal ----------------------------------------------------
   var enrollModal = new bootstrap.Modal(document.getElementById("modal-enroll"));
   var $summary = document.getElementById("enroll-summary");
-  var $firstClass = document.getElementById("enroll-first-class");
-  var $price = document.getElementById("enroll-price");
   var $confirm = document.getElementById("enroll-confirm");
   var $date = document.getElementById("enroll-date");
   var $from = document.getElementById("enroll-from");
@@ -180,20 +172,9 @@
 
   function showEnrollModal() {
     var total = Math.round(tutor.hourlyRate * minutesOf(sel) / 60);
-    var colDate = column(sel.day).dataset.date;
-    var formattedDate = P.formatDate(colDate);
-
     $summary.textContent = P.format(text.summary, [
-      tutor.name, dayEvery(sel.day), P.timeOf(sel.from), P.timeOf(sel.to + 1)
+      tutor.name, dayName(sel.day), P.timeOf(sel.from), P.timeOf(sel.to + 1), P.money(total)
     ]);
-    if ($firstClass) {
-      $firstClass.textContent = P.format(text.firstClass, [
-        formattedDate, P.timeOf(sel.from), P.timeOf(sel.to + 1)
-      ]);
-    }
-    if ($price) {
-      $price.textContent = P.format(text.price, [P.money(total)]);
-    }
     $confirm.disabled = false;
     enrollModal.show();
   }

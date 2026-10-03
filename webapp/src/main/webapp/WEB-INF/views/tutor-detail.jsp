@@ -35,8 +35,6 @@
 <spring:message var="noSelectionText" code="tutor.detail.noSelection" htmlEscape="false" />
 <spring:message var="selectionText" code="tutor.detail.selectionLabel" htmlEscape="false" />
 <spring:message var="summaryText" code="tutor.detail.summary" htmlEscape="false" />
-<spring:message var="firstClassText" code="tutor.detail.firstClass" htmlEscape="false" />
-<spring:message var="priceText" code="tutor.detail.price" htmlEscape="false" />
 
 <%-- A tutor never books a class with themselves: the server enforces this
      too (ReservationSelfBookingException). On their own page the agenda is
@@ -263,8 +261,6 @@
              data-text-no-selection="<c:out value='${noSelectionText}'/>"
              data-text-selection="<c:out value='${selectionText}'/>"
              data-text-summary="<c:out value='${summaryText}'/>"
-             data-text-first-class="<c:out value='${firstClassText}'/>"
-             data-text-price="<c:out value='${priceText}'/>"
              </c:if>>
             <div class="paw-tutor-panel-head">
                 <h4 class="paw-slotgrid-title">
@@ -350,22 +346,6 @@
                     </div>
                     <div class="modal-body paw-modal-body">
                         <p class="paw-modal-summary" id="enroll-summary"></p>
-                        <div class="paw-modal-details">
-                            <div class="paw-modal-detail-item">
-                                <span class="paw-modal-detail-icon" aria-hidden="true">📅</span>
-                                <span id="enroll-first-class"></span>
-                            </div>
-                            <div class="paw-modal-detail-item">
-                                <span class="paw-modal-detail-icon" aria-hidden="true">💳</span>
-                                <span id="enroll-price"></span>
-                            </div>
-                        </div>
-                        <div class="paw-modal-notice">
-                            <span class="paw-modal-notice-icon" aria-hidden="true">ℹ️</span>
-                            <div class="paw-modal-notice-text">
-                                <spring:message code="tutor.detail.modalNotice" htmlEscape="false" />
-                            </div>
-                        </div>
                         <form:errors path="date" element="span" cssClass="paw-field-error" />
                         <form:errors path="fromSlot" element="span" cssClass="paw-field-error" />
                         <form:errors path="toSlot" element="span" cssClass="paw-field-error" />

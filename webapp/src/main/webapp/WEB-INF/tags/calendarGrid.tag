@@ -35,12 +35,10 @@
     <%-- The full name travels with the column so the scripts can label a
          selection without carrying a translation of their own. --%>
     <spring:message var="dayName" code="weekday.${day}" htmlEscape="false" />
-    <spring:message var="dayEvery" code="weekday.every.${day}" htmlEscape="false" />
     <c:if test="${gridMode == 'view' and not empty availability}">
       <c:set var="columnDate" value="${availability.dates[day]}" />
     </c:if>
     <div class="paw-slotgrid-day" data-day="${day}" data-day-name="<c:out value='${dayName}'/>"
-         data-day-every="<c:out value='${dayEvery}'/>"
          <c:if test="${not empty columnDate}">data-date="<c:out value='${columnDate}'/>"</c:if>>
       <div class="paw-slotgrid-dayname"><spring:message code="weekday.short.${day}" /></div>
       <c:forEach var="hour" begin="${startHour}" end="${endHour - 1}">

@@ -150,34 +150,13 @@ public class EmailServiceImpl implements EmailService {
     private Context reservationContext(User recipient, User otherParty, Reservation reservation) {
         final Locale locale = localeOf(recipient);
         final Context context = new Context(locale);
-        final ZoneId zone = recipient.getTimezone();
-        final ZonedDateTime startInZone = reservation.getTimeStart().atZoneSameInstant(zone);
-        final ZonedDateTime endInZone = reservation.getTimeEnd().atZoneSameInstant(zone);
-
-        final int weekday = startInZone.getDayOfWeek().getValue() - 1;
-        final String dayEvery = messageSource.getMessage("weekday.every." + weekday, null, locale);
-
-        final DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("HH:mm", locale);
-        final String startTime = startInZone.format(timeFmt);
-        final String endTime = endInZone.format(timeFmt);
-
-        final DateTimeFormatter dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale);
-        final String firstClassDate = startInZone.format(dateFmt);
-
-        final String schedule = messageSource.getMessage("email.reservation.schedule.format",
-                new Object[] { dayEvery, startTime, endTime, zone.getId() }, locale);
-
         context.setVariable("baseUrl", baseUrl);
         context.setVariable("recipientName", recipient.getName());
         context.setVariable("otherPartyName", otherParty.getName());
         context.setVariable("otherPartyContact", otherParty.getEmail());
         context.setVariable("language", messageSource.getMessage("language." + reservation.getLanguage().name(), null, locale));
-        context.setVariable("dayEvery", dayEvery);
-        context.setVariable("startTime", startTime);
-        context.setVariable("endTime", endTime);
-        context.setVariable("firstClassDate", firstClassDate);
-        context.setVariable("schedule", schedule);
-        context.setVariable("when", schedule);
+        context.setVariable("when", formatWhen(reservation.getTimeStart(), reservation.getTimeEnd(), locale,
+                recipient.getTimezone()));
         context.setVariable("price", formatPrice(reservation.getPrice(), reservation.getCurrency(), locale));
         context.setVariable("totalPrice", formatPrice(reservation.getTotalPrice(), reservation.getCurrency(), locale));
         return context;
@@ -185,6 +164,17 @@ public class EmailServiceImpl implements EmailService {
 
     private static Locale localeOf(User user) {
         return Locale.forLanguageTag(user.getLocale());
+    }
+
+    /** The class on the recipient's own clock, the zone spelled out so a tutor and a student never argue about it. */
+    private static String formatWhen(OffsetDateTime start, OffsetDateTime end, Locale locale, ZoneId zone) {
+        final ZonedDateTime startInZone = start.atZoneSameInstant(zone);
+        final ZonedDateTime endInZone = end.atZoneSameInstant(zone);
+        final DateTimeFormatter dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale);
+        final DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("HH:mm", locale);
+
+        return startInZone.format(dateFmt) + ", " + startInZone.format(timeFmt) + " - " + endInZone.format(timeFmt)
+                + " (" + zone.getId() + ")";
     }
 
     private static String formatPrice(BigDecimal price, String currency, Locale locale) {
