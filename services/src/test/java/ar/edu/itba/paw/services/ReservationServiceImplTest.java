@@ -20,7 +20,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 
 import ar.edu.itba.paw.model.BookingCalendar;
 import ar.edu.itba.paw.model.Language;
@@ -113,7 +112,7 @@ class ReservationServiceImplTest {
     private EmailService emailService;
 
     @Mock
-    private ApplicationEventPublisher eventPublisher;
+    private AfterCommitMailSender afterCommitMailSender;
 
     @InjectMocks
     private ReservationServiceImpl reservationService;

@@ -10,7 +10,6 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,7 +46,7 @@ public class ReservationServiceImpl implements ReservationService {
     private final UserService userService;
     private final TutorService tutorService;
     private final EmailService emailService;
-    private final ApplicationEventPublisher eventPublisher;
+    private final AfterCommitMailSender afterCommitMailSender;
 
     @Autowired
     public ReservationServiceImpl(
@@ -55,13 +54,13 @@ public class ReservationServiceImpl implements ReservationService {
             final UserService userService,
             final TutorService tutorService,
             final EmailService emailService,
-            final ApplicationEventPublisher eventPublisher
+            final AfterCommitMailSender afterCommitMailSender
     ) {
         this.reservationDao = reservationDao;
         this.userService = userService;
         this.tutorService = tutorService;
         this.emailService = emailService;
-        this.eventPublisher = eventPublisher;
+        this.afterCommitMailSender = afterCommitMailSender;
     }
 
     /**
@@ -165,8 +164,8 @@ public class ReservationServiceImpl implements ReservationService {
 
         // Notify tutor, but only once this transaction actually commits (2.6):
         // sending it right here would still fire the mail on a rollback.
-        eventPublisher.publishEvent(new AfterCommitMailEvent(
-                () -> emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), reservation, goal)));
+        afterCommitMailSender.sendAfterCommit(
+                () -> emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), reservation, goal));
         
         return reservation;
     }
@@ -260,8 +259,8 @@ public class ReservationServiceImpl implements ReservationService {
         final User student = userService.findById(reservation.getStudentId())
                 .orElseThrow(() -> new ReservationNotFoundException(reservationId));
         final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
-        eventPublisher.publishEvent(new AfterCommitMailEvent(
-                () -> emailService.sendReservationCancelledStudentEmail(student, tutor.getUser(), reservation)));
+        afterCommitMailSender.sendAfterCommit(
+                () -> emailService.sendReservationCancelledStudentEmail(student, tutor.getUser(), reservation));
 
         return reservation;
     }
@@ -280,8 +279,8 @@ public class ReservationServiceImpl implements ReservationService {
         final User student = userService.findById(reservation.getStudentId())
                 .orElseThrow(() -> new ReservationNotFoundException(reservationId));
         final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
-        eventPublisher.publishEvent(new AfterCommitMailEvent(
-                () -> emailService.sendReservationCancelledTutorEmail(student, tutor.getUser(), reservation)));
+        afterCommitMailSender.sendAfterCommit(
+                () -> emailService.sendReservationCancelledTutorEmail(student, tutor.getUser(), reservation));
 
         return reservation;
     }
@@ -308,8 +307,8 @@ public class ReservationServiceImpl implements ReservationService {
             final User student = userService.findById(reservation.getStudentId())
                     .orElseThrow(() -> new ReservationNotFoundException(reservationId));
             final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
-            eventPublisher.publishEvent(new AfterCommitMailEvent(
-                    () -> emailService.sendReservationConfirmedStudentEmail(student, tutor.getUser(), reservation)));
+            afterCommitMailSender.sendAfterCommit(
+                    () -> emailService.sendReservationConfirmedStudentEmail(student, tutor.getUser(), reservation));
         }
 
         return reservation;
