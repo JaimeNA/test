@@ -365,10 +365,13 @@ La vista sólo presenta: recibe el modelo y lo renderiza.
   ejecuta la acción, así ningún flujo puede olvidarse de avisar. Uno por destinatario y acción, no uno por
   sub-elemento.
 - Un mail sólo puede salir si la operación efectivamente ocurrió, y no puede demorar el request (SMTP es
-  lento y puede fallar). Las dos cosas se resuelven en un único lugar: el service publica un
-  `AfterCommitMailEvent`, y `AfterCommitMailEventListener` (`@Async` +
-  `@TransactionalEventListener(AFTER_COMMIT)`) lo envía en el executor async recién cuando la transacción
-  commiteó; si hace rollback, el mail no sale. Todo mail nuevo pasa por ese mecanismo.
+  lento y puede fallar). Las dos cosas se resuelven sin eventos (en esta materia no se usan listeners de
+  eventos): el service llama a `AfterCommitMailSender.sendAfterCommit(...)`, que registra un
+  `TransactionSynchronizationManager.registerSynchronization(...)` y recién en su callback `afterCommit()`
+  le pasa el mail a `AsyncMailSender` (`@Async`), un bean distinto; si la transacción hace rollback, ese
+  callback nunca corre y el mail no sale. Son dos beans separados a propósito: si
+  `AfterCommitMailSender` llamara a su propio método `@Async` por `this`, sería self-invocation (ver
+  límites de AOP más abajo) y el mail saldría sincrónico. Todo mail nuevo pasa por ese mecanismo.
 - Se escribe en el **locale y la zona horaria guardados del destinatario**, nunca con
   `LocaleContextHolder`: en el thread async no hay request, y aun dentro del request ese locale es el de
   quien hizo la acción, no el de quien recibe el mail.
@@ -449,7 +452,7 @@ llamó, cuántas veces, con qué argumentos). Eso tiene tres problemas:
    escrito como está escrito.
 
 Tampoco se usa para efectos hacia afuera, como un mail: lo que el test verificaría es el mecanismo con
-que el service lo dispara (en esta app, publicar un `AfterCommitMailEvent`), otro detalle de
+que el service lo dispara (en esta app, llamar a `AfterCommitMailSender.sendAfterCommit`), otro detalle de
 implementación que puede cambiar sin que cambie nada de lo que recibe el destinatario. Lo que decide si
 una operación procede se testea por su resultado o por la excepción que lanza. Por la misma razón está
 prohibida cualquier otra forma de capturar interacciones (`ArgumentCaptor`, `doAnswer` +
