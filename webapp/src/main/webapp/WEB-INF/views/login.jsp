@@ -18,7 +18,12 @@
             <spring:message code="${message}" />
         </div>
     </c:if>
-    
+    <c:if test="${param.logout != null}">
+        <div class="paw-form-success" role="status">
+            <spring:message code="login.logoutSuccess" />
+        </div>
+    </c:if>
+
     <a class="paw-auth-back" href="<c:url value='/'/>"><spring:message code="login.to.home" /></a>
     
     <header class="paw-header">
