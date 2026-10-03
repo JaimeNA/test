@@ -22,17 +22,13 @@ public class VerificationTokenServiceImpl implements VerificationTokenService {
 
     private final EmailService emailService;
 
-    private final AfterCommitMailSender afterCommitMailSender;
-
     @Autowired
     public VerificationTokenServiceImpl(
         final VerificationTokenDao verificationTokenDao,
-        final EmailService emailService,
-        final AfterCommitMailSender afterCommitMailSender
+        final EmailService emailService
             ) {
         this.verificationTokenDao = verificationTokenDao;
         this.emailService = emailService;
-        this.afterCommitMailSender = afterCommitMailSender;
     }
 
     private boolean isTokenExpired(Token verificationToken) {
@@ -49,11 +45,7 @@ public class VerificationTokenServiceImpl implements VerificationTokenService {
 
         verificationTokenDao.createToken(user.getUserId(), token, expiryDate);
 
-        afterCommitMailSender.sendAfterCommit(() -> emailService.sendVerificationEmail(
-                user,
-                token
-            ));
-
+        emailService.sendVerificationEmail(user, token);
     }
 
     @Override

@@ -46,21 +46,18 @@ public class ReservationServiceImpl implements ReservationService {
     private final UserService userService;
     private final TutorService tutorService;
     private final EmailService emailService;
-    private final AfterCommitMailSender afterCommitMailSender;
 
     @Autowired
     public ReservationServiceImpl(
             final ReservationDao reservationDao,
             final UserService userService,
             final TutorService tutorService,
-            final EmailService emailService,
-            final AfterCommitMailSender afterCommitMailSender
+            final EmailService emailService
     ) {
         this.reservationDao = reservationDao;
         this.userService = userService;
         this.tutorService = tutorService;
         this.emailService = emailService;
-        this.afterCommitMailSender = afterCommitMailSender;
     }
 
     /**
@@ -162,10 +159,8 @@ public class ReservationServiceImpl implements ReservationService {
                 .map(StudentLanguage::getGoal)
                 .orElse(null);
 
-        // Notify tutor, but only once this transaction actually commits (2.6):
         // sending it right here would still fire the mail on a rollback.
-        afterCommitMailSender.sendAfterCommit(
-                () -> emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), reservation, goal));
+        emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), reservation, goal);
         
         return reservation;
     }
@@ -259,8 +254,7 @@ public class ReservationServiceImpl implements ReservationService {
         final User student = userService.findById(reservation.getStudentId())
                 .orElseThrow(() -> new ReservationNotFoundException(reservationId));
         final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
-        afterCommitMailSender.sendAfterCommit(
-                () -> emailService.sendReservationCancelledStudentEmail(student, tutor.getUser(), reservation));
+        emailService.sendReservationCancelledStudentEmail(student, tutor.getUser(), reservation);
 
         return reservation;
     }
@@ -279,8 +273,7 @@ public class ReservationServiceImpl implements ReservationService {
         final User student = userService.findById(reservation.getStudentId())
                 .orElseThrow(() -> new ReservationNotFoundException(reservationId));
         final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
-        afterCommitMailSender.sendAfterCommit(
-                () -> emailService.sendReservationCancelledTutorEmail(student, tutor.getUser(), reservation));
+        emailService.sendReservationCancelledTutorEmail(student, tutor.getUser(), reservation);
 
         return reservation;
     }
@@ -307,8 +300,7 @@ public class ReservationServiceImpl implements ReservationService {
             final User student = userService.findById(reservation.getStudentId())
                     .orElseThrow(() -> new ReservationNotFoundException(reservationId));
             final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
-            afterCommitMailSender.sendAfterCommit(
-                    () -> emailService.sendReservationConfirmedStudentEmail(student, tutor.getUser(), reservation));
+            emailService.sendReservationConfirmedStudentEmail(student, tutor.getUser(), reservation);
         }
 
         return reservation;

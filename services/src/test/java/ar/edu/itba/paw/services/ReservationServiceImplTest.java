@@ -111,9 +111,6 @@ class ReservationServiceImplTest {
     @Mock
     private EmailService emailService;
 
-    @Mock
-    private AfterCommitMailSender afterCommitMailSender;
-
     @InjectMocks
     private ReservationServiceImpl reservationService;
 

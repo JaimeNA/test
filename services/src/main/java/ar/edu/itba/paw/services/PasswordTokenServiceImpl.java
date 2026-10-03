@@ -25,19 +25,15 @@ public class PasswordTokenServiceImpl implements PasswordTokenService {
 
     private final UserService userService;
 
-    private final AfterCommitMailSender afterCommitMailSender;
-
     @Autowired
     public PasswordTokenServiceImpl(
         final PasswordTokenDao passwordTokenDao,
         final EmailService emailService,
-        final UserService userService,
-        final AfterCommitMailSender afterCommitMailSender
+        final UserService userService
         ) {
         this.passwordTokenDao = passwordTokenDao;
         this.emailService = emailService;
         this.userService = userService;
-        this.afterCommitMailSender = afterCommitMailSender;
     }
 
     private boolean isTokenExpired(Token passToken) {
@@ -61,10 +57,7 @@ public class PasswordTokenServiceImpl implements PasswordTokenService {
 
         passwordTokenDao.createToken(user.getUserId(), token, expiryDate);
 
-        afterCommitMailSender.sendAfterCommit(() -> emailService.sendChangePasswordEmail(
-                user,
-                token
-            ));
+        emailService.sendChangePasswordEmail(user, token);
     }
 
     @Override
