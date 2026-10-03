@@ -7,7 +7,6 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.exceptions.InvalidPasswordTokenException;
@@ -26,19 +25,19 @@ public class PasswordTokenServiceImpl implements PasswordTokenService {
 
     private final UserService userService;
 
-    private final ApplicationEventPublisher eventPublisher;
+    private final AfterCommitMailSender afterCommitMailSender;
 
     @Autowired
     public PasswordTokenServiceImpl(
         final PasswordTokenDao passwordTokenDao,
         final EmailService emailService,
         final UserService userService,
-        final ApplicationEventPublisher eventPublisher
+        final AfterCommitMailSender afterCommitMailSender
         ) {
         this.passwordTokenDao = passwordTokenDao;
         this.emailService = emailService;
         this.userService = userService;
-        this.eventPublisher = eventPublisher;
+        this.afterCommitMailSender = afterCommitMailSender;
     }
 
     private boolean isTokenExpired(Token passToken) {
@@ -62,10 +61,10 @@ public class PasswordTokenServiceImpl implements PasswordTokenService {
 
         passwordTokenDao.createToken(user.getUserId(), token, expiryDate);
 
-        eventPublisher.publishEvent(new AfterCommitMailEvent(() -> emailService.sendChangePasswordEmail(
+        afterCommitMailSender.sendAfterCommit(() -> emailService.sendChangePasswordEmail(
                 user,
                 token
-            )));
+            ));
     }
 
     @Override
