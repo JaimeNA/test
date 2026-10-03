@@ -100,30 +100,30 @@ negocio: la lógica que viviera en un controller sólo la ejecutaría ese endpoi
 transacción del service y no la podría reutilizar otro punto de entrada (otro controller, la tarea
 programada que expira reservas).
 
-**Varias llamadas a services en un mismo handler son normales** cuando son lecturas independientes, cada
-una una pieza de la pantalla: la página de un tutor pide el tutor con su calendario, sus reseñas
-paginadas y si el visitante puede reseñarlo; un formulario pide además los catálogos de sus selects (como
-la lista de barrios). Son llamadas paralelas: todas parten de datos del request y ninguna necesita el
-resultado de otra. Juntarlas en un método de service o en un objeto contenedor "para que sea una sola
-llamada" no resuelve nada y acopla el service a una pantalla.
+**La cantidad de llamadas a services no es el criterio.** Un handler hace las que necesite para armar su
+vista: la página de un tutor pide el tutor con su calendario, sus reseñas paginadas y si el visitante
+puede reseñarlo; un formulario pide además los catálogos de sus selects (como la lista de barrios). En
+un GET también puede pasar que una lectura necesite un dato de otra para traer la siguiente pieza de la
+pantalla, y eso no es un problema. Juntar llamadas en un método de service o en un objeto contenedor
+"para que sea una sola llamada" no resuelve nada y acopla el service a una pantalla.
 
-Lo que está mal son las **llamadas secuenciales sobre un mismo objeto o flujo**, donde el resultado de
-una alimenta a la siguiente. Casi siempre son una operación o una regla de negocio repartida en la web:
+Lo que está mal es que el controller tenga **lógica de negocio**, con especial cuidado en los POST y
+DELETE, que son los que cambian el estado:
 
-- **Escrituras que forman una sola operación**: crear algo y después agregarle sus partes, o leer una
-  entidad para verificar su estado y después modificarla ("primero busco, después actúo"). Cada llamada
-  corre en su propia transacción: si la segunda falla, la primera ya quedó commiteada, y entre la lectura
-  y la escritura el estado puede cambiar. Es **un** método del service, atómico, que lanza una excepción
-  de dominio si el recurso no existe o el estado no lo permite.
-- **Lecturas que arman la entrada de otra operación**: leer los idiomas que estudia el usuario para
-  construir con ellos el criterio de "tutores para vos" deja en la web una regla del dominio (qué
-  significa "para vos"). El controller le pasa al service quién es el usuario, y el service arma el
-  criterio.
+- **Una acción es una operación del service.** Si crear algo implica agregarle sus partes, o si
+  modificar una entidad depende de su estado actual, lo resuelve un único método del service, atómico,
+  que lanza una excepción de dominio si el recurso no existe o el estado no lo permite. Repartida en el
+  controller ("primero busco, después actúo"), la regla queda en la web y la operación se parte en
+  varias transacciones: si la segunda falla, la primera ya quedó commiteada.
+- **Las decisiones del dominio no se toman en la web**: qué datos usa una operación, si está permitida,
+  qué criterio aplica. Por ejemplo, armar el criterio de "tutores para vos" a partir de los idiomas que
+  estudia el usuario es una regla del negocio: el controller le pasa al service quién es el usuario y el
+  service arma el criterio.
 
-Usar el resultado de la operación para armar la respuesta (elegir la vista o el redirect, refrescar el
-principal de la sesión) no entra en esto: es justamente el trabajo del controller. Del mismo modo, un
-`if` que decide qué vista renderizar o re-muestra un form con errores es del controller; un `if` que
-decide algo del dominio, no.
+Usar el resultado de una operación para armar la respuesta (elegir la vista o el redirect, refrescar el
+principal de la sesión) es justamente el trabajo del controller. Del mismo modo, un `if` que decide qué
+vista renderizar o re-muestra un form con errores es del controller; un `if` que decide algo del
+dominio, no.
 
 Tampoco le corresponde al controller:
 
