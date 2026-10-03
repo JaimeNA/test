@@ -15,9 +15,9 @@
      by tutor-detail.js / tutor-new.js, which read and update these same
      classes and the data-day/data-slot attributes.
 
-     In view mode every column carries its date (data-date) for booking, but
-     visually only weekday names are displayed so the user sees a recurring
-     weekly schedule without concrete calendar dates. In edit mode the
+     In view mode every column is a concrete date (data-date), read on the
+     viewer's clock: the script hands that date back with the run picked, so
+     what gets booked is exactly the block that was drawn. In edit mode the
      agenda is weekly and recurring: no dates. --%>
 <c:set var="gridMode" value="${not empty mode ? mode : 'view'}" />
 
@@ -37,10 +37,14 @@
     <spring:message var="dayName" code="weekday.${day}" htmlEscape="false" />
     <c:if test="${gridMode == 'view' and not empty availability}">
       <c:set var="columnDate" value="${availability.dates[day]}" />
+      <%-- The columns keep Monday-to-Sunday order, so the days already past
+           this week show next week's date: flag them, or they read as this week's. --%>
+      <c:set var="columnNextWeek" value="${availability.nextWeek[day]}" />
     </c:if>
-    <div class="paw-slotgrid-day" data-day="${day}" data-day-name="<c:out value='${dayName}'/>"
+    <div class="paw-slotgrid-day<c:if test='${columnNextWeek}'> paw-slotgrid-day-nextweek</c:if>" data-day="${day}" data-day-name="<c:out value='${dayName}'/>"
          <c:if test="${not empty columnDate}">data-date="<c:out value='${columnDate}'/>"</c:if>>
-      <div class="paw-slotgrid-dayname"><spring:message code="weekday.short.${day}" /></div>
+      <c:if test="${columnNextWeek}"><spring:message var="nextWeekText" code="calendar.nextWeek" htmlEscape="false" /></c:if>
+      <div class="paw-slotgrid-dayname"<c:if test="${columnNextWeek}"> title="<c:out value='${nextWeekText}'/>"</c:if>><spring:message code="weekday.short.${day}" /><c:if test="${not empty columnDate}"> <c:out value="${columnDate.dayOfMonth}" /></c:if><c:if test="${columnNextWeek}"><span class="paw-slotgrid-nextweek-mark" aria-hidden="true"></span><span class="paw-sr-only"> (<c:out value="${nextWeekText}" />)</span></c:if></div>
       <c:forEach var="hour" begin="${startHour}" end="${endHour - 1}">
         <c:forEach var="half" begin="0" end="1">
           <c:set var="slot" value="${hour * 2 + half}" />
