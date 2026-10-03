@@ -10,8 +10,8 @@
 
     <!-- Tell user to change its password -->
     <c:if test="${changePsswdModal}">
-        <spring:message code="tutors.changePassword.title" var="psswdTitle" />
-        <spring:message code="tutors.changePassword.text" var="psswdText" />
+        <spring:message code="tutors.changePassword.title" var="psswdTitle" htmlEscape="false" />
+        <spring:message code="tutors.changePassword.text" var="psswdText" htmlEscape="false" />
         <ui:alert 
             id="psswd" 
             title="${psswdTitle}" 
