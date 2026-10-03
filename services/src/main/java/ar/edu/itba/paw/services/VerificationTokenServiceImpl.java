@@ -1,20 +1,14 @@
 package ar.edu.itba.paw.services;
 
-import java.util.List;
-import java.util.Optional;
 import java.time.Instant;
 import java.time.Duration;
-import java.sql.Timestamp;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException;
 import ar.edu.itba.paw.model.Token;
 import ar.edu.itba.paw.model.User;
@@ -67,19 +61,6 @@ public class VerificationTokenServiceImpl implements VerificationTokenService {
     @Transactional
     public void delete(final Long tokenId) {
         verificationTokenDao.delete(tokenId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Token findByUserId(final Long userId) {
-        final Token token = verificationTokenDao.findByUserId(userId)
-            .orElseThrow(() -> new UserNotFoundException(userId));
-
-        if (isTokenExpired(token)) {
-            throw new InvalidVerificationTokenException(token.getToken());
-        }
-
-		return token;
     }
 
     @Override

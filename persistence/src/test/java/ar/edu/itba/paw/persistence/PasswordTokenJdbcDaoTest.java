@@ -3,9 +3,7 @@ package ar.edu.itba.paw.persistence;
 import java.time.Instant;
 import java.time.Duration;
 import java.util.Optional;
-import java.sql.Timestamp;
 import java.util.UUID;
-import javax.sql.DataSource;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,17 +69,6 @@ public class PasswordTokenJdbcDaoTest {
         passwordTokenDao.delete(token.getTokenId());
 
         Assertions.assertEquals(0, JdbcTestUtils.countRowsInTable(jdbcTemplate.getJdbcTemplate(), "password_tokens"));
-    }
-
-    @Test
-    public void testFindByUserId() {
-        passwordTokenDao.createToken(userId, tkn, expirationDate);
-
-        Optional<Token> result = passwordTokenDao.findByUserId(userId);
-
-        Assertions.assertTrue(result.isPresent());
-        Assertions.assertEquals(expirationDate, result.get().getExpirationDate());
-        Assertions.assertEquals(tkn, result.get().getToken());
     }
 
     @Test

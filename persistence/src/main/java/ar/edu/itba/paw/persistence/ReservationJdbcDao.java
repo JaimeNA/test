@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Collections;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 import javax.sql.DataSource;
@@ -36,16 +35,6 @@ public class ReservationJdbcDao implements ReservationDao {
             "SELECT reservation_id, tutor_id, student_id, language_code, availability_id, "
             + "time_start, time_end, state, price, currency, created_at, cancelled_at "
             + "FROM reservations WHERE reservation_id = :reservationId";
-
-    private static final String SELECT_BY_TUTOR_ID =
-            "SELECT reservation_id, tutor_id, student_id, language_code, availability_id, "
-            + "time_start, time_end, state, price, currency, created_at, cancelled_at "
-            + "FROM reservations WHERE tutor_id = :tutorId ORDER BY time_start DESC";
-
-    private static final String SELECT_BY_STUDENT_ID =
-            "SELECT reservation_id, tutor_id, student_id, language_code, availability_id, "
-            + "time_start, time_end, state, price, currency, created_at, cancelled_at "
-            + "FROM reservations WHERE student_id = :studentId ORDER BY time_start DESC";
 
     // "r." prefix on every reservation column: both queries below join
     // "users" under a second alias, so the reservation columns need to be
@@ -200,16 +189,6 @@ public class ReservationJdbcDao implements ReservationDao {
         return jdbcTemplate.query(SELECT_BY_ID, new MapSqlParameterSource("reservationId", reservationId), ROW_MAPPER)
                 .stream()
                 .findFirst();
-    }
-
-    @Override
-    public List<Reservation> findByTutorId(final long tutorId) {
-        return jdbcTemplate.query(SELECT_BY_TUTOR_ID, new MapSqlParameterSource("tutorId", tutorId), ROW_MAPPER);
-    }
-
-    @Override
-    public List<Reservation> findByStudentId(final long studentId) {
-        return jdbcTemplate.query(SELECT_BY_STUDENT_ID, new MapSqlParameterSource("studentId", studentId), ROW_MAPPER);
     }
 
     @Override

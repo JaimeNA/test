@@ -72,20 +72,6 @@ public class VerificationTokenJdbcDaoTest {
     }
 
     @Test
-    public void testFindByUserId() {
-        // Arrange
-        insertToken(userId, tkn, expirationDate);
-
-        // Act
-        final Optional<Token> result = verificationTokenDao.findByUserId(userId);
-
-        // Assert
-        Assertions.assertTrue(result.isPresent());
-        Assertions.assertEquals(expirationDate, result.get().getExpirationDate());
-        Assertions.assertEquals(tkn, result.get().getToken());
-    }
-
-    @Test
     public void testFindByToken() {
         // Arrange
         insertToken(userId, tkn, expirationDate);

@@ -32,7 +32,6 @@ import ar.edu.itba.paw.model.TutorRecommendationCriteria;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
-import ar.edu.itba.paw.persistence.TutorDao;
 
 @Repository
 public class TutorJdbcDao implements TutorDao {

@@ -3,11 +3,8 @@ package ar.edu.itba.paw.webapp.config;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Locale;
-import java.util.TimeZone;
 import javax.sql.DataSource;
 import java.util.Properties;
-import java.util.concurrent.Executor;
-import java.util.concurrent.ThreadPoolExecutor;
 
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.DataSourceInitializer;
@@ -47,7 +44,6 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import org.thymeleaf.templateresolver.ITemplateResolver;
 
 import ar.edu.itba.paw.model.AppLocale;
-import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.webapp.converter.StringToTimeSlotConverter;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;

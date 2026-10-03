@@ -190,12 +190,6 @@ public class ReservationServiceImpl implements ReservationService {
                 .orElseThrow(() -> new ReservationNotFoundException(reservationId));
     }
 
-    @Transactional(readOnly = true)
-    @Override
-    public List<Reservation> getByTutorId(final long tutorId) {
-        return reservationDao.findByTutorId(tutorId);
-    }
-
     /**
      * Only the reservations that touch those seven days are fetched: the grid
      * has dates, so a class three weeks out has no business painting this
@@ -223,12 +217,6 @@ public class ReservationServiceImpl implements ReservationService {
         final Tutor tutor = tutorService.getPublishedById(tutorId);
         final LocalDate firstDay = LocalDate.now(zone).plusDays(1);
         return new BookingCalendar(tutor, tutor.agendaFor(zone, firstDay), getBookedGrid(tutorId, zone, firstDay));
-    }
-
-    @Transactional(readOnly = true)
-    @Override
-    public List<Reservation> getByStudentId(final long studentId) {
-        return reservationDao.findByStudentId(studentId);
     }
 
     @Transactional(readOnly = true)

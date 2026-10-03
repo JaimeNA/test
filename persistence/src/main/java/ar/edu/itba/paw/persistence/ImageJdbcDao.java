@@ -17,7 +17,6 @@ import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.Image;
 import ar.edu.itba.paw.model.ImageFormat;
-import ar.edu.itba.paw.persistence.ImageDao;
 
 @Repository
 public class ImageJdbcDao implements ImageDao {

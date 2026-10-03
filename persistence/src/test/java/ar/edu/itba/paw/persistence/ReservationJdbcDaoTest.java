@@ -114,37 +114,6 @@ class ReservationJdbcDaoTest {
     }
 
     @Test
-    void findByTutorIdReturnsOnlyThatTutorsReservationsNewestFirst() {
-        // Arrange
-        final long otherTutorId = insertUser("other-tutor@example.com", "Other Tutor");
-        insertTutorProfile(otherTutorId);
-        insertReservation(otherTutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
-        final long earlier = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
-        final long later = insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING);
-
-        // Act
-        final List<Reservation> found = reservationDao.findByTutorId(tutorId);
-
-        // Assert
-        assertEquals(List.of(later, earlier), found.stream().map(Reservation::getReservationId).toList());
-    }
-
-    @Test
-    void findByStudentIdReturnsOnlyThatStudentsReservationsNewestFirst() {
-        // Arrange
-        final long otherStudentId = insertUser("other-student@example.com", "Other Student");
-        insertReservation(tutorId, otherStudentId, utc(10, 0), utc(11, 0), PENDING);
-        final long earlier = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
-        final long later = insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING);
-
-        // Act
-        final List<Reservation> found = reservationDao.findByStudentId(studentId);
-
-        // Assert
-        assertEquals(List.of(later, earlier), found.stream().map(Reservation::getReservationId).toList());
-    }
-
-    @Test
     void hasOverlappingReservationIsTrueForAnActiveOverlap() {
         // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);

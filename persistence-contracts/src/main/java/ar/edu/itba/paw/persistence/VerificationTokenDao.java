@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.persistence;
 
-import java.util.List;
 import java.util.Optional;
 import java.time.Instant;
 
@@ -11,6 +10,5 @@ public interface VerificationTokenDao {
 
     void delete(final Long tokenId);
 
-    Optional<Token> findByUserId(final Long userId);
     Optional<Token> findByToken(final String token);
 }

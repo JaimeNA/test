@@ -2,12 +2,10 @@ package ar.edu.itba.paw.persistence;
 
 import javax.sql.DataSource;
 
-import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.Optional;
 import java.time.Instant;
-import java.sql.ResultSet;
 import java.sql.Timestamp;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,11 +60,6 @@ public class PasswordTokenJdbcDao implements PasswordTokenDao {
     @Override
     public void delete(final Long tokenId) {
         jdbcTemplate.update("DELETE FROM password_tokens WHERE token_id = ?", tokenId);
-    }
-
-    @Override
-    public Optional<Token> findByUserId(final Long userId) {
-        return jdbcTemplate.query("SELECT * FROM password_tokens WHERE user_id = ?", PASSWORD_TOKEN_ROW_MAPPER, userId).stream().findAny();
     }
 
     @Override

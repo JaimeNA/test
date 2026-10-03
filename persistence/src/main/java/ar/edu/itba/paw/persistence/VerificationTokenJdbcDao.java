@@ -2,13 +2,11 @@ package ar.edu.itba.paw.persistence;
 
 import javax.sql.DataSource;
 
-import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.Optional;
 import java.time.Instant;
 import java.sql.Timestamp;
-import java.sql.ResultSet;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.SimpleJdbcInsert;
@@ -62,11 +60,6 @@ public class VerificationTokenJdbcDao implements VerificationTokenDao {
     @Override
     public void delete(final Long tokenId) {
         jdbcTemplate.update("DELETE FROM verification_tokens WHERE token_id = ?", tokenId);
-    }
-
-    @Override
-    public Optional<Token> findByUserId(final Long userId) {
-        return jdbcTemplate.query("SELECT * FROM verification_tokens WHERE user_id = ?", VERIFICATION_TOKEN_ROW_MAPPER, userId).stream().findAny();
     }
 
     @Override

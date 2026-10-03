@@ -1,6 +1,6 @@
 /**
  * Parla - helpers shared by the screens with a calendar (tutor profile and
- * tutor sign-up). Time, money and mail formatting: no state of its own.
+ * tutor sign-up). Time and money formatting: no state of its own.
  *
  * Tutor data is rendered by the server from the database; there is no copy of
  * it on the client. Visible text comes from the JSP through data attributes,
@@ -21,7 +21,6 @@ window.Parla = (function () {
   function hourLabel(h) { return String(h).padStart(2, "0") + ":00"; }
   function slotKey(day, slot) { return day + "-" + slot; }
   function money(n) { return "$ " + Number(n || 0).toLocaleString(locale()); }
-  function validMail(e) { return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e || ""); }
   function range(a, b) { var r = [], lo = Math.min(a, b), hi = Math.max(a, b); for (var i = lo; i <= hi; i++) r.push(i); return r; }
 
   /** The locale the server resolved for the page, so numbers match the rest of it. */
@@ -39,7 +38,7 @@ window.Parla = (function () {
     LEVEL_ORDER: LEVEL_ORDER,
     SLOT_MINUTES: SLOT_MINUTES, SLOTS_PER_DAY: SLOTS_PER_DAY,
     timeOf: timeOf, hourLabel: hourLabel, slotKey: slotKey,
-    money: money, validMail: validMail, range: range,
+    money: money, range: range,
     locale: locale, format: format
   };
 })();

@@ -23,10 +23,6 @@ public interface ReservationDao {
 
     Optional<Reservation> findById(long reservationId);
 
-    List<Reservation> findByTutorId(long tutorId);
-
-    List<Reservation> findByStudentId(long studentId);
-
     /** The student's "my classes" tab: joins the tutor's name in one query, no N+1. */
     List<ReservationWithCounterpart> findByStudentIdWithTutorName(long studentId, int page, int pageSize);
 

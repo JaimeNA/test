@@ -4,7 +4,6 @@ import java.util.Optional;
 import java.time.Instant;
 import java.time.Duration;
 
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -15,7 +14,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ar.edu.itba.paw.model.Token;
 import ar.edu.itba.paw.persistence.VerificationTokenDao;
 import ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException;
-import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -76,34 +74,6 @@ public class VerificationTokenServiceImplTest {
     
         // Assert
         assertEquals(TOKEN_VALUE, thrown.getToken());
-    }
-
-    // findByUserId
-
-    @Test
-    public void testFindByUserIdReturnsTheUsersToken() {
-        // Arrange
-        Token token = tokenExpiringIn(Duration.ofMinutes(EXPIRATION));
-        Mockito.when(verificationTokenDao.findByUserId(USER_ID)).thenReturn(Optional.of(token));
-
-        // Act
-        Token result = verificationTokenService.findByUserId(USER_ID);
-
-        // Assert
-        Assertions.assertEquals(token, result);
-    }
-
-    @Test
-    public void testFindByUserIdThrowsWhenUserHasNoToken() {
-        // Arrange
-        Mockito.when(verificationTokenDao.findByUserId(USER_ID)).thenReturn(Optional.empty());
-
-        // Act
-        final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
-                () -> verificationTokenService.findByUserId(USER_ID));
-    
-        // Assert
-        assertEquals(USER_ID, thrown.getUserId());
     }
 
 

@@ -6,8 +6,6 @@ import java.util.List;
 public class Page<T> {
 
     public static final int DEFAULT_PAGE_SIZE = 12;
-    public static final int MIN_PAGE_SIZE = 6;
-    public static final int MAX_PAGE_SIZE = 48;
 
     private final List<T> items;
     private final int page;
