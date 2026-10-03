@@ -1,5 +1,8 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -68,9 +71,14 @@ public class VerificationController {
     @RequestMapping(value = "/verify-email")
     public ModelAndView verifyEmail(
         @RequestParam("token") final String token,
+        HttpServletRequest request,
+        HttpServletResponse response,
         RedirectAttributes redirectAttributes) {
 
         userService.verify(token);
+
+        // Clear the logged-in user's context (also invalidates the session)
+        sessionPrincipalRefresher.signOut(request, response);
 
         ModelAndView mv = new ModelAndView("redirect:/verification-status");
         mv.addObject("verificationSuccessful", true);

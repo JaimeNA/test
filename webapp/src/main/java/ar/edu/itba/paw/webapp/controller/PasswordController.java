@@ -79,7 +79,7 @@ public class PasswordController {
         User user = userService.changePasswordBytToken(form.getToken(), form.getNewPassword());
 
         // Log in the user
-        sessionPrincipalRefresher.refresh(user, request);
+        sessionPrincipalRefresher.signIn(user, request);
 
         ModelAndView mv = new ModelAndView("redirect:/");
         return mv;
