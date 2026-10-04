@@ -5,7 +5,7 @@ import java.util.Date;
 
 /**
  * EL functions for the tag files: the bridge between {@link OffsetDateTime},
- * mandatory for every instant in the domain (CLAUDE.md), and
+ * mandatory for every instant in the domain (AGENTS.md), and
  * {@code java.util.Date}, the only type JSTL's {@code fmt} tags accept. A
  * function declared in a TLD is the standard way to call a one-line static
  * method from EL — it is not Java code inside a JSP.

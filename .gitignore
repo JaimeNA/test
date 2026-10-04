@@ -16,3 +16,5 @@ logs/
 
 # superpowers plan-execution workspace (local only)
 .superpowers/
+
+comp-and-run.cmd

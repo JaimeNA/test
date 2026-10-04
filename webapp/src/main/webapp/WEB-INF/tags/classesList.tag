@@ -19,7 +19,7 @@
 
 <%-- Both sides of a reservation look alike and act differently: the student
      only cancels, the tutor accepts, declines or cancels. One parametrized
-     markup, not two near-identical lists in two views (CLAUDE.md). --%>
+     markup, not two near-identical lists in two views (AGENTS.md). --%>
 
 <c:choose>
     <c:when test="${empty rows}">

@@ -20,7 +20,7 @@ import ar.edu.itba.paw.webapp.form.ClassesPageForm;
  * the same time, and each half used to live on a different page.
  *
  * <p>Both sides are always loaded: which tabs a user actually gets is decided
- * by the security taglib in the view, never by a role check here (CLAUDE.md).
+ * by the security taglib in the view, never by a role check here (AGENTS.md).
  * For someone who never published a tutor profile the tutor side is simply
  * empty. Each side paginates independently ({@code studentPage}/{@code
  * tutorPage}): switching one tab's page never resets the other.</p>

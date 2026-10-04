@@ -180,7 +180,7 @@ public class GlobalExceptionHandler {
     /**
      * The current password given in {@code /profile/password} did not match:
      * the student goes back to the account page, which shows the password
-     * tab with the error. Flash attribute, not a query param, per CLAUDE.md
+     * tab with the error. Flash attribute, not a query param, per AGENTS.md
      * (never build query strings, and PRG keeps a refresh from re-checking it).
      */
     @ExceptionHandler(IncorrectPasswordException.class)

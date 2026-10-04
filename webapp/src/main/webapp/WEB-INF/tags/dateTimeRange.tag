@@ -6,9 +6,9 @@
 <%@ attribute name="zone" required="true" rtexprvalue="true"
              description="java.time.ZoneId or an IANA zone id string; fmt:formatDate accepts either as text" %>
 
-<%-- Bridges OffsetDateTime (mandatory for every instant, CLAUDE.md) into the
+<%-- Bridges OffsetDateTime (mandatory for every instant, AGENTS.md) into the
      java.util.Date fmt:formatDate needs, then lets JSTL do the locale- and
-     zone-aware formatting: no date formatting logic in Java (CLAUDE.md —
+     zone-aware formatting: no date formatting logic in Java (AGENTS.md —
      formatting to the user's locale is the view's job). dateStyle/timeStyle
      (not a fixed pattern) so AM/PM vs 24h follows the reader's locale. --%>
 <fmt:formatDate var="paw_dtr_date" value="${paw:asDate(from)}" timeZone="${zone}" type="date" dateStyle="medium" />
