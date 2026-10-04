@@ -6,7 +6,7 @@
 
 <%-- Site-wide navbar: every screen includes this, once, right after <body>.
      Auth-aware links render via <sec:authorize>, never a Java-computed
-     boolean, per CLAUDE.md. Active section: a plain path comparison against
+     boolean, per AGENTS.md. Active section: a plain path comparison against
      servletPath, which is the path the dispatcher matched (web.xml maps it
      at "/"), so no controller has to tell the navbar where it is.
 

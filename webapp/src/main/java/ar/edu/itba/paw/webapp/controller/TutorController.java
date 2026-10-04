@@ -193,7 +193,7 @@ public class TutorController {
 
     /**
      * Ownership is redundant here in practice (the id checked is always the
-     * caller's own — there is no id in this URL to tamper with), but CLAUDE.md
+     * caller's own — there is no id in this URL to tamper with), but AGENTS.md
      * wants every access rule centralized in config regardless, via the same
      * PawPermissionEvaluator mechanism reservations already use — not left to
      * "the controller always reads currentUser.getUserId()" as an implicit,

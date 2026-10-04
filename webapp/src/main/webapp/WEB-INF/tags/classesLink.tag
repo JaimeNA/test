@@ -6,7 +6,7 @@
 <%@ attribute name="page" required="false" rtexprvalue="true" type="java.lang.Integer" %>
 
 <%-- Rebuilds the /classes URL from both tabs' current page, overriding only
-     the active tab's: paginating one side never resets the other (CLAUDE.md
+     the active tab's: paginating one side never resets the other (AGENTS.md
      — la paginación conserva los filtros activos). --%>
 <c:url value="/classes">
   <c:param name="tab" value="${tab}" />

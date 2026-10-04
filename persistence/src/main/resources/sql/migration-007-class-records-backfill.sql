@@ -5,7 +5,7 @@
 -- time_end <= now() at query time in hasCompletedClass), so a row for a
 -- still-upcoming class is harmless.
 -- Run by hand against Postgres when deploying this iteration; never at
--- application startup (CLAUDE.md: data migrations are not startup logic),
+-- application startup (AGENTS.md: data migrations are not startup logic),
 -- and not exercised by the test suite (that starts from an empty schema).
 INSERT INTO class_records (reservation_id, tutor_id, student_id, time_end)
 SELECT r.reservation_id, r.tutor_id, r.student_id, r.time_end

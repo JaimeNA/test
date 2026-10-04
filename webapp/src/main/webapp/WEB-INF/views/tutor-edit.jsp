@@ -10,7 +10,7 @@
      widget interactivo que tutor-new.jsp (chips de idioma, grilla de
      horarios, preview de foto): mismos ids/clases a proposito, para que
      assets/js/tutor-new.js quede sin tocar y sirva a las dos vistas — nunca
-     dos scripts casi idénticos para el mismo caso de uso (CLAUDE.md). --%>
+     dos scripts casi idénticos para el mismo caso de uso (AGENTS.md). --%>
 
 <spring:message var="pageTitle" code="tutor.edit.pageTitle" htmlEscape="false" />
 <ui:pageHead title="${pageTitle}" />

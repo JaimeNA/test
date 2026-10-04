@@ -5,7 +5,7 @@
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="paw" uri="http://paw.itba.edu.ar/tags/functions" %>
 
-<%-- The account being edited is always the principal (CLAUDE.md: no id in
+<%-- The account being edited is always the principal (AGENTS.md: no id in
      the URL, ever). Which tab opens first: the "password" tab when the
      controller sends it back that way (bean-validation errors on the
      password form, or GlobalExceptionHandler after a wrong current
