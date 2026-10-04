@@ -4,18 +4,18 @@ import java.util.List;
 
 import ar.edu.itba.paw.model.StudentLanguage;
 
-/** Dueno unico de {@code student_languages}: lee y escribe, nadie mas la toca. */
+/** Sole owner of {@code student_languages}: it reads and writes it, nothing else touches it. */
 public interface StudentLanguageDao {
 
-    /** Los idiomas que el alumno esta aprendiendo, en cualquier orden. */
+    /** The languages the student is learning, in any order. */
     List<StudentLanguage> findByStudentId(long studentId);
 
     /**
-     * Reemplazo atomico: borra todos los idiomas actuales del alumno y
-     * carga los dados, en una sola operacion (DELETE + INSERT batch). Mismo
-     * patron que {@code TutorDao.updateLanguages} (H6.3): nunca UPDATE fila
-     * por fila, porque la cantidad de idiomas puede cambiar de una edicion a
-     * la siguiente.
+     * Atomic replacement: deletes all of the student's current languages and
+     * inserts the given ones, in a single operation (DELETE + batch INSERT).
+     * Same pattern as {@code TutorDao.updateLanguages} (H6.3): never an UPDATE
+     * row by row, because the number of languages can change from one edit
+     * to the next.
      */
     void replaceAll(long studentId, List<StudentLanguage> languages);
 }

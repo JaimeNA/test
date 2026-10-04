@@ -4,10 +4,11 @@
 <%@ taglib prefix="sec" uri="http://www.springframework.org/security/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 
-<%-- Las clases del usuario, de los dos lados de la reserva. Cada vista
-     (?tab=STUDENT o ?tab=TUTOR) es una pagina independiente: el usuario
-     cambia de vista desde la navbar. Cada lado pagina por separado
-     (studentPage/tutorPage): pasar de pagina de un lado no resetea el otro. --%>
+<%-- The user's classes, from both sides of the reservation. Each view
+     (?tab=STUDENT or ?tab=TUTOR) is an independent page: the user switches
+     views from the navbar. Each side paginates separately
+     (studentPage/tutorPage): changing page on one side does not reset the
+     other. --%>
 <sec:authorize access="hasRole('ROLE_TUTOR')" var="isTutor" />
 <c:set var="activeTab" value="${isTutor and tab == 'TUTOR' ? 'TUTOR' : 'STUDENT'}" />
 <c:set var="titleKey" value="${activeTab == 'TUTOR' ? 'classes.pageTitle.tutor' : 'classes.pageTitle.student'}" />

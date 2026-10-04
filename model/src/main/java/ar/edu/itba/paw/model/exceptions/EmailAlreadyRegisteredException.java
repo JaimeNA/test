@@ -1,8 +1,9 @@
 package ar.edu.itba.paw.model.exceptions;
 
 /**
- * Ya hay una cuenta con ese email. Lleva el email como campo propio: quien la
- * atrapa no tiene que parsear el mensaje ni volver a leer el request.
+ * There is already an account with that email. It carries the email as its own
+ * field: whoever catches it does not have to parse the message or re-read the
+ * request.
  */
 public class EmailAlreadyRegisteredException extends RuntimeException {
 

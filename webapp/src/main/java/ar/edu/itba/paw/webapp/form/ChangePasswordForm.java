@@ -9,7 +9,7 @@ import ar.edu.itba.paw.webapp.form.validation.FieldMatch;
 // No message="..." here: the error shows via the Spring-generated code
 // (e.g. NotBlank.currentPassword, FieldMatch.confirmNewPassword) resolved
 // against messages.properties — see T5.3.
-/** Cambio de contraseña del usuario logueado: {@code /profile/password}. */
+/** Password change for the logged-in user: {@code /profile/password}. */
 @FieldMatch(first = "newPassword", second = "confirmNewPassword")
 public class ChangePasswordForm {
 

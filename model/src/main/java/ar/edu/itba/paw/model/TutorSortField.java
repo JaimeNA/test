@@ -1,8 +1,8 @@
 package ar.edu.itba.paw.model;
 
 /**
- * Criterios de ordenamiento validos del listado. Es la whitelist del
- * {@code ORDER BY}: el DAO nunca interpola un nombre de columna que venga del
+ * The valid sort criteria for the listing. This is the {@code ORDER BY}
+ * whitelist: the DAO never interpolates a column name that comes from the
  * request.
  */
 public enum TutorSortField {
@@ -17,7 +17,7 @@ public enum TutorSortField {
         this.defaultDirection = defaultDirection;
     }
 
-    /** Como se lee naturalmente este orden: los mas nuevos primero, el precio de menor a mayor. */
+    /** How this order reads naturally: newest first, price from lowest to highest. */
     public SortDirection getDefaultDirection() {
         return defaultDirection;
     }

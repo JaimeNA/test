@@ -92,7 +92,8 @@ public interface TutorService {
      * <p>
      * Ownership (that the principal owns {@code tutorId}) is not checked
      * here: the security configuration already guarantees it (AGENTS.md,
-     * "no re-chequear en el service lo que la configuracion ya garantiza").
+     * "the service does not re-check what the security configuration already
+     * guarantees").
      * </p>
      *
      * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException

@@ -221,7 +221,7 @@ public class GlobalExceptionHandler {
 
     /**
      * A publish for a user who already has a tutor profile: the stale navbar
-     * link ("Publicar mi perfil de tutor") can still route an existing tutor
+     * link ("Become a tutor") can still route an existing tutor
      * here within the same session (see refreshSessionPrincipal in
      * TutorController), so this is reachable, not just tampering. Send them
      * to the edit page for the profile they already have.

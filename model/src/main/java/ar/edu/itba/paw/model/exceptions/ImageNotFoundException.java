@@ -1,6 +1,6 @@
 package ar.edu.itba.paw.model.exceptions;
 
-/** No existe la imagen pedida. Se mapea a 404, nunca a un placeholder. */
+/** The requested image does not exist. Mapped to a 404, never to a placeholder. */
 public class ImageNotFoundException extends RuntimeException {
 
     private final long imageId;

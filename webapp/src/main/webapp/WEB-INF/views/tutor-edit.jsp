@@ -6,11 +6,11 @@
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="paw" uri="http://paw.itba.edu.ar/tags/functions" %>
 
-<%-- Edicion de un perfil de tutor ya publicado (/tutor/profile/edit). Mismo
-     widget interactivo que tutor-new.jsp (chips de idioma, grilla de
-     horarios, preview de foto): mismos ids/clases a proposito, para que
-     assets/js/tutor-new.js quede sin tocar y sirva a las dos vistas — nunca
-     dos scripts casi idénticos para el mismo caso de uso (AGENTS.md). --%>
+<%-- Editing of an already published tutor profile (/tutor/profile/edit). Same
+     interactive widget as tutor-new.jsp (language chips, schedule grid,
+     photo preview): the same ids/classes on purpose, so that
+     assets/js/tutor-new.js stays untouched and serves both views — never
+     two nearly identical scripts for the same use case (AGENTS.md). --%>
 
 <spring:message var="pageTitle" code="tutor.edit.pageTitle" htmlEscape="false" />
 <ui:pageHead title="${pageTitle}" />
@@ -141,11 +141,11 @@
             <form:errors path="availability" element="span" cssClass="paw-field-error" />
         </div>
 
-        <%-- Precargadas con lo que el tutor ya tenia (GET) o con lo que
-             volvio del server tras un submit invalido (POST): tutor-new.js
-             lee estos mismos hidden al cargar (rehydrate()) sin distinguir
-             entre los dos casos, así que "editar" y "reintentar tras error"
-             son un solo camino de código. --%>
+        <%-- Prefilled with what the tutor already had (GET) or with what came
+             back from the server after an invalid submit (POST): tutor-new.js
+             reads these same hidden fields on load (rehydrate()) without
+             telling the two cases apart, so "edit" and "retry after an error"
+             are a single code path. --%>
         <div id="nt-dynamic-fields" hidden>
             <c:forEach var="m" items="${tutorProfileForm.modalities}">
                 <input type="hidden" name="modalities" value="<c:out value='${m}'/>">

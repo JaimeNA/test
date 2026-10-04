@@ -5,7 +5,7 @@ import java.util.Objects;
 
 public class TutorLanguage {
 
-    /** Unica moneda soportada por ahora; el alta de tutor no la pregunta. */
+    /** The only currency supported for now; tutor sign-up does not ask for it. */
     public static final String DEFAULT_CURRENCY = "ARS";
 
     private final long id;

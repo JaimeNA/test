@@ -1,6 +1,6 @@
 package ar.edu.itba.paw.model.exceptions;
 
-/** El usuario ya publicó un perfil de tutor: no se puede publicar dos veces. */
+/** The user already published a tutor profile: it cannot be published twice. */
 public class AlreadyTutorException extends RuntimeException {
 
     private final long userId;

@@ -7,8 +7,8 @@
 <%@ attribute name="htmlType" required="false" rtexprvalue="true" description="button|submit" %>
 <%@ attribute name="name" required="false" rtexprvalue="true" %>
 <%@ attribute name="value" required="false" rtexprvalue="true" %>
-<%@ attribute name="href" required="false" rtexprvalue="true" description="si está presente, el botón se renderiza como <a>" %>
-<%@ attribute name="modalTarget" required="false" rtexprvalue="true" description="id de un ui:alert a abrir como modal" %>
+<%@ attribute name="href" required="false" rtexprvalue="true" description="when present, the button renders as an <a>" %>
+<%@ attribute name="modalTarget" required="false" rtexprvalue="true" description="id of a ui:alert to open as a modal" %>
 
 <c:set var="t" value="${not empty type ? type : 'primary'}" />
 <c:set var="s" value="${not empty size ? size : 'md'}" />

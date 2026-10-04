@@ -7,7 +7,7 @@
 
 <%-- Rebuilds the /classes URL from both tabs' current page, overriding only
      the active tab's: paginating one side never resets the other (AGENTS.md
-     — la paginación conserva los filtros activos). --%>
+     — pagination keeps the active filters). --%>
 <c:url value="/classes">
   <c:param name="tab" value="${tab}" />
   <c:param name="studentPage" value="${tab == 'STUDENT' and not empty page ? page : form.studentPage}" />
