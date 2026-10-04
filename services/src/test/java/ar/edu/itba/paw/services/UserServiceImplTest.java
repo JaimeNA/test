@@ -26,6 +26,7 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
+import ar.edu.itba.paw.model.exceptions.UserAlreadyVerifiedException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.persistence.StudentLanguageDao;
 import ar.edu.itba.paw.persistence.UserDao;
@@ -355,6 +356,36 @@ class UserServiceImplTest {
         // Act
         final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
                 () -> userService.changePassword(USER_ID, "current-raw", "new-raw"));
+
+        // Assert
+        assertEquals(USER_ID, thrown.getUserId().longValue());
+    }
+
+    /**
+     * Regression: resend pressed after verifying (a page reached with the back
+     * button) used to send another email as if the account were not verified.
+     */
+    @Test
+    void resendVerificationEmailThrowsWhenTheAccountIsAlreadyVerified() {
+        // Arrange
+        when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()));
+
+        // Act
+        final UserAlreadyVerifiedException thrown = assertThrows(UserAlreadyVerifiedException.class,
+                () -> userService.resendVerificationEmail(USER_ID));
+
+        // Assert
+        assertEquals(USER_ID, thrown.getUserId());
+    }
+
+    @Test
+    void resendVerificationEmailThrowsWhenTheUserDoesNotExist() {
+        // Arrange
+        when(userDao.findById(USER_ID)).thenReturn(Optional.empty());
+
+        // Act
+        final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
+                () -> userService.resendVerificationEmail(USER_ID));
 
         // Assert
         assertEquals(USER_ID, thrown.getUserId().longValue());

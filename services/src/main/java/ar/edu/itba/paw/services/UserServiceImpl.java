@@ -26,6 +26,7 @@ import ar.edu.itba.paw.persistence.UserDao;
 import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
+import ar.edu.itba.paw.model.exceptions.UserAlreadyVerifiedException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 
 @Service
@@ -243,6 +244,19 @@ public class UserServiceImpl implements UserService {
 
         // Remove token once we are done
         verificationTokenService.delete(verificationToken.getTokenId());
+    }
+
+    @Transactional
+    @Override
+    public void resendVerificationEmail(final long userId) {
+        final User user = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+
+        if (user.getEnabled()) {
+            throw new UserAlreadyVerifiedException(userId);
+        }
+
+        verificationTokenService.createVerificationTokenForUser(user);
+        LOGGER.info("Verification email resent: userId={}", userId);
     }
 }
 

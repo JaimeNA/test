@@ -19,6 +19,7 @@ import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.ImageNotFoundException;
 import ar.edu.itba.paw.model.exceptions.InvalidPasswordTokenException;
+import ar.edu.itba.paw.model.exceptions.UserAlreadyVerifiedException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
@@ -51,6 +52,16 @@ public class GlobalExceptionHandler {
         mv.addObject("verificationSuccessful", false);
 
         return mv;
+    }
+
+    /**
+     * Resend pressed on an account that is already verified (e.g. from a page
+     * reached with the back button). The session still holds the user as it
+     * was before verifying, so log out: the next login reads the verified account.
+     */
+    @ExceptionHandler(UserAlreadyVerifiedException.class)
+    public ModelAndView userAlreadyVerified() {
+        return new ModelAndView("redirect:/logout");
     }
 
     /**

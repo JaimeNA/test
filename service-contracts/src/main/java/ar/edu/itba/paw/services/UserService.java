@@ -87,5 +87,14 @@ public interface UserService {
     User assignRole(long userId, Role role);
 
     void verify(final String token);
+
+    /**
+     * Sends the user a new verification email. The state is read from the DB:
+     * the caller's session may still say "not verified" after the account was verified.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
+     * @throws ar.edu.itba.paw.model.exceptions.UserAlreadyVerifiedException if the account is already verified.
+     */
+    void resendVerificationEmail(long userId);
 }
 

@@ -14,24 +14,20 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.UserService;
-import ar.edu.itba.paw.services.VerificationTokenService;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 
 @Controller
 public class VerificationController {
 
     private final UserService userService;
-    private final VerificationTokenService verificationTokenService;
     private final SessionPrincipalRefresher sessionPrincipalRefresher;
 
     @Autowired
     public VerificationController(
         final UserService userService,
-        final VerificationTokenService verificationTokenService,
         final SessionPrincipalRefresher sessionPrincipalRefresher) {
 
         this.userService = userService;
-        this.verificationTokenService = verificationTokenService;
         this.sessionPrincipalRefresher = sessionPrincipalRefresher;
     }
 
@@ -45,7 +41,7 @@ public class VerificationController {
     public ModelAndView verificationEmail(@ModelAttribute("currentUser") final User currentUser,
                                           final RedirectAttributes redirectAttributes) {
 
-        verificationTokenService.createVerificationTokenForUser(currentUser);
+        userService.resendVerificationEmail(currentUser.getUserId());
 
         redirectAttributes.addFlashAttribute("verificationEmailSent", true);
 

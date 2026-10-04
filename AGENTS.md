@@ -179,11 +179,14 @@ una clase completada con el tutor" son reglas del dominio (service, con su excep
 - Las acciones se autorizan contra el **usuario autenticado**, nunca contra un token en un link de mail:
   los links se reenvían y quedan en historiales y logs. Los tokens de verificación y de reset de password
   sirven sólo para eso, son de un solo uso y vencen.
-- Login automático tras registrarse, verificar la cuenta o resetear el password, invalidando la sesión
-  anterior (evita session fixation). Si el login interceptó una acción, al terminar se vuelve a esa
-  acción, no al home. La sesión que resulta es la de la cuenta dueña del token, aunque en ese browser
-  hubiera otro usuario logueado: el token prueba el control de ese mail, es de un solo uso y vence, así
-  que es el comportamiento esperado y no un cambio de cuenta indebido.
+- Login automático tras registrarse o resetear el password, invalidando la sesión anterior (evita
+  session fixation). Si el login interceptó una acción, al terminar se vuelve a esa acción, no al home.
+  Tras un reset, la sesión que resulta es la de la cuenta dueña del token, aunque en ese browser hubiera
+  otro usuario logueado: el token prueba el control de ese mail, es de un solo uso y vence, así que es el
+  comportamiento esperado y no un cambio de cuenta indebido.
+- Verificar la cuenta no inicia sesión: cierra la de ese browser, para que el próximo login lea la
+  cuenta ya verificada. Una sesión abierta en otro browser sigue tratándola como no verificada hasta su
+  próximo login; por eso, reenviar el mail con la cuenta ya verificada también cierra la sesión.
 - Se acepta que la app revele si un email tiene cuenta: en Parla eso no es un dato sensible, y ocultarlo
   en el registro obligaría a resolver por mail un flujo que hoy responde en la pantalla. El registro
   rechaza un email ya usado con un mensaje genérico y traducido ("Intenta con otro email"), sin nombrar
@@ -376,8 +379,8 @@ La vista sólo presenta: recibe el modelo y lo renderiza.
   quien hizo la acción, no el de quien recibe el mail.
 - Los links apuntan a la acción concreta (no al home) y se arman con la property `app.base-url`, nunca
   desde `HttpServletRequest`: el header `Host` lo controla el cliente (Host header injection). No llevan
-  tokens que den sesión, salvo el login automático que resulta de verificar la cuenta o resetear el
-  password (ver Spring Security).
+  tokens que den sesión, salvo el login automático que resulta de resetear el password (ver Spring
+  Security).
 - El executor de `@Async` tiene que ser un `ThreadPoolTaskExecutor` acotado, con
   `setWaitForTasksToCompleteOnShutdown(true)` (un redeploy no descarta los mails en cola) y un
   `RejectedExecutionHandler` explícito (qué pasa cuando la cola se llena). Sin uno configurado, Spring usa
@@ -504,8 +507,8 @@ preguntarse si resuelve un problema real y si el framework ya lo resuelve.
 
 ## UX
 
-- Los mensajes describen lo que realmente pasó (si hay login automático tras verificar, el mensaje no
-  dice "iniciá sesión").
+- Los mensajes describen lo que realmente pasó (si hay login automático tras resetear el password, el
+  mensaje no dice "iniciá sesión").
 - Todo estado vacío tiene un call to action: si el usuario no tiene nada, la pantalla le dice qué hacer.
 - Las acciones destructivas o terminales (eliminar, cancelar, dar de baja) piden confirmación.
 - Si un submit falla, se conserva el contexto: tab seleccionada, valores cargados, filtros activos.
