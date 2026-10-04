@@ -39,7 +39,7 @@ class TutorDetailView {
     static final String CAN_REVIEW_ATTRIBUTE = "canReview";
 
     /** Small on purpose: the page shows the section, not a browsing experience of it. */
-    private static final int REVIEWS_PAGE_SIZE = 5;
+    private static final int REVIEWS_PAGE_SIZE = 3;
 
     private static final String VIEW_NAME = "tutor-detail";
 
