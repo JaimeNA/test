@@ -17,7 +17,7 @@ import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
 public class RegisterForm {
 
     @NotBlank
-    @Size(max = 100)
+    @Size(max = 20)
     private String name;
 
     // @NotBlank alone (no @NotEmpty too): stacking both on the same field
