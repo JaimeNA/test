@@ -122,8 +122,10 @@ public class TutorController {
      * this mapping; a value that fails to convert or validate is a 400.
      */
     @RequestMapping(value = "/assistant", method = RequestMethod.GET, params = "language")
-    public ModelAndView recommend(@Valid @ModelAttribute(ASSISTANT_FORM_ATTRIBUTE) final AssistantForm form) {
-        return assistant(form).addObject("matches", tutorService.recommend(form.toCriteria()));
+    public ModelAndView recommend(@Valid @ModelAttribute(ASSISTANT_FORM_ATTRIBUTE) final AssistantForm form,
+            @ModelAttribute("currentUser") final User currentUser) {
+        final Long userId = currentUser == null ? null : currentUser.getUserId();
+        return assistant(form).addObject("matches", tutorService.recommend(form.toCriteria(userId)));
     }
 
     /**

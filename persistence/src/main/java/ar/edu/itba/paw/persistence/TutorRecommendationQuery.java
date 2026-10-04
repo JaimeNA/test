@@ -36,6 +36,7 @@ final class TutorRecommendationQuery {
 
     private final MapSqlParameterSource params = new MapSqlParameterSource();
     private final List<String> scoreTerms = new ArrayList<>();
+    private String excludeTutorClause = "";
 
     TutorRecommendationQuery(final TutorRecommendationCriteria criteria) {
         params.addValue("language", criteria.getLanguage().getCode());
@@ -45,6 +46,7 @@ final class TutorRecommendationQuery {
         addModalityTerm(criteria.getModality());
         addScheduleTerm(criteria.getTimeBands(), criteria.isWeekend());
         addPriceTerm(criteria.getMaxHourlyRate());
+        addExcludeTutorClause(criteria.getExcludeTutorId());
     }
 
     /**
@@ -54,7 +56,7 @@ final class TutorRecommendationQuery {
     String sql() {
         return "SELECT p.tutor_id AS tutor_id, " + affinity() + " AS affinity"
                 + " FROM tutor_profiles p"
-                + " WHERE p.published = TRUE AND EXISTS (" + TEACHES_LANGUAGE + ")"
+                + " WHERE p.published = TRUE AND EXISTS (" + TEACHES_LANGUAGE + ")" + excludeTutorClause
                 + " ORDER BY affinity DESC, p.created_at DESC, p.tutor_id DESC"
                 + " LIMIT :limit";
     }
@@ -137,5 +139,14 @@ final class TutorRecommendationQuery {
         }
         addTerm(TEACHES_LANGUAGE + " AND tl.hourly_rate <= :maxHourlyRate");
         params.addValue("maxHourlyRate", maxHourlyRate);
+    }
+
+    /** Keeps the caller's own tutor profile out of their own recommendations. */
+    private void addExcludeTutorClause(final Long excludeTutorId) {
+        if (excludeTutorId == null) {
+            return;
+        }
+        excludeTutorClause = " AND p.tutor_id <> :excludeTutorId";
+        params.addValue("excludeTutorId", excludeTutorId);
     }
 }

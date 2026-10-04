@@ -23,6 +23,7 @@ public class TutorRecommendationCriteria {
     private final boolean weekend;
     private final BigDecimal maxHourlyRate;
     private final int limit;
+    private final Long excludeTutorId;
 
     private TutorRecommendationCriteria(final Builder b) {
         this.language = b.language;
@@ -33,6 +34,7 @@ public class TutorRecommendationCriteria {
         this.weekend = b.weekend;
         this.maxHourlyRate = b.maxHourlyRate;
         this.limit = b.limit;
+        this.excludeTutorId = b.excludeTutorId;
     }
 
     public Language getLanguage() { return language; }
@@ -44,6 +46,8 @@ public class TutorRecommendationCriteria {
     public boolean isWeekend() { return weekend; }
     public BigDecimal getMaxHourlyRate() { return maxHourlyRate; }
     public int getLimit() { return limit; }
+    /** The caller's own tutor id, kept out of their own recommendations; null if nobody asked, or they have no profile. */
+    public Long getExcludeTutorId() { return excludeTutorId; }
 
     /** The language is the one required answer. */
     public static Builder builder(final Language language) {
@@ -59,6 +63,7 @@ public class TutorRecommendationCriteria {
         private boolean weekend;
         private BigDecimal maxHourlyRate;
         private int limit = DEFAULT_LIMIT;
+        private Long excludeTutorId;
 
         private Builder(final Language language) {
             this.language = language;
@@ -71,6 +76,7 @@ public class TutorRecommendationCriteria {
         public Builder weekend(boolean weekend) { this.weekend = weekend; return this; }
         public Builder maxHourlyRate(BigDecimal maxHourlyRate) { this.maxHourlyRate = maxHourlyRate; return this; }
         public Builder limit(int limit) { this.limit = limit; return this; }
+        public Builder excludeTutorId(Long excludeTutorId) { this.excludeTutorId = excludeTutorId; return this; }
 
         public TutorRecommendationCriteria build() { return new TutorRecommendationCriteria(this); }
     }

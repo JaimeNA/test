@@ -1148,6 +1148,23 @@ class TutorJdbcDaoTest {
         assertEquals(Collections.singletonList(visible), ids);
     }
 
+    @Test
+    void recommendOmitsTheExcludedTutorId() {
+        // Arrange
+        final long own = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        final long other = tutorWith("other@example.com", "Other", true, Modality.VIRTUAL, "en");
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+                .excludeTutorId(own)
+                .build();
+
+        // Act
+        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+
+        // Assert
+        final List<Long> ids = matches.stream().map(match -> match.getTutor().getId()).collect(Collectors.toList());
+        assertEquals(Collections.singletonList(other), ids);
+    }
+
     // ---- fixture helpers (raw SQL only) ----------------------------------
 
     private static int affinityOf(final List<TutorMatch> matches, final long tutorId) {

@@ -61,7 +61,11 @@ public class AssistantForm {
     public BigDecimal getLowBudget() { return LOW_BUDGET; }
     public BigDecimal getStandardBudget() { return STANDARD_BUDGET; }
 
-    public TutorRecommendationCriteria toCriteria() {
+    /**
+     * @param excludeTutorId the caller's own tutor id, or null if anonymous or
+     *                       they have no tutor profile; kept out of the matches
+     */
+    public TutorRecommendationCriteria toCriteria(final Long excludeTutorId) {
         return TutorRecommendationCriteria.builder(language)
                 .categories(categories)
                 .level(level)
@@ -69,6 +73,7 @@ public class AssistantForm {
                 .timeBands(bands)
                 .weekend(weekend)
                 .maxHourlyRate(maxPrice)
+                .excludeTutorId(excludeTutorId)
                 .build();
     }
 }
