@@ -11,7 +11,7 @@ import javax.validation.constraints.NotNull;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import ar.edu.itba.paw.model.Language;
-import ar.edu.itba.paw.model.TimeSlot;
+import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.webapp.form.validation.MaxDuration;
 
 /**
@@ -31,9 +31,13 @@ import ar.edu.itba.paw.webapp.form.validation.MaxDuration;
  * instant with that same zone ({@link #startAt}, {@link #endAt}) and no date
  * arithmetic happens in the browser.</p>
  */
-@MaxDuration(hours = ReservationForm.MAX_HOURS)
+@MaxDuration(slotMinutes= Tutor.SLOT_MINUTES,hours = ReservationForm.MAX_HOURS)
 public class ReservationForm {
 
+    private static final int MINUTES_PER_DAY = 24 * 60;
+    private static final int SLOTS_PER_DAY = MINUTES_PER_DAY / Tutor.SLOT_MINUTES;
+    private static final int DAYS_PER_WEEK = 7;
+ 
     /** Longest class a student can book in one go. */
     public static final int MAX_HOURS = 3;
 
@@ -47,13 +51,13 @@ public class ReservationForm {
     /** Boundary the run starts at: 0 is 00:00, 47 is 23:30. */
     @NotNull
     @Min(0)
-    @Max(TimeSlot.SLOTS_PER_DAY - 1)
+    @Max(SLOTS_PER_DAY - 1)
     private Integer fromSlot;
 
     /** Boundary the run ends at (exclusive): 48 is midnight of the day after. */
     @NotNull
     @Min(1)
-    @Max(TimeSlot.SLOTS_PER_DAY)
+    @Max(SLOTS_PER_DAY)
     private Integer toSlot;
 
     public Language getLanguage() {
@@ -90,11 +94,19 @@ public class ReservationForm {
 
     /** The instant the run starts at, read on the clock the grid was painted in. */
     public OffsetDateTime startAt(final ZoneId zone) {
-        return TimeSlot.boundaryAt(date, fromSlot, zone);
+        return instantOf(fromSlot, zone);
     }
 
     /** The instant the run ends at, read on the clock the grid was painted in. */
     public OffsetDateTime endAt(final ZoneId zone) {
-        return TimeSlot.boundaryAt(date, toSlot, zone);
+        return instantOf(toSlot, zone);
+    }
+
+    /** Block boundary {@code n} is the start of block {@code n}; boundary 48 is midnight of the next day. */
+    private OffsetDateTime instantOf(final int boundary, final ZoneId zone) {
+        return date.atStartOfDay()
+                .plusMinutes((long) boundary * Tutor.SLOT_MINUTES)
+                .atZone(zone)
+                .toOffsetDateTime();
     }
 }

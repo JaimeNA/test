@@ -9,20 +9,19 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
-import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.WeeklyGrid;
 
 public interface ReservationService {
-
-    /**
+    int DAYS_PER_WEEK = 7;
+    /**  
      * How many days ahead of now a class may start: one day (nothing of
      * today is ever offered, see {@link #getBookingCalendar}) plus the seven
      * days the booking calendar paints. Kept as one constant so the grid and
      * the server-side check it backs can never drift apart.
-     */
-    int MAX_BOOKING_DAYS_AHEAD = 1 + TimeSlot.DAYS_PER_WEEK;
+     */                                                 
+    int MAX_BOOKING_DAYS_AHEAD = 1 + DAYS_PER_WEEK;
 
-    /**
+    /**fds
      * How many PENDING requests a single student may have open against the
      * same tutor at once. Without a cap, one student could occupy the
      * tutor's whole agenda with requests that are never accepted or

@@ -25,6 +25,10 @@ public class Tutor {
 
     /** The agenda is marked in 30' blocks, but a class lasts one hour. */
     public static final short DEFAULT_MINUTES_PER_CLASS = 60;
+    public static final int SLOT_MINUTES = 30;
+    public static final int MINUTES_PER_DAY = 24 * 60;
+    public static final int SLOTS_PER_DAY = MINUTES_PER_DAY / SLOT_MINUTES;
+    public static final int DAYS_PER_WEEK = 7;
 
     private final long id;
     private final User user;
@@ -139,14 +143,6 @@ public class Tutor {
                 .orElse(null);
     }
 
-    /**
-     * The published agenda as the editor draws it: {@code [day][block]} on the
-     * tutor's own wall clock, no dates attached.
-     */
-    public boolean[][] getAvailabilityGrid() {
-        return WeeklyTimeRange.toSlotGrid(availability);
-    }
-
     /** The zone the agenda is written in: the tutor's own. */
     public ZoneId getTimezone() {
         return user.getTimezone();
@@ -164,68 +160,8 @@ public class Tutor {
         return grid;
     }
 
-    /**
-     * True when the published agenda covers every 30' block of the
-     * {@code [start, end)} span. The view paints this very agenda, so what a
-     * student can pick and what the server accepts cannot drift apart: a span
-     * that stretches over blocks the tutor never offered is not covered, no
-     * matter how the client built it.
-     *
-     * The span is an instant pair and the agenda is wall clock, so both ends
-     * are read in the tutor's zone: the offset the caller happens to carry
-     * (the viewer's, the one the database gave back) does not change which
-     * blocks the span lands on.
-     *
-     * A span is refused outright when it is empty or inverted, when it is not
-     * aligned to the 30' grid, or when it leaves the day it starts on. Ending
-     * at midnight of the next day is the one exception: that is how the last
-     * block of the day is expressed.
-     */
-    public boolean coversSpan(final OffsetDateTime start, final OffsetDateTime end) {
-        if (start == null || end == null || !end.isAfter(start)) {
-            return false;
-        }
-        final ZonedDateTime from = start.atZoneSameInstant(getTimezone());
-        final ZonedDateTime to = end.atZoneSameInstant(getTimezone());
-        if (from.getSecond() != 0 || from.getNano() != 0) {
-            return false;
-        }
-        final int fromMinutes = minutesOfDay(from);
-        final int toMinutes = spanEndMinutes(from, to);
-        if (toMinutes < 0
-                || fromMinutes % TimeSlot.SLOT_MINUTES != 0
-                || toMinutes % TimeSlot.SLOT_MINUTES != 0) {
-            return false;
-        }
-
-        final boolean[][] grid = getAvailabilityGrid();
-        final int weekday = from.getDayOfWeek().getValue() - 1;
-        for (int slot = fromMinutes / TimeSlot.SLOT_MINUTES; slot < toMinutes / TimeSlot.SLOT_MINUTES; slot++) {
-            if (!grid[weekday][slot]) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     private static int minutesOfDay(final ZonedDateTime moment) {
         return moment.getHour() * 60 + moment.getMinute();
-    }
-
-    /**
-     * End of the span in minutes from the start of its day, or -1 if it spills
-     * over.
-     */
-    private static int spanEndMinutes(final ZonedDateTime start, final ZonedDateTime end) {
-        if (end.getSecond() != 0 || end.getNano() != 0) {
-            return -1;
-        }
-        if (start.toLocalDate().equals(end.toLocalDate())) {
-            return minutesOfDay(end);
-        }
-        return end.toLocalDate().equals(start.toLocalDate().plusDays(1)) && minutesOfDay(end) == 0
-                ? TimeSlot.MINUTES_PER_DAY
-                : -1;
     }
 
     public static Builder builder(final long id) {

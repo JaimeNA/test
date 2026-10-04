@@ -247,9 +247,10 @@
       if (input.value) selectedModalities.add(input.value);
     });
 
-    $dynamic.querySelectorAll('input[name="availability"]').forEach(function (input) {
-      if (input.value) editAvailability.add(input.value);
-    });
+    $dynamic.querySelectorAll('input[name^="availability["]').forEach(function (input) {
+      var parts = input.name.match(/^availability\[(\d+)\]\[(\d+)\]$/);
+      if (parts) editAvailability.add(parts[1] + "-" + parts[2]);
+  });
 
     var byIndex = {};
     $dynamic.querySelectorAll('input[name^="languages["]').forEach(function (input) {
@@ -285,7 +286,8 @@
     });
 
     Array.from(editAvailability).forEach(function (key) {
-      $dynamic.appendChild(hiddenInput("availability", key));
+      var parts = key.split("-");
+      $dynamic.appendChild(hiddenInput("availability[" + parts[0] + "][" + parts[1] + "]", "true"));
     });
 
     // A checked language with no levels is sent anyway, empty: that way the

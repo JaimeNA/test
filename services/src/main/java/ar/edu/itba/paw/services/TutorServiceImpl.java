@@ -114,7 +114,8 @@ public class TutorServiceImpl implements TutorService {
 
         tutorCategoryDao.createCategories(tutor.getId(), publication.getCategories());
 
-        final List<WeeklyTimeRange> availability = WeeklyTimeRange.merge(publication.getAvailability());
+        final List<WeeklyTimeRange> availability = publication.getAvailability();
+
         tutorDao.createAvailability(tutor.getId(), availability);
 
         LOGGER.info("Tutor profile published: tutorId={}, languages={}, ranges={}",
@@ -248,7 +249,8 @@ public class TutorServiceImpl implements TutorService {
 
         tutorCategoryDao.updateCategories(tutorId, publication.getCategories());
 
-        final List<WeeklyTimeRange> availability = WeeklyTimeRange.merge(publication.getAvailability());
+        final List<WeeklyTimeRange> availability = publication.getAvailability();
+
         tutorDao.updateAvailability(tutorId, availability);
 
         LOGGER.info("Tutor profile updated: tutorId={}, languages={}, ranges={}",

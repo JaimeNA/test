@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.Collection;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -20,13 +22,14 @@ import org.springframework.web.multipart.MultipartFile;
 
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
-import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.TutorPublication;
+import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.webapp.form.validation.NeighborhoodRequiredWhenPresencial;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
+import ar.edu.itba.paw.webapp.form.validation.AvailabilityGrid;
 
 // No message="..." anywhere here: every error shows via the Spring-generated
 // code (e.g. NotBlank.tutorProfileForm.name, NotNull.hourlyRate) resolved
@@ -35,6 +38,10 @@ import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
 @NeighborhoodRequiredWhenPresencial
 public class TutorProfileForm {
 
+    private static final int MINUTES_PER_DAY = 24 * 60;
+    private static final int SLOTS_PER_DAY = MINUTES_PER_DAY / Tutor.SLOT_MINUTES;
+    private static final int DAYS_PER_WEEK = 7;
+ 
     @NotNull
     @DecimalMin(value = "0", inclusive = false)
     @Digits(integer = 8, fraction = 2)
@@ -63,8 +70,9 @@ public class TutorProfileForm {
     @NotEmpty
     private List<TutorLanguageForm> languages = new ArrayList<>();
 
-    @NotEmpty
-    private List<TimeSlot> availability = new ArrayList<>();
+    // [day][block] of 30', posted by the agenda editor as availability[day][block]=true.
+    @AvailabilityGrid(slotMinutes = Tutor.SLOT_MINUTES)
+    private boolean[][] availability = new boolean[DAYS_PER_WEEK][SLOTS_PER_DAY];
 
     @ProfilePhoto
     private MultipartFile profilePhoto;
@@ -80,7 +88,7 @@ public class TutorProfileForm {
         form.setLanguages(tutor.getLanguages().stream()
                 .map(TutorProfileForm::toLanguageForm)
                 .collect(Collectors.toList()));
-        form.setAvailability(toTimeSlots(tutor.getAvailabilityGrid()));
+        form.setAvailability(toSlotGrid(tutor.getAvailability()));
         return form;
     }
 
@@ -90,19 +98,6 @@ public class TutorProfileForm {
         form.setMinLevel(language.getMinLevel());
         form.setMaxLevel(language.getMaxLevel());
         return form;
-    }
-
-    /** Inverse of {@code Tutor#getAvailabilityGrid()}: the grid back into the slots the form handles. */
-    private static List<TimeSlot> toTimeSlots(final boolean[][] grid) {
-        final List<TimeSlot> slots = new ArrayList<>();
-        for (short day = 0; day < grid.length; day++) {
-            for (short slot = 0; slot < grid[day].length; slot++) {
-                if (grid[day][slot]) {
-                    slots.add(new TimeSlot(day, slot));
-                }
-            }
-        }
-        return slots;
     }
 
     public BigDecimal getHourlyRate() { return hourlyRate; }
@@ -123,8 +118,8 @@ public class TutorProfileForm {
     public List<TutorLanguageForm> getLanguages() { return languages; }
     public void setLanguages(final List<TutorLanguageForm> languages) { this.languages = languages; }
 
-    public List<TimeSlot> getAvailability() { return availability; }
-    public void setAvailability(final List<TimeSlot> availability) { this.availability = availability; }
+    public boolean[][] getAvailability() { return availability; }
+    public void setAvailability(final boolean[][] availability) { this.availability = availability; }
 
     public MultipartFile getProfilePhoto() { return profilePhoto; }
     public void setProfilePhoto(final MultipartFile profilePhoto) { this.profilePhoto = profilePhoto; }
@@ -141,9 +136,62 @@ public class TutorProfileForm {
                 .neighborhoodId(getNeighborhoodId())
                 .hourlyRate(getHourlyRate())
                 .languages(offers)
-                .availability(getAvailability())
+                .availability(fromSlotGrid(availability))
                 .profilePhoto(FormValues.imageOf(profilePhoto))
                 .build();
+    }
+    
+    /**
+     * Collapses the grid into the contiguous ranges it stands for, one per run
+     * of marked blocks, sorted by day and time. Expects a valid grid.
+     */
+    public static List<WeeklyTimeRange> fromSlotGrid(final boolean[][] grid) {
+        final List<WeeklyTimeRange> ranges = new ArrayList<>();
+        for (short day = 0; day < grid.length; day++) {
+            int slot = 0;
+            while (slot < grid[day].length) {
+                if (!grid[day][slot]) {
+                    slot++;
+                    continue;
+                }
+                final int first = slot;
+                while (slot < grid[day].length && grid[day][slot]) {
+                    slot++;
+                }
+                ranges.add(new WeeklyTimeRange(day, timeOf(first), timeOf(slot)));
+            }
+        }
+        return ranges;
+    }
+
+    /**
+     * Inverse of {@link #fromSlotGrid(boolean[][])}: a block is marked when a
+     * range covers it whole.
+     */
+    public static boolean[][] toSlotGrid(final Collection<WeeklyTimeRange> ranges) {
+        final boolean[][] grid = new boolean[DAYS_PER_WEEK][SLOTS_PER_DAY];
+        for (final WeeklyTimeRange range : ranges) {
+            final int from = minutesOf(range.getTimeStart()) / Tutor.SLOT_MINUTES;
+            final int to = minutesOf(range.getTimeEnd()) / Tutor.SLOT_MINUTES;
+            for (int slot = from; slot < to; slot++) {
+                grid[range.getWeekday()][slot] = true;
+            }
+        }
+        return grid;
+    }
+
+    /** Time of a block boundary; the end of the last block of the day is stored as 23:59:59. */
+    private static LocalTime timeOf(final int boundary) {
+        return boundary == SLOTS_PER_DAY
+                ? LocalTime.of(23, 59, 59)
+                : LocalTime.MIDNIGHT.plusMinutes((long) boundary * Tutor.SLOT_MINUTES);
+    }
+ 
+    /** End of the last block of the day: 23:59:59 counts as 24:00. */
+    private static int minutesOf(final LocalTime time) {
+        return time.getSecond() > 0
+                ? MINUTES_PER_DAY
+                : time.getHour() * 60 + time.getMinute();
     }
 
 }

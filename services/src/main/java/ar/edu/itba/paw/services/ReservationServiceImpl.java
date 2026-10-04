@@ -2,6 +2,8 @@ package ar.edu.itba.paw.services;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZonedDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Collections;
@@ -14,6 +16,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.BookingCalendar;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Page;
@@ -39,6 +42,8 @@ import ar.edu.itba.paw.persistence.ReservationDao;
 
 @Service
 public class ReservationServiceImpl implements ReservationService {
+        
+    private static final int MINUTES_PER_DAY = 24 * 60;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservationServiceImpl.class);
 
@@ -106,7 +111,7 @@ public class ReservationServiceImpl implements ReservationService {
 
         // The whole span has to be inside the agenda the tutor published.
         // The client only paints the grid; the booked hours are decided here.
-        if (!tutor.coversSpan(timeStart, timeEnd)) {
+        if (!coversSpan(tutor, timeStart, timeEnd)) {
             throw new ReservationOutsideAvailabilityException(tutorId);
         }
 
@@ -310,5 +315,72 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public boolean hasCompletedClassWith(final long studentId, final long tutorId) {
         return reservationDao.hasCompletedClass(studentId, tutorId, OffsetDateTime.now());
+    }
+
+    /**
+     * True when one range of the tutor's published agenda covers the whole
+     * {@code [start, end)} span. The client only paints the agenda; what can be
+     * booked is decided here.
+     *
+     * The span is an instant pair and the agenda is wall clock, so both ends are
+     * read in the tutor's zone. A span is refused when it is empty or inverted,
+     * when it is not aligned to the 30' grid, or when it leaves the day it starts
+     * on; ending at midnight of the next day is the one exception.
+     */
+    private static boolean coversSpan(final Tutor tutor, final OffsetDateTime start, final OffsetDateTime end) {
+        if (start == null || end == null || !end.isAfter(start)) {
+            return false;
+        }
+        final ZonedDateTime from = start.atZoneSameInstant(tutor.getTimezone());
+        final ZonedDateTime to = end.atZoneSameInstant(tutor.getTimezone());
+        if (from.getSecond() != 0 || from.getNano() != 0) {
+            return false;
+        }
+        final int fromMinutes = minutesOfDay(from);
+        final int toMinutes = spanEndMinutes(from, to);
+        if (toMinutes < 0
+                || fromMinutes % Tutor.SLOT_MINUTES != 0
+                || toMinutes % Tutor.SLOT_MINUTES != 0) {
+            return false;
+        }
+
+        final int weekday = from.getDayOfWeek().getValue() - 1;
+        return tutor.getAvailability().stream().anyMatch(range ->
+                range.getWeekday() == weekday
+                        && minutesOf(range.getTimeStart()) <= fromMinutes
+                        && toMinutes <= minutesOf(range.getTimeEnd()));
+    }
+
+    /** End of the span in minutes from the start of its day, or -1 if it spills over. */
+    private static int spanEndMinutes(final ZonedDateTime start, final ZonedDateTime end) {
+        if (end.getSecond() != 0 || end.getNano() != 0) {
+            return -1;
+        }
+        if (start.toLocalDate().equals(end.toLocalDate())) {
+            return minutesOfDay(end);
+        }
+        return end.toLocalDate().equals(start.toLocalDate().plusDays(1)) && minutesOfDay(end) == 0
+                ? MINUTES_PER_DAY
+                : -1;
+    }
+
+    private static int minutesOfDay(final ZonedDateTime time) {
+        return time.getHour() * 60 + time.getMinute();
+    }
+
+    /** Minutes into the day; a stored end of 23:59:59 counts as 24:00. */
+    private static int minutesOf(final LocalTime time) {
+        return time.getSecond() > 0
+                ? MINUTES_PER_DAY
+                : time.getHour() * 60 + time.getMinute();
+    }
+
+    /** The tutor's published agenda, read on the wall clock of the viewer's zone. */
+    private static WeeklyGrid agendaFor(final Tutor tutor, final ZoneId zone, final LocalDate firstDay) {
+        final WeeklyGrid agenda = new WeeklyGrid(zone, firstDay);
+        for (final WeeklyTimeRange range : tutor.getAvailability()) {
+            agenda.mark(range, tutor.getTimezone());
+        }
+        return agenda;
     }
 }

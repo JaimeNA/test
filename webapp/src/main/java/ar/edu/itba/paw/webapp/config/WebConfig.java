@@ -44,7 +44,6 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import org.thymeleaf.templateresolver.ITemplateResolver;
 
 import ar.edu.itba.paw.model.AppLocale;
-import ar.edu.itba.paw.webapp.converter.StringToTimeSlotConverter;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import ar.edu.itba.paw.webapp.interceptor.VerificationInterceptor;
@@ -94,12 +93,6 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Autowired
     private VerificationInterceptor verificationInterceptor;
-
-    // Make the converter visible
-    @Override
-    public void addFormatters(final FormatterRegistry registry) {
-        registry.addConverter(new StringToTimeSlotConverter());
-    }
 
     /**
      * Static assets, served with {@code Cache-Control: no-cache}: the browser

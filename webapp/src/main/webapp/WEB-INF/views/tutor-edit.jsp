@@ -150,8 +150,12 @@
             <c:forEach var="m" items="${tutorProfileForm.modalities}">
                 <input type="hidden" name="modalities" value="<c:out value='${m}'/>">
             </c:forEach>
-            <c:forEach var="slot" items="${tutorProfileForm.availability}">
-                <input type="hidden" name="availability" value="<c:out value='${slot}'/>">
+            <c:forEach var="row" items="${tutorProfileForm.availability}" varStatus="day">
+                <c:forEach var="marked" items="${row}" varStatus="block">
+                    <c:if test="${marked}">
+                    <input type="hidden" name="availability[${day.index}][${block.index}]" value="true">
+                    </c:if>
+                </c:forEach>
             </c:forEach>
             <c:forEach var="lang" items="${tutorProfileForm.languages}" varStatus="s">
                 <input type="hidden" name="languages[${s.index}].language" value="<c:out value='${lang.language}'/>">

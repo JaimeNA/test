@@ -3,18 +3,20 @@ package ar.edu.itba.paw.webapp.form.validation;
 import javax.validation.ConstraintValidator;
 import javax.validation.ConstraintValidatorContext;
 
-import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 
 public class MaxDurationValidator implements ConstraintValidator<MaxDuration, ReservationForm> {
 
     private static final int MINUTES_PER_HOUR = 60;
 
+    private int slotMinutes;
+
     private int maxBlocks;
 
     @Override
     public void initialize(final MaxDuration constraint) {
-        maxBlocks = constraint.hours() * MINUTES_PER_HOUR / TimeSlot.SLOT_MINUTES;
+        slotMinutes = constraint.slotMinutes();
+        maxBlocks = constraint.hours() * MINUTES_PER_HOUR / slotMinutes;
     }
 
     /**

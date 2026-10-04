@@ -23,7 +23,7 @@ public class TutorPublication {
     private final Long neighborhoodId;
     private final BigDecimal hourlyRate;
     private final List<LanguageOffer> languages;
-    private final List<TimeSlot> availability;
+    private final List<WeeklyTimeRange> availability;
     private final ImageContent profilePhoto;
 
     private TutorPublication(final Builder builder) {
@@ -43,7 +43,7 @@ public class TutorPublication {
     public Long getNeighborhoodId() { return neighborhoodId; }
     public BigDecimal getHourlyRate() { return hourlyRate; }
     public List<LanguageOffer> getLanguages() { return languages; }
-    public List<TimeSlot> getAvailability() { return availability; }
+    public List<WeeklyTimeRange> getAvailability() { return availability; }
     public ImageContent getProfilePhoto() { return profilePhoto; }
 
     public boolean hasProfilePhoto() {
@@ -67,7 +67,7 @@ public class TutorPublication {
         private Long neighborhoodId;
         private BigDecimal hourlyRate = BigDecimal.ZERO;
         private List<LanguageOffer> languages = Collections.emptyList();
-        private List<TimeSlot> availability = Collections.emptyList();
+        private List<WeeklyTimeRange> availability = Collections.emptyList();
         private ImageContent profilePhoto;
 
         private Builder() { }
@@ -78,7 +78,7 @@ public class TutorPublication {
         public Builder neighborhoodId(final Long neighborhoodId) { this.neighborhoodId = neighborhoodId; return this; }
         public Builder hourlyRate(final BigDecimal hourlyRate) { this.hourlyRate = hourlyRate; return this; }
         public Builder languages(final List<LanguageOffer> languages) { this.languages = languages; return this; }
-        public Builder availability(final List<TimeSlot> availability) { this.availability = availability; return this; }
+        public Builder availability(final List<WeeklyTimeRange> availability) { this.availability = availability; return this; }
         public Builder profilePhoto(final ImageContent profilePhoto) { this.profilePhoto = profilePhoto; return this; }
 
         public TutorPublication build() { return new TutorPublication(this); }

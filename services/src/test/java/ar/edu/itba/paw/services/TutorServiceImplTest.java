@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services;
 
 import java.math.BigDecimal;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Collections;
@@ -29,13 +30,13 @@ import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.RatingSummary;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
-import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorMatch;
 import ar.edu.itba.paw.model.TutorPublication;
 import ar.edu.itba.paw.model.TutorRecommendationCriteria;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
+import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
@@ -104,9 +105,8 @@ class TutorServiceImplTest {
                 .hourlyRate(new BigDecimal("7000"))
                 .languages(Collections.singletonList(
                         new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1)))
-                .availability(Arrays.asList(
-                        new TimeSlot((short) 0, (short) 16),
-                        new TimeSlot((short) 0, (short) 17)));
+                .availability(Collections.singletonList(
+                    new WeeklyTimeRange((short) 0, LocalTime.of(8, 0), LocalTime.of(9, 0))));
     }
 
     private static TutorPublication publication() {
