@@ -535,18 +535,8 @@ preguntarse si resuelve un problema real y si el framework ya lo resuelve.
 
 ## Proceso de equipo
 
-- Commits chicos y descriptivos, en branches, mergeados con la revisión de otro integrante, que revisa
-  contra este documento (capas, N+1, escapes, i18n, tests).
-- Se rota quién trabaja en cada capa: el conocimiento concentrado en una sola persona es un riesgo cuando
-  esa persona no está.
 - Una historia está terminada cuando sigue este documento, tiene tests, está traducida, fue revisada y se
-  probó deployada.
-- Se deploya temprano y seguido: los problemas de integración aparecen antes, cuando todavía son chicos.
-- **Release**: se construye desde un clone limpio del commit exacto (`mvn clean package` compila y pasa
-  los tests), se deploya ese mismo WAR y se hace un smoke test de los flujos principales; un deploy contra
-  una base vacía crea todas las tablas y funciona de punta a punta. El commit publicado es exactamente el
-  código deployado, porque es lo que permite reproducir y diagnosticar un problema; cualquier cambio
-  posterior es un release nuevo.
+  probó deployada.-
 
 ## Decisiones no obvias
 
