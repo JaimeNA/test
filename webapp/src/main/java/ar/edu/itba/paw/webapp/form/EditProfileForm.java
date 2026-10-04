@@ -31,7 +31,7 @@ import ar.edu.itba.paw.webapp.form.validation.RegionTimeZone;
 public class EditProfileForm {
 
     @NotBlank
-    @Size(max = 20)
+    @Size(max = 25)
     private String name;
 
     @NotNull
