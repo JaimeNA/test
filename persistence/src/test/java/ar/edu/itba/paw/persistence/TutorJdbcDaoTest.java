@@ -552,6 +552,32 @@ class TutorJdbcDaoTest {
         assertEquals(2, count);
     }
 
+    @Test
+    void searchForYouOmitsTheStudentsOwnTutorProfile() {
+        // Arrange
+        final long[] ids = insertForYouScenario();
+
+        // Act
+        final List<Tutor> found = tutorDao.search(
+                criteria().studentLanguages(learningEnAndPt()).forYouUserId(ids[0]).build());
+
+        // Assert
+        assertEquals(Collections.singletonList(ids[1]), idsOf(found));
+    }
+
+    @Test
+    void countForYouOmitsTheStudentsOwnTutorProfile() {
+        // Arrange
+        final long[] ids = insertForYouScenario();
+
+        // Act
+        final int count = tutorDao.count(
+                criteria().studentLanguages(learningEnAndPt()).forYouUserId(ids[0]).build());
+
+        // Assert
+        assertEquals(1, count);
+    }
+
     // ---- search / count: modality and neighborhood -----------------------
 
     @Test

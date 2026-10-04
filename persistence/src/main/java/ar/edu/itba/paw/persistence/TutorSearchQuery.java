@@ -38,6 +38,7 @@ final class TutorSearchQuery {
         appendLanguageFilters();
         appendProfileFilters();
         appendAvailabilityFilter();
+        appendExcludeSelfFilter();
     }
 
     String whereClause() {
@@ -176,6 +177,15 @@ final class TutorSearchQuery {
             params.addValue("bandEnd", Time.valueOf(band.getEnd()));
         }
         where.append(")");
+    }
+
+    /** "Tutors for you" never recommends the student's own tutor profile. */
+    private void appendExcludeSelfFilter() {
+        if (criteria.getForYouUserId() == null) {
+            return;
+        }
+        where.append(" AND p.tutor_id <> :forYouUserId");
+        params.addValue("forYouUserId", criteria.getForYouUserId());
     }
 
     private static String escapeLike(final String value) {
