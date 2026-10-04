@@ -48,6 +48,6 @@ window.Parla = (function () {
     SLOT_MINUTES: SLOT_MINUTES, SLOTS_PER_DAY: SLOTS_PER_DAY,
     timeOf: timeOf, hourLabel: hourLabel, slotKey: slotKey,
     money: money, range: range,
-    locale: locale, format: format, formatDate: formatDate
+    format: format, formatDate: formatDate
   };
 })();

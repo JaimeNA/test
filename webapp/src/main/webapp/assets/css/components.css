@@ -120,7 +120,6 @@ a.paw-btn { display: inline-block; text-decoration: none; text-align: center; }
 
 .paw-btn-sm { padding: 6px 12px; font-size: 13px; }
 .paw-btn-md { padding: 11px 20px; font-size: 15px; }
-.paw-btn-lg { padding: 15px 28px; font-size: 18px; }
 
 .paw-btn-primary {
     background: var(--paw-teal);
@@ -128,13 +127,6 @@ a.paw-btn { display: inline-block; text-decoration: none; text-align: center; }
     border-color: var(--paw-teal);
 }
 .paw-btn-primary:hover:not(:disabled) { background: var(--paw-teal-dark); border-color: var(--paw-teal-dark); }
-
-.paw-btn-secondary {
-    background: var(--paw-orange);
-    color: var(--paw-surface);
-    border-color: var(--paw-orange);
-}
-.paw-btn-secondary:hover:not(:disabled) { background: var(--paw-orange-dark); border-color: var(--paw-orange-dark); }
 
 .paw-btn-ghost {
     background: transparent;
@@ -330,12 +322,6 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
     --bs-modal-border-radius: 0px;
 }
 
-.alert .btn-primary {
-    background-color: var(--paw-teal);
-    border-color: #4d766e;
-    border-radius: 0px;
-}
-
 .paw-alert {
     padding: 0.75rem 1rem;
     border-radius: 10px;
@@ -355,18 +341,6 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
     color: var(--paw-cream);
     --bs-modal-header-border-color: rgba(244,241,234,0.3);
     --bs-modal-footer-border-color: rgba(244,241,234,0.3);
-}
-.paw-alert-warning .modal-content {
-    background-color: var(--paw-gold);
-    color: var(--paw-ink);
-    --bs-modal-header-border-color: rgba(22,21,15,0.2);
-    --bs-modal-footer-border-color: rgba(22,21,15,0.2);
-}
-.paw-alert-danger .modal-content {
-    background-color: var(--paw-orange);
-    color: var(--paw-surface);
-    --bs-modal-header-border-color: rgba(255,253,247,0.3);
-    --bs-modal-footer-border-color: rgba(255,253,247,0.3);
 }
 
 /* ---------- "Class booking" page ---------- */
