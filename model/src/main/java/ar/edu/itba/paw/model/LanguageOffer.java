@@ -3,9 +3,9 @@ package ar.edu.itba.paw.model;
 import java.util.Objects;
 
 /**
- * Un idioma que el tutor ofrece y el rango de niveles CEFR que da de ese
- * idioma. Los extremos se guardan ordenados: el nivel mas bajo es el minimo
- * y el mas alto el maximo, sin importar en que orden los eligio el tutor.
+ * A language the tutor offers and the range of CEFR levels they teach in it.
+ * The bounds are stored in order: the lowest level is the minimum and the
+ * highest the maximum, regardless of the order the tutor picked them in.
  */
 public class LanguageOffer {
 

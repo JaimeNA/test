@@ -10,8 +10,8 @@ import javax.validation.Constraint;
 import javax.validation.Payload;
 
 /**
- * El archivo, si vino alguno, tiene que ser una imagen de un formato soportado
- * y no pasarse del tamano maximo.
+ * The file, if one was sent, must be an image in a supported format and must
+ * not exceed the maximum size.
  */
 @Documented
 @Constraint(validatedBy = ProfilePhotoValidator.class)

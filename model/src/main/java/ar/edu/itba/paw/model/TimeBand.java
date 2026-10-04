@@ -4,16 +4,16 @@ import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Franja del dia con la que el alumno filtra ("busco alguien que de clases a
- * la tarde"). Un tutor entra en la franja si alguna de sus
- * {@link WeeklyTimeRange} se solapa con ella.
+ * A part of the day the student filters by ("I want someone who teaches in
+ * the afternoon"). A tutor falls in the band if any of their
+ * {@link WeeklyTimeRange}s overlaps it.
  */
 public enum TimeBand {
 
     MORNING(LocalTime.of(6, 0), LocalTime.of(12, 0)),
     AFTERNOON(LocalTime.of(12, 0), LocalTime.of(18, 0)),
-    // El dia termina a las 24:00, que LocalTime no representa: 23:59:59 es
-    // tambien el tope que guarda availability_rules (ver TimeSlot#getEnd).
+    // The day ends at 24:00, which LocalTime cannot represent: 23:59:59 is
+    // also the upper bound availability_rules stores (see TimeSlot#getEnd).
     EVENING(LocalTime.of(18, 0), LocalTime.MAX.truncatedTo(ChronoUnit.SECONDS));
 
     private final LocalTime start;

@@ -1,12 +1,14 @@
--- Migracion 001: alinea una base creada con el schema anterior al schema.sql
--- actual (alta de tutor con modalidad, direccion y rango de niveles por idioma).
+-- Migration 001: brings a database created with the previous schema up to the
+-- current schema.sql (tutor sign-up with modality, address and a level range
+-- per language).
 --
--- NO se ejecuta al arrancar la app: las migraciones no son logica de arranque.
--- Se corre a mano, una sola vez, contra la base existente:
+-- NOT run at application startup: migrations are not startup logic. Run once,
+-- by hand, against an existing database:
 --   psql -d paw -f migration-001-tutor-modality-and-levels.sql
--- Es idempotente y no pierde datos: solo agrega columnas y constraints.
+-- Idempotent and non-destructive: it only adds columns and constraints.
 --
--- Sobre una base vacia no hace falta: schema.sql ya crea las tablas asi.
+-- On an empty database it is not needed: schema.sql already creates the
+-- tables this way.
 
 ALTER TABLE tutor_profiles ADD COLUMN IF NOT EXISTS modality VARCHAR(20) NOT NULL DEFAULT 'VIRTUAL';
 ALTER TABLE tutor_profiles ADD COLUMN IF NOT EXISTS address VARCHAR(200);
@@ -15,8 +17,8 @@ ALTER TABLE tutor_profiles DROP CONSTRAINT IF EXISTS tutor_profiles_modality_che
 ALTER TABLE tutor_profiles ADD CONSTRAINT tutor_profiles_modality_check
     CHECK (modality IN ('VIRTUAL', 'PRESENCIAL'));
 
--- Los perfiles que ya existian no declaraban nivel minimo: se asume que dan
--- solo el nivel que tenian cargado (min = max), que es el dato conocido.
+-- Existing profiles never declared a minimum level: they are assumed to teach
+-- only the level they had stored (min = max), which is the known value.
 ALTER TABLE tutor_languages ADD COLUMN IF NOT EXISTS min_level VARCHAR(2);
 UPDATE tutor_languages SET min_level = max_level WHERE min_level IS NULL;
 ALTER TABLE tutor_languages ALTER COLUMN min_level SET NOT NULL;

@@ -1,17 +1,18 @@
--- Migracion 002: reemplaza tutor_profiles.address (texto libre) por
--- tutor_profiles.neighborhood_id, una FK al catalogo de barrios de CABA.
+-- Migration 002: replaces tutor_profiles.address (free text) with
+-- tutor_profiles.neighborhood_id, an FK to the catalog of CABA neighborhoods.
 --
--- NO se ejecuta al arrancar la app: las migraciones no son logica de arranque.
--- Se corre a mano, una sola vez, contra la base existente:
+-- NOT run at application startup: migrations are not startup logic. Run once,
+-- by hand, against an existing database:
 --   psql -d paw2026b02 -f migration-002-neighborhoods.sql
 --
--- Sobre una base vacia no hace falta: schema.sql ya crea todo asi.
+-- On an empty database it is not needed: schema.sql already creates
+-- everything this way.
 --
--- Sobre los datos existentes: address era texto libre y no mapea 1:1 a un
--- barrio, asi que las filas viejas quedan con neighborhood_id NULL (el tutor
--- corrige su barrio la proxima vez que edita el perfil). El texto viejo se
--- conserva en address_legacy por si hace falta reconciliarlo a mano; se puede
--- borrar esa columna una vez migrado todo.
+-- About existing data: address was free text and does not map 1:1 to a
+-- neighborhood, so old rows are left with neighborhood_id NULL (the tutor
+-- fixes their neighborhood the next time they edit the profile). The old text
+-- is kept in address_legacy in case it has to be reconciled by hand; that
+-- column can be dropped once everything is migrated.
 
 CREATE TABLE IF NOT EXISTS neighborhoods (
     neighborhood_id BIGINT PRIMARY KEY,

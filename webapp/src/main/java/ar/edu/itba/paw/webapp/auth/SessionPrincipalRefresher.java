@@ -16,7 +16,7 @@ import ar.edu.itba.paw.model.User;
  * the DB after that: any controller that changes the current user's own row
  * (name, photo, roles) must swap the principal itself, or the rest of the
  * request/session keeps showing the pre-edit User — e.g. the navbar still
- * offering "Publicar mi perfil de tutor" to a user who just became one,
+ * offering "Become a tutor" to a user who just became one,
  * because {@code hasRole('ROLE_TUTOR')} reads the stale authorities.
  */
 @Component

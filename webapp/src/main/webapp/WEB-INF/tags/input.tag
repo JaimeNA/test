@@ -3,10 +3,10 @@
 <%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
 <%@ attribute name="path" required="true" rtexprvalue="true" %>
 <%@ attribute name="label" required="true" rtexprvalue="true" %>
-<%@ attribute name="type" required="false" rtexprvalue="true" description="text|email|number|... o textarea" %>
+<%@ attribute name="type" required="false" rtexprvalue="true" description="text|email|number|... or textarea" %>
 <%@ attribute name="hint" required="false" rtexprvalue="true" %>
 <%@ attribute name="required" required="false" rtexprvalue="true" type="java.lang.Boolean" %>
-<%@ attribute name="rows" required="false" rtexprvalue="true" description="solo type=textarea" %>
+<%@ attribute name="rows" required="false" rtexprvalue="true" description="only for type=textarea" %>
 
 <c:set var="inputType" value="${not empty type ? type : 'text'}" />
 

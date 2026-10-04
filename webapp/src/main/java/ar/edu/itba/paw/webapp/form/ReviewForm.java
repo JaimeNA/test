@@ -10,7 +10,7 @@ import ar.edu.itba.paw.model.Review;
 // rating is an unqualified NotNull/Min/Max, same convention as
 // TutorProfileForm's hourlyRate — see its own comment for why the
 // unqualified message code still resolves (T5.3).
-/** The form behind "Tu reseña" / "Editar tu reseña" on a tutor's page. */
+/** The form behind "Your review" / "Edit your review" on a tutor's page. */
 public class ReviewForm {
 
     @NotNull

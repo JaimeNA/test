@@ -12,7 +12,7 @@ import ar.edu.itba.paw.model.StudentLanguage;
 // — see T5.3. As a @Valid element of a List, Spring doesn't qualify the
 // code by an object name, only by field; "language" is already the code
 // TutorLanguageForm's own field resolves to, and it's the same text either
-// way ("Elegí un idioma."), so it's shared on purpose.
+// way ("Pick a language."), so it's shared on purpose.
 /** A language the student is learning, with a single level (not a range). */
 public class StudentLanguageForm {
 

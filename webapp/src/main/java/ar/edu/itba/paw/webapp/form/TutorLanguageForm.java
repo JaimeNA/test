@@ -10,7 +10,7 @@ import ar.edu.itba.paw.model.ProficiencyLevel;
 // (NotNull.language, NotNull.minLevel, NotNull.maxLevel) resolved against
 // messages.properties — see T5.3. As a @Valid element of a List, Spring
 // doesn't qualify the code by an object name, only by field.
-/** Un idioma marcado en el alta, con los dos extremos del rango de niveles. */
+/** A language selected at tutor sign-up, with both bounds of its level range. */
 public class TutorLanguageForm {
 
     @NotNull

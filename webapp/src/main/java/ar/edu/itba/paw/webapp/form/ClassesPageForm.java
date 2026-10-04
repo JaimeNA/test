@@ -6,7 +6,7 @@ import ar.edu.itba.paw.model.Page;
  * Which page of each "my classes" tab is showing, as it travels in the query
  * string. Two independent pairs, normalized the same way as
  * {@link TutorSearchForm#getPage()}: paginating one tab never resets the
- * other's page (AGENTS.md — la paginación conserva los filtros activos).
+ * other's page (AGENTS.md — pagination keeps the active filters).
  * Page size is fixed for now: no selector, and no query param can override it.
  */
 public class ClassesPageForm {

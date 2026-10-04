@@ -1,12 +1,13 @@
--- Migracion 002: un tutor puede ofrecer mas de una modalidad (antes era una
--- sola columna en tutor_profiles). Mueve el dato existente a la tabla nueva
--- tutor_modalities antes de borrar la columna vieja.
+-- Migration 002: a tutor can offer more than one modality (it used to be a
+-- single column in tutor_profiles). Moves the existing value to the new
+-- tutor_modalities table before dropping the old column.
 --
--- NO se ejecuta al arrancar la app: las migraciones no son logica de arranque.
--- Se corre a mano, una sola vez, contra la base existente:
+-- NOT run at application startup: migrations are not startup logic. Run once,
+-- by hand, against an existing database:
 --   psql -d paw -f migration-002-tutor-modalities.sql
 --
--- Sobre una base vacia no hace falta: schema.sql ya crea las tablas asi.
+-- On an empty database it is not needed: schema.sql already creates the
+-- tables this way.
 
 CREATE TABLE IF NOT EXISTS tutor_modalities (
     tutor_id BIGINT NOT NULL,

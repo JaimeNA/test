@@ -1,6 +1,6 @@
 package ar.edu.itba.paw.model.exceptions;
 
-/** No hay usuario con ese email, o con ese id. */
+/** There is no user with that email, or with that id. */
 public class UserNotFoundException extends RuntimeException {
 
     private final String email;

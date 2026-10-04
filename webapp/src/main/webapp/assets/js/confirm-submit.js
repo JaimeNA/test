@@ -3,7 +3,7 @@
 
     // Any <form data-confirm-message="..."> asks before it submits: used by
     // the destructive actions on the "my classes" tabs (cancel/decline a
-    // class), per AGENTS.md's "confirmación para acciones destructivas".
+    // class), per AGENTS.md's "destructive actions ask for confirmation".
     // The question is asked in the page's own modal (the ui:alert with
     // id "confirm-dialog"), not the browser's confirm(): the message itself
     // comes from the JSP (i18n), never a literal here.
