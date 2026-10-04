@@ -1,17 +1,15 @@
 package ar.edu.itba.paw.services;
 
 import ar.edu.itba.paw.model.Image;
+import ar.edu.itba.paw.model.ImageContent;
 
 public interface ImageService {
 
     /**
-     * Stores the raw bytes of an image. The format is detected from the magic bytes,
-     * not the client-declared Content-Type.
-     *
-     * @throws ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException
-     *         if the bytes are not an accepted image format.
+     * Stores an image. Its content type was already detected from the bytes by
+     * whoever received the upload; it is stored as given.
      */
-    Image store(byte[] bytes);
+    Image store(ImageContent content);
 
     /**
      * @throws ar.edu.itba.paw.model.exceptions.ImageNotFoundException

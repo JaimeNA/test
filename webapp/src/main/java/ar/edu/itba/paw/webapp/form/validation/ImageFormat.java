@@ -1,11 +1,11 @@
-package ar.edu.itba.paw.model;
+package ar.edu.itba.paw.webapp.form.validation;
 
 import java.util.Optional;
 
 /**
- * Formatos de imagen aceptados para la foto de perfil. El formato real se
- * deduce de los primeros bytes del archivo, no del {@code Content-Type} que
- * declara el browser (que el usuario puede falsear).
+ * Image formats accepted for uploads. The real format is read from the
+ * file's first bytes, not from the {@code Content-Type} the browser declares
+ * (which the user can forge).
  */
 public enum ImageFormat {
 
@@ -28,7 +28,7 @@ public enum ImageFormat {
         return contentType;
     }
 
-    /** Formato del archivo, o vacio si no es ninguno de los aceptados. */
+    /** The file's format, or empty if it is none of the accepted ones. */
     public static Optional<ImageFormat> detect(final byte[] bytes) {
         if (bytes == null) {
             return Optional.empty();
@@ -41,21 +41,11 @@ public enum ImageFormat {
         return Optional.empty();
     }
 
-    /** Formato guardado en la columna {@code content_type}, o vacio si ya no se soporta. */
-    public static Optional<ImageFormat> fromContentType(final String contentType) {
-        for (final ImageFormat format : values()) {
-            if (format.contentType.equals(contentType)) {
-                return Optional.of(format);
-            }
-        }
-        return Optional.empty();
-    }
-
     private boolean matches(final byte[] bytes) {
         if (!startsWith(bytes, magic, 0)) {
             return false;
         }
-        // RIFF es contenedor de varios formatos: solo es WEBP si lo dice el tag.
+        // RIFF is a container for several formats: it is only WEBP if the tag says so.
         return this != WEBP || startsWith(bytes, WEBP_TAG, WEBP_TAG_OFFSET);
     }
 

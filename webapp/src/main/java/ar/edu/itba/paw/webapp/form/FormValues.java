@@ -5,6 +5,9 @@ import java.io.UncheckedIOException;
 
 import org.springframework.web.multipart.MultipartFile;
 
+import ar.edu.itba.paw.model.ImageContent;
+import ar.edu.itba.paw.webapp.form.validation.ImageFormat;
+
 /**
  * Normalizations several forms need, kept in one place so they cannot drift
  * apart. Each form decides which of its fields to run through them, in its
@@ -20,15 +23,23 @@ public final class FormValues {
         return value == null ? null : value.trim();
     }
 
-    /** The uploaded file's bytes, or {@code null} when no file was uploaded. */
-    public static byte[] bytesOf(final MultipartFile file) {
+    /**
+     * The uploaded image with the content type detected from its bytes, or
+     * {@code null} when no file was uploaded. Only for fields annotated with
+     * {@code @ProfilePhoto}: the validator already rejected any other format.
+     */
+    public static ImageContent imageOf(final MultipartFile file) {
         if (file == null || file.isEmpty()) {
             return null;
         }
+        final byte[] bytes;
         try {
-            return file.getBytes();
+            bytes = file.getBytes();
         } catch (final IOException e) {
             throw new UncheckedIOException("Could not read the uploaded file", e);
         }
+        final ImageFormat format = ImageFormat.detect(bytes)
+                .orElseThrow(() -> new IllegalStateException("Upload reached the form without a validated image format"));
+        return new ImageContent(bytes, format.getContentType());
     }
 }

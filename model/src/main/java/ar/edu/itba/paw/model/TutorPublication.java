@@ -24,7 +24,7 @@ public class TutorPublication {
     private final BigDecimal hourlyRate;
     private final List<LanguageOffer> languages;
     private final List<TimeSlot> availability;
-    private final byte[] profilePhoto;
+    private final ImageContent profilePhoto;
 
     private TutorPublication(final Builder builder) {
         this.presentation = builder.presentation;
@@ -44,10 +44,10 @@ public class TutorPublication {
     public BigDecimal getHourlyRate() { return hourlyRate; }
     public List<LanguageOffer> getLanguages() { return languages; }
     public List<TimeSlot> getAvailability() { return availability; }
-    public byte[] getProfilePhoto() { return profilePhoto; }
+    public ImageContent getProfilePhoto() { return profilePhoto; }
 
     public boolean hasProfilePhoto() {
-        return profilePhoto != null && profilePhoto.length > 0;
+        return profilePhoto != null;
     }
 
     /** The neighborhood only matters when the tutor teaches in person. */
@@ -68,7 +68,7 @@ public class TutorPublication {
         private BigDecimal hourlyRate = BigDecimal.ZERO;
         private List<LanguageOffer> languages = Collections.emptyList();
         private List<TimeSlot> availability = Collections.emptyList();
-        private byte[] profilePhoto;
+        private ImageContent profilePhoto;
 
         private Builder() { }
 
@@ -79,7 +79,7 @@ public class TutorPublication {
         public Builder hourlyRate(final BigDecimal hourlyRate) { this.hourlyRate = hourlyRate; return this; }
         public Builder languages(final List<LanguageOffer> languages) { this.languages = languages; return this; }
         public Builder availability(final List<TimeSlot> availability) { this.availability = availability; return this; }
-        public Builder profilePhoto(final byte[] profilePhoto) { this.profilePhoto = profilePhoto; return this; }
+        public Builder profilePhoto(final ImageContent profilePhoto) { this.profilePhoto = profilePhoto; return this; }
 
         public TutorPublication build() { return new TutorPublication(this); }
     }

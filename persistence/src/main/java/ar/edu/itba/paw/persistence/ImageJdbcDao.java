@@ -16,7 +16,7 @@ import org.springframework.jdbc.core.simple.SimpleJdbcInsert;
 import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.Image;
-import ar.edu.itba.paw.model.ImageFormat;
+import ar.edu.itba.paw.model.ImageContent;
 
 @Repository
 public class ImageJdbcDao implements ImageDao {
@@ -29,12 +29,8 @@ public class ImageJdbcDao implements ImageDao {
     private static final String DELETE_BY_ID =
             "DELETE FROM images WHERE image_id = :imageId";
 
-    private static final RowMapper<Image> ROW_MAPPER = (rs, rowNum) -> {
-        final String contentType = rs.getString("content_type");
-        final ImageFormat format = ImageFormat.fromContentType(contentType)
-                .orElseThrow(() -> new IllegalStateException("Formato de imagen no soportado: " + contentType));
-        return new Image(rs.getLong("image_id"), rs.getBytes("bytes"), format);
-    };
+    private static final RowMapper<Image> ROW_MAPPER = (rs, rowNum) ->
+            new Image(rs.getLong("image_id"), rs.getBytes("bytes"), rs.getString("content_type"));
 
     private final SimpleJdbcInsert insert;
     private final NamedParameterJdbcTemplate jdbcTemplate;
@@ -48,16 +44,17 @@ public class ImageJdbcDao implements ImageDao {
     }
 
     @Override
-    public Image create(final byte[] bytes, final ImageFormat format) {
+    public Image create(final ImageContent content) {
+        final byte[] bytes = content.getBytes();
         final Map<String, Object> values = new HashMap<>();
-        values.put("content_type", format.getContentType());
+        values.put("content_type", content.getContentType());
         values.put("size_bytes", bytes.length);
         values.put("bytes", bytes);
         values.put("created_at", Timestamp.from(OffsetDateTime.now().toInstant()));
 
         final long imageId = insert.executeAndReturnKey(values).longValue();
 
-        return new Image(imageId, bytes, format);
+        return new Image(imageId, bytes, content.getContentType());
     }
 
     @Override

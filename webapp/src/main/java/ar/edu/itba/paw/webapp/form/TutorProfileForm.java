@@ -142,7 +142,7 @@ public class TutorProfileForm {
                 .hourlyRate(getHourlyRate())
                 .languages(offers)
                 .availability(getAvailability())
-                .profilePhoto(FormValues.bytesOf(profilePhoto))
+                .profilePhoto(FormValues.imageOf(profilePhoto))
                 .build();
     }
 

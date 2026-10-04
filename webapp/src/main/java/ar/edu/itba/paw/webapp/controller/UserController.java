@@ -79,7 +79,7 @@ public class UserController {
                 form.getPassword(),
                 viewerLocale.getLanguage(),
                 viewerZone,
-                form.getProfilePhotoBytes());
+                form.getProfilePhotoContent());
         
         sessionPrincipalRefresher.refresh(user);
 

@@ -30,7 +30,6 @@ import ar.edu.itba.paw.model.exceptions.ReviewAlreadyExistsException;
 import ar.edu.itba.paw.model.exceptions.ReviewNotAllowedException;
 import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
-import ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException;
 import ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException;
 import ar.edu.itba.paw.webapp.form.RegisterForm;
 
@@ -92,7 +91,7 @@ public class GlobalExceptionHandler {
      * The upload size limit is enforced by the MultipartResolver before any
      * validation runs; the form already validates the same with a friendly message.
      */
-    @ExceptionHandler({ MaxUploadSizeExceededException.class, UnsupportedImageFormatException.class })
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public void invalidUpload() {
     }

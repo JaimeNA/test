@@ -5,10 +5,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Image;
-import ar.edu.itba.paw.model.ImageFormat;
+import ar.edu.itba.paw.model.ImageContent;
 import ar.edu.itba.paw.persistence.ImageDao;
 import ar.edu.itba.paw.model.exceptions.ImageNotFoundException;
-import ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException;
 
 @Service
 public class ImageServiceImpl implements ImageService {
@@ -22,11 +21,8 @@ public class ImageServiceImpl implements ImageService {
 
     @Transactional
     @Override
-    public Image store(final byte[] bytes) {
-        final ImageFormat format = ImageFormat.detect(bytes)
-                .orElseThrow(UnsupportedImageFormatException::new);
-
-        return imageDao.create(bytes, format);
+    public Image store(final ImageContent content) {
+        return imageDao.create(content);
     }
 
     @Transactional(readOnly = true)

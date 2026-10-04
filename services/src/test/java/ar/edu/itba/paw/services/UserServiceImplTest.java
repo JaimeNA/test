@@ -17,7 +17,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import ar.edu.itba.paw.model.Image;
-import ar.edu.itba.paw.model.ImageFormat;
+import ar.edu.itba.paw.model.ImageContent;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Role;
@@ -166,24 +166,24 @@ class UserServiceImplTest {
     }
 
     /**
-     * imageService.store is stubbed on the exact bytes: under STRICT_STUBS an
+     * imageService.store is stubbed on the exact photo: under STRICT_STUBS an
      * unused stub fails the test, so the photo is stored before the row is
      * re-read; and the User returned is the re-read one.
      */
     @Test
     void updateProfilePhotoStoresThePhotoAndReturnsTheReloadedUser() {
         // Arrange
-        final byte[] photoBytes = {1, 2, 3};
+        final ImageContent photo = new ImageContent(new byte[] {1, 2, 3}, "image/png");
         final User current = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
                 OffsetDateTime.now(), null, null, true);
         final User reloaded = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
                 OffsetDateTime.now(), PHOTO_ID, null, true);
-        when(imageService.store(photoBytes)).thenReturn(new Image(PHOTO_ID, photoBytes, ImageFormat.PNG));
+        when(imageService.store(photo)).thenReturn(new Image(PHOTO_ID, photo.getBytes(), photo.getContentType()));
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(current), Optional.of(reloaded));
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
 
         // Act
-        final User updated = userService.updateProfilePhoto(USER_ID, photoBytes);
+        final User updated = userService.updateProfilePhoto(USER_ID, photo);
 
         // Assert
         assertEquals(reloaded, updated);
@@ -194,12 +194,12 @@ class UserServiceImplTest {
     @Test
     void updateProfilePhotoThrowsWhenTheUserDoesNotExist() {
         // Arrange
-        final byte[] photoBytes = {1, 2, 3};
+        final ImageContent photo = new ImageContent(new byte[] {1, 2, 3}, "image/png");
         when(userDao.findById(USER_ID)).thenReturn(Optional.empty());
 
         // Act
         final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
-                () -> userService.updateProfilePhoto(USER_ID, photoBytes));
+                () -> userService.updateProfilePhoto(USER_ID, photo));
 
         // Assert
         assertEquals(USER_ID, thrown.getUserId().longValue());

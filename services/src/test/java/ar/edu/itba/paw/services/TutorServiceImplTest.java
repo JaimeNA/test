@@ -19,6 +19,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.model.ImageContent;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
@@ -112,8 +113,8 @@ class TutorServiceImplTest {
         return basePublication().build();
     }
 
-    private static TutorPublication publicationWithPhoto(final byte[] photoBytes) {
-        return basePublication().profilePhoto(photoBytes).build();
+    private static TutorPublication publicationWithPhoto(final ImageContent photo) {
+        return basePublication().profilePhoto(photo).build();
     }
 
     private static TutorPublication presencialPublication(final long neighborhoodId) {
@@ -166,21 +167,21 @@ class TutorServiceImplTest {
      * One photo per user: the upload goes to the account, and the profile is
      * created for the user as they read after that (the one carrying the photo),
      * not for the pre-upload snapshot. userService.updateProfilePhoto is stubbed
-     * on the exact bytes: under STRICT_STUBS an unused stub fails the test.
+     * on the exact photo: under STRICT_STUBS an unused stub fails the test.
      */
     @Test
     void publishStoresTheUploadedPhotoOnTheAccountAndCreatesTheProfileForTheUpdatedUser() {
         // Arrange
         final Tutor created = publishedTutor();
-        final byte[] photoBytes = { 1, 2, 3 };
+        final ImageContent photo = new ImageContent(new byte[] { 1, 2, 3 }, "image/png");
         final User updatedUser = userWithPhoto();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
-        when(userService.updateProfilePhoto(USER_ID, photoBytes)).thenReturn(updatedUser);
+        when(userService.updateProfilePhoto(USER_ID, photo)).thenReturn(updatedUser);
         when(tutorDao.createProfile(same(updatedUser), any(), any(), anyBoolean(), anyShort(), any(), any()))
                 .thenReturn(created);
 
         // Act
-        final Tutor published = tutorService.publish(USER_ID, publicationWithPhoto(photoBytes));
+        final Tutor published = tutorService.publish(USER_ID, publicationWithPhoto(photo));
 
         // Assert
         assertEquals(created, published);
@@ -484,19 +485,19 @@ class TutorServiceImplTest {
 
     /**
      * The new photo lands on the account, not on the tutor row.
-     * userService.updateProfilePhoto is stubbed on the exact bytes: under
+     * userService.updateProfilePhoto is stubbed on the exact photo: under
      * STRICT_STUBS an unused stub fails the test.
      */
     @Test
     void updateProfileStoresTheNewPhotoOnTheAccountWhenOneIsGiven() {
         // Arrange
         final Tutor existing = publishedTutor();
-        final byte[] photoBytes = { 1, 2, 3 };
+        final ImageContent photo = new ImageContent(new byte[] { 1, 2, 3 }, "image/png");
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(existing));
-        when(userService.updateProfilePhoto(USER_ID, photoBytes)).thenReturn(userWithPhoto());
+        when(userService.updateProfilePhoto(USER_ID, photo)).thenReturn(userWithPhoto());
 
         // Act
-        final Tutor updated = tutorService.updateProfile(USER_ID, publicationWithPhoto(photoBytes));
+        final Tutor updated = tutorService.updateProfile(USER_ID, publicationWithPhoto(photo));
 
         // Assert
         assertEquals(existing, updated);

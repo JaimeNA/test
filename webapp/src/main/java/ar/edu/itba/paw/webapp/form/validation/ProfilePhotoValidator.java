@@ -7,8 +7,6 @@ import javax.validation.ConstraintValidatorContext;
 
 import org.springframework.web.multipart.MultipartFile;
 
-import ar.edu.itba.paw.model.ImageFormat;
-
 public class ProfilePhotoValidator implements ConstraintValidator<ProfilePhoto, MultipartFile> {
 
     /** Tope de la foto de perfil, compartido con el MultipartResolver. */

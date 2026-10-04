@@ -12,6 +12,7 @@ import javax.validation.constraints.Size;
 import org.springframework.web.multipart.MultipartFile;
 
 import ar.edu.itba.paw.model.AppLocale;
+import ar.edu.itba.paw.model.ImageContent;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
@@ -80,7 +81,7 @@ public class EditProfileForm {
     public void setLanguages(final List<StudentLanguageForm> languages) { this.languages = languages; }
 
     /** Null when no new photo was uploaded: the service keeps the current one. */
-    public byte[] getProfilePhotoBytes() {
-        return FormValues.bytesOf(profilePhoto);
+    public ImageContent getProfilePhotoContent() {
+        return FormValues.imageOf(profilePhoto);
     }
 }

@@ -302,9 +302,12 @@ mapear filas a objetos del dominio.
 - Se sirven por un endpoint dedicado, con el `Content-Type` correcto y **404** si no existen. El fallback
   (un avatar genérico) lo decide la vista: un 200 con un placeholder esconde que el dato falta.
 - Tipo y tamaño se validan en el form con un custom validator, para que el error se muestre como
-  cualquier otro error de validación. Detectar el formato real (por los bytes: el `Content-Type` que manda
-  el cliente no es confiable) y convertirlo al dominio es trabajo del service, en una única
-  implementación que comparten todos los flujos que suben archivos.
+  cualquier otro error de validación. El formato real se detecta por los bytes (el `Content-Type` que
+  manda el cliente no es confiable), y eso es trabajo técnico de la web: lo hace una única
+  implementación en `webapp` (`ImageFormat`), que usan el validator y los getters del form. Así el
+  archivo se rechaza apenas llega el request, y el service recibe la imagen con su content type ya
+  resuelto (`ImageContent`) y lo guarda tal cual. Todo flujo que suba imágenes pasa por ese mismo
+  validator.
 - El límite de upload también se configura en el `MultipartResolver`: sin él, un request enorme se lee
   entero a memoria antes de que corra cualquier validación. Excederlo se informa como un error de
   validación, no como un 500.

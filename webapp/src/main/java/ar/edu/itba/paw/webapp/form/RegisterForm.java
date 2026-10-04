@@ -7,6 +7,8 @@ import javax.validation.constraints.Pattern;
 
 import org.springframework.web.multipart.MultipartFile;
 
+import ar.edu.itba.paw.model.ImageContent;
+
 import ar.edu.itba.paw.webapp.form.validation.FieldMatch;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
 
@@ -83,9 +85,9 @@ public class RegisterForm {
     }
 
     /**
-     * Returns the uploaded photo bytes, or {@code null} if no file was uploaded.
+     * Returns the uploaded photo, or {@code null} if no file was uploaded.
      */
-    public byte[] getProfilePhotoBytes() {
-        return FormValues.bytesOf(profilePhoto);
+    public ImageContent getProfilePhotoContent() {
+        return FormValues.imageOf(profilePhoto);
     }
 }

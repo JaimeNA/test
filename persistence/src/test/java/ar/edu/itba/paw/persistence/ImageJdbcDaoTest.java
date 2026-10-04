@@ -11,7 +11,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Image;
-import ar.edu.itba.paw.model.ImageFormat;
+import ar.edu.itba.paw.model.ImageContent;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ImageJdbcDaoTest {
 
     private static final byte[] BYTES = new byte[] {1, 2, 3, 4};
-    private static final ImageFormat FORMAT = ImageFormat.PNG;
+    private static final String CONTENT_TYPE = "image/png";
 
     @Autowired
     private ImageJdbcDao imageDao;
@@ -34,26 +34,25 @@ class ImageJdbcDaoTest {
     @Test
     void createPersistsImageAndReturnsIt() {
         // Arrange
-        final byte[] bytes = BYTES;
-        final ImageFormat format = FORMAT;
+        final ImageContent content = new ImageContent(BYTES, CONTENT_TYPE);
 
         // Act
-        final Image created = imageDao.create(bytes, format);
+        final Image created = imageDao.create(content);
 
         // Assert
         assertTrue(created.getImageId() > 0);
-        assertArrayEquals(bytes, created.getBytes());
-        assertEquals(format, created.getFormat());
+        assertArrayEquals(BYTES, created.getBytes());
+        assertEquals(CONTENT_TYPE, created.getContentType());
 
-        final Integer count = jdbcTemplate.getJdbcOperations().queryForObject(
-                "SELECT COUNT(*) FROM images WHERE image_id = ?", Integer.class, created.getImageId());
-        assertEquals(1, count);
+        final String storedContentType = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT content_type FROM images WHERE image_id = ?", String.class, created.getImageId());
+        assertEquals(CONTENT_TYPE, storedContentType);
     }
 
     @Test
     void findByIdReturnsImageWhenExists() {
         // Arrange
-        final long imageId = insertImage(BYTES, FORMAT.getContentType());
+        final long imageId = insertImage(BYTES, CONTENT_TYPE);
 
         // Act
         final Optional<Image> found = imageDao.findById(imageId);
@@ -62,7 +61,7 @@ class ImageJdbcDaoTest {
         assertTrue(found.isPresent());
         assertEquals(imageId, found.get().getImageId());
         assertArrayEquals(BYTES, found.get().getBytes());
-        assertEquals(FORMAT, found.get().getFormat());
+        assertEquals(CONTENT_TYPE, found.get().getContentType());
     }
 
     @Test
@@ -81,7 +80,7 @@ class ImageJdbcDaoTest {
     @Test
     void deleteRemovesImageFromDatabase() {
         // Arrange
-        final long imageId = insertImage(BYTES, FORMAT.getContentType());
+        final long imageId = insertImage(BYTES, CONTENT_TYPE);
 
         // Act
         imageDao.delete(imageId);
