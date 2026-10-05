@@ -73,7 +73,15 @@ class TutorDetailView {
      */
     ModelAndView of(final long tutorId, final ZoneId viewerZone, final User viewer, final int reviewPage,
                     final ReviewForm boundForm) {
-        final BookingCalendar calendar = reservationService.getBookingCalendar(tutorId, viewerZone);
+
+        ZoneId timeZone = viewerZone;
+
+        // Get the timezone from the user if available
+        if (viewer != null) {
+            timeZone = viewer.getTimezone();
+        }
+
+        final BookingCalendar calendar = reservationService.getBookingCalendar(tutorId, timeZone);
 
         final boolean canReview = viewer != null && reviewService.canReview(viewer.getUserId(), tutorId);
 
