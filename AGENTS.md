@@ -145,7 +145,9 @@ dónde se redirige.
 Otras piezas de la capa web:
 
 - El usuario actual lo resuelve un único `@ControllerAdvice` (`CurrentUserAdvice`, atributo
-  `currentUser`): un solo lugar lee el principal, sin casts de `getPrincipal()` repartidos.
+  `currentUser`): un solo lugar lee el principal, sin casts de `getPrincipal()` repartidos. La única
+  otra lectura es la del `LocaleResolver`, que necesita la zona del usuario antes de que corra cualquier
+  advice.
 - Si varios handlers renderizan la misma vista (el GET y los POST que fallan validación), su armado se
   extrae a un componente web compartido (como `TutorDetailView`) en lugar de duplicarse.
 - Después de un POST exitoso se redirige (Post/Redirect/Get), para que recargar no reenvíe la acción. Si
@@ -359,6 +361,11 @@ La vista sólo presenta: recibe el modelo y lo renderiza.
   `aria-label`s y valores de enums visibles. Todo texto sale de un bundle y existe en los dos.
 - El idioma de la interfaz se negocia con el browser (`Accept-Language`). No se elige por query param,
   que se pierde en la siguiente navegación.
+- La zona horaria del request la resuelve el mismo `LocaleResolver` (`ViewerLocaleContextResolver`): la
+  del perfil si hay sesión; si no, la que el browser reporta en una cookie; si no, la de por defecto.
+  HTTP no informa la zona, y sin un resolver que la dé Spring usa la de la JVM, así que la página se
+  vería en el reloj del servidor. Los controllers la reciben como `ZoneId`: la grilla que se muestra y
+  la reserva que se envía se leen con la misma zona.
 - Los mails no tienen un request del cual tomar el idioma: usan el locale y la zona horaria guardados en
   el perfil del destinatario (ver Mails).
 - Números, montos, fechas y horas se formatean según el locale, con el mismo criterio en toda la app.
