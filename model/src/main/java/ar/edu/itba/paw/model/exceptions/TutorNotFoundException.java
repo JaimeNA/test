@@ -1,6 +1,6 @@
 package ar.edu.itba.paw.model.exceptions;
 
-/** No hay un perfil de tutor publicado con ese id. */
+/** There is no published tutor profile with that id. */
 public class TutorNotFoundException extends RuntimeException {
 
     private final long tutorId;

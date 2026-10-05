@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS users (
     -- pattern as tutor_languages.language_code below: the Language enum is
     -- validated in the service, not the database.
     native_language_code VARCHAR(8),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+	enabled BOOLEAN NOT NULL DEFAULT false
 );
 
 -- H2.1: idempotent structural migration for databases created before this
@@ -89,6 +90,22 @@ CREATE TABLE IF NOT EXISTS tutor_modalities (
     modality VARCHAR(20) NOT NULL,
     PRIMARY KEY (tutor_id, modality),
     CONSTRAINT tutor_modalities_check CHECK (modality IN ('VIRTUAL', 'PRESENCIAL')),
+	FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+-- What a tutor specializes in (business, exams, legal...): one row per
+-- category, same pattern as tutor_modalities. The values mirror the
+-- TutorCategory enum. How many a tutor may carry (TutorCategory.MAX_PER_TUTOR)
+-- is enforced by the form and the service, not here: a CHECK cannot count the
+-- rows of its own table.
+CREATE TABLE IF NOT EXISTS tutor_categories (
+    tutor_id BIGINT NOT NULL,
+    category VARCHAR(30) NOT NULL,
+    PRIMARY KEY (tutor_id, category),
+    CONSTRAINT tutor_categories_check CHECK (category IN (
+        'BUSINESS', 'INTERNATIONAL_EXAM', 'TRAVEL_TOURISM', 'MIGRATION', 'CITIZENSHIP',
+        'CONVERSATION', 'JOB_INTERVIEWS', 'TECH_IT', 'LEGAL', 'HEALTH', 'CUSTOMER_SERVICE',
+        'PUBLIC_SPEAKING_PRO', 'PUBLIC_SPEAKING_EVENTS', 'WRITING', 'ACADEMIC')),
 	FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
@@ -172,6 +189,43 @@ CREATE TABLE IF NOT EXISTS reservations (
     CHECK (price IS NULL OR price >= 0)
 );
 
+-- H8.1: a CONFIRMED class that actually happened, recorded independently of
+-- the reservations row so it survives that row being cancelled/deleted
+-- afterwards — this is what lets a student review a tutor even after
+-- cancelling a *different, later* booking with them.
+CREATE TABLE IF NOT EXISTS class_records (
+    reservation_id BIGINT PRIMARY KEY,
+    tutor_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    student_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    time_end TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reviews (
+    review_id BIGSERIAL PRIMARY KEY,
+    tutor_id BIGINT NOT NULL REFERENCES tutor_profiles(tutor_id) ON DELETE CASCADE,
+    student_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment VARCHAR(1000),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (tutor_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS password_tokens (
+	token_id SERIAL PRIMARY KEY,
+	user_id INTEGER NOT NULL,
+	token VARCHAR(255) NOT NULL UNIQUE,
+	expiration_date TIMESTAMP NOT NULL,
+	FOREIGN KEY(user_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS verification_tokens (
+	token_id SERIAL PRIMARY KEY,
+	user_id INTEGER NOT NULL,
+	token VARCHAR(255) NOT NULL UNIQUE,
+	expiration_date TIMESTAMP NOT NULL,
+	FOREIGN KEY(user_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
 
 CREATE INDEX IF NOT EXISTS idx_tutor_profiles_published
     ON tutor_profiles (published);
@@ -199,6 +253,12 @@ CREATE INDEX IF NOT EXISTS idx_reservations_student_time
 
 CREATE INDEX IF NOT EXISTS idx_reservations_availability_id
     ON reservations (availability_id);
+
+CREATE INDEX IF NOT EXISTS idx_class_records_student_tutor
+    ON class_records (student_id, tutor_id);
+
+CREATE INDEX IF NOT EXISTS idx_reviews_tutor_updated
+    ON reviews (tutor_id, updated_at DESC);
 
 -- Role catalog: without these two rows the app does not start in a working
 -- state. Catalog data, not test data, which is why it lives in the schema.

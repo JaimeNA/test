@@ -9,6 +9,7 @@ import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.TimeBand;
+import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.TutorSortField;
 
@@ -24,6 +25,8 @@ public class TutorSearchForm {
     private static final BigDecimal PRICE_FLOOR = new BigDecimal("2000");
     private static final BigDecimal DEFAULT_PRICE_CEILING = new BigDecimal("40000");
     private static final BigDecimal PRICE_STEP = new BigDecimal("500");
+    /** No tutor's hourly rate can exceed this (see TutorProfileForm.hourlyRate's @Digits(integer = 8)); anything above is a bogus value, not a real ceiling. */
+    private static final BigDecimal PRICE_CEILING_MAX = new BigDecimal("99999999.99");
 
     private static final short FIRST_WEEKDAY = 0;
     private static final short LAST_WEEKDAY = 6;
@@ -34,6 +37,7 @@ public class TutorSearchForm {
     /** Id of a neighborhood from the catalog. An unreadable or nonexistent value does not filter. */
     private Long neighborhood;
     private Set<Modality> modalities = Collections.emptySet();
+    private Set<TutorCategory> categories = Collections.emptySet();
     private Short day;
     private TimeBand band;
     private BigDecimal maxPrice;
@@ -41,6 +45,8 @@ public class TutorSearchForm {
     private BigDecimal priceCeiling;
     private TutorSortField sort;
     private int page;
+    /** "Tutors for you": when set, overrides {@link #language}/{@link #level} with the caller's own languages. */
+    private boolean forYou;
 
     public String getQ() { return q == null ? "" : q.trim(); }
     public void setQ(final String q) { this.q = q; }
@@ -56,6 +62,9 @@ public class TutorSearchForm {
 
     public Set<Modality> getModalities() { return modalities; }
     public void setModalities(final Set<Modality> modalities) { this.modalities = modalities; }
+
+    public Set<TutorCategory> getCategories() { return categories; }
+    public void setCategories(final Set<TutorCategory> categories) { this.categories = categories; }
 
     public Short getDay() {
         return day != null && day >= FIRST_WEEKDAY && day <= LAST_WEEKDAY ? day : null;
@@ -76,6 +85,9 @@ public class TutorSearchForm {
     public TutorSortField getSort() { return sort == null ? TutorSortField.NEWEST : sort; }
     public void setSort(final TutorSortField sort) { this.sort = sort; }
 
+    public boolean isForYou() { return forYou; }
+    public void setForYou(final boolean forYou) { this.forYou = forYou; }
+
     /** A page out of range or unreadable shows the first one, never an error. */
     public int getPage() { return Math.max(page, 1); }
     public void setPage(final int page) { this.page = page; }
@@ -87,14 +99,22 @@ public class TutorSearchForm {
 
     /** The default, or the ceiling the user picked by hand (always > floor). */
     public BigDecimal getPriceCeiling() {
-        return priceCeiling != null && priceCeiling.compareTo(PRICE_FLOOR) > 0 ? priceCeiling : DEFAULT_PRICE_CEILING;
+        return priceCeiling != null && priceCeiling.compareTo(PRICE_FLOOR) > 0
+                && priceCeiling.compareTo(PRICE_CEILING_MAX) <= 0
+                ? priceCeiling : DEFAULT_PRICE_CEILING;
     }
     public BigDecimal getPriceStep() { return PRICE_STEP; }
+
+    /** Only a ceiling picked by hand travels in the URL: the default one is implied. */
+    public boolean isPriceCeilingCustom() {
+        return getPriceCeiling().compareTo(DEFAULT_PRICE_CEILING) != 0;
+    }
 
     /** If something is filtered, the empty listing offers to clear instead of publish. */
     public boolean isFiltered() {
         return !getQ().isEmpty() || language != null || level != null || neighborhood != null
-                || !effectiveModalities().isEmpty() || getDay() != null || band != null || isPriceCapped();
+                || !effectiveModalities().isEmpty() || !categories.isEmpty() || getDay() != null || band != null
+                || isPriceCapped() || forYou;
     }
 
     /** Neither or both modalities checked are equivalent to not filtering. */
@@ -102,14 +122,20 @@ public class TutorSearchForm {
         return modalities.size() == Modality.values().length ? Collections.emptySet() : modalities;
     }
 
-    public TutorSearchCriteria toCriteria(final Language queryLanguage) {
+    /**
+     * @param userId the caller, or null if anonymous; it travels in the criteria
+     *               only when {@link #isForYou()}, and the service decides what
+     *               "tutors for you" means for that user.
+     */
+    public TutorSearchCriteria toCriteria(final Long userId) {
         return TutorSearchCriteria.builder()
                 .query(getQ())
-                .queryLanguage(queryLanguage)
                 .language(language)
                 .minLevel(level)
+                .forYouUserId(forYou ? userId : null)
                 .neighborhoodId(neighborhood)
                 .modalities(effectiveModalities())
+                .categories(categories)
                 .maxHourlyRate(isPriceCapped() ? getMaxPrice() : null)
                 .weekday(getDay())
                 .timeBand(band)

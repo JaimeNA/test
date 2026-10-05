@@ -1,0 +1,94 @@
+package ar.edu.itba.paw.services;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.RatingSummary;
+import ar.edu.itba.paw.model.Review;
+import ar.edu.itba.paw.model.exceptions.ReviewAlreadyExistsException;
+import ar.edu.itba.paw.model.exceptions.ReviewNotAllowedException;
+import ar.edu.itba.paw.persistence.ReviewDao;
+
+@Service
+public class ReviewServiceImpl implements ReviewService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ReviewServiceImpl.class);
+
+    private final ReviewDao reviewDao;
+    private final ReservationService reservationService;
+
+    @Autowired
+    public ReviewServiceImpl(final ReviewDao reviewDao, @Lazy final ReservationService reservationService) {
+        this.reviewDao = reviewDao;
+        this.reservationService = reservationService;
+    }
+
+    @Transactional
+    @Override
+    public void saveReview(final long studentId, final long tutorId, final int rating, final String comment) {
+        if (!canReview(studentId, tutorId)) {
+            throw new ReviewNotAllowedException(studentId, tutorId);
+        }
+
+        if (reviewDao.findByTutorAndStudent(tutorId, studentId).isPresent()) {
+            reviewDao.update(tutorId, studentId, rating, comment);
+            LOGGER.info("Review updated: tutorId={}, studentId={}", tutorId, studentId);
+            return;
+        }
+
+        try {
+            reviewDao.create(tutorId, studentId, rating, comment);
+        } catch (final DuplicateKeyException e) {
+            // The UNIQUE(tutor_id, student_id) index is the only source of
+            // truth: two concurrent submissions from the same student can
+            // both pass the check above; only one of the two inserts.
+            throw new ReviewAlreadyExistsException(tutorId, studentId);
+        }
+        LOGGER.info("Review created: tutorId={}, studentId={}", tutorId, studentId);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public boolean canReview(final long studentId, final long tutorId) {
+        return reservationService.hasCompletedClassWith(studentId, tutorId);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Optional<Review> findOwnReview(final long studentId, final long tutorId) {
+        return reviewDao.findByTutorAndStudent(tutorId, studentId);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Page<Review> getReviews(final long tutorId, final int page, final int pageSize) {
+        final int totalItems = reviewDao.countByTutor(tutorId);
+        final List<Review> items = totalItems == 0
+                ? Collections.emptyList()
+                : reviewDao.findByTutor(tutorId, page, pageSize);
+        return new Page<>(items, page, pageSize, totalItems);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public RatingSummary getSummary(final long tutorId) {
+        return getSummaries(List.of(tutorId)).getOrDefault(tutorId, RatingSummary.EMPTY);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Map<Long, RatingSummary> getSummaries(final List<Long> tutorIds) {
+        return reviewDao.getSummaries(tutorIds);
+    }
+}

@@ -1,6 +1,6 @@
 <%@ tag language="java" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
-<%@ attribute name="level" required="true" rtexprvalue="true" description="1 a 4" %>
+<%@ attribute name="level" required="true" rtexprvalue="true" description="1 to 4" %>
 <%@ attribute name="text" required="true" rtexprvalue="true" %>
 
 <c:choose>

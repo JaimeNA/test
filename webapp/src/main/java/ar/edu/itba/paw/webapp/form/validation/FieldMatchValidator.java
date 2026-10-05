@@ -1,8 +1,10 @@
 package ar.edu.itba.paw.webapp.form.validation;
 
+import java.lang.reflect.Field;
+import java.util.Objects;
+
 import javax.validation.ConstraintValidator;
 import javax.validation.ConstraintValidatorContext;
-import java.lang.reflect.Field;
 
 public class FieldMatchValidator implements ConstraintValidator<FieldMatch, Object> {
     private String firstFieldName;
@@ -16,28 +18,42 @@ public class FieldMatchValidator implements ConstraintValidator<FieldMatch, Obje
 
     @Override
     public boolean isValid(final Object value, final ConstraintValidatorContext context) {
-        try {
-            final Field firstField = value.getClass().getDeclaredField(firstFieldName);
-            firstField.setAccessible(true);
-            final Object firstObj = firstField.get(value);
-
-            final Field secondField = value.getClass().getDeclaredField(secondFieldName);
-            secondField.setAccessible(true);
-            final Object secondObj = secondField.get(value);
-
-            final boolean isValid = firstObj == null && secondObj == null || firstObj != null && firstObj.equals(secondObj);
-
-            if (!isValid) {
-                context.disableDefaultConstraintViolation();
-                context.buildConstraintViolationWithTemplate(context.getDefaultConstraintMessageTemplate())
-                        .addPropertyNode(secondFieldName)
-                        .addConstraintViolation();
-            }
-
-            return isValid;
-        } catch (final Exception ignore) {
-            // ignore
+        if (value == null) {
+            return true;
         }
-        return true;
+
+        final Object firstObj = getFieldValue(value, firstFieldName);
+        final Object secondObj = getFieldValue(value, secondFieldName);
+
+        final boolean isValid = Objects.equals(firstObj, secondObj);
+
+        if (!isValid) {
+            context.disableDefaultConstraintViolation();
+            context.buildConstraintViolationWithTemplate(context.getDefaultConstraintMessageTemplate())
+                    .addPropertyNode(secondFieldName)
+                    .addConstraintViolation();
+        }
+
+        return isValid;
+    }
+
+    private static Object getFieldValue(final Object target, final String fieldName) {
+        Class<?> current = target.getClass();
+        while (current != null && current != Object.class) {
+            try {
+                final Field field = current.getDeclaredField(fieldName);
+                field.setAccessible(true);
+                return field.get(target);
+            } catch (final NoSuchFieldException e) {
+                current = current.getSuperclass();
+            } catch (final IllegalAccessException e) {
+                throw new IllegalStateException(
+                        String.format("FieldMatchValidator could not access field '%s' on class %s",
+                                fieldName, target.getClass().getName()), e);
+            }
+        }
+        throw new IllegalStateException(
+                String.format("FieldMatchValidator could not find field '%s' on class %s",
+                        fieldName, target.getClass().getName()));
     }
 }

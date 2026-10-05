@@ -20,6 +20,9 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
 @Documented
 public @interface MaxDuration {
 
+    /** Length in minutes of each block of the grid; must divide a day evenly. */
+    int slotMinutes() default 30;
+
     String message() default "{constraints.maxDuration}";
 
     Class<?>[] groups() default {};

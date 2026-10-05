@@ -1,0 +1,25 @@
+package ar.edu.itba.paw.persistence;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import ar.edu.itba.paw.model.RatingSummary;
+import ar.edu.itba.paw.model.Review;
+
+public interface ReviewDao {
+
+    void create(long tutorId, long studentId, int rating, String comment);
+
+    void update(long tutorId, long studentId, int rating, String comment);
+
+    Optional<Review> findByTutorAndStudent(long tutorId, long studentId);
+
+    /** A tutor's reviews, most recently edited first. */
+    List<Review> findByTutor(long tutorId, int page, int pageSize);
+
+    int countByTutor(long tutorId);
+
+    /** One entry per id that has at least one review; an id with none is simply absent. */
+    Map<Long, RatingSummary> getSummaries(List<Long> tutorIds);
+}

@@ -3,6 +3,7 @@ package ar.edu.itba.paw.model;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.EnumSet;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
@@ -15,6 +16,15 @@ public class User {
      */
     public static final ZoneId DEFAULT_TIMEZONE = ZoneId.of("America/Argentina/Buenos_Aires");
 
+    /**
+     * The form an email is stored and looked up in. An address identifies one
+     * account whatever case it is typed in, so "Ana@Mail.com" and
+     * "ana@mail.com" must hit the same row and never create two.
+     */
+    public static String normalizeEmail(final String email) {
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+    }
+
     private final long userId;
     private final String email;
     private final String password;
@@ -26,6 +36,7 @@ public class User {
     private final Long profileImageId;
     private final Language nativeLanguage;
     private final Set<Role> roles;
+    private final Boolean enabled;
 
     public User(
             final long userId,
@@ -35,9 +46,10 @@ public class User {
             final String description,
             final String locale,
             final ZoneId timezone,
-            final OffsetDateTime createdAt
+            final OffsetDateTime createdAt,
+            final Boolean enabled
     ) {
-        this(userId, email, password, name, description, locale, timezone, createdAt, null, null);
+        this(userId, email, password, name, description, locale, timezone, createdAt, null, null, enabled);
     }
 
     /**
@@ -55,10 +67,11 @@ public class User {
             final ZoneId timezone,
             final OffsetDateTime createdAt,
             final Long profileImageId,
-            final Language nativeLanguage
+            final Language nativeLanguage,
+            final Boolean enabled
     ) {
         this(userId, email, password, name, description, locale, timezone, createdAt, profileImageId,
-                nativeLanguage, EnumSet.noneOf(Role.class));
+                nativeLanguage, EnumSet.noneOf(Role.class), enabled);
     }
 
     public User(
@@ -72,7 +85,8 @@ public class User {
             final OffsetDateTime createdAt,
             final Long profileImageId,
             final Language nativeLanguage,
-            final Set<Role> roles
+            final Set<Role> roles,
+            final Boolean enabled
     ) {
         this.userId = userId;
         this.email = email;
@@ -85,6 +99,7 @@ public class User {
         this.profileImageId = profileImageId;
         this.nativeLanguage = nativeLanguage;
         this.roles = roles;
+        this.enabled = enabled;
     }
 
     public long getUserId() { return userId; }
@@ -101,11 +116,12 @@ public class User {
     /** Null when the user never said which language they already speak. */
     public Language getNativeLanguage() { return nativeLanguage; }
     public Set<Role> getRoles() { return roles; }
+    public Boolean getEnabled() { return enabled; }
 
     /** The same user with {@code roles} attached; every other field is kept. */
     public User withRoles(final Set<Role> roles) {
         return new User(userId, email, password, name, description, locale, timezone, createdAt,
-                profileImageId, nativeLanguage, roles);
+                profileImageId, nativeLanguage, roles, enabled);
     }
 
     @Override

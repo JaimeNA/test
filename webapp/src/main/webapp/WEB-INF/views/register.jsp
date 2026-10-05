@@ -39,7 +39,7 @@
                                                     <spring:message code="register.name.label" />
                                                 </label>
                                                 <spring:message var="namePlaceholder"
-                                                    code="register.name.placeholder" />
+                                                    code="register.name.placeholder" htmlEscape="false" />
                                                 <form:input path="name" id="reg-name" cssClass="paw-input"
                                                     cssErrorClass="paw-input paw-input-error"
                                                     placeholder="${namePlaceholder}" autocomplete="name" />
@@ -51,7 +51,7 @@
                                                     <spring:message code="register.email.label" />
                                                 </label>
                                                 <spring:message var="emailPlaceholder"
-                                                    code="register.email.placeholder" />
+                                                    code="register.email.placeholder" htmlEscape="false" />
                                                 <form:input path="email" id="reg-email" type="email"
                                                     cssClass="paw-input" cssErrorClass="paw-input paw-input-error"
                                                     placeholder="${emailPlaceholder}" autocomplete="email" />
@@ -64,7 +64,7 @@
                                                 </label>
                                                 <div class="paw-password-wrap">
                                                     <spring:message var="passwordPlaceholder"
-                                                        code="register.password.placeholder" />
+                                                        code="register.password.placeholder" htmlEscape="false" />
                                                     <form:password path="password" id="reg-password"
                                                         cssClass="paw-input" cssErrorClass="paw-input paw-input-error"
                                                         placeholder="${passwordPlaceholder}"
@@ -93,7 +93,7 @@
                                                 </label>
                                                 <div class="paw-password-wrap">
                                                     <spring:message var="confirmPasswordPlaceholder"
-                                                        code="register.confirmPassword.placeholder" />
+                                                        code="register.confirmPassword.placeholder" htmlEscape="false" />
                                                     <form:password path="confirmPassword" id="reg-confirmPassword"
                                                         cssClass="paw-input" cssErrorClass="paw-input paw-input-error"
                                                         placeholder="${confirmPasswordPlaceholder}"
@@ -149,7 +149,7 @@
                                         </div>
 
                                         <div class="paw-newtutor-footer">
-                                            <spring:message var="cancelBtnText" code="register.cancelBtn" />
+                                            <spring:message var="cancelBtnText" code="register.cancelBtn" htmlEscape="false" />
                                             <ui:button text="${cancelBtnText}" type="ghost" size="md"
                                                 href="${pageContext.request.contextPath}/" />
                                             <button type="submit" class="paw-btn paw-btn-primary paw-btn-md"

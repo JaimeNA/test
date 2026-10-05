@@ -1,12 +1,10 @@
 package ar.edu.itba.paw.webapp.config;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Locale;
-import java.util.TimeZone;
 import javax.sql.DataSource;
 import java.util.Properties;
-import java.util.concurrent.Executor;
-import java.util.concurrent.ThreadPoolExecutor;
 
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.DataSourceInitializer;
@@ -14,7 +12,6 @@ import org.springframework.jdbc.datasource.init.DatabasePopulator;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.format.FormatterRegistry;
 import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.ViewResolver;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
@@ -22,12 +19,14 @@ import org.springframework.web.servlet.view.InternalResourceViewResolver;
 import org.springframework.web.multipart.commons.CommonsMultipartResolver;
 import org.springframework.web.servlet.view.JstlView;
 import org.springframework.web.servlet.LocaleResolver;
+import org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;
 import org.springframework.web.multipart.MultipartResolver;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.context.annotation.PropertySource;
@@ -37,15 +36,16 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.MessageSource;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.thymeleaf.spring5.SpringTemplateEngine;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import org.thymeleaf.templateresolver.ITemplateResolver;
 
-import ar.edu.itba.paw.model.User;
-import ar.edu.itba.paw.webapp.converter.StringToTimeSlotConverter;
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
-import ar.edu.itba.paw.webapp.i18n.UserLocaleContextResolver;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import ar.edu.itba.paw.webapp.interceptor.VerificationInterceptor;
 
 /**
  * Web layer configuration, and the only place in the repo where the database
@@ -55,8 +55,10 @@ import ar.edu.itba.paw.webapp.i18n.UserLocaleContextResolver;
 @EnableWebMvc
 @EnableTransactionManagement
 @EnableAsync
+@EnableScheduling
 @ComponentScan({
     "ar.edu.itba.paw.webapp.controller",
+    "ar.edu.itba.paw.webapp.interceptor",
     "ar.edu.itba.paw.services",
     "ar.edu.itba.paw.persistence"
 })
@@ -88,11 +90,8 @@ public class WebConfig implements WebMvcConfigurer {
     @Value("${mail.password}")
     private String mailPassword;
 
-    // Make the converter visible
-    @Override
-    public void addFormatters(final FormatterRegistry registry) {
-        registry.addConverter(new StringToTimeSlotConverter());
-    }
+    @Autowired
+    private VerificationInterceptor verificationInterceptor;
 
     /**
      * Static assets, served with {@code Cache-Control: no-cache}: the browser
@@ -125,26 +124,25 @@ public class WebConfig implements WebMvcConfigurer {
         final ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasenames("i18n/messages", "i18n/email_messages");
         messageSource.setDefaultEncoding(StandardCharsets.UTF_8.name());
-        // A key missing from a locale bundle falls back to the default bundle
-        // (messages.properties, Spanish), not to the server's JVM locale.
+        // Otherwise an unresolved locale falls back to the server's OS locale
+        // instead of the app's own default, so a server redeploy on a
+        // different machine would silently change which language users see.
         messageSource.setFallbackToSystemLocale(false);
         return messageSource;
     }
 
     /**
-     * Locale and time zone of every request. The view layer runs in Spanish
-     * for now: the English bundle is only partially filled, so a negotiated
-     * locale rendered a mix of both languages on the same screen (e.g. an
-     * English browser got "Neighborhood" inside an otherwise Spanish page).
-     * Drop the default locale once messages_en.properties is complete. The
-     * time zone is the user's own (see {@link UserLocaleContextResolver});
-     * the default only applies to a visitor whose browser has not said yet.
+     * Only ES/EN are negotiated from {@code Accept-Language}: without
+     * restricting it, any browser locale (e.g. "fr") would be accepted,
+     * persisted on the user and later rejected by {@link AppLocale#fromCode}.
      */
     @Bean
     public LocaleResolver localeResolver() {
-        final UserLocaleContextResolver resolver = new UserLocaleContextResolver();
-        resolver.setDefaultLocale(Locale.of("es"));
-        resolver.setDefaultTimeZone(TimeZone.getTimeZone(User.DEFAULT_TIMEZONE));
+        final AcceptHeaderLocaleResolver resolver = new AcceptHeaderLocaleResolver();
+        resolver.setSupportedLocales(Arrays.asList(
+                Locale.forLanguageTag(AppLocale.ES.getCode()),
+                Locale.forLanguageTag(AppLocale.EN.getCode())));
+        resolver.setDefaultLocale(Locale.forLanguageTag(AppLocale.ES.getCode()));
         return resolver;
     }
 
@@ -236,5 +234,22 @@ public class WebConfig implements WebMvcConfigurer {
         templateEngine.setTemplateResolver(templateResolver);
         templateEngine.setTemplateEngineMessageSource(messageSource());
         return templateEngine;
+    }
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(verificationInterceptor)
+                .addPathPatterns("/**")
+                .excludePathPatterns(
+                    "/not-verified",
+                    "/login",
+                    "/register",
+                    "/forgot-password",
+                    "/reset-password",
+                    "/send-verification-email",
+                    "/verification-status",
+                    "/verify-email",
+                    "/assets/**"
+                );
     }
 }

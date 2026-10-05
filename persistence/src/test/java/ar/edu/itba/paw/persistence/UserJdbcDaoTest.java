@@ -6,6 +6,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
@@ -14,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.User;
-import ar.edu.itba.paw.persistence.config.TestPersistenceConfig;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -38,43 +39,85 @@ class UserJdbcDaoTest {
     private NamedParameterJdbcTemplate jdbcTemplate;
 
     @Test
-    void createInsertsAndReturnsTheNewUser() {
-        final User created = userDao.create("new@test.com", "Ana", "hashed-pw", "es", User.DEFAULT_TIMEZONE, null);
+    void createReturnsTheNewUser() {
+        // Arrange
+        final String email = "new@test.com";
 
-        assertEquals("new@test.com", created.getEmail());
+        // Act
+        final User created = userDao.create(email, "Ana", "hashed-pw", "es", User.DEFAULT_TIMEZONE, null);
+
+        // Assert
+        assertEquals(email, created.getEmail());
+    }
+
+    @Test
+    void createStoresThePassword() {
+        // Arrange
+        final String hashedPassword = "hashed-pw";
+
+        // Act
+        final User created = userDao.create("new@test.com", "Ana", hashedPassword, "es", User.DEFAULT_TIMEZONE, null);
+
+        // Assert
         final String storedPassword = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT password FROM users WHERE user_id = ?", String.class, created.getUserId());
-        assertEquals("hashed-pw", storedPassword);
+        assertEquals(hashedPassword, storedPassword);
+    }
+
+    @Test
+    void createReturnsTheGivenTimezone() {
+        // Arrange
+        final ZoneId signUpZone = MADRID;
+
+        // Act
+        final User created = userDao.create("madrid@test.com", "Ana", "hashed-pw", "es", signUpZone, null);
+
+        // Assert
+        assertEquals(signUpZone, created.getTimezone());
     }
 
     /** The zone a visitor signed up in is what the row gets, not the column default. */
     @Test
     void createStoresTheGivenTimezone() {
-        final User created = userDao.create("madrid@test.com", "Ana", "hashed-pw", "es", MADRID, null);
+        // Arrange
+        final ZoneId signUpZone = MADRID;
 
-        assertEquals(MADRID, created.getTimezone());
-        assertEquals("Europe/Madrid", jdbcTemplate.getJdbcOperations().queryForObject(
-                "SELECT timezone FROM users WHERE user_id = ?", String.class, created.getUserId()));
+        // Act
+        final User created = userDao.create("madrid@test.com", "Ana", "hashed-pw", "es", signUpZone, null);
+
+        // Assert
+        final String storedTimezone = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT timezone FROM users WHERE user_id = ?", String.class, created.getUserId());
+        assertEquals(signUpZone.getId(), storedTimezone);
     }
 
     @Test
     void findByEmailReturnsTheMatchingUser() {
+        // Arrange
         final long id = insertUser("find@test.com");
 
+        // Act
         final Optional<User> found = userDao.findByEmail("find@test.com");
 
+        // Assert
         assertEquals(id, found.orElseThrow(AssertionError::new).getUserId());
     }
 
     @Test
     void findByEmailIsEmptyForAnUnknownEmail() {
-        final Optional<User> found = userDao.findByEmail("nobody@test.com");
+        // Arrange
+        final String unknownEmail = "nobody@test.com";
 
+        // Act
+        final Optional<User> found = userDao.findByEmail(unknownEmail);
+
+        // Assert
         assertTrue(found.isEmpty());
     }
 
     @Test
     void findByIdMapsEveryColumn() {
+        // Arrange
         final long imageId = insertImage();
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO users (email, name, password, description, locale, timezone, profile_image_id, "
@@ -83,8 +126,10 @@ class UserJdbcDaoTest {
         final long id = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT user_id FROM users WHERE email = ?", Long.class, "full@test.com");
 
+        // Act
         final Optional<User> found = userDao.findById(id);
 
+        // Assert
         final User user = found.orElseThrow(AssertionError::new);
         assertEquals("full@test.com", user.getEmail());
         assertEquals("Ana", user.getName());
@@ -96,12 +141,31 @@ class UserJdbcDaoTest {
         assertEquals(Language.FR, user.getNativeLanguage());
     }
 
-    @Test
-    void findByIdMapsMissingPhotoAndNativeLanguageAsNull() {
-        final long id = insertUser("plain@test.com");
+    /** Every teachable language survives the round trip through its stored code. */
+    @ParameterizedTest
+    @EnumSource(Language.class)
+    void findByIdMapsEveryNativeLanguageCode(final Language language) {
+        // Arrange
+        final long id = insertUser("native@test.com");
+        jdbcTemplate.getJdbcOperations().update(
+                "UPDATE users SET native_language_code = ? WHERE user_id = ?", language.getCode(), id);
 
+        // Act
         final Optional<User> found = userDao.findById(id);
 
+        // Assert
+        assertEquals(language, found.orElseThrow(AssertionError::new).getNativeLanguage());
+    }
+
+    @Test
+    void findByIdMapsMissingPhotoAndNativeLanguageAsNull() {
+        // Arrange
+        final long id = insertUser("plain@test.com");
+
+        // Act
+        final Optional<User> found = userDao.findById(id);
+
+        // Assert
         final User user = found.orElseThrow(AssertionError::new);
         assertNull(user.getProfileImageId());
         assertNull(user.getNativeLanguage());
@@ -109,10 +173,13 @@ class UserJdbcDaoTest {
 
     @Test
     void updateChangesNameLocaleAndTimezone() {
+        // Arrange
         final long id = insertUser("update@test.com");
 
+        // Act
         userDao.update(id, "New Name", "en", MADRID, null, null);
 
+        // Assert
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT name, locale, timezone FROM users WHERE user_id = ?", id);
         assertEquals("New Name", row.get("name"));
@@ -122,11 +189,14 @@ class UserJdbcDaoTest {
 
     @Test
     void updateChangesProfileImageIdAndNativeLanguage() {
+        // Arrange
         final long id = insertUser("photo@test.com");
         final long imageId = insertImage();
 
+        // Act
         userDao.update(id, "New Name", "es", User.DEFAULT_TIMEZONE, imageId, "fr");
 
+        // Assert
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT profile_image_id, native_language_code FROM users WHERE user_id = ?", id);
         assertEquals(imageId, ((Number) row.get("profile_image_id")).longValue());
@@ -135,6 +205,7 @@ class UserJdbcDaoTest {
 
     @Test
     void updateProfileImageReplacesOnlyThePhoto() {
+        // Arrange
         final long id = insertUser("newphoto@test.com");
         final long oldImageId = insertImage();
         final long newImageId = insertImage();
@@ -142,8 +213,10 @@ class UserJdbcDaoTest {
                 "UPDATE users SET profile_image_id = ?, name = ?, native_language_code = ? WHERE user_id = ?",
                 oldImageId, "Keep Me", "fr", id);
 
+        // Act
         userDao.updateProfileImage(id, newImageId);
 
+        // Assert
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT profile_image_id, name, native_language_code FROM users WHERE user_id = ?", id);
         assertEquals(newImageId, ((Number) row.get("profile_image_id")).longValue());
@@ -153,11 +226,14 @@ class UserJdbcDaoTest {
 
     @Test
     void updateDoesNotTouchThePassword() {
+        // Arrange
         final long id = insertUser("keeppass@test.com");
         jdbcTemplate.getJdbcOperations().update("UPDATE users SET password = ? WHERE user_id = ?", "original-hash", id);
 
+        // Act
         userDao.update(id, "New Name", "es", User.DEFAULT_TIMEZONE, null, null);
 
+        // Assert
         final String password = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT password FROM users WHERE user_id = ?", String.class, id);
         assertEquals("original-hash", password);
@@ -165,10 +241,13 @@ class UserJdbcDaoTest {
 
     @Test
     void updatePasswordChangesOnlyThePassword() {
+        // Arrange
         final long id = insertUser("changepass@test.com");
 
+        // Act
         userDao.updatePassword(id, "new-hashed-pw");
 
+        // Assert
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT password, name FROM users WHERE user_id = ?", id);
         assertEquals("new-hashed-pw", row.get("password"));

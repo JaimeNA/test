@@ -1,7 +1,7 @@
 /**
- * "Publish your tutor profile" screen (/nuevo-tutor).
+ * "Publish your tutor profile" screen (/new-tutor).
  *
- * A regular MVC form: the POST to /nuevo-tutor does the creation and the
+ * A regular MVC form: the POST to /new-tutor does the creation and the
  * validation is the server's. All this script does is drive the controls that
  * are not inputs (language/level/modality toggles and the availability grid)
  * and dump them into hidden inputs right before submitting. If the submission
@@ -64,13 +64,22 @@
   function applyHourRangeVisibility() {
     hideRowsOutsideRange(grid, Number($startHour.value), Number($endHour.value));
   }
+  function pruneAvailabilityOutsideRange(startH, endH) {
+    Array.from(editAvailability).forEach(function (key) {
+      var slot = Number(key.split("-")[1]);
+      var hour = Math.floor(slot / 2);
+      if (hour < startH || hour >= endH) editAvailability.delete(key);
+    });
+  }
   $startHour.addEventListener("change", function () {
     if (Number($startHour.value) >= Number($endHour.value)) $endHour.value = Number($startHour.value) + 1;
-    applyHourRangeVisibility();
+    pruneAvailabilityOutsideRange(Number($startHour.value), Number($endHour.value));
+    paintEditGrid();
   });
   $endHour.addEventListener("change", function () {
     if (Number($endHour.value) <= Number($startHour.value)) $startHour.value = Number($endHour.value) - 1;
-    applyHourRangeVisibility();
+    pruneAvailabilityOutsideRange(Number($startHour.value), Number($endHour.value));
+    paintEditGrid();
   });
 
   // ---- editable grid (drag-select) ------------------------------
@@ -88,7 +97,8 @@
       cell.className = "paw-slotgrid-cell paw-slotgrid-cell-" + state;
     });
     applyHourRangeVisibility();
-    document.getElementById("nt-avail-count").textContent = (count / 2) + " h marcadas";
+    var $availCount = document.getElementById("nt-avail-count");
+    $availCount.textContent = P.format($availCount.dataset.template, [count / 2]);
   }
 
   grid.addEventListener("mousedown", function (e) {
@@ -237,9 +247,10 @@
       if (input.value) selectedModalities.add(input.value);
     });
 
-    $dynamic.querySelectorAll('input[name="availability"]').forEach(function (input) {
-      if (input.value) editAvailability.add(input.value);
-    });
+    $dynamic.querySelectorAll('input[name^="availability["]').forEach(function (input) {
+      var parts = input.name.match(/^availability\[(\d+)\]\[(\d+)\]$/);
+      if (parts) editAvailability.add(parts[1] + "-" + parts[2]);
+  });
 
     var byIndex = {};
     $dynamic.querySelectorAll('input[name^="languages["]').forEach(function (input) {
@@ -275,7 +286,8 @@
     });
 
     Array.from(editAvailability).forEach(function (key) {
-      $dynamic.appendChild(hiddenInput("availability", key));
+      var parts = key.split("-");
+      $dynamic.appendChild(hiddenInput("availability[" + parts[0] + "][" + parts[1] + "]", "true"));
     });
 
     // A checked language with no levels is sent anyway, empty: that way the

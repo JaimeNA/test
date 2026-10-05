@@ -1,6 +1,6 @@
 package ar.edu.itba.paw.model;
 
-/** Como da las clases un tutor. PRESENCIAL exige direccion; VIRTUAL no. */
+/** How a tutor gives classes. PRESENCIAL requires a neighborhood; VIRTUAL does not. */
 public enum Modality {
     VIRTUAL, PRESENCIAL
 }

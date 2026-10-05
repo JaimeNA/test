@@ -5,7 +5,9 @@ import java.text.NumberFormat;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.chrono.IsoChronology;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.FormatStyle;
 import java.util.Locale;
 
@@ -18,9 +20,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.MessageSource;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.spring5.SpringTemplateEngine;
@@ -55,24 +57,11 @@ public class EmailServiceImpl implements EmailService {
 
     @Async
     @Override
-    public void sendWelcomeEmail(User user) {
-
-        final Context thymeleafContext = new Context(localeOf(user));
-        thymeleafContext.setVariable("recipientName", user.getName());
-        thymeleafContext.setVariable("baseUrl", baseUrl);
-        final String htmlBody = thymeleafTemplateEngine.process("welcome", thymeleafContext);
-        final String subject = messageSource.getMessage("email.welcome.title", null, thymeleafContext.getLocale());
-        try {
-            sendHtmlMessage(user.getEmail(), subject, htmlBody);
-        } catch (MessagingException e) {
-            LOGGER.error("Failed to send welcome email to {}", user.getEmail(), e);
-        }
-    }
-
-    @Async
-    @Override
-    public void sendReservationMadeTutorEmail(User student, User tutor, Reservation reservation) {
+    public void sendReservationMadeTutorEmail(User student, User tutor, Reservation reservation, String studentGoal) {
         final Context context = reservationContext(tutor, student, reservation);
+        // Only the goal for the language being booked, never the student's other
+        // languages: the tutor is told why this class, not the whole profile.
+        context.setVariable("goal", studentGoal);
         final String htmlBody = thymeleafTemplateEngine.process("tutor-reservation-notify", context);
         final String subject = messageSource.getMessage("email.reservation.made.tutor.title", null,
                 context.getLocale());
@@ -129,6 +118,42 @@ public class EmailServiceImpl implements EmailService {
         }
     }
 
+    @Async
+    @Override
+    public void sendChangePasswordEmail(User user, String resetToken) {
+
+        String resetUrl = baseUrl + "/reset-password?token=" + resetToken;
+
+        final Context thymeleafContext = new Context(localeOf(user));
+        thymeleafContext.setVariable("recipientName", user.getName());
+        thymeleafContext.setVariable("actionUrl", resetUrl);
+        final String htmlBody = thymeleafTemplateEngine.process("reset-password", thymeleafContext);
+        final String subject = messageSource.getMessage("email.resetPassword.title", null, thymeleafContext.getLocale());
+        try {
+            sendHtmlMessage(user.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send reset password email to {}", user.getEmail(), e);
+        }
+    }
+
+    @Async
+    @Override
+    public void sendVerificationEmail(User user, String resetToken) {
+
+        String resetUrl = baseUrl + "/verify-email?token=" + resetToken;
+
+        final Context thymeleafContext = new Context(localeOf(user));
+        thymeleafContext.setVariable("recipientName", user.getName());
+        thymeleafContext.setVariable("actionUrl", resetUrl);
+        final String htmlBody = thymeleafTemplateEngine.process("email-verification", thymeleafContext);
+        final String subject = messageSource.getMessage("email.verification.title", null, thymeleafContext.getLocale());
+        try {
+            sendHtmlMessage(user.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send verify email email to {}", user.getEmail(), e);
+        }
+    }
+
     /** What the reservation mails share: who reads it and who the other party is, is all that changes. */
     private Context reservationContext(User recipient, User otherParty, Reservation reservation) {
         final Locale locale = localeOf(recipient);
@@ -153,11 +178,20 @@ public class EmailServiceImpl implements EmailService {
     private static String formatWhen(OffsetDateTime start, OffsetDateTime end, Locale locale, ZoneId zone) {
         final ZonedDateTime startInZone = start.atZoneSameInstant(zone);
         final ZonedDateTime endInZone = end.atZoneSameInstant(zone);
-        final DateTimeFormatter dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale);
+        final DateTimeFormatter dateFmt = dateFmtWithoutYear(locale);
         final DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("HH:mm", locale);
 
         return startInZone.format(dateFmt) + ", " + startInZone.format(timeFmt) + " - " + endInZone.format(timeFmt)
                 + " (" + zone.getId() + ")";
+    }
+
+    private static DateTimeFormatter dateFmtWithoutYear(Locale locale) {
+        final String fullPattern = DateTimeFormatterBuilder.getLocalizedDateTimePattern(
+                FormatStyle.FULL, null, IsoChronology.INSTANCE, locale);
+        final String patternWithoutYear = fullPattern
+                .replaceAll("[,/\\s]*'de'\\s*y+[^'\\w]*|[,/\\s]*y+[^'\\w]*", "")
+                .trim();
+        return DateTimeFormatter.ofPattern(patternWithoutYear, locale);
     }
 
     private static String formatPrice(BigDecimal price, String currency, Locale locale) {

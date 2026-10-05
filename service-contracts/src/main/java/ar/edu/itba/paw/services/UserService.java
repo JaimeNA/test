@@ -4,6 +4,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
+import ar.edu.itba.paw.model.ImageContent;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
@@ -20,10 +21,8 @@ public interface UserService {
      *
      * @throws ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException
      *         if there is already an account with that email.
-     * @throws ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException
-     *         if the bytes are not an image the site accepts.
      */
-    User create(String email, String name, String password, String locale, ZoneId timezone, byte[] profilePhoto);
+    User create(String email, String name, String password, String locale, ZoneId timezone, ImageContent profilePhoto);
 
     /**
      * The account with that email, roles included: every {@link User} this
@@ -38,7 +37,7 @@ public interface UserService {
     /**
      * Updates the full editable profile in one transaction: the basic
      * fields, the photo (stored via {@code ImageService} when
-     * {@code profilePhoto} is non-empty; the existing one is kept
+     * {@code profilePhoto} is non-null; the existing one is kept
      * otherwise — a blank file input never means "remove the photo"),
      * the native language, and the languages being learned (an atomic
      * replace via {@code StudentLanguageDao.replaceAll}). Returns the user
@@ -49,7 +48,7 @@ public interface UserService {
      *         if the same language appears more than once in {@code languages}.
      */
     User updateProfile(long userId, String name, String locale, ZoneId timezone,
-                        byte[] profilePhoto, Language nativeLanguage, List<StudentLanguage> languages);
+                        ImageContent profilePhoto, Language nativeLanguage, List<StudentLanguage> languages);
 
     /**
      * Stores {@code profilePhoto} and makes it the user's one profile photo,
@@ -57,21 +56,22 @@ public interface UserService {
      * user as they now read from the database.
      *
      * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
-     * @throws ar.edu.itba.paw.model.exceptions.UnsupportedImageFormatException
-     *         if the bytes are not an image the site accepts.
      */
-    User updateProfilePhoto(long userId, byte[] profilePhoto);
+    User updateProfilePhoto(long userId, ImageContent profilePhoto);
 
     /** The languages the given user is learning, in no particular order. */
     List<StudentLanguage> getLanguages(long userId);
 
     /**
-     * Changes the password after checking the current one matches.
+     * Changes the password after checking the current one matches. Returns
+     * the user as it now reads, new password hash included.
      *
      * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
      * @throws ar.edu.itba.paw.model.exceptions.IncorrectPasswordException if currentPassword doesn't match.
      */
-    void changePassword(long userId, String currentPassword, String newPassword);
+    User changePassword(long userId, String currentPassword, String newPassword);
+
+    User changePasswordBytToken(String token, String newPassword);
 
     Boolean isPasswordEmpty(User usr);
 
@@ -82,5 +82,16 @@ public interface UserService {
      * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
      */
     User assignRole(long userId, Role role);
+
+    void verify(final String token);
+
+    /**
+     * Sends the user a new verification email. The state is read from the DB:
+     * the caller's session may still say "not verified" after the account was verified.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
+     * @throws ar.edu.itba.paw.model.exceptions.UserAlreadyVerifiedException if the account is already verified.
+     */
+    void resendVerificationEmail(long userId);
 }
 

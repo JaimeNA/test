@@ -14,7 +14,6 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Role;
-import ar.edu.itba.paw.persistence.config.TestPersistenceConfig;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,43 +47,60 @@ class RoleJdbcDaoTest {
 
     @Test
     void findByUserIsEmptyForAUserWithNoRoles() {
+        // Arrange: the user from @BeforeEach holds no roles
+
+        // Act
         final Set<Role> roles = roleDao.findByUser(userId);
 
+        // Assert
         assertTrue(roles.isEmpty());
     }
 
     @Test
     void findByUserReturnsEveryRoleTheUserHolds() {
+        // Arrange
         insertRole(Role.STUDENT);
         insertRole(Role.TUTOR);
 
+        // Act
         final Set<Role> roles = roleDao.findByUser(userId);
 
+        // Assert
         assertEquals(EnumSet.of(Role.STUDENT, Role.TUTOR), roles);
     }
 
     @Test
     void assignGrantsTheRoleToTheUser() {
+        // Arrange: the user from @BeforeEach holds no roles
+
+        // Act
         roleDao.assign(userId, Role.STUDENT);
 
+        // Assert
         assertEquals(List.of(Role.STUDENT.authority()), storedRoles());
     }
 
     @Test
     void assignTwiceDoesNotDuplicateTheRow() {
+        // Arrange
         insertRole(Role.STUDENT);
 
+        // Act
         roleDao.assign(userId, Role.STUDENT);
 
+        // Assert
         assertEquals(List.of(Role.STUDENT.authority()), storedRoles());
     }
 
     @Test
     void assignASecondRoleKeepsTheFirst() {
+        // Arrange
         insertRole(Role.STUDENT);
 
+        // Act
         roleDao.assign(userId, Role.TUTOR);
 
+        // Assert
         assertEquals(List.of(Role.STUDENT.authority(), Role.TUTOR.authority()), storedRoles());
     }
 

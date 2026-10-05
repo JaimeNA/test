@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Collections;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 import javax.sql.DataSource;
@@ -36,16 +35,6 @@ public class ReservationJdbcDao implements ReservationDao {
             "SELECT reservation_id, tutor_id, student_id, language_code, availability_id, "
             + "time_start, time_end, state, price, currency, created_at, cancelled_at "
             + "FROM reservations WHERE reservation_id = :reservationId";
-
-    private static final String SELECT_BY_TUTOR_ID =
-            "SELECT reservation_id, tutor_id, student_id, language_code, availability_id, "
-            + "time_start, time_end, state, price, currency, created_at, cancelled_at "
-            + "FROM reservations WHERE tutor_id = :tutorId ORDER BY time_start DESC";
-
-    private static final String SELECT_BY_STUDENT_ID =
-            "SELECT reservation_id, tutor_id, student_id, language_code, availability_id, "
-            + "time_start, time_end, state, price, currency, created_at, cancelled_at "
-            + "FROM reservations WHERE student_id = :studentId ORDER BY time_start DESC";
 
     // "r." prefix on every reservation column: both queries below join
     // "users" under a second alias, so the reservation columns need to be
@@ -93,11 +82,28 @@ public class ReservationJdbcDao implements ReservationDao {
     private static final String COUNT_BY_TUTOR_ID =
             "SELECT COUNT(*) FROM reservations WHERE tutor_id = :tutorId";
 
+    private static final String COUNT_PENDING_BY_TUTOR_AND_STUDENT =
+            "SELECT COUNT(*) FROM reservations "
+            + "WHERE tutor_id = :tutorId AND student_id = :studentId AND state = 'PENDING'";
+
+    private static final String DELETE_STALE_PENDING =
+            "DELETE FROM reservations WHERE state = 'PENDING' AND created_at < :cutoff";
+
     private static final String LOCK_TUTOR_FOR_BOOKING =
             "SELECT tutor_id FROM tutor_profiles WHERE tutor_id = :tutorId FOR UPDATE";
 
     private static final String UPDATE_CONFIRM =
-            "UPDATE reservations SET state = :state WHERE reservation_id = :reservationId";
+            "UPDATE reservations SET state = :state WHERE reservation_id = :reservationId AND state = 'PENDING'";
+
+    private static final String INSERT_CLASS_RECORD =
+            "INSERT INTO class_records (reservation_id, tutor_id, student_id, time_end) "
+            + "VALUES (:reservationId, :tutorId, :studentId, :timeEnd)";
+
+    private static final String DELETE_CLASS_RECORD_IF_UPCOMING =
+            "DELETE FROM class_records WHERE reservation_id = :reservationId AND time_end > :now";
+
+    private static final String COUNT_COMPLETED_CLASS =
+            "SELECT COUNT(*) FROM class_records WHERE student_id = :studentId AND tutor_id = :tutorId AND time_end <= :now";
 
     private static final RowMapper<Reservation> ROW_MAPPER = (rs, rowNum) -> {
         final long reservationId = rs.getLong("reservation_id");
@@ -186,16 +192,6 @@ public class ReservationJdbcDao implements ReservationDao {
     }
 
     @Override
-    public List<Reservation> findByTutorId(final long tutorId) {
-        return jdbcTemplate.query(SELECT_BY_TUTOR_ID, new MapSqlParameterSource("tutorId", tutorId), ROW_MAPPER);
-    }
-
-    @Override
-    public List<Reservation> findByStudentId(final long studentId) {
-        return jdbcTemplate.query(SELECT_BY_STUDENT_ID, new MapSqlParameterSource("studentId", studentId), ROW_MAPPER);
-    }
-
-    @Override
     public List<ReservationWithCounterpart> findByStudentIdWithTutorName(final long studentId, final int page, final int pageSize) {
 
         List<Long> reservationIds = jdbcTemplate.query(SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME_IDS,
@@ -262,6 +258,20 @@ public class ReservationJdbcDao implements ReservationDao {
     }
 
     @Override
+    public int countPendingByTutorAndStudent(final long tutorId, final long studentId) {
+        return jdbcTemplate.queryForObject(
+                COUNT_PENDING_BY_TUTOR_AND_STUDENT,
+                new MapSqlParameterSource().addValue("tutorId", tutorId).addValue("studentId", studentId),
+                Integer.class);
+    }
+
+    @Override
+    public int expireStalePendingReservations(final OffsetDateTime cutoff) {
+        return jdbcTemplate.update(DELETE_STALE_PENDING,
+                new MapSqlParameterSource().addValue("cutoff", Timestamp.from(cutoff.toInstant())));
+    }
+
+    @Override
     public void lockForBooking(final long tutorId) {
         // queryForList: no row for an unknown tutor is fine (the service still
         // throws TutorNotFoundException from its own lookup). FOR UPDATE holds
@@ -278,11 +288,11 @@ public class ReservationJdbcDao implements ReservationDao {
     }
 
     @Override
-    public void confirm(final long reservationId) {
+    public int confirm(final long reservationId) {
         final MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("reservationId", reservationId)
                 .addValue("state", ReservationState.CONFIRMED.name());
-        jdbcTemplate.update(UPDATE_CONFIRM, params);
+        return jdbcTemplate.update(UPDATE_CONFIRM, params);
     }
 
     @Override
@@ -303,6 +313,32 @@ public class ReservationJdbcDao implements ReservationDao {
                 .addValue("timeEnd", Timestamp.from(timeEnd.toInstant()));
 
         final Integer count = jdbcTemplate.queryForObject(COUNT_OVERLAPPING, params, Integer.class);
+        return count != null && count > 0;
+    }
+
+    @Override
+    public void recordClass(final long reservationId, final long tutorId, final long studentId,
+                            final OffsetDateTime timeEnd) {
+        jdbcTemplate.update(INSERT_CLASS_RECORD, new MapSqlParameterSource()
+                .addValue("reservationId", reservationId)
+                .addValue("tutorId", tutorId)
+                .addValue("studentId", studentId)
+                .addValue("timeEnd", Timestamp.from(timeEnd.toInstant())));
+    }
+
+    @Override
+    public void deleteClassRecordIfUpcoming(final long reservationId, final OffsetDateTime now) {
+        jdbcTemplate.update(DELETE_CLASS_RECORD_IF_UPCOMING, new MapSqlParameterSource()
+                .addValue("reservationId", reservationId)
+                .addValue("now", Timestamp.from(now.toInstant())));
+    }
+
+    @Override
+    public boolean hasCompletedClass(final long studentId, final long tutorId, final OffsetDateTime now) {
+        final Integer count = jdbcTemplate.queryForObject(COUNT_COMPLETED_CLASS, new MapSqlParameterSource()
+                .addValue("studentId", studentId)
+                .addValue("tutorId", tutorId)
+                .addValue("now", Timestamp.from(now.toInstant())), Integer.class);
         return count != null && count > 0;
     }
 }

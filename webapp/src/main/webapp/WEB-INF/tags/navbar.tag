@@ -6,7 +6,7 @@
 
 <%-- Site-wide navbar: every screen includes this, once, right after <body>.
      Auth-aware links render via <sec:authorize>, never a Java-computed
-     boolean, per CLAUDE.md. Active section: a plain path comparison against
+     boolean, per AGENTS.md. Active section: a plain path comparison against
      servletPath, which is the path the dispatcher matched (web.xml maps it
      at "/"), so no controller has to tell the navbar where it is.
 
@@ -38,9 +38,9 @@
                            href="<c:url value='/classes?tab=TUTOR'/>"><spring:message code="nav.myStudents" /></a>
                     </sec:authorize>
                     <sec:authorize access="!hasRole('ROLE_TUTOR')">
-                        <a class="paw-navbar-link <c:if test="${section == '/nuevo-tutor'}">paw-navbar-link-active</c:if>"
-                           <c:if test="${section == '/nuevo-tutor'}">aria-current="page"</c:if>
-                           href="<c:url value='/nuevo-tutor'/>"><spring:message code="nav.becomeTutor" /></a>
+                        <a class="paw-navbar-link <c:if test="${section == '/new-tutor'}">paw-navbar-link-active</c:if>"
+                           <c:if test="${section == '/new-tutor'}">aria-current="page"</c:if>
+                           href="<c:url value='/new-tutor'/>"><spring:message code="nav.becomeTutor" /></a>
                     </sec:authorize>
                 </sec:authorize>
             </div>
@@ -50,9 +50,9 @@
             </sec:authorize>
             <sec:authorize access="isAuthenticated()">
                 <spring:message var="myProfileText" code="nav.myProfile" htmlEscape="false" />
-                <a class="paw-navbar-avatar-toggle" href="<c:url value='/profile'/>" aria-label="${myProfileText}">
+                <a class="paw-navbar-avatar-toggle" href="<c:url value='/profile'/>" aria-label="<c:out value='${myProfileText}'/>">
                     <c:if test="${not empty currentUser.profileImageId}">
-                        <c:set var="avatarUrl" value="/imagenes/${currentUser.profileImageId}" />
+                        <c:set var="avatarUrl" value="/images/${currentUser.profileImageId}" />
                     </c:if>
                     <c:choose>
                         <c:when test="${not empty avatarUrl}">

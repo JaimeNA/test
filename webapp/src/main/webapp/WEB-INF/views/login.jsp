@@ -12,7 +12,20 @@
 <div class="paw-auth-wrap">
 
     <div class="paw-auth-card">
+    
+    <c:if test="${not empty message}">
+        <div class="paw-form-success" role="status">
+            <spring:message code="${message}" />
+        </div>
+    </c:if>
+    <c:if test="${param.logout != null}">
+        <div class="paw-form-success" role="status">
+            <spring:message code="login.logoutSuccess" />
+        </div>
+    </c:if>
+
     <a class="paw-auth-back" href="<c:url value='/'/>"><spring:message code="login.to.home" /></a>
+    
     <header class="paw-header">
         <span class="paw-eyebrow"><spring:message code="login.eyebrow" /></span>
         <spring:message var="loginHeadingText" code="login.heading" htmlEscape="false" />
@@ -30,11 +43,6 @@
             <spring:message code="login.error" />
         </div>
     </c:if>
-    <c:if test="${param.logout != null}">
-        <div class="paw-alert paw-alert-success" role="status">
-            <spring:message code="login.logoutSuccess" />
-        </div>
-    </c:if>
 
     <form:form method="post" modelAttribute="loginForm"
                action="${pageContext.request.contextPath}/login"
@@ -44,19 +52,18 @@
 
         <div class="paw-field">
             <label class="paw-field-label" for="login-email"><spring:message code="login.emailLabel" /></label>
-            <spring:message var="emailPlaceholder" code="login.emailPlaceholder" />
+            <spring:message var="emailPlaceholder" code="login.emailPlaceholder" htmlEscape="false" />
             <form:input path="email" id="login-email" cssClass="paw-input"
-                        cssErrorClass="paw-input paw-input-error" placeholder="${emailPlaceholder}"
+                        placeholder="${emailPlaceholder}"
                         autocomplete="email" />
-            <form:errors path="email" element="span" cssClass="paw-field-error" />
         </div>
 
         <div class="paw-field">
             <label class="paw-field-label" for="login-password"><spring:message code="login.passwordLabel" /></label>
             <div class="paw-password-wrap">
-                <spring:message var="passwordPlaceholder" code="login.passwordPlaceholder" />
+                <spring:message var="passwordPlaceholder" code="login.passwordPlaceholder" htmlEscape="false" />
                 <form:password path="password" id="login-password" cssClass="paw-input"
-                               cssErrorClass="paw-input paw-input-error" placeholder="${passwordPlaceholder}"
+                               placeholder="${passwordPlaceholder}"
                                autocomplete="current-password" />
                 <spring:message var="showPasswordAria" code="login.password.show.ariaLabel" />
                 <button type="button" class="paw-password-toggle" id="login-password-toggle"
@@ -65,7 +72,6 @@
                     <span class="paw-icon paw-icon-eye" aria-hidden="true"></span>
                 </button>
             </div>
-            <form:errors path="password" element="span" cssClass="paw-field-error" />
         </div>
 
         <div class="paw-field paw-field-inline">
@@ -73,11 +79,9 @@
                 <form:checkbox path="rememberMe" id="login-remember" cssClass="paw-checkbox" />
                 <spring:message code="login.rememberMe" />
             </label>
-            <!--
             <a class="paw-inline-link" href="<c:url value='/forgot-password'/>">
                 <spring:message code="login.forgotPassword" />
             </a>
-            -->
         </div>
 
         <div class="paw-newtutor-footer">

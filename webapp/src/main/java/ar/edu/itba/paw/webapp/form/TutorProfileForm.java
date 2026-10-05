@@ -1,11 +1,11 @@
 package ar.edu.itba.paw.webapp.form;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.Collection;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -22,22 +22,28 @@ import org.springframework.web.multipart.MultipartFile;
 
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
-import ar.edu.itba.paw.model.TimeSlot;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.TutorPublication;
+import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.webapp.form.validation.NeighborhoodRequiredWhenPresencial;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
+import ar.edu.itba.paw.webapp.form.validation.AvailabilityGrid;
 
 // No message="..." anywhere here: every error shows via the Spring-generated
 // code (e.g. NotBlank.tutorProfileForm.name, NotNull.hourlyRate) resolved
 // against messages.properties — see T5.3.
-/** Creation ({@code /nuevo-tutor}) and edition ({@code /tutor/profile/edit}) of a tutor profile: same form. */
+/** Creation ({@code /new-tutor}) and edition ({@code /tutor/profile/edit}) of a tutor profile: same form. */
 @NeighborhoodRequiredWhenPresencial
 public class TutorProfileForm {
 
+    private static final int MINUTES_PER_DAY = 24 * 60;
+    private static final int SLOTS_PER_DAY = MINUTES_PER_DAY / Tutor.SLOT_MINUTES;
+    private static final int DAYS_PER_WEEK = 7;
+ 
     @NotNull
-    @DecimalMin(value = "0")
+    @DecimalMin(value = "0", inclusive = false)
     @Digits(integer = 8, fraction = 2)
     private BigDecimal hourlyRate;
 
@@ -46,6 +52,11 @@ public class TutorProfileForm {
     // binder keeps the default and @NotEmpty catches it.
     @NotEmpty
     private Set<Modality> modalities = EnumSet.noneOf(Modality.class);
+
+    // Optional: a tutor may pick none. The cap is checked here and again in the
+    // service (TooManyCategoriesException), which is the one that owns the rule.
+    @Size(max = TutorCategory.MAX_PER_TUTOR)
+    private Set<TutorCategory> categories = EnumSet.noneOf(TutorCategory.class);
 
     // The id of a catalog neighborhood (see NeighborhoodService). Required only
     // for in-person tutors: enforced by @NeighborhoodRequiredWhenPresencial.
@@ -59,8 +70,9 @@ public class TutorProfileForm {
     @NotEmpty
     private List<TutorLanguageForm> languages = new ArrayList<>();
 
-    @NotEmpty
-    private List<TimeSlot> availability = new ArrayList<>();
+    // [day][block] of 30', posted by the agenda editor as availability[day][block]=true.
+    @AvailabilityGrid(slotMinutes = Tutor.SLOT_MINUTES)
+    private boolean[][] availability = new boolean[DAYS_PER_WEEK][SLOTS_PER_DAY];
 
     @ProfilePhoto
     private MultipartFile profilePhoto;
@@ -70,12 +82,13 @@ public class TutorProfileForm {
         final TutorProfileForm form = new TutorProfileForm();
         form.setHourlyRate(tutor.getHourlyRate());
         form.setModalities(new HashSet<>(tutor.getModalities()));
+        form.setCategories(new HashSet<>(tutor.getCategories()));
         form.setNeighborhoodId(tutor.getNeighborhood() == null ? null : tutor.getNeighborhood().getId());
         form.setPresentation(tutor.getPresentation());
         form.setLanguages(tutor.getLanguages().stream()
                 .map(TutorProfileForm::toLanguageForm)
                 .collect(Collectors.toList()));
-        form.setAvailability(toTimeSlots(tutor.getAvailabilityGrid()));
+        form.setAvailability(toSlotGrid(tutor.getAvailability()));
         return form;
     }
 
@@ -87,36 +100,26 @@ public class TutorProfileForm {
         return form;
     }
 
-    /** Inverse of {@code Tutor#getAvailabilityGrid()}: the grid back into the slots the form handles. */
-    private static List<TimeSlot> toTimeSlots(final boolean[][] grid) {
-        final List<TimeSlot> slots = new ArrayList<>();
-        for (short day = 0; day < grid.length; day++) {
-            for (short slot = 0; slot < grid[day].length; slot++) {
-                if (grid[day][slot]) {
-                    slots.add(new TimeSlot(day, slot));
-                }
-            }
-        }
-        return slots;
-    }
-
     public BigDecimal getHourlyRate() { return hourlyRate; }
     public void setHourlyRate(final BigDecimal hourlyRate) { this.hourlyRate = hourlyRate; }
 
     public Set<Modality> getModalities() { return modalities; }
     public void setModalities(final Set<Modality> modalities) { this.modalities = modalities; }
 
+    public Set<TutorCategory> getCategories() { return categories; }
+    public void setCategories(final Set<TutorCategory> categories) { this.categories = categories; }
+
     public Long getNeighborhoodId() { return neighborhoodId; }
     public void setNeighborhoodId(final Long neighborhoodId) { this.neighborhoodId = neighborhoodId; }
 
-    public String getPresentation() { return trimmed(presentation); }
+    public String getPresentation() { return FormValues.trimmed(presentation); }
     public void setPresentation(final String presentation) { this.presentation = presentation; }
 
     public List<TutorLanguageForm> getLanguages() { return languages; }
     public void setLanguages(final List<TutorLanguageForm> languages) { this.languages = languages; }
 
-    public List<TimeSlot> getAvailability() { return availability; }
-    public void setAvailability(final List<TimeSlot> availability) { this.availability = availability; }
+    public boolean[][] getAvailability() { return availability; }
+    public void setAvailability(final boolean[][] availability) { this.availability = availability; }
 
     public MultipartFile getProfilePhoto() { return profilePhoto; }
     public void setProfilePhoto(final MultipartFile profilePhoto) { this.profilePhoto = profilePhoto; }
@@ -129,26 +132,66 @@ public class TutorProfileForm {
         return TutorPublication.builder()
                 .presentation(getPresentation())
                 .modalities(getModalities())
+                .categories(getCategories())
                 .neighborhoodId(getNeighborhoodId())
                 .hourlyRate(getHourlyRate())
                 .languages(offers)
-                .availability(getAvailability())
-                .profilePhoto(readPhotoBytes())
+                .availability(fromSlotGrid(availability))
+                .profilePhoto(FormValues.imageOf(profilePhoto))
                 .build();
     }
-
-    private byte[] readPhotoBytes() {
-        if (profilePhoto == null || profilePhoto.isEmpty()) {
-            return null;
+    
+    /**
+     * Collapses the grid into the contiguous ranges it stands for, one per run
+     * of marked blocks, sorted by day and time. Expects a valid grid.
+     */
+    public static List<WeeklyTimeRange> fromSlotGrid(final boolean[][] grid) {
+        final List<WeeklyTimeRange> ranges = new ArrayList<>();
+        for (short day = 0; day < grid.length; day++) {
+            int slot = 0;
+            while (slot < grid[day].length) {
+                if (!grid[day][slot]) {
+                    slot++;
+                    continue;
+                }
+                final int first = slot;
+                while (slot < grid[day].length && grid[day][slot]) {
+                    slot++;
+                }
+                ranges.add(new WeeklyTimeRange(day, timeOf(first), timeOf(slot)));
+            }
         }
-        try {
-            return profilePhoto.getBytes();
-        } catch (final IOException e) {
-            throw new UncheckedIOException("No se pudo leer la foto de perfil subida", e);
-        }
+        return ranges;
     }
 
-    private static String trimmed(final String value) {
-        return value == null ? null : value.trim();
+    /**
+     * Inverse of {@link #fromSlotGrid(boolean[][])}: a block is marked when a
+     * range covers it whole.
+     */
+    public static boolean[][] toSlotGrid(final Collection<WeeklyTimeRange> ranges) {
+        final boolean[][] grid = new boolean[DAYS_PER_WEEK][SLOTS_PER_DAY];
+        for (final WeeklyTimeRange range : ranges) {
+            final int from = minutesOf(range.getTimeStart()) / Tutor.SLOT_MINUTES;
+            final int to = minutesOf(range.getTimeEnd()) / Tutor.SLOT_MINUTES;
+            for (int slot = from; slot < to; slot++) {
+                grid[range.getWeekday()][slot] = true;
+            }
+        }
+        return grid;
     }
+
+    /** Time of a block boundary; the end of the last block of the day is stored as 23:59:59. */
+    private static LocalTime timeOf(final int boundary) {
+        return boundary == SLOTS_PER_DAY
+                ? LocalTime.of(23, 59, 59)
+                : LocalTime.MIDNIGHT.plusMinutes((long) boundary * Tutor.SLOT_MINUTES);
+    }
+ 
+    /** End of the last block of the day: 23:59:59 counts as 24:00. */
+    private static int minutesOf(final LocalTime time) {
+        return time.getSecond() > 0
+                ? MINUTES_PER_DAY
+                : time.getHour() * 60 + time.getMinute();
+    }
+
 }

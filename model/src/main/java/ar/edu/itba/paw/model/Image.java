@@ -3,26 +3,24 @@ package ar.edu.itba.paw.model;
 import java.util.Objects;
 
 /**
- * Los bytes de una imagen ya almacenada. Vive en su propia tabla: las
- * entidades de dominio guardan solo el id, nunca el binario.
+ * The bytes of a stored image. It lives in its own table: domain entities
+ * keep only the id, never the binary.
  */
 public class Image {
 
     private final long imageId;
     private final byte[] bytes;
-    private final ImageFormat format;
+    private final String contentType;
 
-    public Image(final long imageId, final byte[] bytes, final ImageFormat format) {
+    public Image(final long imageId, final byte[] bytes, final String contentType) {
         this.imageId = imageId;
         this.bytes = bytes;
-        this.format = format;
+        this.contentType = contentType;
     }
 
     public long getImageId() { return imageId; }
     public byte[] getBytes() { return bytes; }
-    public ImageFormat getFormat() { return format; }
-
-    public String getContentType() { return format.getContentType(); }
+    public String getContentType() { return contentType; }
 
     public int getSizeBytes() { return bytes.length; }
 
@@ -40,6 +38,6 @@ public class Image {
 
     @Override
     public String toString() {
-        return "Image{id=" + imageId + ", format=" + format + "}";
+        return "Image{id=" + imageId + ", contentType=" + contentType + "}";
     }
 }

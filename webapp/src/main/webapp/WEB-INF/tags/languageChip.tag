@@ -5,7 +5,7 @@
 <%@ attribute name="minLevel" required="true" rtexprvalue="true" type="ar.edu.itba.paw.model.ProficiencyLevel" %>
 <%@ attribute name="maxLevel" required="true" rtexprvalue="true" type="ar.edu.itba.paw.model.ProficiencyLevel" %>
 
-<%-- Idioma que ensena un tutor y el rango de niveles que da de el. --%>
+<%-- A language a tutor teaches and the range of levels they teach in it. --%>
 <spring:message var="flagCode" code="language.${language}.flag" htmlEscape="false" />
 <c:choose>
   <c:when test="${minLevel == maxLevel}"><c:set var="levelsLabel" value="${minLevel}" /></c:when>

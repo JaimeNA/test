@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import java.time.ZoneId;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.ModelAndView;
 
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.StudentLanguage;
@@ -48,13 +50,23 @@ public class ProfileController {
         this.sessionPrincipalRefresher = sessionPrincipalRefresher;
     }
 
+    /**
+     * {@code languages} starts empty here on purpose (see {@link EditProfileForm#of}):
+     * this same object is what {@link #updateProfile} binds the POST onto, and
+     * Spring's indexed-list binding only ever grows a list or overwrites an
+     * existing index — it never truncates one. Pre-loading the student's
+     * current languages here would leave a stale tail behind whenever they
+     * remove one (or all) on the account tab: the submitted indices would
+     * overwrite the first entries, but a longer pre-loaded list would keep
+     * its extra old entries past that point, and removing every language
+     * would bind no {@code languages[...]} param at all and change nothing.
+     * The two branches that actually need to show the real, current
+     * languages ({@link #profile} and a failed {@link #changePassword})
+     * load them explicitly instead, onto this same instance.
+     */
     @ModelAttribute(EDIT_FORM_ATTRIBUTE)
     public EditProfileForm editProfileForm(@ModelAttribute("currentUser") final User currentUser) {
-        final EditProfileForm form = EditProfileForm.of(currentUser);
-        form.setLanguages(userService.getLanguages(currentUser.getUserId()).stream()
-                .map(ProfileController::toLanguageForm)
-                .collect(Collectors.toList()));
-        return form;
+        return EditProfileForm.of(currentUser);
     }
 
     // profile.jsp renders both tabs on every request this controller handles,
@@ -71,6 +83,10 @@ public class ProfileController {
     // these arrays/primitive as ?allLanguages=EN&allLanguages=PT&... query
     // params on the redirect:/profile it returns. Added to the model only by
     // the three branches below that actually render VIEW.
+    private static AppLocale[] allLocales() {
+        return AppLocale.values();
+    }
+
     private static Language[] allLanguages() {
         return Language.values();
     }
@@ -83,12 +99,13 @@ public class ProfileController {
         return ProfilePhotoValidator.MAX_BYTES;
     }
 
-    private static List<String> allTimezones() {
-        return TimeZones.regionIds();
+    private static List<ZoneId> allTimezones() {
+        return TimeZones.regionsByOffset();
     }
 
     private ModelAndView viewWithCatalogs() {
         return new ModelAndView(VIEW)
+                .addObject("allLocales", allLocales())
                 .addObject("allLanguages", allLanguages())
                 .addObject("allLevels", allLevels())
                 .addObject("allTimezones", allTimezones())
@@ -96,7 +113,11 @@ public class ProfileController {
     }
 
     @RequestMapping(method = RequestMethod.GET)
-    public ModelAndView profile() {
+    public ModelAndView profile(
+            @ModelAttribute(EDIT_FORM_ATTRIBUTE) final EditProfileForm form,
+            @ModelAttribute("currentUser") final User currentUser
+    ) {
+        loadLanguages(form, currentUser.getUserId());
         return viewWithCatalogs();
     }
 
@@ -115,14 +136,14 @@ public class ProfileController {
                 .collect(Collectors.toList());
 
         final User updatedUser = userService.updateProfile(currentUser.getUserId(), form.getName(),
-                form.getLocale(), form.getTimezone(), form.getProfilePhotoBytes(),
+                form.getLocale().getCode(), form.getTimezone(), form.getProfilePhotoContent(),
                 form.getNativeLanguage(), languages);
 
         // The session's Authentication still carries the pre-edit User until
         // re-login: without this, the next request's currentUser (resolved
         // from the session principal, not re-read from the DB) would show
         // the stale name/photo/native language even though the row already
-        // changed.
+        // changed, and the locale resolver would keep the old site language.
         sessionPrincipalRefresher.refresh(updatedUser);
 
         return new ModelAndView("redirect:/profile");
@@ -132,15 +153,32 @@ public class ProfileController {
     public ModelAndView changePassword(
             @Valid @ModelAttribute(PASSWORD_FORM_ATTRIBUTE) final ChangePasswordForm form,
             final BindingResult errors,
+            @ModelAttribute(EDIT_FORM_ATTRIBUTE) final EditProfileForm editProfileForm,
             @ModelAttribute("currentUser") final User currentUser
     ) {
         if (errors.hasErrors()) {
+            // The account tab is still in the DOM (hidden) on this same
+            // response: without this it would render with no languages,
+            // since editProfileForm starts empty (see editProfileForm above).
+            loadLanguages(editProfileForm, currentUser.getUserId());
             return viewWithCatalogs().addObject("activeTab", "password");
         }
 
-        userService.changePassword(currentUser.getUserId(), form.getCurrentPassword(), form.getNewPassword());
+        final User updatedUser = userService.changePassword(currentUser.getUserId(),
+                form.getCurrentPassword(), form.getNewPassword());
+
+        // Same staleness as updateProfile: the session principal keeps the
+        // old hash, so isPasswordEmpty(currentUser) would keep showing the
+        // "change your password" modal to a migrated user until re-login.
+        sessionPrincipalRefresher.refresh(updatedUser);
 
         return new ModelAndView("redirect:/profile");
+    }
+
+    private void loadLanguages(final EditProfileForm form, final long userId) {
+        form.setLanguages(userService.getLanguages(userId).stream()
+                .map(ProfileController::toLanguageForm)
+                .collect(Collectors.toList()));
     }
 
     private static StudentLanguageForm toLanguageForm(final StudentLanguage language) {

@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpMethod;
@@ -20,12 +21,12 @@ import org.springframework.security.config.annotation.web.configuration.WebSecur
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.util.StreamUtils;
 
 @Configuration
 @EnableWebSecurity
 @ComponentScan("ar.edu.itba.paw.webapp.auth")
+@Import(MethodSecurityConfig.class)
 public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
 
     // Untracked file (see .gitignore): a key in the repo would let anyone
@@ -42,11 +43,25 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
             .sessionManagement()
                 .invalidSessionUrl("/login")
             .and().authorizeRequests()
-                .antMatchers(HttpMethod.GET, "/", "/tutors/**", "/imagenes/**").permitAll()
-                .antMatchers("/login").anonymous()
-                .antMatchers("/register").anonymous()
-                .antMatchers(HttpMethod.GET, "/classes").authenticated()
-                .antMatchers("/admin/**").hasRole("ADMIN")
+                .antMatchers(HttpMethod.GET, 
+                    "/", 
+                    "/assistant", 
+                    "/tutors/**", 
+                    "/images/**", 
+                    "/verification-status",
+                    "/verify-email").permitAll()
+                .antMatchers(
+                    "/login", 
+                    "/register", 
+                    "/forgot-password", 
+                    "/reset-password"
+                    ).anonymous()
+                .antMatchers(HttpMethod.GET, 
+                    "/classes", 
+                    "/not-verified"
+                    ).authenticated()
+                // No method filter: the GET form and its POST share the rule.
+                .antMatchers("/new-tutor").authenticated()
                 .anyRequest().authenticated()
             .and().formLogin()
                 .loginPage("/login")
@@ -84,7 +99,7 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
     }
 
     @Bean
-    public PasswordEncoder passwordEncoder() {
+    static public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 }

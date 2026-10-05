@@ -13,4 +13,25 @@
         <function-class>ar.edu.itba.paw.webapp.jsp.PawFunctions</function-class>
         <function-signature>java.util.Date asDate(java.time.OffsetDateTime)</function-signature>
     </function>
+
+    <function>
+        <description>Current instant, for comparing against a reservation's end time in EL.</description>
+        <name>nowUtc</name>
+        <function-class>ar.edu.itba.paw.webapp.jsp.PawFunctions</function-class>
+        <function-signature>java.time.OffsetDateTime nowUtc()</function-signature>
+    </function>
+
+    <function>
+        <description>Whether a is after b: EL's &gt; only reliably compares numbers, not two arbitrary Comparables.</description>
+        <name>isAfter</name>
+        <function-class>ar.edu.itba.paw.webapp.jsp.PawFunctions</function-class>
+        <function-signature>boolean isAfter(java.time.OffsetDateTime, java.time.OffsetDateTime)</function-signature>
+    </function>
+
+    <function>
+        <description>A zone as people read it, e.g. "(GMT-03:00) Buenos Aires — Hora de Argentina", in the given locale.</description>
+        <name>zoneName</name>
+        <function-class>ar.edu.itba.paw.webapp.i18n.TimeZones</function-class>
+        <function-signature>java.lang.String displayName(java.time.ZoneId, java.util.Locale)</function-signature>
+    </function>
 </taglib>

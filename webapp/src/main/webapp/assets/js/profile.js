@@ -4,7 +4,7 @@
     // Tab click-to-switch behaviour lives in assets/js/tabs.js, shared with
     // tutor-edit.jsp: both pages load it alongside this script.
 
-    // ---- foto (preview en memoria, mismo criterio que tutor-new.js) ------
+    // ---- photo (in-memory preview, same approach as tutor-new.js) --------
     document.addEventListener('DOMContentLoaded', function () {
         var photoInput = document.getElementById('profile-photo-input');
         if (!photoInput) {
@@ -23,7 +23,7 @@
             if (!file) {
                 return;
             }
-            // Aviso temprano; el tamaño y el formato los valida igual el server.
+            // Early warning; the server validates size and format anyway.
             if (maxPhotoBytes && file.size > maxPhotoBytes) {
                 window.alert(photoInput.dataset.oversizeMessage);
                 photoInput.value = '';
@@ -39,9 +39,9 @@
         });
     });
 
-    // ---- idiomas que estoy aprendiendo -----------------------------------
-    // Mismos chips/filas que tutor-new.js, pero un nivel unico por idioma
-    // (no un rango) y una meta de texto libre por fila.
+    // ---- languages I am learning ----------------------------------------
+    // Same chips/rows as tutor-new.js, but a single level per language
+    // (not a range) and a free-text goal per row.
     document.addEventListener('DOMContentLoaded', function () {
         var rowsContainer = document.getElementById('profile-lang-rows');
         var dynamicFields = document.getElementById('profile-lang-dynamic-fields');
@@ -50,7 +50,7 @@
             return;
         }
 
-        // codigo de idioma -> nivel elegido (string) o null si activo sin nivel aun.
+        // language code -> chosen level (string), or null if active with no level yet.
         var selectedLangs = {};
 
         document.querySelectorAll('.paw-lang-toggle[data-flag]').forEach(function (btn) {
@@ -102,7 +102,7 @@
             });
         });
 
-        // Un click elige el nivel; otro click sobre el mismo lo destilda.
+        // One click picks the level; another click on the same one unselects it.
         document.querySelectorAll('.paw-level-toggle').forEach(function (btn) {
             btn.setAttribute('aria-pressed', 'false');
             btn.addEventListener('click', function () {
@@ -112,7 +112,7 @@
             });
         });
 
-        /** Vuelve a armar el estado desde lo que el server repintó tras un error. */
+        /** Rebuilds the state from what the server re-rendered after an error. */
         function rehydrate() {
             var byIndex = {};
             dynamicFields.querySelectorAll('input[name^="languages["]').forEach(function (input) {

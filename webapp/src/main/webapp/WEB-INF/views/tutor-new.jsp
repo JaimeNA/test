@@ -1,8 +1,10 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
     <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+        <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
         <%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
             <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
                 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
+                <%@ taglib prefix="paw" uri="http://paw.itba.edu.ar/tags/functions" %>
 
                     <spring:message var="pageTitle" code="tutor.new.pageTitle" htmlEscape="false" />
                     <ui:pageHead title="${pageTitle}" />
@@ -42,6 +44,9 @@
                                         <label class="paw-field-label">
                                             <spring:message code="tutor.new.languagesLabel" />
                                         </label>
+                                        <span class="paw-field-hint">
+                                            <spring:message code="tutor.new.languagesHint" />
+                                        </span>
                                         <div class="paw-lang-toggles">
                                             <c:forEach var="lang" items="${allLanguages}">
                                                 <button type="button" class="paw-lang-toggle" data-lang="${lang}"
@@ -116,6 +121,27 @@
                                     </div>
 
                                     <div class="paw-field">
+                                        <span class="paw-field-label" id="nt-categories-label">
+                                            <spring:message code="tutor.new.categoriesLabel" arguments="${maxCategories}" />
+                                            <span id="nt-categories-count" aria-live="polite"><c:out value="${fn:length(tutorProfileForm.categories)}" />/<c:out value="${maxCategories}" /></span>
+                                        </span>
+                                        <div class="paw-modality-toggles paw-category-toggles" id="nt-categories" role="group"
+                                             aria-labelledby="nt-categories-label" data-max="<c:out value='${maxCategories}'/>">
+                                            <c:forEach var="category" items="${allCategories}">
+                                                <button type="button" class="paw-mode-toggle" data-category="<c:out value='${category}'/>">
+                                                    <spring:message code="category.${category}" />
+                                                </button>
+                                            </c:forEach>
+                                        </div>
+                                        <form:errors path="categories" element="span" cssClass="paw-field-error" />
+                                        <div id="nt-categories-fields" hidden>
+                                            <c:forEach var="category" items="${tutorProfileForm.categories}">
+                                                <input type="hidden" name="categories" value="<c:out value='${category}'/>">
+                                            </c:forEach>
+                                        </div>
+                                    </div>
+
+                                    <div class="paw-field">
                                         <label class="paw-field-label" for="nt-description">
                                             <spring:message code="tutor.new.descriptionLabel" />
                                         </label>
@@ -147,13 +173,19 @@
                                                     htmlEscape="false" />
                                                 <select id="nt-end-hour" class="paw-input paw-input-sm"
                                                     aria-label="${endAria}"></select>
-                                                <span class="paw-newtutor-avail-count" id="nt-avail-count">
+                                                <%-- Without arguments the bundle hands back the raw
+                                                     template: tutor-new.js fills its {0} on every repaint. --%>
+                                                <spring:message var="hoursSelectedTemplate" code="tutor.new.hoursSelected"
+                                                    htmlEscape="false" />
+                                                <span class="paw-newtutor-avail-count" id="nt-avail-count"
+                                                    data-template="<c:out value='${hoursSelectedTemplate}'/>">
                                                     <spring:message code="tutor.new.hoursSelected" arguments="0" />
                                                 </span>
                                             </div>
                                         </div>
-                                        <spring:message var="agendaZoneText" code="tutor.new.agendaZoneHint"
-                                            arguments="${currentUser.timezone}" htmlEscape="false" />
+                                        <spring:message var="agendaZoneText" code="tutor.new.agendaZoneHint" htmlEscape="false">
+                                            <spring:argument value="${paw:zoneName(currentUser.timezone, pageContext.response.locale)}" />
+                                        </spring:message>
                                         <p class="paw-slotgrid-zone">
                                             <c:out value="${agendaZoneText}" />
                                         </p>
@@ -165,8 +197,12 @@
                                         <c:forEach var="m" items="${tutorProfileForm.modalities}">
                                             <input type="hidden" name="modalities" value="<c:out value='${m}'/>">
                                         </c:forEach>
-                                        <c:forEach var="slot" items="${tutorProfileForm.availability}">
-                                            <input type="hidden" name="availability" value="<c:out value='${slot}'/>">
+                                        <c:forEach var="row" items="${tutorProfileForm.availability}" varStatus="day">
+                                            <c:forEach var="marked" items="${row}" varStatus="block">
+                                                <c:if test="${marked}">
+                                                <input type="hidden" name="availability[${day.index}][${block.index}]" value="true">
+                                                </c:if>
+                                            </c:forEach>
                                         </c:forEach>
                                         <c:forEach var="lang" items="${tutorProfileForm.languages}" varStatus="s">
                                             <input type="hidden" name="languages[${s.index}].language"
@@ -193,6 +229,7 @@
                         <script src="<c:url value='/assets/js/parla.js'/>"></script>
                         <script src="<c:url value='/assets/js/combobox.js'/>"></script>
                         <script src="<c:url value='/assets/js/tutor-new.js'/>"></script>
+                        <script src="<c:url value='/assets/js/tutor-categories.js'/>"></script>
                         <ui:footer />
                     </body>
 

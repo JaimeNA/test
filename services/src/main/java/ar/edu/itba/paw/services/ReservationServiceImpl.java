@@ -2,6 +2,8 @@ package ar.edu.itba.paw.services;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZonedDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Collections;
@@ -10,29 +12,38 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.WeeklyTimeRange;
+import ar.edu.itba.paw.model.BookingCalendar;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
+import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
+import ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException;
+import ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
 import ar.edu.itba.paw.persistence.ReservationDao;
 
 @Service
 public class ReservationServiceImpl implements ReservationService {
+        
+    private static final int MINUTES_PER_DAY = 24 * 60;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservationServiceImpl.class);
 
@@ -54,6 +65,18 @@ public class ReservationServiceImpl implements ReservationService {
         this.emailService = emailService;
     }
 
+    /**
+     * A class whose time already passed cannot be cancelled: past that point
+     * there is nothing left to cancel, and letting the row disappear would
+     * remove the reservation a student might still want to review from (the
+     * review itself survives via class_records regardless — see recordClass).
+     */
+    private static void requireNotAlreadyPast(final Reservation reservation) {
+        if (!reservation.getTimeEnd().isAfter(OffsetDateTime.now())) {
+            throw new ReservationAlreadyPastException(reservation.getReservationId());
+        }
+    }
+
     @Transactional
     @Override
     public Reservation createReservation(
@@ -63,41 +86,51 @@ public class ReservationServiceImpl implements ReservationService {
             final OffsetDateTime timeStart,
             final OffsetDateTime timeEnd
     ) {
-        // 0. Serialize concurrent bookings for this tutor. The overlap check
-        // (step 4) and the insert (step 7) must be atomic; a row lock on the
-        // tutor is the portable way to get that (no EXCLUDE constraint on the
-        // HSQLDB the tests run on).
+        // Serialize concurrent bookings for this tutor: the overlap check and
+        // the insert below must be atomic, and a row lock on the tutor is the
+        // portable way to get that (no EXCLUDE constraint on the HSQLDB the
+        // tests run on).
         reservationDao.lockForBooking(tutorId);
 
-        // 1. Fetch the tutor (throws TutorNotFoundException if not found or not published)
         final Tutor tutor = tutorService.getPublishedById(tutorId);
 
-        // 2. A tutor cannot book a class with themselves.
         if (tutor.getUser().getUserId() == studentId) {
             throw new ReservationSelfBookingException(tutorId);
         }
 
-        // 3. Nothing can be booked once it has already happened.
         if (timeStart.isBefore(OffsetDateTime.now())) {
             throw new ReservationInThePastException(tutorId);
         }
 
-        // 4. Resolve the tutor's offer for the requested language; reject it outright
+        // Resolve the tutor's offer for the requested language; reject it outright
         // instead of silently falling back to whichever language happens to be first.
         final TutorLanguage offer = tutor.getLanguages().stream()
                 .filter(l -> l.getLanguage() == language)
                 .findFirst()
                 .orElseThrow(() -> new TutorLanguageNotOfferedException(tutorId, language));
 
-        // 5. The whole span has to be inside the agenda the tutor published.
+        // The whole span has to be inside the agenda the tutor published.
         // The client only paints the grid; the booked hours are decided here.
-        if (!tutor.coversSpan(timeStart, timeEnd)) {
+        if (!coversSpan(tutor, timeStart, timeEnd)) {
             throw new ReservationOutsideAvailabilityException(tutorId);
         }
 
-        // 6. Check for overlapping reservations
+        // Cap how many unanswered requests this student can pile up against
+        // this same tutor: without this, one student could occupy the
+        // tutor's whole agenda with requests that are never resolved.
+        if (reservationDao.countPendingByTutorAndStudent(tutorId, studentId) >= MAX_PENDING_PER_STUDENT_TUTOR) {
+            throw new ReservationTooManyPendingRequestsException(tutorId);
+        }
+
         if (reservationDao.hasOverlappingReservation(tutorId, timeStart, timeEnd)) {
             throw new ReservationConflictException(tutorId);
+        }
+
+        // Nothing beyond the window the calendar actually shows may be
+        // booked, even if it matches the weekly pattern: the agenda is
+        // recurring, so a far-future date always "covers" the span above.
+        if (timeStart.isAfter(OffsetDateTime.now().plusDays(MAX_BOOKING_DAYS_AHEAD))) {
+            throw new ReservationOutsideBookingWindowException(tutorId);
         }
 
         final User student = userService.findById(studentId)
@@ -107,7 +140,7 @@ public class ReservationServiceImpl implements ReservationService {
         final String currency = offer.getCurrency();
         final Long availabilityId = null;
 
-        // 7. Persist the reservation, pending the tutor's decision. No email
+        // Persist the reservation, pending the tutor's decision. No email
         // goes out here: the tutor accepts or declines it from their "my
         // classes" tab, and that is what triggers the first notification.
         final Reservation reservation = reservationDao.create(
@@ -122,11 +155,31 @@ public class ReservationServiceImpl implements ReservationService {
         );
 
         LOGGER.info("Reservation created: id={}, tutorId={}, studentId={}", reservation.getReservationId(), tutorId, student.getUserId());
-        
-        // Notify tutor
-        emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), reservation);
+
+        // Why the student wants this language, if they said so on their profile
+        // for it specifically -- not their goal for any other language they study.
+        final String goal = userService.getLanguages(studentId).stream()
+                .filter(l -> l.getLanguage() == language)
+                .findFirst()
+                .map(StudentLanguage::getGoal)
+                .orElse(null);
+
+        // sending it right here would still fire the mail on a rollback.
+        emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), reservation, goal);
         
         return reservation;
+    }
+
+    @Scheduled(fixedRate = EXPIRE_PENDING_SWEEP_FIXED_RATE_MS)
+    @Transactional
+    @Override
+    public int expireStalePendingReservations() {
+        final OffsetDateTime cutoff = OffsetDateTime.now().minusHours(PENDING_EXPIRATION_HOURS);
+        final int expired = reservationDao.expireStalePendingReservations(cutoff);
+        if (expired > 0) {
+            LOGGER.info("Expired {} stale pending reservation(s) older than {}h", expired, PENDING_EXPIRATION_HOURS);
+        }
+        return expired;
     }
 
     @Transactional(readOnly = true)
@@ -134,12 +187,6 @@ public class ReservationServiceImpl implements ReservationService {
     public Reservation getById(final long reservationId) {
         return reservationDao.findById(reservationId)
                 .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-    }
-
-    @Transactional(readOnly = true)
-    @Override
-    public List<Reservation> getByTutorId(final long tutorId) {
-        return reservationDao.findByTutorId(tutorId);
     }
 
     /**
@@ -159,10 +206,16 @@ public class ReservationServiceImpl implements ReservationService {
         return grid;
     }
 
+    /**
+     * getBookedGrid is called on this, so it skips the proxy: it runs inside
+     * this method's own read-only transaction, which is what both reads need.
+     */
     @Transactional(readOnly = true)
     @Override
-    public List<Reservation> getByStudentId(final long studentId) {
-        return reservationDao.findByStudentId(studentId);
+    public BookingCalendar getBookingCalendar(final long tutorId, final ZoneId zone) {
+        final Tutor tutor = tutorService.getPublishedById(tutorId);
+        final LocalDate firstDay = LocalDate.now(zone).plusDays(1);
+        return new BookingCalendar(tutor, tutor.agendaFor(zone, firstDay), getBookedGrid(tutorId, zone, firstDay));
     }
 
     @Transactional(readOnly = true)
@@ -196,7 +249,11 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public Reservation cancelByTutor(final long reservationId) {
         final Reservation reservation = getById(reservationId);
+        if (reservation.getState() == ReservationState.CONFIRMED) {
+            requireNotAlreadyPast(reservation);
+        }
         reservationDao.delete(reservationId);
+        reservationDao.deleteClassRecordIfUpcoming(reservationId, OffsetDateTime.now());
         LOGGER.info("Reservation cancelled by tutor: id={}", reservationId);
 
         final User student = userService.findById(reservation.getStudentId())
@@ -211,7 +268,11 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public Reservation cancelByStudent(final long reservationId) {
         final Reservation reservation = getById(reservationId);
+        if (reservation.getState() == ReservationState.CONFIRMED) {
+            requireNotAlreadyPast(reservation);
+        }
         reservationDao.delete(reservationId);
+        reservationDao.deleteClassRecordIfUpcoming(reservationId, OffsetDateTime.now());
         LOGGER.info("Reservation cancelled by student: id={}", reservationId);
 
         final User student = userService.findById(reservation.getStudentId())
@@ -228,7 +289,15 @@ public class ReservationServiceImpl implements ReservationService {
         final Reservation reservation = getById(reservationId);
 
         if (reservation.getState() != ReservationState.CONFIRMED) {
-            reservationDao.confirm(reservationId);
+            // A concurrent cancel or the stale-PENDING sweep can remove or
+            // change this row between the read above and this write: a 0-row
+            // update means there is nothing left to confirm, so nothing gets
+            // recorded and no email goes out for it.
+            if (reservationDao.confirm(reservationId) == 0) {
+                throw new ReservationNotFoundException(reservationId);
+            }
+            reservationDao.recordClass(reservationId, reservation.getTutorId(), reservation.getStudentId(),
+                    reservation.getTimeEnd());
             LOGGER.info("Reservation confirmed: id={}", reservationId);
 
             // Notify the student only on initial confirmation, with the
@@ -240,5 +309,78 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         return reservation;
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public boolean hasCompletedClassWith(final long studentId, final long tutorId) {
+        return reservationDao.hasCompletedClass(studentId, tutorId, OffsetDateTime.now());
+    }
+
+    /**
+     * True when one range of the tutor's published agenda covers the whole
+     * {@code [start, end)} span. The client only paints the agenda; what can be
+     * booked is decided here.
+     *
+     * The span is an instant pair and the agenda is wall clock, so both ends are
+     * read in the tutor's zone. A span is refused when it is empty or inverted,
+     * when it is not aligned to the 30' grid, or when it leaves the day it starts
+     * on; ending at midnight of the next day is the one exception.
+     */
+    private static boolean coversSpan(final Tutor tutor, final OffsetDateTime start, final OffsetDateTime end) {
+        if (start == null || end == null || !end.isAfter(start)) {
+            return false;
+        }
+        final ZonedDateTime from = start.atZoneSameInstant(tutor.getTimezone());
+        final ZonedDateTime to = end.atZoneSameInstant(tutor.getTimezone());
+        if (from.getSecond() != 0 || from.getNano() != 0) {
+            return false;
+        }
+        final int fromMinutes = minutesOfDay(from);
+        final int toMinutes = spanEndMinutes(from, to);
+        if (toMinutes < 0
+                || fromMinutes % Tutor.SLOT_MINUTES != 0
+                || toMinutes % Tutor.SLOT_MINUTES != 0) {
+            return false;
+        }
+
+        final int weekday = from.getDayOfWeek().getValue() - 1;
+        return tutor.getAvailability().stream().anyMatch(range ->
+                range.getWeekday() == weekday
+                        && minutesOf(range.getTimeStart()) <= fromMinutes
+                        && toMinutes <= minutesOf(range.getTimeEnd()));
+    }
+
+    /** End of the span in minutes from the start of its day, or -1 if it spills over. */
+    private static int spanEndMinutes(final ZonedDateTime start, final ZonedDateTime end) {
+        if (end.getSecond() != 0 || end.getNano() != 0) {
+            return -1;
+        }
+        if (start.toLocalDate().equals(end.toLocalDate())) {
+            return minutesOfDay(end);
+        }
+        return end.toLocalDate().equals(start.toLocalDate().plusDays(1)) && minutesOfDay(end) == 0
+                ? MINUTES_PER_DAY
+                : -1;
+    }
+
+    private static int minutesOfDay(final ZonedDateTime time) {
+        return time.getHour() * 60 + time.getMinute();
+    }
+
+    /** Minutes into the day; a stored end of 23:59:59 counts as 24:00. */
+    private static int minutesOf(final LocalTime time) {
+        return time.getSecond() > 0
+                ? MINUTES_PER_DAY
+                : time.getHour() * 60 + time.getMinute();
+    }
+
+    /** The tutor's published agenda, read on the wall clock of the viewer's zone. */
+    private static WeeklyGrid agendaFor(final Tutor tutor, final ZoneId zone, final LocalDate firstDay) {
+        final WeeklyGrid agenda = new WeeklyGrid(zone, firstDay);
+        for (final WeeklyTimeRange range : tutor.getAvailability()) {
+            agenda.mark(range, tutor.getTimezone());
+        }
+        return agenda;
     }
 }

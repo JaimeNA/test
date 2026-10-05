@@ -3,8 +3,9 @@
 <%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
+<%@ taglib prefix="paw" uri="http://paw.itba.edu.ar/tags/functions" %>
 
-<%-- The account being edited is always the principal (CLAUDE.md: no id in
+<%-- The account being edited is always the principal (AGENTS.md: no id in
      the URL, ever). Which tab opens first: the "password" tab when the
      controller sends it back that way (bean-validation errors on the
      password form, or GlobalExceptionHandler after a wrong current
@@ -63,7 +64,7 @@
                 <label class="paw-field-label" for="profile-photo-input"><spring:message code="profile.account.photoLabel" /></label>
                 <div class="paw-photo-upload">
                     <c:if test="${not empty currentUser.profileImageId}">
-                        <c:set var="currentPhotoUrl" value="/imagenes/${currentUser.profileImageId}" />
+                        <c:set var="currentPhotoUrl" value="/images/${currentUser.profileImageId}" />
                     </c:if>
                     <div class="paw-photo-preview" id="profile-photo-preview">
                         <span class="paw-photo-placeholder" <c:if test="${not empty currentPhotoUrl}">hidden</c:if>>
@@ -133,7 +134,7 @@
                             </div>
                             <spring:message var="goalPlaceholder" code="profile.account.goalPlaceholder" htmlEscape="false" />
                             <input type="text" class="paw-input" data-goal-input data-lang="${lang}"
-                                   placeholder="${goalPlaceholder}" maxlength="500">
+                                   placeholder="<c:out value='${goalPlaceholder}'/>" maxlength="500">
                         </div>
                     </c:forEach>
                 </div>
@@ -158,16 +159,26 @@
                 <ui:comboBoxField id="profile-timezone" name="timezone" label="${timezoneLabel}"
                                   placeholder="${timezonePlaceholder}" noResultsText="${timezoneNoResults}">
                     <c:forEach var="zone" items="${allTimezones}">
-                        <option value="<c:out value='${zone}'/>" <c:if test="${editProfileForm.timezone == zone}">selected</c:if>><c:out value="${zone}" /></option>
+                        <option value="<c:out value='${zone}'/>" <c:if test="${editProfileForm.timezone == zone}">selected</c:if>><c:out value="${paw:zoneName(zone, pageContext.response.locale)}" /></option>
                     </c:forEach>
                 </ui:comboBoxField>
                 <span class="paw-field-hint"><spring:message code="profile.account.timezoneHint" /></span>
                 <form:errors path="timezone" element="span" cssClass="paw-field-error" />
             </div>
 
-            <%-- locale round-trips as a hidden field: no editable widget yet,
-                 so nothing dead shows here. --%>
-            <form:hidden path="locale" />
+            <%-- The language the whole site (and every mail) is shown in for
+                 this account: it overrides whatever the browser asks for. --%>
+            <div>
+                <spring:message var="siteLanguageLabel" code="profile.account.siteLanguageLabel" htmlEscape="false" />
+                <ui:selectField id="profile-locale" name="locale" label="${siteLanguageLabel}">
+                    <c:forEach var="appLocale" items="${allLocales}">
+                        <spring:message var="appLocaleName" code="appLocale.${appLocale}" htmlEscape="false" />
+                        <option value="${appLocale}" ${editProfileForm.locale eq appLocale ? 'selected' : ''}><c:out value="${appLocaleName}" /></option>
+                    </c:forEach>
+                </ui:selectField>
+                <span class="paw-field-hint"><spring:message code="profile.account.siteLanguageHint" /></span>
+                <form:errors path="locale" element="span" cssClass="paw-field-error" />
+            </div>
 
             <div class="paw-newtutor-footer paw-form-span">
                 <spring:message var="cancelBtnText" code="profile.account.cancelBtn" htmlEscape="false" />

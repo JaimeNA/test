@@ -4,11 +4,13 @@ import java.math.BigDecimal;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.Collections;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 import javax.sql.DataSource;
@@ -25,10 +27,11 @@ import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorMatch;
+import ar.edu.itba.paw.model.TutorRecommendationCriteria;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
-import ar.edu.itba.paw.persistence.TutorDao;
 
 @Repository
 public class TutorJdbcDao implements TutorDao {
@@ -72,10 +75,10 @@ public class TutorJdbcDao implements TutorDao {
             + "WHERE tutor_id = :tutorId AND valid_until IS NULL";
 
     /**
-     * Profile + the user owning it + one row per language; the extractor
-     * groups them. offers_virtual/offers_presencial are scalar subqueries
-     * (not joins): a tutor has at most 2 rows in tutor_modalities, so an
-     * EXISTS per value does not multiply rows against the languages join.
+     * Profile + the user owning it + one row per (language, category); the
+     * extractor groups them. offers_virtual/offers_presencial are scalar
+     * subqueries (not joins): a tutor has at most 2 rows in tutor_modalities,
+     * so an EXISTS per value does not multiply rows against the languages join.
      */
     private static final String SELECT_TUTOR_COLUMNS =
             "p.tutor_id AS tutor_id, p.headline AS headline, p.presentation AS presentation, "
@@ -84,11 +87,12 @@ public class TutorJdbcDao implements TutorDao {
             + "EXISTS (SELECT 1 FROM tutor_modalities tm WHERE tm.tutor_id = p.tutor_id AND tm.modality = 'PRESENCIAL') AS offers_presencial, "
             + "n.neighborhood_id AS neighborhood_id, n.name AS neighborhood_name, "
             + "p.created_at AS profile_created_at, "
-            + "u.email AS email, u.name AS name, u.locale AS locale, u.timezone AS user_timezone, "
+            + "u.email AS email, u.name AS name, u.enabled AS enabled, u.locale AS locale, u.timezone AS user_timezone, "
             + "u.profile_image_id AS profile_image_id, "
             + "u.created_at AS user_created_at, "
             + "l.tutor_language_id AS tutor_language_id, l.language_code AS language_code, "
-            + "l.min_level AS min_level, l.max_level AS max_level, l.hourly_rate AS hourly_rate, l.currency AS currency";
+            + "l.min_level AS min_level, l.max_level AS max_level, l.hourly_rate AS hourly_rate, l.currency AS currency, "
+            + "c.category AS category";
 
     private static final String FROM_TUTOR_JOINS =
             " FROM tutor_profiles p"
@@ -96,10 +100,18 @@ public class TutorJdbcDao implements TutorDao {
             + " JOIN tutor_languages l ON l.tutor_id = p.tutor_id"
             + " LEFT JOIN neighborhoods n ON n.neighborhood_id = p.neighborhood_id";
 
+    /**
+     * Only in the queries that load whole tutors (never in FROM_TUTOR_JOINS,
+     * which the COUNT and the id query share): a LEFT JOIN, so a tutor with no
+     * categories still comes out. The extractor groups the rows.
+     */
+    private static final String CATEGORIES_JOIN =
+            " LEFT JOIN tutor_categories c ON c.tutor_id = p.tutor_id";
+
     private static final String SELECT_BY_ID =
-            "SELECT " + SELECT_TUTOR_COLUMNS + FROM_TUTOR_JOINS
+            "SELECT " + SELECT_TUTOR_COLUMNS + FROM_TUTOR_JOINS + CATEGORIES_JOIN
             + " WHERE p.tutor_id = :tutorId AND p.published = TRUE"
-            + " ORDER BY l.language_code";
+            + " ORDER BY l.language_code, c.category";
 
     /**
      * Slots active today: valid_until is an exclusive bound, so a slot
@@ -120,33 +132,29 @@ public class TutorJdbcDao implements TutorDao {
             "SELECT COUNT(DISTINCT p.tutor_id)" + FROM_TUTOR_JOINS;
 
     /**
-     * The tutor page first (grouped, ordered and bounded in SQL), only then
-     * the join with languages: joining them earlier would multiply the rows
-     * and LIMIT would stop counting tutors.
+     * The page of tutor ids first (grouped, ordered and bounded in SQL), only
+     * then the full tutors: joining their languages earlier would multiply the
+     * rows and LIMIT would stop counting tutors.
      */
-    private static final String SEARCH_PAGE_PREFIX =
-            "SELECT " + SELECT_TUTOR_COLUMNS
-            + " FROM (SELECT p.tutor_id AS tutor_id, MIN(l.hourly_rate) AS sort_rate,"
-            + " u.name AS sort_name, p.created_at AS sort_created" + FROM_TUTOR_JOINS;
-
-    private static final String SEARCH_PAGE_JOINS =
-            " ) pg"
-            + " JOIN tutor_profiles p ON p.tutor_id = pg.tutor_id"
-            + " JOIN users u ON u.user_id = p.tutor_id"
-            + " JOIN tutor_languages l ON l.tutor_id = p.tutor_id"
-            + " LEFT JOIN neighborhoods n ON n.neighborhood_id = p.neighborhood_id";
-
-    // For pagination
     private static final String SEARCH_PAGE_IDS =
             "SELECT p.tutor_id AS tutor_id, MIN(l.hourly_rate) AS sort_rate,"
             + " u.name AS sort_name, p.created_at AS sort_created" + FROM_TUTOR_JOINS;
- 
+
     private static final String SEARCH_PAGE_BY_IDS =
-            "SELECT " + SELECT_TUTOR_COLUMNS + FROM_TUTOR_JOINS
+            "SELECT " + SELECT_TUTOR_COLUMNS + FROM_TUTOR_JOINS + CATEGORIES_JOIN
             + " WHERE p.tutor_id IN (:ids)"
-            + " ORDER BY p.tutor_id, l.language_code";
+            + " ORDER BY p.tutor_id, l.language_code, c.category";
 
     private static final ResultSetExtractor<List<Tutor>> TUTORS_EXTRACTOR = new TutorResultSetExtractor();
+
+    /** Tutor id to affinity, keeping the ranking order of the result set. */
+    private static final ResultSetExtractor<Map<Long, Integer>> AFFINITY_EXTRACTOR = rs -> {
+        final Map<Long, Integer> affinityById = new LinkedHashMap<>();
+        while (rs.next()) {
+            affinityById.put(rs.getLong("tutor_id"), rs.getInt("affinity"));
+        }
+        return affinityById;
+    };
 
     private static final RowMapper<WeeklyTimeRange> AVAILABILITY_MAPPER = (rs, rowNum) ->
             new WeeklyTimeRange(
@@ -271,29 +279,37 @@ public class TutorJdbcDao implements TutorDao {
     public List<Tutor> search(final TutorSearchCriteria criteria) {
         final TutorSearchQuery query = new TutorSearchQuery(criteria);
 
-        // 1 + 1 queries 
+        // 1 + 1 queries
 
         // First query, get ids
         final String idsSql = SEARCH_PAGE_IDS
                 + query.whereClause()
                 + " GROUP BY p.tutor_id, u.name, p.created_at"
-                + " ORDER BY " + query.groupedOrderBy()
+                + " ORDER BY " + query.orderBy()
                 + " LIMIT :limit OFFSET :offset";
- 
+
         final List<Long> ids = jdbcTemplate.query(idsSql, query.pageParams(),
                 (rs, rowNum) -> rs.getLong("tutor_id"));
- 
+
+        // Second query, get the actual objects
+        return findByIdsInOrder(ids);
+    }
+
+    /**
+     * The full tutors of an already ranked page of ids, in that same order:
+     * the ids query resolved it in SQL, this only preserves it.
+     */
+    private List<Tutor> findByIdsInOrder(final List<Long> ids) {
         if (ids.isEmpty()) {
             return Collections.emptyList();
         }
-        
-        // Second query, get the actual objects
+
         final List<Tutor> tutors = jdbcTemplate.query(
                 SEARCH_PAGE_BY_IDS, new MapSqlParameterSource("ids", ids), TUTORS_EXTRACTOR);
- 
+
         final Map<Long, Tutor> tutorsById = tutors.stream()
                 .collect(Collectors.toMap(Tutor::getId, tutor -> tutor));
- 
+
         return ids.stream()
                 .map(tutorsById::get)
                 .collect(Collectors.toList());
@@ -316,10 +332,26 @@ public class TutorJdbcDao implements TutorDao {
                 .map(tutor -> withAvailability(tutor, params));
     }
 
-    /** The same profile, now with its weekly schedule: the tutor page renders it. */
+    /**
+     * The same profile, now with its weekly schedule: the tutor page renders it.
+     */
     private Tutor withAvailability(final Tutor tutor, final SqlParameterSource params) {
         return tutor.toBuilder()
                 .availability(jdbcTemplate.query(SELECT_AVAILABILITY, params, AVAILABILITY_MAPPER))
                 .build();
+    }
+
+    @Override
+    public List<TutorMatch> recommend(final TutorRecommendationCriteria criteria) {
+        final TutorRecommendationQuery query = new TutorRecommendationQuery(criteria);
+
+        // 1 + 1 queries, as in search: the ranked ids with their affinity first...
+        final Map<Long, Integer> affinityById = jdbcTemplate.query(
+                query.sql(), query.params(), AFFINITY_EXTRACTOR);
+
+        // ...then the full tutors, in that same order.
+        return findByIdsInOrder(new ArrayList<>(affinityById.keySet())).stream()
+                .map(tutor -> new TutorMatch(tutor, affinityById.get(tutor.getId())))
+                .collect(Collectors.toList());
     }
 }

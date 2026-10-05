@@ -1,36 +1,50 @@
 package ar.edu.itba.paw.services;
 
 import java.math.BigDecimal;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.model.ImageContent;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.RatingSummary;
 import ar.edu.itba.paw.model.Role;
-import ar.edu.itba.paw.model.TimeSlot;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorCategory;
+import ar.edu.itba.paw.model.TutorMatch;
 import ar.edu.itba.paw.model.TutorPublication;
+import ar.edu.itba.paw.model.TutorRecommendationCriteria;
 import ar.edu.itba.paw.model.TutorSearchCriteria;
+import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
+import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
+import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
+import ar.edu.itba.paw.persistence.TutorCategoryDao;
 import ar.edu.itba.paw.persistence.TutorDao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -40,6 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyShort;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.same;
@@ -66,10 +81,19 @@ class TutorServiceImplTest {
     private TutorDao tutorDao;
 
     @Mock
+    private TutorCategoryDao tutorCategoryDao;
+
+    @Mock
     private UserService userService;
 
     @Mock
     private NeighborhoodService neighborhoodService;
+
+    @Mock
+    private LanguageNameMatcher languageNameMatcher;
+
+    @Mock
+    private ReviewService reviewService;
 
     @InjectMocks
     private TutorServiceImpl tutorService;
@@ -81,17 +105,16 @@ class TutorServiceImplTest {
                 .hourlyRate(new BigDecimal("7000"))
                 .languages(Collections.singletonList(
                         new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1)))
-                .availability(Arrays.asList(
-                        new TimeSlot((short) 0, (short) 16),
-                        new TimeSlot((short) 0, (short) 17)));
+                .availability(Collections.singletonList(
+                    new WeeklyTimeRange((short) 0, LocalTime.of(8, 0), LocalTime.of(9, 0))));
     }
 
     private static TutorPublication publication() {
         return basePublication().build();
     }
 
-    private static TutorPublication publicationWithPhoto(final byte[] photoBytes) {
-        return basePublication().profilePhoto(photoBytes).build();
+    private static TutorPublication publicationWithPhoto(final ImageContent photo) {
+        return basePublication().profilePhoto(photo).build();
     }
 
     private static TutorPublication presencialPublication(final long neighborhoodId) {
@@ -99,12 +122,12 @@ class TutorServiceImplTest {
     }
 
     private static User user() {
-        return new User(USER_ID, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now());
+        return new User(USER_ID, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true);
     }
 
     private static User userWithPhoto() {
         return new User(USER_ID, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(),
-                PHOTO_ID, null, Set.of());
+                PHOTO_ID, null, Set.of(), true);
     }
 
     private static Tutor publishedTutor() {
@@ -113,24 +136,30 @@ class TutorServiceImplTest {
 
     @Test
     void publishResolvesTheChosenNeighborhoodAndPassesItToTheDao() {
+        // Arrange
         final Tutor created = publishedTutor();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
         when(neighborhoodService.findById(PALERMO.getId())).thenReturn(Optional.of(PALERMO));
         when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), eq(PALERMO)))
                 .thenReturn(created);
 
+        // Act
         final Tutor published = tutorService.publish(USER_ID, presencialPublication(PALERMO.getId()));
 
+        // Assert
         assertEquals(created, published);
     }
 
     @Test
     void publishThrowsWhenTheChosenNeighborhoodIsNotInTheCatalog() {
+        // Arrange
         when(neighborhoodService.findById(UNKNOWN_NEIGHBORHOOD_ID)).thenReturn(Optional.empty());
 
+        // Act
         final NeighborhoodNotFoundException thrown = assertThrows(NeighborhoodNotFoundException.class,
                 () -> tutorService.publish(USER_ID, presencialPublication(UNKNOWN_NEIGHBORHOOD_ID)));
 
+        // Assert
         assertEquals(UNKNOWN_NEIGHBORHOOD_ID, thrown.getNeighborhoodId());
     }
 
@@ -138,58 +167,76 @@ class TutorServiceImplTest {
      * One photo per user: the upload goes to the account, and the profile is
      * created for the user as they read after that (the one carrying the photo),
      * not for the pre-upload snapshot. userService.updateProfilePhoto is stubbed
-     * on the exact bytes: under STRICT_STUBS an unused stub fails the test.
+     * on the exact photo: under STRICT_STUBS an unused stub fails the test.
      */
     @Test
     void publishStoresTheUploadedPhotoOnTheAccountAndCreatesTheProfileForTheUpdatedUser() {
+        // Arrange
         final Tutor created = publishedTutor();
-        final byte[] photoBytes = {1, 2, 3};
+        final ImageContent photo = new ImageContent(new byte[] { 1, 2, 3 }, "image/png");
         final User updatedUser = userWithPhoto();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
-        when(userService.updateProfilePhoto(USER_ID, photoBytes)).thenReturn(updatedUser);
+        when(userService.updateProfilePhoto(USER_ID, photo)).thenReturn(updatedUser);
         when(tutorDao.createProfile(same(updatedUser), any(), any(), anyBoolean(), anyShort(), any(), any()))
                 .thenReturn(created);
 
-        final Tutor published = tutorService.publish(USER_ID, publicationWithPhoto(photoBytes));
+        // Act
+        final Tutor published = tutorService.publish(USER_ID, publicationWithPhoto(photo));
 
+        // Assert
         assertEquals(created, published);
     }
 
-    /** No upload, no photo change: updateProfilePhoto is not stubbed, so a call would return null and fail below. */
+    /**
+     * No upload, no photo change: updateProfilePhoto is not stubbed, so a call
+     * would return null and fail below.
+     */
     @Test
     void publishLeavesTheAccountsPhotoAloneWhenNoneIsUploaded() {
+        // Arrange
         final Tutor created = publishedTutor();
         final User user = userWithPhoto();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user);
         when(tutorDao.createProfile(same(user), any(), any(), anyBoolean(), anyShort(), any(), any()))
                 .thenReturn(created);
 
+        // Act
         final Tutor published = tutorService.publish(USER_ID, publication());
 
+        // Assert
         assertEquals(created, published);
     }
 
-    /** A virtual-only tutor: the neighborhood id is never resolved (findById is not stubbed). */
+    /**
+     * A virtual-only tutor: the neighborhood id is never resolved (findById is not
+     * stubbed).
+     */
     @Test
     void publishIgnoresTheNeighborhoodForAVirtualOnlyTutor() {
+        // Arrange
         final Tutor created = publishedTutor();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
         when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), isNull()))
                 .thenReturn(created);
 
+        // Act
         final Tutor published = tutorService.publish(USER_ID,
                 basePublication().neighborhoodId(PALERMO.getId()).build());
 
+        // Assert
         assertEquals(created, published);
     }
 
     @Test
     void publishThrowsWhenTheUserDoesNotExist() {
+        // Arrange
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenThrow(new UserNotFoundException(USER_ID));
 
+        // Act
         final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
                 () -> tutorService.publish(USER_ID, publication()));
 
+        // Assert
         assertEquals(USER_ID, thrown.getUserId().longValue());
     }
 
@@ -202,38 +249,74 @@ class TutorServiceImplTest {
      */
     @Test
     void publishThrowsWhenTheUserAlreadyHasATutorProfile() {
+        // Arrange
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(publishedTutor()));
 
+        // Act
         final AlreadyTutorException thrown = assertThrows(AlreadyTutorException.class,
                 () -> tutorService.publish(USER_ID, publication()));
 
+        // Assert
         assertEquals(USER_ID, thrown.getUserId());
     }
 
-    /** publish's return value carries the account's full role set, TUTOR included. */
+    /**
+     * Regression: tutor_languages has a UNIQUE (tutor_id, language_code)
+     * constraint, so a publication listing the same language twice used to
+     * reach the DAO and crash with a DuplicateKeyException instead of a
+     * domain error the webapp can map. userService is never stubbed: the
+     * check runs before assignRole, so no role is ever assigned.
+     */
+    @Test
+    void publishThrowsWhenALanguageIsRepeated() {
+        // Arrange
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.empty());
+        final TutorPublication repeated = basePublication()
+                .languages(Arrays.asList(
+                        new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1),
+                        new LanguageOffer(Language.EN, ProficiencyLevel.A1, ProficiencyLevel.A2)))
+                .build();
+
+        // Act
+        final DuplicateTutorLanguageException thrown = assertThrows(DuplicateTutorLanguageException.class,
+                () -> tutorService.publish(USER_ID, repeated));
+
+        // Assert
+        assertEquals(Language.EN, thrown.getLanguage());
+    }
+
+    /**
+     * publish's return value carries the account's full role set, TUTOR included.
+     */
     @Test
     void publishReturnsATutorWhoseUserHoldsTheTutorRole() {
+        // Arrange
         final User withTutorRole = new User(USER_ID, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE,
-                OffsetDateTime.now(), null, null, Set.of(Role.STUDENT, Role.TUTOR));
+                OffsetDateTime.now(), null, null, Set.of(Role.STUDENT, Role.TUTOR), true);
         final Tutor created = Tutor.builder(USER_ID).published(true).user(withTutorRole).build();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(withTutorRole);
         when(tutorDao.createProfile(same(withTutorRole), any(), any(), anyBoolean(), anyShort(), any(), any()))
                 .thenReturn(created);
 
+        // Act
         final Tutor published = tutorService.publish(USER_ID, publication());
 
+        // Assert
         assertEquals(Set.of(Role.STUDENT, Role.TUTOR), published.getUser().getRoles());
     }
 
     @Test
     void searchReturnsTheRequestedPageWithTheTotalCount() {
+        // Arrange
         final TutorSearchCriteria criteria = TutorSearchCriteria.builder().page(2).pageSize(2).build();
         final List<Tutor> found = Arrays.asList(Tutor.builder(1L).build(), Tutor.builder(2L).build());
         when(tutorDao.count(criteria)).thenReturn(5);
         when(tutorDao.search(criteria)).thenReturn(found);
 
+        // Act
         final Page<Tutor> page = tutorService.search(criteria);
 
+        // Assert
         assertEquals(found, page.getItems());
         assertEquals(5, page.getTotalItems());
         assertEquals(3, page.getTotalPages());
@@ -242,14 +325,20 @@ class TutorServiceImplTest {
         assertTrue(page.isHasPrevious());
     }
 
-    /** With a zero count the page query is skipped altogether (search is not stubbed). */
+    /**
+     * With a zero count the page query is skipped altogether (search is not
+     * stubbed).
+     */
     @Test
     void searchReturnsAnEmptyPageWhenNoTutorMatches() {
+        // Arrange
         final TutorSearchCriteria criteria = TutorSearchCriteria.builder().build();
         when(tutorDao.count(criteria)).thenReturn(0);
 
+        // Act
         final Page<Tutor> page = tutorService.search(criteria);
 
+        // Assert
         assertTrue(page.isEmpty());
         assertEquals(0, page.getTotalItems());
         assertEquals(0, page.getTotalPages());
@@ -257,33 +346,120 @@ class TutorServiceImplTest {
     }
 
     @Test
+    void searchComposesRatingSummariesForEveryTutorInThePage() {
+        // Arrange
+        final TutorSearchCriteria criteria = TutorSearchCriteria.builder().build();
+        final Tutor tutorA = Tutor.builder(1L).build();
+        final Tutor tutorB = Tutor.builder(2L).build();
+        final RatingSummary summaryA = new RatingSummary(new BigDecimal("4.5"), 8);
+        when(tutorDao.count(criteria)).thenReturn(2);
+        when(tutorDao.search(criteria)).thenReturn(List.of(tutorA, tutorB));
+        when(reviewService.getSummaries(eq(List.of(1L, 2L)))).thenReturn(Map.of(1L, summaryA));
+
+        // Act
+        final Page<Tutor> page = tutorService.search(criteria);
+
+        // Assert
+        final Map<Long, Tutor> byId = page.getItems().stream()
+                .collect(Collectors.toMap(Tutor::getId, t -> t));
+        assertEquals(summaryA, byId.get(1L).getRating());
+        assertEquals(RatingSummary.EMPTY, byId.get(2L).getRating());
+    }
+
+    @Test
+    void searchForYouReplacesTheChosenLanguageFiltersWithTheStudentLanguages() {
+        // Arrange
+        final List<StudentLanguage> studying = List.of(new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.B1, null));
+        final TutorSearchCriteria criteria = TutorSearchCriteria.builder()
+                .language(Language.DE)
+                .minLevel(ProficiencyLevel.C1)
+                .forYouUserId(USER_ID)
+                .build();
+        final List<Tutor> found = List.of(Tutor.builder(1L).build());
+        when(userService.getLanguages(USER_ID)).thenReturn(studying);
+        when(tutorDao.count(argThat(c -> c.getLanguage() == null && c.getMinLevel() == null
+                && c.getStudentLanguages().equals(studying)))).thenReturn(1);
+        when(tutorDao.search(argThat(c -> c.getLanguage() == null && c.getMinLevel() == null
+                && c.getStudentLanguages().equals(studying)))).thenReturn(found);
+
+        // Act
+        final Page<Tutor> page = tutorService.search(criteria);
+
+        // Assert
+        assertEquals(found, page.getItems());
+    }
+
+    @Test
+    void searchForYouWithoutStudentLanguagesKeepsTheChosenFilters() {
+        // Arrange
+        final TutorSearchCriteria criteria = TutorSearchCriteria.builder()
+                .language(Language.DE)
+                .forYouUserId(USER_ID)
+                .build();
+        final List<Tutor> found = List.of(Tutor.builder(1L).build());
+        when(userService.getLanguages(USER_ID)).thenReturn(Collections.emptyList());
+        when(tutorDao.count(criteria)).thenReturn(1);
+        when(tutorDao.search(criteria)).thenReturn(found);
+
+        // Act
+        final Page<Tutor> page = tutorService.search(criteria);
+
+        // Assert
+        assertEquals(found, page.getItems());
+    }
+
+    @Test
     void getPublishedByIdReturnsThePublishedProfile() {
+        // Arrange
         final Tutor tutor = publishedTutor();
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(tutor));
 
+        // Act
         final Tutor found = tutorService.getPublishedById(USER_ID);
 
+        // Assert
         assertEquals(tutor, found);
     }
 
     @Test
+    void getPublishedByIdComposesTheTutorsRatingSummary() {
+        // Arrange
+        final Tutor tutor = publishedTutor();
+        final RatingSummary summary = new RatingSummary(new BigDecimal("4.5"), 8);
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(tutor));
+        when(reviewService.getSummary(USER_ID)).thenReturn(summary);
+
+        // Act
+        final Tutor found = tutorService.getPublishedById(USER_ID);
+
+        // Assert
+        assertEquals(summary, found.getRating());
+    }
+
+    @Test
     void getPublishedByIdThrowsWhenThereIsNoPublishedTutorWithThatId() {
+        // Arrange
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.empty());
 
+        // Act
         final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
                 () -> tutorService.getPublishedById(USER_ID));
 
+        // Assert
         assertEquals(USER_ID, thrown.getTutorId());
     }
 
     @Test
     void updateProfileReturnsTheReloadedProfile() {
+        // Arrange
         final Tutor existing = publishedTutor();
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(existing));
         when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
 
+        // Act
         final Tutor updated = tutorService.updateProfile(USER_ID, publication());
 
+        // Assert
         assertEquals(existing, updated);
     }
 
@@ -294,51 +470,212 @@ class TutorServiceImplTest {
      */
     @Test
     void updateProfileReturnsTheProfileWithTheCurrentAccount() {
+        // Arrange
         final Tutor existing = publishedTutor();
         final User account = user();
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(existing));
         when(userService.findById(USER_ID)).thenReturn(Optional.of(account));
 
+        // Act
         final Tutor updated = tutorService.updateProfile(USER_ID, publication());
 
+        // Assert
         assertEquals(account, updated.getUser());
     }
 
     /**
      * The new photo lands on the account, not on the tutor row.
-     * userService.updateProfilePhoto is stubbed on the exact bytes: under
+     * userService.updateProfilePhoto is stubbed on the exact photo: under
      * STRICT_STUBS an unused stub fails the test.
      */
     @Test
     void updateProfileStoresTheNewPhotoOnTheAccountWhenOneIsGiven() {
+        // Arrange
         final Tutor existing = publishedTutor();
-        final byte[] photoBytes = {1, 2, 3};
+        final ImageContent photo = new ImageContent(new byte[] { 1, 2, 3 }, "image/png");
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(existing));
-        when(userService.updateProfilePhoto(USER_ID, photoBytes)).thenReturn(userWithPhoto());
+        when(userService.updateProfilePhoto(USER_ID, photo)).thenReturn(userWithPhoto());
 
-        final Tutor updated = tutorService.updateProfile(USER_ID, publicationWithPhoto(photoBytes));
+        // Act
+        final Tutor updated = tutorService.updateProfile(USER_ID, publicationWithPhoto(photo));
 
+        // Assert
         assertEquals(existing, updated);
     }
 
     @Test
     void updateProfileThrowsWhenThereIsNoPublishedProfileWithThatId() {
+        // Arrange
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.empty());
 
+        // Act
         final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
                 () -> tutorService.updateProfile(USER_ID, publication()));
 
+        // Assert
         assertEquals(USER_ID, thrown.getTutorId());
     }
 
     @Test
     void updateProfileThrowsWhenTheChosenNeighborhoodIsNotInTheCatalog() {
+        // Arrange
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(publishedTutor()));
         when(neighborhoodService.findById(UNKNOWN_NEIGHBORHOOD_ID)).thenReturn(Optional.empty());
 
+        // Act
         final NeighborhoodNotFoundException thrown = assertThrows(NeighborhoodNotFoundException.class,
                 () -> tutorService.updateProfile(USER_ID, presencialPublication(UNKNOWN_NEIGHBORHOOD_ID)));
 
+        // Assert
         assertEquals(UNKNOWN_NEIGHBORHOOD_ID, thrown.getNeighborhoodId());
+    }
+
+    /**
+     * Same regression as publishThrowsWhenALanguageIsRepeated, for the edit path.
+     */
+    @Test
+    void updateProfileThrowsWhenALanguageIsRepeated() {
+        // Arrange
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(publishedTutor()));
+        final TutorPublication repeated = basePublication()
+                .languages(Arrays.asList(
+                        new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1),
+                        new LanguageOffer(Language.EN, ProficiencyLevel.A1, ProficiencyLevel.A2)))
+                .build();
+
+        // Act
+        final DuplicateTutorLanguageException thrown = assertThrows(DuplicateTutorLanguageException.class,
+                () -> tutorService.updateProfile(USER_ID, repeated));
+
+        // Assert
+        assertEquals(Language.EN, thrown.getLanguage());
+    }
+
+    @Test
+    void recommendReturnsTutorsRankedWithAffinityScore() {
+        // Arrange
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+                .level(ProficiencyLevel.B1)
+                .modality(Modality.VIRTUAL)
+                .maxHourlyRate(new BigDecimal("6000"))
+                .build();
+        when(tutorDao.recommend(criteria))
+                .thenReturn(Collections.singletonList(new TutorMatch(publishedTutor(), 85)));
+        when(reviewService.getSummaries(Collections.singletonList(USER_ID)))
+                .thenReturn(Collections.emptyMap());
+
+        // Act
+        final List<TutorMatch> matches = tutorService.recommend(criteria);
+
+        // Assert
+        assertEquals(1, matches.size());
+        assertEquals(USER_ID, matches.get(0).getTutor().getId());
+        assertEquals(85, matches.get(0).getAffinityPercent());
+    }
+
+    @Test
+    void recommendReturnsEmptyListWhenDaoReturnsNoRankedTutors() {
+        // Arrange
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+                .level(ProficiencyLevel.B1)
+                .build();
+        when(tutorDao.recommend(criteria)).thenReturn(Collections.emptyList());
+
+        // Act
+        final List<TutorMatch> matches = tutorService.recommend(criteria);
+
+        // Assert
+        assertTrue(matches.isEmpty());
+    }
+
+    @Test
+    void recommendComposesTheRatingSummaryOfEachRecommendedTutorAndKeepsItsAffinity() {
+        // Arrange
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN).build();
+        final RatingSummary summary = new RatingSummary(new BigDecimal("4.5"), 8);
+        when(tutorDao.recommend(criteria))
+                .thenReturn(Collections.singletonList(new TutorMatch(Tutor.builder(1L).build(), 66)));
+        when(reviewService.getSummaries(eq(List.of(1L)))).thenReturn(Map.of(1L, summary));
+
+        // Act
+        final List<TutorMatch> matches = tutorService.recommend(criteria);
+
+        // Assert
+        assertEquals(summary, matches.get(0).getTutor().getRating());
+        assertEquals(66, matches.get(0).getAffinityPercent());
+    }
+
+    @Test
+    void recommendGivesAnEmptyRatingToTutorsWithoutReviews() {
+        // Arrange
+        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN).build();
+        when(tutorDao.recommend(criteria))
+                .thenReturn(Collections.singletonList(new TutorMatch(Tutor.builder(1L).build(), 100)));
+        when(reviewService.getSummaries(eq(List.of(1L)))).thenReturn(Collections.emptyMap());
+
+        // Act
+        final List<TutorMatch> matches = tutorService.recommend(criteria);
+
+        // Assert
+        assertEquals(RatingSummary.EMPTY, matches.get(0).getTutor().getRating());
+    }
+
+    // ---- categories --------------------------------------------------------
+
+    private static Set<TutorCategory> firstCategories(final int howMany) {
+        return Arrays.stream(TutorCategory.values())
+                .limit(howMany)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(TutorCategory.class)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { 0, 1, TutorCategory.MAX_PER_TUTOR })
+    void publishAcceptsUpToTheMaximumNumberOfCategories(final int chosen) {
+        // Arrange
+        final Tutor created = publishedTutor();
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.empty());
+        when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
+        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), any()))
+                .thenReturn(created);
+        final TutorPublication publication = basePublication().categories(firstCategories(chosen)).build();
+
+        // Act
+        final Tutor published = tutorService.publish(USER_ID, publication);
+
+        // Assert
+        assertEquals(created, published);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { TutorCategory.MAX_PER_TUTOR + 1, 15 })
+    void publishThrowsWhenMoreThanTheMaximumCategoriesAreChosen(final int chosen) {
+        // Arrange
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.empty());
+        final TutorPublication tooMany = basePublication().categories(firstCategories(chosen)).build();
+
+        // Act
+        final TooManyCategoriesException thrown = assertThrows(TooManyCategoriesException.class,
+                () -> tutorService.publish(USER_ID, tooMany));
+
+        // Assert
+        assertEquals(chosen, thrown.getChosen());
+        assertEquals(TutorCategory.MAX_PER_TUTOR, thrown.getMax());
+    }
+
+    /** Same regression as publishThrowsWhenMoreThanTheMaximumCategoriesAreChosen, for the edit path. */
+    @ParameterizedTest
+    @ValueSource(ints = { TutorCategory.MAX_PER_TUTOR + 1, 15 })
+    void updateProfileThrowsWhenMoreThanTheMaximumCategoriesAreChosen(final int chosen) {
+        // Arrange
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(publishedTutor()));
+        final TutorPublication tooMany = basePublication().categories(firstCategories(chosen)).build();
+
+        // Act
+        final TooManyCategoriesException thrown = assertThrows(TooManyCategoriesException.class,
+                () -> tutorService.updateProfile(USER_ID, tooMany));
+
+        // Assert
+        assertEquals(chosen, thrown.getChosen());
+        assertEquals(TutorCategory.MAX_PER_TUTOR, thrown.getMax());
     }
 }

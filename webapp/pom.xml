@@ -21,7 +21,7 @@
       <groupId>org.springframework</groupId>
       <artifactId>spring-jdbc</artifactId>
     </dependency>
-    <!-- Upload de la foto de perfil: el limite se configura en el MultipartResolver. -->
+    <!-- Profile photo upload: the size limit is configured in the MultipartResolver. -->
     <dependency>
       <groupId>commons-fileupload</groupId>
       <artifactId>commons-fileupload</artifactId>
@@ -123,10 +123,6 @@
       <groupId>org.slf4j</groupId>
       <artifactId>jcl-over-slf4j</artifactId>
     </dependency>
-    <dependency>
-      <groupId>org.logback-extensions</groupId>
-      <artifactId>logback-ext-spring</artifactId>
-    </dependency>
 
     <dependency>
       <groupId>javax.servlet</groupId>
@@ -137,26 +133,14 @@
       <artifactId>jstl</artifactId>
     </dependency>
 
-    <dependency>
-      <groupId>org.junit.jupiter</groupId>
-      <artifactId>junit-jupiter</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.mockito</groupId>
-      <artifactId>mockito-junit-jupiter</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework</groupId>
-      <artifactId>spring-test</artifactId>
-    </dependency>
-
   </dependencies>
 
   <build>
     <finalName>webapp</finalName>
     <plugins>
-      <!-- Declarado acá (no solo en pluginManagement del padre) para que
-           "mvn jetty:run" resuelva el plugin sin pisar version a mano. -->
+      <!-- Declared here (not only in the parent's pluginManagement) so that
+           "mvn jetty:run" resolves the plugin without overriding its version
+           by hand. -->
       <plugin>
         <groupId>org.eclipse.jetty</groupId>
         <artifactId>jetty-maven-plugin</artifactId>

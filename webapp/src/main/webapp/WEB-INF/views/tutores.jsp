@@ -10,8 +10,8 @@
 
     <!-- Tell user to change its password -->
     <c:if test="${changePsswdModal}">
-        <spring:message code="tutors.changePassword.title" var="psswdTitle" />
-        <spring:message code="tutors.changePassword.text" var="psswdText" />
+        <spring:message code="tutors.changePassword.title" var="psswdTitle" htmlEscape="false" />
+        <spring:message code="tutors.changePassword.text" var="psswdText" htmlEscape="false" />
         <ui:alert 
             id="psswd" 
             title="${psswdTitle}" 
@@ -20,7 +20,7 @@
     </c:if>
 
     <%-- No "publish my tutor profile" CTA here: the only entry point into
-         /nuevo-tutor is the account dropdown (H7.9), so a tutor cannot be
+         /new-tutor is the account dropdown (H7.9), so a tutor cannot be
          invited to publish a second profile from this page too. --%>
     <header class="paw-header">
         <span class="paw-eyebrow"><spring:message code="tutors.eyebrow" /></span>
@@ -29,7 +29,10 @@
     </header>
 
     <form method="get" action="<c:url value='/'/>" id="filters-panel">
-        <input type="hidden" name="priceCeiling" id="filter-price-ceiling" value="${searchForm.priceCeiling}">
+        <%-- Disabled (so not submitted) while the ceiling is the default; filters.js
+             enables it when the user types a new one. --%>
+        <input type="hidden" name="priceCeiling" id="filter-price-ceiling" value="${searchForm.priceCeiling}"
+               <c:if test="${!searchForm.priceCeilingCustom}">disabled</c:if>>
 
         <div class="paw-search-bar">
             <spring:message var="searchPlaceholder" code="tutors.searchPlaceholder" htmlEscape="false" />
@@ -49,12 +52,22 @@
             <aside class="paw-filters">
                 <div class="paw-filters-bar">
                     <span class="paw-eyebrow"><spring:message code="tutors.filtersEyebrow" /></span>
-                    <button type="button" class="paw-btn paw-btn-outline" id="toggle-filters" aria-expanded="true" aria-controls="filters-body">
-                        <span id="toggle-filters-label"><spring:message code="tutors.toggleHideFilters" /></span><span class="paw-chevron" id="toggle-filters-chevron">▲</span>
+                    <spring:message var="showFiltersText" code="tutors.toggleShowFilters" htmlEscape="false" />
+                    <spring:message var="hideFiltersText" code="tutors.toggleHideFilters" htmlEscape="false" />
+                    <button type="button" class="paw-btn paw-btn-outline" id="toggle-filters" aria-expanded="true" aria-controls="filters-body"
+                            data-show-label="<c:out value='${showFiltersText}'/>" data-hide-label="<c:out value='${hideFiltersText}'/>">
+                        <span id="toggle-filters-label"><c:out value="${hideFiltersText}" /></span><span class="paw-chevron" id="toggle-filters-chevron">▲</span>
                     </button>
                 </div>
                 <div class="paw-filters-body" id="filters-body">
                     <div class="paw-filters-grid">
+                        <c:if test="${not empty userLanguages}">
+                            <button type="submit" name="forYou" value="true"
+                                    class="paw-btn paw-btn-for-you ${searchForm.forYou ? 'paw-btn-primary' : 'paw-btn-outline'}"
+                                    aria-pressed="${searchForm.forYou}">
+                                <spring:message code="tutors.forYouBtn" />
+                            </button>
+                        </c:if>
                         <spring:message var="filterLangLabel" code="tutors.filterLanguage" htmlEscape="false" />
                         <ui:selectField id="filter-language" name="language" label="${filterLangLabel}">
                             <option value=""><spring:message code="tutors.filterAll" /></option>
@@ -92,6 +105,18 @@
                                 </c:forEach>
                             </div>
                         </div>
+                        <details class="paw-field"<c:if test="${not empty searchForm.categories}"> open</c:if>>
+                            <summary class="paw-field-label"><spring:message code="tutors.filterCategories" /></summary>
+                            <div class="paw-filters-modality">
+                                <c:forEach var="categoryOption" items="${allCategories}">
+                                    <label class="paw-checkbox-pill">
+                                        <input type="checkbox" name="categories" value="<c:out value='${categoryOption}'/>"
+                                               <c:if test="${searchForm.categories.contains(categoryOption)}">checked</c:if>>
+                                        <span><spring:message code="category.${categoryOption}" /></span>
+                                    </label>
+                                </c:forEach>
+                            </div>
+                        </details>
                         <div class="paw-field">
                             <span class="paw-field-label"><spring:message code="tutors.filterAvailable" /></span>
                             <div class="paw-filters-day-band">
@@ -160,6 +185,45 @@
             </aside>
 
             <div class="paw-results">
+                <section class="paw-quiz-banner" id="quiz-banner" aria-labelledby="quiz-title">
+                    <div class="paw-quiz-banner-header">
+                        <div class="paw-quiz-banner-title-group">
+                            <span class="paw-quiz-badge" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                                </svg>
+                            </span>
+                            <h2 class="paw-quiz-title" id="quiz-title"><spring:message code="tutors.quiz.title" /></h2>
+                        </div>
+                        <spring:message var="quizDismissLabel" code="tutors.quiz.dismiss" htmlEscape="false" />
+                        <button type="button" class="paw-quiz-close" id="quiz-dismiss" aria-label="${quizDismissLabel}" title="${quizDismissLabel}">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
+                    </div>
+                    <p class="paw-quiz-desc"><spring:message code="tutors.quiz.desc" /></p>
+                    <div class="paw-quiz-actions">
+                        <a href="<c:url value='/assistant'/>" class="paw-btn paw-btn-primary paw-btn-sm paw-quiz-cta" id="quiz-cta">
+                            <span><spring:message code="tutors.quiz.cta" /></span>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                                <polyline points="12 5 19 12 12 19"></polyline>
+                            </svg>
+                        </a>
+                    </div>
+                </section>
+
+                <button type="button" class="paw-quiz-pill" id="quiz-pill" hidden>
+                    <span class="paw-quiz-pill-icon" aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                        </svg>
+                    </span>
+                    <span><spring:message code="tutors.quiz.reopen" /></span>
+                </button>
+
                 <div class="paw-tutor-list" id="tutor-list">
                     <c:forEach var="tutor" items="${tutors.items}">
                         <ui:tutorCard tutor="${tutor}" />
@@ -172,8 +236,10 @@
                             <c:when test="${tutors.totalItems > 0}">
                                 <p><spring:message code="tutors.emptyPage" arguments="${tutors.totalItems}" /></p>
                                 <spring:message var="goToFirstPageText" code="tutors.goToFirstPage" htmlEscape="false" />
-                                <ui:button text="${goToFirstPageText}" type="ghost" size="md"
-                                           href="<ui:searchLink form='${searchForm}' page='1'/>" />
+                                <%-- A custom tag is not evaluated inside another custom tag's
+                                     attribute, so the URL is captured first. --%>
+                                <c:set var="firstPageUrl"><ui:searchLink form="${searchForm}" page="1" /></c:set>
+                                <ui:button text="${goToFirstPageText}" type="ghost" size="md" href="${firstPageUrl}" />
                             </c:when>
                             <c:when test="${searchForm.filtered}">
                                 <p><spring:message code="tutors.noMatchingFilters" /></p>
@@ -219,7 +285,7 @@
 <script src="<c:url value='/assets/js/select.js'/>"></script>
 <script src="<c:url value='/assets/js/combobox.js'/>"></script>
 <script src="<c:url value='/assets/js/parla.js'/>"></script>
-<script src="<c:url value='/assets/js/filtros.js'/>"></script>
+<script src="<c:url value='/assets/js/filters.js'/>"></script>
 <ui:footer/>
 </body>
 </html>

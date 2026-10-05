@@ -1,14 +1,13 @@
 package ar.edu.itba.paw.webapp.form;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-
 import javax.validation.constraints.Email;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.Size;
 import javax.validation.constraints.Pattern;
 
 import org.springframework.web.multipart.MultipartFile;
+
+import ar.edu.itba.paw.model.ImageContent;
 
 import ar.edu.itba.paw.webapp.form.validation.FieldMatch;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
@@ -20,10 +19,12 @@ import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
 public class RegisterForm {
 
     @NotBlank
-    @Size(max = 100)
+    @Size(max = 25)
     private String name;
 
-    // NotBlank alone: see LoginForm.email for why not also NotEmpty.
+    // @NotBlank alone (no @NotEmpty too): stacking both on the same field
+    // made an empty string violate both at once, and which one Hibernate
+    // reports first isn't deterministic — NotBlank already implies NotEmpty.
     @Email
     @NotBlank
     @Size(max = 254)
@@ -44,7 +45,7 @@ public class RegisterForm {
     }
 
     public String getName() {
-        return name;
+        return FormValues.trimmed(name);
     }
 
     public void setName(final String name) {
@@ -52,7 +53,7 @@ public class RegisterForm {
     }
 
     public String getEmail() {
-        return email;
+        return FormValues.trimmed(email);
     }
 
     public void setEmail(final String email) {
@@ -83,15 +84,10 @@ public class RegisterForm {
         this.profilePhoto = profilePhoto;
     }
 
-    /** Returns the uploaded photo bytes, or {@code null} if no file was uploaded. */
-    public byte[] getProfilePhotoBytes() {
-        if (profilePhoto == null || profilePhoto.isEmpty()) {
-            return null;
-        }
-        try {
-            return profilePhoto.getBytes();
-        } catch (final IOException e) {
-            throw new UncheckedIOException("Could not read uploaded profile photo", e);
-        }
+    /**
+     * Returns the uploaded photo, or {@code null} if no file was uploaded.
+     */
+    public ImageContent getProfilePhotoContent() {
+        return FormValues.imageOf(profilePhoto);
     }
 }

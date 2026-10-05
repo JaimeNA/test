@@ -14,20 +14,28 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.ZoneId;
+import java.util.Collections;
+import java.util.List;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.NeighborhoodService;
+import ar.edu.itba.paw.services.ReviewService;
 import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
+import ar.edu.itba.paw.webapp.form.AssistantForm;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
+import ar.edu.itba.paw.webapp.form.ReviewForm;
+import ar.edu.itba.paw.webapp.form.ReviewPageForm;
 import ar.edu.itba.paw.webapp.form.TutorProfileForm;
 import ar.edu.itba.paw.webapp.form.TutorSearchForm;
 
@@ -37,26 +45,28 @@ public class TutorController {
     private static final String NEW_VIEW = "tutor-new";
     private static final String EDIT_VIEW = "tutor-edit";
     private static final String PROFILE_FORM_ATTRIBUTE = "tutorProfileForm";
+    private static final String ASSISTANT_VIEW = "assistant";
+    private static final String ASSISTANT_FORM_ATTRIBUTE = "assistantForm";
 
     private final TutorService tutorService;
     private final UserService userService;
     private final TutorDetailView tutorDetailView;
-    private final LanguageNameMatcher languageNameMatcher;
     private final NeighborhoodService neighborhoodService;
     private final SessionPrincipalRefresher sessionPrincipalRefresher;
+    private final ReviewService reviewService;
 
     @Autowired
     public TutorController(final TutorService tutorService, final TutorDetailView tutorDetailView,
-                           final LanguageNameMatcher languageNameMatcher,
-                           final NeighborhoodService neighborhoodService,
-                           final UserService userService,
-                           final SessionPrincipalRefresher sessionPrincipalRefresher) {
+            final NeighborhoodService neighborhoodService,
+            final UserService userService,
+            final SessionPrincipalRefresher sessionPrincipalRefresher,
+            final ReviewService reviewService) {
         this.tutorService = tutorService;
         this.userService = userService;
         this.tutorDetailView = tutorDetailView;
-        this.languageNameMatcher = languageNameMatcher;
         this.neighborhoodService = neighborhoodService;
         this.sessionPrincipalRefresher = sessionPrincipalRefresher;
+        this.reviewService = reviewService;
     }
 
     // Added per view branch, not as class-level @ModelAttribute: those run on
@@ -65,27 +75,57 @@ public class TutorController {
     private ModelAndView withCatalogs(final ModelAndView mav) {
         return mav.addObject("allLanguages", Language.values())
                 .addObject("allLevels", ProficiencyLevel.values())
+                .addObject("allCategories", TutorCategory.values())
+                .addObject("maxCategories", TutorCategory.MAX_PER_TUTOR)
                 .addObject("allNeighborhoods", neighborhoodService.listAll());
     }
 
     @RequestMapping("/")
     public ModelAndView tutorList(
-        @ModelAttribute("searchForm") final TutorSearchForm searchForm,
-        @ModelAttribute("currentUser") final User currentUser) {
+            @ModelAttribute("searchForm") final TutorSearchForm searchForm,
+            @ModelAttribute("currentUser") final User currentUser) {
 
-        final Language queryLanguage = languageNameMatcher.match(searchForm.getQ()).orElse(null);
-        final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria(queryLanguage));
+        final Long userId = currentUser == null ? null : currentUser.getUserId();
+        final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria(userId));
+
+        // Only to decide whether the "tutors for you" button is shown: what that
+        // button means is the service's business, resolved from the user id.
+        final List<StudentLanguage> userLanguages = currentUser == null
+                ? Collections.emptyList()
+                : userService.getLanguages(currentUser.getUserId());
 
         final ModelAndView mav = withCatalogs(new ModelAndView("tutores"))
                 .addObject("allModalities", Modality.values())
                 .addObject("allBands", TimeBand.values())
                 .addObject("allSortFields", TutorSortField.values())
+                .addObject("userLanguages", userLanguages)
                 .addObject("tutors", tutors);
 
         // If password was never changed, tell the user
-		mav.addObject("changePsswdModal", userService.isPasswordEmpty(currentUser));
+        mav.addObject("changePsswdModal", userService.isPasswordEmpty(currentUser));
 
         return mav;
+    }
+
+    /** The search assistant, before it has any answers. */
+    @RequestMapping(value = "/assistant", method = RequestMethod.GET)
+    public ModelAndView assistant(@ModelAttribute(ASSISTANT_FORM_ATTRIBUTE) final AssistantForm form) {
+        return new ModelAndView(ASSISTANT_VIEW)
+                .addObject("allLanguages", Language.values())
+                .addObject("allCategories", TutorCategory.values())
+                .addObject("allBands", TimeBand.values());
+    }
+
+    /**
+     * The assistant's answers, submitted as the query string of its GET form.
+     * The language is the one required answer, so its presence is what selects
+     * this mapping; a value that fails to convert or validate is a 400.
+     */
+    @RequestMapping(value = "/assistant", method = RequestMethod.GET, params = "language")
+    public ModelAndView recommend(@Valid @ModelAttribute(ASSISTANT_FORM_ATTRIBUTE) final AssistantForm form,
+            @ModelAttribute("currentUser") final User currentUser) {
+        final Long userId = currentUser == null ? null : currentUser.getUserId();
+        return assistant(form).addObject("matches", tutorService.recommend(form.toCriteria(userId)));
     }
 
     /**
@@ -98,23 +138,45 @@ public class TutorController {
     public ModelAndView detail(
             @PathVariable("id") final long id,
             @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm reservationForm,
-            final ZoneId viewerZone
-    ) {
-        return tutorDetailView.of(id, viewerZone);
+            @ModelAttribute final ReviewPageForm reviewPageForm,
+            @ModelAttribute("currentUser") final User currentUser,
+            final ZoneId viewerZone) {
+        return tutorDetailView.of(id, viewerZone, currentUser, reviewPageForm.getReviewPage());
     }
 
-    @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.GET)
+    /**
+     * A student's review of this tutor. The author is always the
+     * authenticated principal, never a form or path value: nothing here lets
+     * one student post a review as another.
+     */
+    @RequestMapping(value = "/tutors/{id:\\d+}/review", method = RequestMethod.POST)
+    public ModelAndView saveReview(
+            @PathVariable("id") final long id,
+            @Valid @ModelAttribute(TutorDetailView.REVIEW_FORM_ATTRIBUTE) final ReviewForm form,
+            final BindingResult errors,
+            @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm reservationForm,
+            @ModelAttribute("currentUser") final User currentUser,
+            final ZoneId viewerZone) {
+        if (errors.hasErrors()) {
+            return tutorDetailView.of(id, viewerZone, currentUser, 1, form);
+        }
+
+        reviewService.saveReview(currentUser.getUserId(), id, form.getRating(), form.getComment());
+
+        return new ModelAndView("redirect:/tutors/" + id);
+    }
+
+    @RequestMapping(value = "/new-tutor", method = RequestMethod.GET)
     public ModelAndView newTutor(@ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form) {
         return withCatalogs(new ModelAndView(NEW_VIEW));
     }
 
-    @RequestMapping(value = "/nuevo-tutor", method = RequestMethod.POST)
+    @RequestMapping(value = "/new-tutor", method = RequestMethod.POST)
     public ModelAndView publish(
             @Valid @ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form,
             final BindingResult errors,
             final RedirectAttributes redirectAttributes,
-            @ModelAttribute("currentUser") final User currentUser
-    ) {
+            @ModelAttribute("currentUser") final User currentUser) {
         if (errors.hasErrors()) {
             return newTutor(form);
         }
@@ -131,7 +193,7 @@ public class TutorController {
 
     /**
      * Ownership is redundant here in practice (the id checked is always the
-     * caller's own — there is no id in this URL to tamper with), but CLAUDE.md
+     * caller's own — there is no id in this URL to tamper with), but AGENTS.md
      * wants every access rule centralized in config regardless, via the same
      * PawPermissionEvaluator mechanism reservations already use — not left to
      * "the controller always reads currentUser.getUserId()" as an implicit,
@@ -150,8 +212,7 @@ public class TutorController {
     public ModelAndView updateTutorProfile(
             @Valid @ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form,
             final BindingResult errors,
-            @ModelAttribute("currentUser") final User currentUser
-    ) {
+            @ModelAttribute("currentUser") final User currentUser) {
         if (errors.hasErrors()) {
             // Same reason as editTutorProfile: the view reads tutor.profileImageId
             // for the existing photo, which the resubmitted form never carries.
