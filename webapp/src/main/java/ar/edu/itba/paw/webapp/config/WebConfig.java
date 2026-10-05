@@ -19,7 +19,6 @@ import org.springframework.web.servlet.view.InternalResourceViewResolver;
 import org.springframework.web.multipart.commons.CommonsMultipartResolver;
 import org.springframework.web.servlet.view.JstlView;
 import org.springframework.web.servlet.LocaleResolver;
-import org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;
 import org.springframework.web.multipart.MultipartResolver;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -44,6 +43,7 @@ import org.thymeleaf.templateresolver.ITemplateResolver;
 
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
+import ar.edu.itba.paw.webapp.i18n.ViewerLocaleContextResolver;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import ar.edu.itba.paw.webapp.interceptor.VerificationInterceptor;
 
@@ -135,10 +135,11 @@ public class WebConfig implements WebMvcConfigurer {
      * Only ES/EN are negotiated from {@code Accept-Language}: without
      * restricting it, any browser locale (e.g. "fr") would be accepted,
      * persisted on the user and later rejected by {@link AppLocale#fromCode}.
+     * The time zone comes along (see {@link ViewerLocaleContextResolver}).
      */
     @Bean
     public LocaleResolver localeResolver() {
-        final AcceptHeaderLocaleResolver resolver = new AcceptHeaderLocaleResolver();
+        final ViewerLocaleContextResolver resolver = new ViewerLocaleContextResolver();
         resolver.setSupportedLocales(Arrays.asList(
                 Locale.forLanguageTag(AppLocale.ES.getCode()),
                 Locale.forLanguageTag(AppLocale.EN.getCode())));
