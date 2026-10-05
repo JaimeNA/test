@@ -51,16 +51,24 @@ mail.address=parlaadmin@gmail.com
 mail.password=jbsmibmerqkbovro
 ```
 
-4. Dentro del directorio de proyecto, se debe compilar la aplicación con el siguiente comando:
+4. Crear el archivo `webapp/src/main/resources/rememberme.key` con una clave secreta aleatoria. La aplicación la usa para firmar las cookies de "Recordarme" y no arranca si el archivo no existe. Está en el `.gitignore`: no se versiona, y cada entorno debe tener su propia clave.
+
+```bash
+openssl rand -base64 48 > webapp/src/main/resources/rememberme.key
+```
+
+Sirve cualquier texto largo e impredecible; si no se dispone de `openssl`, se puede escribir uno a mano en ese archivo.
+
+5. Dentro del directorio de proyecto, se debe compilar la aplicación con el siguiente comando:
 
 ```bash
 mvn clean install
 ```
 
-5. Iniciar la applicacion:
+6. Iniciar la applicacion:
 
 ```bash
 mvn jetty:run -pl webapp
 ```
 
-6. Abrir `http://localhost:8000` en el navegador.
+7. Abrir `http://localhost:8000` en el navegador.
