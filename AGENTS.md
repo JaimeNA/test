@@ -191,9 +191,18 @@ una clase completada con el tutor" son reglas del dominio (service, con su excep
   Tras un reset, la sesión que resulta es la de la cuenta dueña del token, aunque en ese browser hubiera
   otro usuario logueado: el token prueba el control de ese mail, es de un solo uso y vence, así que es el
   comportamiento esperado y no un cambio de cuenta indebido.
-- Verificar la cuenta no inicia sesión: cierra la de ese browser, para que el próximo login lea la
-  cuenta ya verificada. Una sesión abierta en otro browser sigue tratándola como no verificada hasta su
-  próximo login; por eso, reenviar el mail con la cuenta ya verificada también cierra la sesión.
+- Verificar la cuenta inicia sesión automáticamente, con el mismo mecanismo que el login automático tras
+  resetear el password (`SessionPrincipalRefresher.signIn`, que rota el id de sesión si ya había una),
+  aunque no es el mismo caso: `/reset-password` es `.anonymous()` y nunca pisa una sesión ajena, mientras
+  que `/verify-email` es `permitAll()`, así que si en ese browser había otra cuenta logueada, la sesión
+  pasa a ser la de la cuenta recién verificada. Es una decisión consciente, no un descuido: entrar al link
+  prueba el control del mail, no de la password de esa cuenta (quien registró la cuenta elige esa
+  password), así que alguien que verifica una cuenta registrada por otra persona con su mail queda
+  logueado con una password que no conoce y que esa otra persona sí conoce. Se acepta ese costo a cambio
+  de no pedir un login aparte después de ya haber probado el mail.
+- Reenviar el mail de verificación a una cuenta ya verificada (por ejemplo, volviendo atrás a una página
+  vieja) cierra la sesión: lo que el browser tenía cargado no es el estado real, y forzar un login nuevo
+  hace que lea la cuenta como corresponde.
 - Se acepta que la app revele si un email tiene cuenta: en Parla eso no es un dato sensible, y ocultarlo
   en el registro obligaría a resolver por mail un flujo que hoy responde en la pantalla. El registro
   rechaza un email ya usado con un mensaje genérico y traducido ("Intenta con otro email"), sin nombrar
@@ -395,8 +404,8 @@ La vista sólo presenta: recibe el modelo y lo renderiza.
   quien hizo la acción, no el de quien recibe el mail.
 - Los links apuntan a la acción concreta (no al home) y se arman con la property `app.base-url`, nunca
   desde `HttpServletRequest`: el header `Host` lo controla el cliente (Host header injection). No llevan
-  tokens que den sesión, salvo el login automático que resulta de resetear el password (ver Spring
-  Security).
+  tokens que den sesión, salvo el login automático que resulta de resetear el password o de verificar la
+  cuenta (ver Spring Security).
 - El executor de `@Async` tiene que ser un `ThreadPoolTaskExecutor` acotado, con
   `setWaitForTasksToCompleteOnShutdown(true)` (un redeploy no descarta los mails en cola) y un
   `RejectedExecutionHandler` explícito (qué pasa cuando la cola se llena). Sin uno configurado, Spring usa
