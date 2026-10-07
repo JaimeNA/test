@@ -24,11 +24,12 @@ import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Token;
+import ar.edu.itba.paw.model.TokenType;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
-import ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException;
+import ar.edu.itba.paw.model.exceptions.InvalidTokenException;
 import ar.edu.itba.paw.model.exceptions.UserAlreadyVerifiedException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.persistence.StudentLanguageDao;
@@ -400,9 +401,9 @@ class UserServiceImplTest {
     @Test
     void verifyReturnsTheReloadedUserWithRoles() {
         // Arrange
-        final Token verificationToken = new Token(VERIFICATION_TOKEN_ID, USER_ID, VERIFICATION_TOKEN,
-                Instant.now().plusSeconds(3600));
-        when(verificationTokenService.findByToken(VERIFICATION_TOKEN)).thenReturn(verificationToken);
+        final Token verificationToken = new Token(USER_ID, VERIFICATION_TOKEN, 
+            TokenType.VERIFICATION, Instant.now().plusSeconds(3600));
+        when(tokenService.findByToken(VERIFICATION_TOKEN)).thenReturn(verificationToken);
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()));
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
 
@@ -422,11 +423,11 @@ class UserServiceImplTest {
     @Test
     void verifyPropagatesInvalidVerificationTokenExceptionForABadToken() {
         // Arrange
-        when(verificationTokenService.findByToken(VERIFICATION_TOKEN))
-                .thenThrow(new InvalidVerificationTokenException(VERIFICATION_TOKEN));
+        when(tokenService.findByToken(VERIFICATION_TOKEN))
+                .thenThrow(new InvalidTokenException(VERIFICATION_TOKEN));
 
         // Act
-        final InvalidVerificationTokenException thrown = assertThrows(InvalidVerificationTokenException.class,
+        final InvalidTokenException thrown = assertThrows(InvalidTokenException.class,
                 () -> userService.verify(VERIFICATION_TOKEN));
 
         // Assert
