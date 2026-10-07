@@ -32,7 +32,6 @@
     <hsqldb.version>2.7.2</hsqldb.version>
     <hibernate.version>5.6.15.Final</hibernate.version>
     <persistence-api.version>2.2</persistence-api.version>
-    <byte-buddy.version>1.14.12</byte-buddy.version>
     <javax.mail.version>1.6.2</javax.mail.version>
   </properties>
 
@@ -144,14 +143,6 @@
         <artifactId>javax.persistence-api</artifactId>
         <version>${persistence-api.version}</version>
       </dependency>
-      <!-- Hibernate builds its lazy proxies with Byte Buddy, and the version it
-           brings does not support Java 21 class files. Mockito brings a newer
-           one: a single managed version keeps both on the same one. -->
-      <dependency>
-        <groupId>net.bytebuddy</groupId>
-        <artifactId>byte-buddy</artifactId>
-        <version>${byte-buddy.version}</version>
-      </dependency>
       <dependency>
         <groupId>org.hsqldb</groupId>
         <artifactId>hsqldb</artifactId>
@@ -203,6 +194,12 @@
         <groupId>org.junit.jupiter</groupId>
         <artifactId>junit-jupiter</artifactId>
         <version>${junit.version}</version>
+        <scope>test</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.mockito</groupId>
+        <artifactId>mockito-core</artifactId>
+        <version>${mockito.version}</version>
         <scope>test</scope>
       </dependency>
       <dependency>
