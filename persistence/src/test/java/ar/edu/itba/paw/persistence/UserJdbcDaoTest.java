@@ -254,6 +254,20 @@ class UserJdbcDaoTest {
         assertEquals("Original Name", row.get("name"));
     }
 
+    @Test
+    void enableSetsTheEnabledFlag() {
+        // Arrange
+        final long id = insertUser("enable@test.com");
+
+        // Act
+        userDao.enable(id);
+
+        // Assert
+        final boolean enabled = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT enabled FROM users WHERE user_id = ?", Boolean.class, id);
+        assertTrue(enabled);
+    }
+
     private long insertUser(final String email) {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO users (email, name, locale) VALUES (?, ?, ?)", email, "Original Name", "es");

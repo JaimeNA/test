@@ -83,7 +83,13 @@ public interface UserService {
      */
     User assignRole(long userId, Role role);
 
-    void verify(final String token);
+    /**
+     * Enables the account and returns the user as it now reads, roles
+     * included, so the caller can log it in without a second read.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException if the token is unknown or expired.
+     */
+    User verify(final String token);
 
     /**
      * Sends the user a new verification email. The state is read from the DB:

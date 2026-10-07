@@ -232,15 +232,18 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public void verify(final String token) {
-        final Token verificationToken = tokenService.findByToken(token);
+    public User verify(final String token) {
+        final Token verificationToken = verificationTokenService.findByToken(token);
 
         final Long userId = verificationToken.getUserId();
 
         userDao.enable(userId);
 
         // Remove token once we are done
-        tokenService.delete(verificationToken.getTokenId());
+        verificationTokenService.delete(verificationToken.getTokenId());
+
+        LOGGER.info("Account verified: userId={}", userId);
+        return reload(userId);
     }
 
     @Transactional

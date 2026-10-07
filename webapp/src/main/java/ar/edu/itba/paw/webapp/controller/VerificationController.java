@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.webapp.controller;
 
 import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -68,17 +67,17 @@ public class VerificationController {
     public ModelAndView verifyEmail(
         @RequestParam("token") final String token,
         HttpServletRequest request,
-        HttpServletResponse response,
         RedirectAttributes redirectAttributes) {
 
-        userService.verify(token);
+        final User user = userService.verify(token);
 
-        // Clear the logged-in user's context (also invalidates the session)
-        sessionPrincipalRefresher.signOut(request, response);
+        // Opening this link already proves control of the mailbox: log in
+        // directly, the same way PasswordController.resetPassword does.
+        sessionPrincipalRefresher.signIn(user, request);
 
         ModelAndView mv = new ModelAndView("redirect:/verification-status");
         mv.addObject("verificationSuccessful", true);
-        
+
         return mv;
     }
 
