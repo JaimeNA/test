@@ -10,4 +10,12 @@
   <artifactId>model</artifactId>
 
   <name>model</name>
+
+  <dependencies>
+    <!-- Only the JPA annotations the entities carry; no Hibernate, no Spring. -->
+    <dependency>
+      <groupId>javax.persistence</groupId>
+      <artifactId>javax.persistence-api</artifactId>
+    </dependency>
+  </dependencies>
 </project>

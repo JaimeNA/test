@@ -31,13 +31,14 @@ estudiante y tutor a la vez.
 
 - **Java 21**, arquitectura en capas según **DDD**, inyección de dependencias con **Spring**.
 - Web: **Spring Web MVC** (Front Controller) con vistas **JSP + JSTL**, y **Spring Security**.
-- Persistencia: **JDBC** con `JdbcTemplate` sobre **PostgreSQL**. **Thymeleaf** sólo para los templates
-  de mail.
+- Persistencia: **JPA/Hibernate** sobre **PostgreSQL**, en migración desde **JDBC** (`JdbcTemplate`): se
+  migra un agregado por vez, y los DAOs que siguen en JDBC comparten la transacción con los de JPA.
+  **Thymeleaf** sólo para los templates de mail.
 - Build: **Maven** multi-módulo. `mvn clean package` produce un WAR que, deployado contra una base vacía
   con permisos, crea sus tablas y funciona.
 
-El stack es una decisión fija: no se introducen frameworks alternativos (Spring Boot, JPA/Hibernate, otro
-motor de vistas) sin una decisión explícita del equipo, porque todas las convenciones de este documento
+El stack es una decisión fija: no se introducen frameworks alternativos (Spring Boot, otro motor de
+vistas) sin una decisión explícita del equipo, porque todas las convenciones de este documento
 lo asumen.
 
 Hay capacidades transversales que todo cambio tiene que preservar, cada una explicada en su sección:
@@ -60,18 +61,21 @@ al tocar el archivo.
 ## Capas y módulos
 
 ```
-model                       (Java puro, cero dependencias)
+model                       → javax.persistence-api (sólo las anotaciones)
  ├─ persistence-contracts   → model
- │   └─ persistence         → persistence-contracts, spring-jdbc, postgresql (runtime)
+ │   └─ persistence         → persistence-contracts, hibernate-core, spring-orm, spring-jdbc,
+ │                            postgresql (runtime)
  ├─ service-contracts       → model
  │   └─ services            → service-contracts, persistence-contracts, persistence (runtime)
  └─ webapp (war)            → service-contracts, model, services (runtime)
 ```
 
-- `model`: el dominio (entidades, value objects, excepciones de dominio). Java puro, sin Spring, servlet
-  ni serialización: todas las capas lo comparten, así que no puede arrastrar dependencias de ninguna.
-- `persistence-contracts` / `persistence`: interfaces de DAO / implementación JDBC. Único lugar del
-  proyecto donde existe SQL.
+- `model`: el dominio (entidades, value objects, excepciones de dominio). Todas las capas lo comparten,
+  así que no puede arrastrar dependencias de ninguna: sin Spring, servlet, serialización ni Hibernate.
+  Su única dependencia es la API de JPA, para que cada entidad lleve su mapeo como anotaciones; sin
+  una implementación en el classpath son sólo metadatos, y fuera de `persistence` nadie las usa.
+- `persistence-contracts` / `persistence`: interfaces de DAO / implementación JPA (y JDBC, para lo que
+  todavía no se migró). Único lugar del proyecto donde existen SQL, JPQL y el `EntityManager`.
 - `service-contracts` / `services`: la API de la aplicación. Cada método público es una operación de
   negocio completa, con sus reglas, su transacción y sus efectos.
 - `webapp`: todo lo que es HTTP: controllers, forms, validadores, configuración (incluida la de
@@ -88,7 +92,8 @@ configuración de seguridad necesitan datos, consumen un service. Por lo mismo, 
 `WebConfig` es el punto de composición: el único lugar que conoce el entorno, y por eso donde se definen
 el `DataSource`, el transaction manager, el mail sender y el resto de la infraestructura (no puede vivir
 en `persistence`, cuyos tests arman su propio `DataSource`). Es la única razón por la que `webapp` ve
-`spring-jdbc`: ninguna clase de la web ejecuta SQL. El nombre de cada paquete se corresponde con su path
+`spring-jdbc`, `spring-orm` y la API de JPA (no Hibernate): ninguna clase de la web ejecuta SQL ni usa un
+`EntityManager`. El nombre de cada paquete se corresponde con su path
 en disco.
 
 ## Controllers (capa web)
@@ -212,7 +217,8 @@ logging de las acciones.
   entera o no se aplica nada.
 - `@Transactional` en toda escritura y `@Transactional(readOnly = true)` en toda lectura (declara la
   intención y le permite al driver y a la base optimizar). Se habilita con `@EnableTransactionManagement`
-  y un `DataSourceTransactionManager` en `WebConfig`, el único lugar donde se configura.
+  y un `JpaTransactionManager` en `WebConfig`, el único lugar donde se configura. También enlaza la
+  conexión JDBC de la transacción, así que un DAO en `JdbcTemplate` participa de la misma.
 - Las reglas se rompen con **excepciones de dominio propias** que llevan los datos del caso como campos
   (`ReservationNotFoundException(id)`), no con `IllegalArgumentException`/`IllegalStateException`: la
   web necesita distinguirlas para responder 404, 400 o un mensaje traducido, y una excepción genérica es

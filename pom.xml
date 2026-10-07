@@ -30,6 +30,9 @@
     <junit.version>5.10.2</junit.version>
     <mockito.version>5.11.0</mockito.version>
     <hsqldb.version>2.7.2</hsqldb.version>
+    <hibernate.version>5.6.15.Final</hibernate.version>
+    <persistence-api.version>2.2</persistence-api.version>
+    <byte-buddy.version>1.14.12</byte-buddy.version>
     <javax.mail.version>1.6.2</javax.mail.version>
   </properties>
 
@@ -59,6 +62,11 @@
       <dependency>
         <groupId>org.springframework</groupId>
         <artifactId>spring-tx</artifactId>
+        <version>${spring.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.springframework</groupId>
+        <artifactId>spring-orm</artifactId>
         <version>${spring.version}</version>
       </dependency>
       <dependency>
@@ -123,6 +131,26 @@
         <groupId>org.postgresql</groupId>
         <artifactId>postgresql</artifactId>
         <version>${postgresql.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.hibernate</groupId>
+        <artifactId>hibernate-core</artifactId>
+        <version>${hibernate.version}</version>
+      </dependency>
+      <!-- The JPA API alone (the one Hibernate implements), for code that
+           configures JPA without depending on Hibernate. -->
+      <dependency>
+        <groupId>javax.persistence</groupId>
+        <artifactId>javax.persistence-api</artifactId>
+        <version>${persistence-api.version}</version>
+      </dependency>
+      <!-- Hibernate builds its lazy proxies with Byte Buddy, and the version it
+           brings does not support Java 21 class files. Mockito brings a newer
+           one: a single managed version keeps both on the same one. -->
+      <dependency>
+        <groupId>net.bytebuddy</groupId>
+        <artifactId>byte-buddy</artifactId>
+        <version>${byte-buddy.version}</version>
       </dependency>
       <dependency>
         <groupId>org.hsqldb</groupId>
