@@ -235,7 +235,7 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public void verify(final String token) {
+    public User verify(final String token) {
         final Token verificationToken = verificationTokenService.findByToken(token);
 
         final Long userId = verificationToken.getUserId();
@@ -244,6 +244,9 @@ public class UserServiceImpl implements UserService {
 
         // Remove token once we are done
         verificationTokenService.delete(verificationToken.getTokenId());
+
+        LOGGER.info("Account verified: userId={}", userId);
+        return reload(userId);
     }
 
     @Transactional
