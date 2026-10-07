@@ -61,7 +61,7 @@ al tocar el archivo.
 ## Capas y módulos
 
 ```
-model                       (Java puro, cero dependencias)
+model                       → javax.persistence-api (sólo las anotaciones)
  ├─ persistence-contracts   → model
  │   └─ persistence         → persistence-contracts, hibernate-core, spring-orm, spring-jdbc,
  │                            postgresql (runtime)
@@ -70,10 +70,12 @@ model                       (Java puro, cero dependencias)
  └─ webapp (war)            → service-contracts, model, services (runtime)
 ```
 
-- `model`: el dominio (entidades, value objects, excepciones de dominio). Java puro, sin Spring, servlet
-  ni serialización: todas las capas lo comparten, así que no puede arrastrar dependencias de ninguna.
-- `persistence-contracts` / `persistence`: interfaces de DAO / implementación JDBC. Único lugar del
-  proyecto donde existe SQL.
+- `model`: el dominio (entidades, value objects, excepciones de dominio). Todas las capas lo comparten,
+  así que no puede arrastrar dependencias de ninguna: sin Spring, servlet, serialización ni Hibernate.
+  Su única dependencia es la API de JPA, para que cada entidad lleve su mapeo como anotaciones; sin
+  una implementación en el classpath son sólo metadatos, y fuera de `persistence` nadie las usa.
+- `persistence-contracts` / `persistence`: interfaces de DAO / implementación JPA (y JDBC, para lo que
+  todavía no se migró). Único lugar del proyecto donde existen SQL, JPQL y el `EntityManager`.
 - `service-contracts` / `services`: la API de la aplicación. Cada método público es una operación de
   negocio completa, con sus reglas, su transacción y sus efectos.
 - `webapp`: todo lo que es HTTP: controllers, forms, validadores, configuración (incluida la de
