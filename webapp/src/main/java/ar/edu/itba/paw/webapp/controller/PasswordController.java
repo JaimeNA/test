@@ -12,8 +12,9 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.TokenType;
 import ar.edu.itba.paw.services.UserService;
-import ar.edu.itba.paw.services.PasswordTokenService;
+import ar.edu.itba.paw.services.TokenService;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.webapp.form.ResetPasswordForm;
 import ar.edu.itba.paw.webapp.form.ForgotPasswordForm;
@@ -22,17 +23,17 @@ import ar.edu.itba.paw.webapp.form.ForgotPasswordForm;
 public class PasswordController {
 
     private final UserService userService;
-    private final PasswordTokenService passwordTokenService;
+    private final TokenService tokenService;
     private final SessionPrincipalRefresher sessionPrincipalRefresher;
 
     @Autowired
     public PasswordController(
         final UserService userService,
-        final PasswordTokenService passwordTokenService,
+        final TokenService tokenService,
         final SessionPrincipalRefresher sessionPrincipalRefresher) {
 
         this.userService = userService;
-        this.passwordTokenService = passwordTokenService;
+        this.tokenService = tokenService;
         this.sessionPrincipalRefresher = sessionPrincipalRefresher;
     }
 
@@ -56,7 +57,7 @@ public class PasswordController {
         if (errors.hasErrors()) {
             return forgotPassword(form);
         }
-        passwordTokenService.createPasswordResetTokenForUser(form.getEmail());
+        tokenService.createTokenForUser(form.getEmail(), TokenType.RESET_PASSWORD);
 
         redirectAttributes.addFlashAttribute("message", "forgotPassword.emailSent");
         return new ModelAndView("redirect:/login");
@@ -91,7 +92,7 @@ public class PasswordController {
 
         ModelAndView mv = new ModelAndView();
 
-        if(!passwordTokenService.isValidPasswordResetToken(form.getToken())) {
+        if(!tokenService.isValidToken(form.getToken())) {
             mv.setViewName("redirect:/login");
             return mv;
         }

@@ -5,15 +5,15 @@ import java.util.Arrays;
 import java.util.Locale;
 import javax.sql.DataSource;
 import java.util.Properties;
+import javax.persistence.EntityManagerFactory;
 
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.DataSourceInitializer;
 import org.springframework.jdbc.datasource.init.DatabasePopulator;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
-import javax.persistence.EntityManagerFactory;
-
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.orm.jpa.JpaVendorAdapter;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import org.springframework.http.CacheControl;
@@ -176,21 +176,26 @@ public class WebConfig implements WebMvcConfigurer {
      * alters them.
      */
     @Bean
-    @DependsOn("dataSourceInitializer")
-    public LocalContainerEntityManagerFactoryBean entityManagerFactory(final DataSource dataSource) {
-        final LocalContainerEntityManagerFactoryBean factory = new LocalContainerEntityManagerFactoryBean();
-        factory.setDataSource(dataSource);
-        factory.setPackagesToScan("ar.edu.itba.paw.model");
-        factory.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
+    public LocalContainerEntityManagerFactoryBean entityManagerFactory() {
+        final LocalContainerEntityManagerFactoryBean factoryBean = new LocalContainerEntityManagerFactoryBean();
+        factoryBean.setPackagesToScan("ar.edu.itba.paw.model");
+
+        factoryBean.setDataSource(dataSource());
+        final JpaVendorAdapter vendorAdapter = new HibernateJpaVendorAdapter();
+        factoryBean.setJpaVendorAdapter(vendorAdapter);
 
         final Properties properties = new Properties();
-        properties.setProperty("hibernate.dialect", "org.hibernate.dialect.PostgreSQL10Dialect");
         properties.setProperty("hibernate.hbm2ddl.auto", "validate");
-        factory.setJpaProperties(properties);
+        properties.setProperty("hibernate.dialect", "org.hibernate.dialect.PostgreSQL92Dialect");
 
-        return factory;
+        // Si ponen esto en prod, hay tabla!!!
+        // properties.setProperty("hibernate.show_sql", "true");
+        // properties.setProperty("format_sql", "true");
+
+        factoryBean.setJpaProperties(properties);
+
+        return factoryBean;
     }
-
     /**
      * Also binds the JDBC connection of each transaction, so the DAOs still on
      * JdbcTemplate join the same transaction as the JPA ones.

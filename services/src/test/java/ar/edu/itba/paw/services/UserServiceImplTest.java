@@ -60,13 +60,10 @@ class UserServiceImplTest {
     private ImageService imageService;
 
     @Mock
-    private PasswordTokenService passwordTokenService;
+    private TokenService tokenService;
 
     @Mock
     private StudentLanguageDao studentLanguageDao;
-
-    @Mock
-    private VerificationTokenService verificationTokenService;
 
     @InjectMocks
     private UserServiceImpl userService;

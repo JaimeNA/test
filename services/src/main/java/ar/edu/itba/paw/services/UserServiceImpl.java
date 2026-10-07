@@ -21,6 +21,7 @@ import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Token;
+import ar.edu.itba.paw.model.TokenType;
 import ar.edu.itba.paw.persistence.StudentLanguageDao;
 import ar.edu.itba.paw.persistence.UserDao;
 import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
@@ -42,9 +43,7 @@ public class UserServiceImpl implements UserService {
 
     private final ImageService imageService;
 
-    private final VerificationTokenService verificationTokenService;
-
-    private final PasswordTokenService passwordTokenService;
+    private final TokenService tokenService;
 
     private final StudentLanguageDao studentLanguageDao;
 
@@ -55,15 +54,13 @@ public class UserServiceImpl implements UserService {
         final RoleService roleService,
         final ImageService imageService,
         final StudentLanguageDao studentLanguageDao, 
-        final VerificationTokenService verificationTokenService,
-        @Lazy final PasswordTokenService passwordTokenService) {
+        @Lazy final TokenService tokenService) {
         this.userDao = userDao;
         this.passwordEncoder = passwordEncoder;
         this.roleService = roleService;
         this.imageService = imageService;
         this.studentLanguageDao = studentLanguageDao;
-        this.verificationTokenService = verificationTokenService;
-        this.passwordTokenService = passwordTokenService;
+        this.tokenService = tokenService;
     }
 
     /**
@@ -97,7 +94,7 @@ public class UserServiceImpl implements UserService {
             final User user = withRoles(created);
 
             // Create token and send email for email verification
-            verificationTokenService.createVerificationTokenForUser(user);
+            tokenService.createTokenForUser(user, TokenType.VERIFICATION);
 
             LOGGER.info("User created: id={}", user.getUserId());
             return user;
@@ -201,7 +198,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public User changePasswordBytToken(String token, String newPassword) {
-        final Token passwordToken = passwordTokenService.findByToken(token);
+        final Token passwordToken = tokenService.findByToken(token);
 
         final Long userId = passwordToken.getUserId();
 
@@ -211,7 +208,7 @@ public class UserServiceImpl implements UserService {
         LOGGER.info("Password changed: userId={}", userId);
 
         // Token is one time use only
-        passwordTokenService.delete(passwordToken.getTokenId());
+        tokenService.delete(passwordToken.getTokenId());
 
         return user;
     }
@@ -236,14 +233,14 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public void verify(final String token) {
-        final Token verificationToken = verificationTokenService.findByToken(token);
+        final Token verificationToken = tokenService.findByToken(token);
 
         final Long userId = verificationToken.getUserId();
 
         userDao.enable(userId);
 
         // Remove token once we are done
-        verificationTokenService.delete(verificationToken.getTokenId());
+        tokenService.delete(verificationToken.getTokenId());
     }
 
     @Transactional
@@ -255,7 +252,7 @@ public class UserServiceImpl implements UserService {
             throw new UserAlreadyVerifiedException(userId);
         }
 
-        verificationTokenService.createVerificationTokenForUser(user);
+        tokenService.createTokenForUser(user, TokenType.VERIFICATION);
         LOGGER.info("Verification email resent: userId={}", userId);
     }
 }
