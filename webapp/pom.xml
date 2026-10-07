@@ -21,6 +21,16 @@
       <groupId>org.springframework</groupId>
       <artifactId>spring-jdbc</artifactId>
     </dependency>
+    <!-- WebConfig builds the EntityManagerFactory and the JpaTransactionManager;
+         Hibernate itself arrives at runtime through persistence. -->
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-orm</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>javax.persistence</groupId>
+      <artifactId>javax.persistence-api</artifactId>
+    </dependency>
     <!-- Profile photo upload: the size limit is configured in the MultipartResolver. -->
     <dependency>
       <groupId>commons-fileupload</groupId>

@@ -25,6 +25,19 @@
     <filter-name>encodingFilter</filter-name>
     <url-pattern>/*</url-pattern>
   </filter-mapping>
+
+  <!-- Keeps the EntityManager open until the view renders, so lazy relations
+       load there instead of failing once the service transaction ended. Mapped
+       before the security filter so its reads get the same EntityManager. -->
+  <filter>
+    <filter-name>openEntityManagerInViewFilter</filter-name>
+    <filter-class>org.springframework.orm.jpa.support.OpenEntityManagerInViewFilter</filter-class>
+  </filter>
+
+  <filter-mapping>
+    <filter-name>openEntityManagerInViewFilter</filter-name>
+    <url-pattern>/*</url-pattern>
+  </filter-mapping>
  
   <!-- spring:message does not escape HTML by default; every dynamic value rendered
        through the view layer must be, so this flips the default for the whole app
