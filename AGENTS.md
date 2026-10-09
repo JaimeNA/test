@@ -280,6 +280,11 @@ mapear filas a objetos del dominio.
 - En un `LIKE`, el input del usuario se escapa (`%`, `_`): si no, un `%` tipeado funciona como comodín.
 - Columnas nullable se leen con `getObject`/`wasNull`, no con `rs.getLong()`, que convierte `NULL` en `0`
   y hace pasar "sin valor" por un id válido.
+- Un service atrapa la misma excepción de Spring (`DuplicateKeyException`, por ejemplo) sea cual sea la
+  implementación del DAO: el `PersistenceExceptionTranslationPostProcessor` traduce lo que tira un DAO JPA,
+  y el dialecto de Hibernate usa el mismo traductor que `JdbcTemplate`. Sin eso, una violación de unique
+  llega como `DataIntegrityViolationException` (o como la excepción cruda de Hibernate) y el service no la
+  reconoce.
 - **Schema y migraciones.** `schema.sql` crea todas las tablas sobre una base vacía, con sus FKs y
   constraints (la última defensa de los invariantes, y lo que hace seguras las escrituras concurrentes);
   es idempotente y corre en cada arranque. Las migraciones de datos van en scripts aparte y se corren una
@@ -333,7 +338,11 @@ mapear filas a objetos del dominio.
 
 - `equals`/`hashCode` sólo por id: la identidad de una entidad es su id, no el estado que tenga cargado.
 - Primitivas para columnas `NOT NULL` y tipos boxed sólo para las nullable, así el tipo dice si el dato
-  puede faltar. Los campos inmutables son `final`.
+  puede faltar. Los campos inmutables son `final`, salvo los mapeados de una entidad JPA, que Hibernate
+  setea por reflection.
+- Los métodos que modifican una entidad JPA son para su DAO: sobre una instancia managed, Hibernate
+  escribe cualquier cambio al hacer flush (dirty checking), así que modificarla en otro lado dentro de una
+  transacción también termina en la base.
 - `toString` nunca incluye passwords, hashes ni datos sensibles: termina en los logs.
 - **Instantes: siempre `OffsetDateTime`, nunca `LocalDateTime`.** Tutores y estudiantes viven en zonas
   horarias distintas, y un `LocalDateTime` no es un instante: se interpreta con la zona de la JVM, así que

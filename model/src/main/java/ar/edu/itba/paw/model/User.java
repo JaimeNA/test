@@ -7,6 +7,19 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
+import javax.persistence.Column;
+import javax.persistence.Convert;
+import javax.persistence.Entity;
+import javax.persistence.GeneratedValue;
+import javax.persistence.GenerationType;
+import javax.persistence.Id;
+import javax.persistence.Table;
+import javax.persistence.Transient;
+
+import ar.edu.itba.paw.model.converter.LanguageCodeConverter;
+
+@Entity
+@Table(name = "users")
 public class User {
 
     /**
@@ -25,18 +38,77 @@ public class User {
         return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
-    private final long userId;
-    private final String email;
-    private final String password;
-    private final String name;
-    private final String description;
-    private final String locale;
-    private final ZoneId timezone;
-    private final OffsetDateTime createdAt;
-    private final Long profileImageId;
-    private final Language nativeLanguage;
-    private final Set<Role> roles;
-    private final Boolean enabled;
+    /**
+     * IDENTITY inserts the row on persist instead of at flush: right after
+     * creating a user, the same transaction writes its {@code user_roles} row
+     * through JDBC, and a JDBC statement does not trigger a flush.
+     */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "user_id")
+    private long userId;
+
+    @Column(length = 254, nullable = false, unique = true)
+    private String email;
+
+    @Column(length = 60)
+    private String password;
+
+    @Column(length = 120, nullable = false)
+    private String name;
+
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    @Column(length = 10, nullable = false)
+    private String locale;
+
+    /** The zone's region id ("Europe/Madrid"); {@link #getTimezone()} turns it back into a ZoneId. */
+    @Column(length = 50, nullable = false)
+    private String timezone;
+
+    // Spelled out so validation also accepts it on HSQLDB, which reports a
+    // timestamptz column as "TIMESTAMP WITH TIME ZONE" rather than as TIMESTAMP.
+    @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
+    private OffsetDateTime createdAt;
+
+    /** The id only: the bytes live in {@code images} and no user query loads them. */
+    @Column(name = "profile_image_id")
+    private Long profileImageId;
+
+    @Convert(converter = LanguageCodeConverter.class)
+    @Column(name = "native_language_code", length = 8)
+    private Language nativeLanguage;
+
+    /** Not a column: {@code user_roles} belongs to RoleDao, and the service attaches them. */
+    @Transient
+    private Set<Role> roles = EnumSet.noneOf(Role.class);
+
+    @Column(nullable = false)
+    private Boolean enabled;
+
+    protected User() {
+        // For Hibernate.
+    }
+
+    /** A new account, before it is stored: not verified yet, created now. */
+    public User(
+            final String email,
+            final String password,
+            final String name,
+            final String locale,
+            final ZoneId timezone,
+            final Long profileImageId
+    ) {
+        this.email = email;
+        this.password = password;
+        this.name = name;
+        this.locale = locale;
+        this.timezone = timezone.getId();
+        this.createdAt = OffsetDateTime.now();
+        this.profileImageId = profileImageId;
+        this.enabled = false;
+    }
 
     public User(
             final long userId,
@@ -94,7 +166,7 @@ public class User {
         this.name = name;
         this.description = description;
         this.locale = locale;
-        this.timezone = timezone;
+        this.timezone = timezone.getId();
         this.createdAt = createdAt;
         this.profileImageId = profileImageId;
         this.nativeLanguage = nativeLanguage;
@@ -109,7 +181,7 @@ public class User {
     public String getDescription() { return description; }
     public String getLocale() { return locale; }
     /** The zone this user reads every date and time in; a tutor writes their agenda in it. */
-    public ZoneId getTimezone() { return timezone; }
+    public ZoneId getTimezone() { return ZoneId.of(timezone); }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     /** Null when the user never uploaded a profile photo. */
     public Long getProfileImageId() { return profileImageId; }
@@ -120,20 +192,47 @@ public class User {
 
     /** The same user with {@code roles} attached; every other field is kept. */
     public User withRoles(final Set<Role> roles) {
-        return new User(userId, email, password, name, description, locale, timezone, createdAt,
+        return new User(userId, email, password, name, description, locale, getTimezone(), createdAt,
                 profileImageId, nativeLanguage, roles, enabled);
     }
 
+    // The changes below are for UserDao only: on a managed instance Hibernate
+    // writes them at flush (dirty checking), so a change made anywhere else
+    // inside a transaction would also end up in the database.
+
+    /** The editable profile fields; never the password. */
+    public void updateProfile(final String name, final String locale, final ZoneId timezone,
+                              final Long profileImageId, final Language nativeLanguage) {
+        this.name = name;
+        this.locale = locale;
+        this.timezone = timezone.getId();
+        this.profileImageId = profileImageId;
+        this.nativeLanguage = nativeLanguage;
+    }
+
+    public void changeProfileImage(final long profileImageId) {
+        this.profileImageId = profileImageId;
+    }
+
+    public void changePassword(final String passwordHash) {
+        this.password = passwordHash;
+    }
+
+    public void enable() {
+        this.enabled = true;
+    }
+
+    // Through the getter: on a lazy proxy only the getter answers with the id.
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof User)) return false;
-        return userId == ((User) o).userId;
+        return getUserId() == ((User) o).getUserId();
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(userId);
+        return Objects.hash(getUserId());
     }
 
     /** No password nor hash: this toString ends up in the logs. */

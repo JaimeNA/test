@@ -4,21 +4,28 @@ import java.time.ZoneId;
 import java.util.Map;
 import java.util.Optional;
 
+import javax.persistence.EntityManager;
+import javax.persistence.PersistenceContext;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.User;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -28,15 +35,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = TestPersistenceConfig.class)
 @Transactional
-class UserJdbcDaoTest {
+class UserJpaDaoTest {
 
     private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
 
     @Autowired
-    private UserJdbcDao userDao;
+    private UserJpaDao userDao;
 
     @Autowired
     private NamedParameterJdbcTemplate jdbcTemplate;
+
+    @PersistenceContext
+    private EntityManager em;
 
     @Test
     void createReturnsTheNewUser() {
@@ -59,6 +69,7 @@ class UserJdbcDaoTest {
         final User created = userDao.create("new@test.com", "Ana", hashedPassword, "es", User.DEFAULT_TIMEZONE, null);
 
         // Assert
+        em.flush();
         final String storedPassword = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT password FROM users WHERE user_id = ?", String.class, created.getUserId());
         assertEquals(hashedPassword, storedPassword);
@@ -86,9 +97,45 @@ class UserJdbcDaoTest {
         final User created = userDao.create("madrid@test.com", "Ana", "hashed-pw", "es", signUpZone, null);
 
         // Assert
+        em.flush();
         final String storedTimezone = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT timezone FROM users WHERE user_id = ?", String.class, created.getUserId());
         assertEquals(signUpZone.getId(), storedTimezone);
+    }
+
+    /**
+     * No em.flush() on purpose: the service writes the new user's
+     * {@code user_roles} row through JDBC in the same transaction, and a JDBC
+     * statement does not trigger a flush.
+     */
+    @Test
+    void createInsertsRowWithoutWaitingForFlush() {
+        // Arrange
+        final String email = "immediate@test.com";
+
+        // Act
+        final User created = userDao.create(email, "Ana", "hashed-pw", "es", User.DEFAULT_TIMEZONE, null);
+
+        // Assert
+        assertEquals(1, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate.getJdbcTemplate(), "users",
+                "user_id = " + created.getUserId()));
+    }
+
+    /** The contract the service relies on to answer "try another email". */
+    @Test
+    void createWithARegisteredEmailThrowsDuplicateKeyException() {
+        // Arrange
+        final String email = "taken@test.com";
+        insertUser(email);
+
+        // Act
+        final DuplicateKeyException thrown = assertThrows(DuplicateKeyException.class,
+                () -> userDao.create(email, "Ana", "hashed-pw", "es", User.DEFAULT_TIMEZONE, null));
+
+        // Assert
+        assertNotNull(thrown);
+        assertEquals(1, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate.getJdbcTemplate(), "users",
+                "email = '" + email + "'"));
     }
 
     @Test
@@ -180,6 +227,7 @@ class UserJdbcDaoTest {
         userDao.update(id, "New Name", "en", MADRID, null, null);
 
         // Assert
+        em.flush();
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT name, locale, timezone FROM users WHERE user_id = ?", id);
         assertEquals("New Name", row.get("name"));
@@ -197,6 +245,7 @@ class UserJdbcDaoTest {
         userDao.update(id, "New Name", "es", User.DEFAULT_TIMEZONE, imageId, "fr");
 
         // Assert
+        em.flush();
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT profile_image_id, native_language_code FROM users WHERE user_id = ?", id);
         assertEquals(imageId, ((Number) row.get("profile_image_id")).longValue());
@@ -217,6 +266,7 @@ class UserJdbcDaoTest {
         userDao.updateProfileImage(id, newImageId);
 
         // Assert
+        em.flush();
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT profile_image_id, name, native_language_code FROM users WHERE user_id = ?", id);
         assertEquals(newImageId, ((Number) row.get("profile_image_id")).longValue());
@@ -234,6 +284,7 @@ class UserJdbcDaoTest {
         userDao.update(id, "New Name", "es", User.DEFAULT_TIMEZONE, null, null);
 
         // Assert
+        em.flush();
         final String password = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT password FROM users WHERE user_id = ?", String.class, id);
         assertEquals("original-hash", password);
@@ -248,6 +299,7 @@ class UserJdbcDaoTest {
         userDao.updatePassword(id, "new-hashed-pw");
 
         // Assert
+        em.flush();
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT password, name FROM users WHERE user_id = ?", id);
         assertEquals("new-hashed-pw", row.get("password"));
@@ -263,6 +315,7 @@ class UserJdbcDaoTest {
         userDao.enable(id);
 
         // Assert
+        em.flush();
         final boolean enabled = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT enabled FROM users WHERE user_id = ?", Boolean.class, id);
         assertTrue(enabled);
