@@ -23,13 +23,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = TestPersistenceConfig.class)
 @Transactional
-class NeighborhoodJdbcDaoTest {
+class NeighborhoodJpaDaoTest {
 
     /** The 48 official CABA neighborhoods, seeded by schema.sql. */
     private static final int TOTAL_NEIGHBORHOODS = 48;
 
     @Autowired
-    private NeighborhoodJdbcDao neighborhoodDao;
+    private NeighborhoodJpaDao neighborhoodDao;
 
     @Test
     void findAllReturnsTheWholeCatalogOrderedByName() {
