@@ -4,6 +4,9 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
+import javax.persistence.EntityManager;
+import javax.persistence.PersistenceContext;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,15 +28,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = TestPersistenceConfig.class)
 @Transactional
-class RoleJdbcDaoTest {
+class RoleJpaDaoTest {
 
     private static final String EMAIL = "student@test.com";
 
     @Autowired
-    private RoleJdbcDao roleDao;
+    private RoleJpaDao roleDao;
 
     @Autowired
     private NamedParameterJdbcTemplate jdbcTemplate;
+
+    @PersistenceContext
+    private EntityManager em;
 
     private long userId;
 
@@ -77,6 +83,7 @@ class RoleJdbcDaoTest {
         roleDao.assign(userId, Role.STUDENT);
 
         // Assert
+        em.flush();
         assertEquals(List.of(Role.STUDENT.authority()), storedRoles());
     }
 
@@ -89,6 +96,7 @@ class RoleJdbcDaoTest {
         roleDao.assign(userId, Role.STUDENT);
 
         // Assert
+        em.flush();
         assertEquals(List.of(Role.STUDENT.authority()), storedRoles());
     }
 
@@ -101,6 +109,7 @@ class RoleJdbcDaoTest {
         roleDao.assign(userId, Role.TUTOR);
 
         // Assert
+        em.flush();
         assertEquals(List.of(Role.STUDENT.authority(), Role.TUTOR.authority()), storedRoles());
     }
 

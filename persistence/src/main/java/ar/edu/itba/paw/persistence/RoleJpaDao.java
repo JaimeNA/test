@@ -1,24 +1,25 @@
 package ar.edu.itba.paw.persistence;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
-import javax.sql.DataSource;
+import javax.persistence.EntityManager;
+import javax.persistence.PersistenceContext;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.RowMapper;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.Role;
 
 /**
  * Sole owner of {@code roles} and {@code user_roles}: reads and writes the
- * bridge table.
+ * bridge table. Native SQL because neither table is an entity: a role is the
+ * {@link Role} enum, and {@code user_roles} stores the catalog's generated
+ * {@code role_id}, which differs between databases, so it can only be reached
+ * by joining on {@code role_name}.
  */
 @Repository
-public class RoleJdbcDao implements RoleDao {
+public class RoleJpaDao implements RoleDao {
 
     private static final String SELECT_BY_USER =
             "SELECT r.role_name FROM roles r "
@@ -37,27 +38,26 @@ public class RoleJdbcDao implements RoleDao {
                     + "  WHERE ur.user_id = :userId AND ur.role_id = r.role_id"
                     + ")";
 
-    private static final RowMapper<Role> ROLE_MAPPER = (rs, rowNum) -> Role.fromAuthority(rs.getString("role_name"));
-
-    private final NamedParameterJdbcTemplate jdbcTemplate;
-
-    @Autowired
-    public RoleJdbcDao(final DataSource dataSource) {
-        this.jdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
-    }
+    @PersistenceContext
+    private EntityManager em;
 
     @Override
     public Set<Role> findByUser(final long userId) {
+        @SuppressWarnings("unchecked")
+        final List<String> authorities = em.createNativeQuery(SELECT_BY_USER)
+                .setParameter("userId", userId)
+                .getResultList();
+
         final Set<Role> roles = EnumSet.noneOf(Role.class);
-        roles.addAll(jdbcTemplate.query(SELECT_BY_USER, new MapSqlParameterSource("userId", userId), ROLE_MAPPER));
+        authorities.forEach(authority -> roles.add(Role.fromAuthority(authority)));
         return roles;
     }
 
     @Override
     public void assign(final long userId, final Role role) {
-        final MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("userId", userId)
-                .addValue("roleName", role.authority());
-        jdbcTemplate.update(ASSIGN, params);
+        em.createNativeQuery(ASSIGN)
+                .setParameter("userId", userId)
+                .setParameter("roleName", role.authority())
+                .executeUpdate();
     }
 }
