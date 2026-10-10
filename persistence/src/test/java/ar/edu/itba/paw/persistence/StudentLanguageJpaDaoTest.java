@@ -27,12 +27,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = TestPersistenceConfig.class)
 @Transactional
-class StudentLanguageJdbcDaoTest {
+class StudentLanguageJpaDaoTest {
 
     private static final String EMAIL = "student@example.com";
 
     @Autowired
-    private StudentLanguageJdbcDao studentLanguageDao;
+    private StudentLanguageJpaDao studentLanguageDao;
 
     @Autowired
     private NamedParameterJdbcTemplate jdbcTemplate;
