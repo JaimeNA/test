@@ -211,9 +211,12 @@ CREATE TABLE IF NOT EXISTS reviews (
     UNIQUE (tutor_id, student_id)
 );
 
+-- BIGINT like every other id: user_id references users.user_id, a BIGINT.
+-- Databases created with the old INTEGER columns are widened by
+-- migration-010-tokens-bigint.sql (run once, by hand).
 CREATE TABLE IF NOT EXISTS tokens (
-	token_id SERIAL PRIMARY KEY,
-	user_id INTEGER NOT NULL,
+	token_id BIGSERIAL PRIMARY KEY,
+	user_id BIGINT NOT NULL,
 	token VARCHAR(255) NOT NULL UNIQUE,
     type VARCHAR(20) NOT NULL DEFAULT 'RESET_PASSWORD',
 	expiration_date TIMESTAMP NOT NULL,

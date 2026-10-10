@@ -20,7 +20,7 @@ public class Token {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "token_id")
-    private Integer tokenId;
+    private long tokenId;
 
     @Column(nullable = false, unique = true)
     private String token;
@@ -30,7 +30,7 @@ public class Token {
     private TokenType type;
 
     @Column(name = "user_id", nullable = false)
-    private Integer userId;
+    private long userId;
 
     @Column(name = "expiration_date", nullable = false)
     private Instant expirationDate;
@@ -39,19 +39,19 @@ public class Token {
         // Just for Hibernate, we love you!
     }
 
-    public Token(final Long userId, final String token, final TokenType type, final Instant expirationDate) {
-        this.userId = userId != null ? userId.intValue() : null;
+    public Token(final long userId, final String token, final TokenType type, final Instant expirationDate) {
+        this.userId = userId;
         this.token = token;
         this.type = type;
         this.expirationDate = expirationDate;
     }
 
-    public Long getTokenId() {
-        return tokenId != null ? tokenId.longValue() : null;
+    public long getTokenId() {
+        return tokenId;
     }
 
-    public Long getUserId() {
-        return userId != null ? userId.longValue() : null;
+    public long getUserId() {
+        return userId;
     }
 
     public String getToken() {
@@ -71,8 +71,7 @@ public class Token {
     public boolean equals(final Object o) {
         if (this == o) return true;
         if (!(o instanceof Token)) return false;
-        final Token other = (Token) o;
-        return Objects.equals(getTokenId(), other.getTokenId());
+        return getTokenId() == ((Token) o).getTokenId();
     }
 
     @Override
