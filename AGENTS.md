@@ -31,9 +31,7 @@ estudiante y tutor a la vez.
 
 - **Java 21**, arquitectura en capas según **DDD**, inyección de dependencias con **Spring**.
 - Web: **Spring Web MVC** (Front Controller) con vistas **JSP + JSTL**, y **Spring Security**.
-- Persistencia: **JPA/Hibernate** sobre **PostgreSQL**, en migración desde **JDBC** (`JdbcTemplate`): se
-  migra un agregado por vez, y los DAOs que siguen en JDBC comparten la transacción con los de JPA.
-  **Thymeleaf** sólo para los templates de mail.
+- Persistencia: **JPA/Hibernate** sobre **PostgreSQL**. **Thymeleaf** sólo para los templates de mail.
 - Build: **Maven** multi-módulo. `mvn clean package` produce un WAR que, deployado contra una base vacía
   con permisos, crea sus tablas y funciona.
 
@@ -258,7 +256,7 @@ logging de las acciones.
   dependan de la transacción que los cargó: el código async corre fuera de esa transacción, y si necesita
   algo de la base, lo relee.
 
-## Persistencia (JDBC)
+## Persistencia
 
 Un DAO encapsula el acceso a la tabla de una entidad (y a sus tablas dependientes): conoce su SQL y cómo
 mapear filas a objetos del dominio.
