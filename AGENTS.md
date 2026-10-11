@@ -287,9 +287,13 @@ mapear filas a objetos del dominio.
   reconoce.
 - **Schema y migraciones.** `schema.sql` crea todas las tablas sobre una base vacía, con sus FKs y
   constraints (la última defensa de los invariantes, y lo que hace seguras las escrituras concurrentes);
-  es idempotente y corre en cada arranque. Las migraciones de datos van en scripts aparte y se corren una
-  vez, a mano: la lógica de arranque se ejecuta en cada deploy, y una migración tiene que ser deliberada y
-  revisable. **Ninguna migración pierde datos**: son de los usuarios, y perderlos es irreversible.
+  es idempotente y corre en cada arranque. Sólo crea (`CREATE ... IF NOT EXISTS`, seeds de catálogo):
+  describe la base vacía, nunca la cambia. Todo cambio sobre una base existente (transformar datos, pero
+  también agregar, cambiar o borrar columnas y constraints) es una migración en un script aparte, que se
+  corre una vez, a mano: la lógica de arranque se ejecuta en cada deploy, y una migración tiene que ser
+  deliberada y revisable. Que un `ALTER` sea idempotente no lo vuelve lógica de arranque: igual corre en
+  cada deploy, toma locks sobre la tabla y puede reescribirla. **Ninguna migración pierde datos**: son de
+  los usuarios, y perderlos es irreversible.
 
 ## Listados, búsqueda y paginación
 

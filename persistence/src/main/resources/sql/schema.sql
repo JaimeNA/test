@@ -12,6 +12,8 @@ CREATE TABLE IF NOT EXISTS images (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- timezone, profile_image_id and native_language_code came after the table:
+-- migration-011-users-added-columns.sql adds them to a database created before.
 CREATE TABLE IF NOT EXISTS users (
     user_id BIGSERIAL PRIMARY KEY,
     email VARCHAR(254) NOT NULL UNIQUE,
@@ -31,20 +33,6 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 	enabled BOOLEAN NOT NULL DEFAULT false
 );
-
--- H2.1: idempotent structural migration for databases created before this
--- column existed. Pure DDL (no data copy), safe to run on every startup
--- like the CREATE TABLE IF NOT EXISTS above it.
-ALTER TABLE users ADD COLUMN IF NOT EXISTS timezone VARCHAR(50) NOT NULL DEFAULT 'America/Argentina/Buenos_Aires';
-
--- H7.1: same idempotent-migration pattern as timezone above. The whole
--- clause (constraint included) is a no-op once the column exists, which is
--- what keeps this safe to run on every startup: there is no separate
--- ADD CONSTRAINT statement to fail with "already exists" on a second run.
-ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image_id BIGINT REFERENCES images(image_id) ON DELETE SET NULL;
-
--- H7.2: same idempotent-migration pattern as the two columns above.
-ALTER TABLE users ADD COLUMN IF NOT EXISTS native_language_code VARCHAR(8);
 
 CREATE TABLE IF NOT EXISTS roles (
     role_id BIGSERIAL PRIMARY KEY,
