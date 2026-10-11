@@ -70,14 +70,7 @@ public class ReviewJpaDao implements ReviewDao {
 
     @Override
     public void update(final long tutorId, final long studentId, final int rating, final String comment) {
-        // Flushed explicitly: the managed Review's edit() is write-behind
-        // otherwise, and callers that read the row back in the same
-        // transaction (raw SQL, like the tests, or another DAO) would see
-        // the pre-edit values until the transaction commits.
-        findManaged(tutorId, studentId).ifPresent(review -> {
-            review.edit(rating, comment);
-            em.flush();
-        });
+        findManaged(tutorId, studentId).ifPresent(review -> review.edit(rating, comment));
     }
 
     private Optional<Review> findManaged(final long tutorId, final long studentId) {

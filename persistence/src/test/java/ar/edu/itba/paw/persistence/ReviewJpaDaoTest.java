@@ -5,6 +5,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import javax.persistence.EntityManager;
+import javax.persistence.PersistenceContext;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,6 +40,9 @@ class ReviewJpaDaoTest {
 
     @Autowired
     private NamedParameterJdbcTemplate jdbcTemplate;
+
+    @PersistenceContext
+    private EntityManager em;
 
     private long tutorId;
     private long studentId;
@@ -103,6 +109,7 @@ class ReviewJpaDaoTest {
         reviewDao.update(tutorId, studentId, 5, "Mejoró mucho.");
 
         // Assert
+        em.flush();
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT rating, comment FROM reviews WHERE tutor_id = ? AND student_id = ?", tutorId, studentId);
         assertEquals(5, ((Number) row.get("rating")).intValue());
