@@ -5,22 +5,51 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+
+import javax.persistence.CascadeType;
+import javax.persistence.CollectionTable;
+import javax.persistence.Column;
+import javax.persistence.ElementCollection;
+import javax.persistence.Entity;
+import javax.persistence.EnumType;
+import javax.persistence.Enumerated;
+import javax.persistence.FetchType;
+import javax.persistence.Id;
+import javax.persistence.JoinColumn;
+import javax.persistence.ManyToOne;
+import javax.persistence.OneToMany;
+import javax.persistence.OneToOne;
+import javax.persistence.OrderBy;
+import javax.persistence.Table;
+import javax.persistence.Transient;
 
 /**
  * Tutor profile. It shares its id with the {@link User} that owns it
  * ({@code tutor_profiles} and {@code users} share the PK) and carries that user
  * along, so the view has the name and the email without a second query.
  *
- * Which collections are loaded depends on what the tutor was asked for: the
- * listing brings the languages (the card shows them) and not the availability;
- * the tutor page brings both.
+ * Every relation is lazy: which ones come loaded depends on what the tutor
+ * was asked for. The availability is not a mapped collection: only the slots
+ * current today count, so {@code TutorDao} reads them with that filter and
+ * attaches them (the tutor page shows them, the listing does not).
+ *
+ * The id is the user's, not generated, so {@code persist} does not insert the
+ * row right away: Hibernate writes it at the next flush, or right before the
+ * IDENTITY insert of a language or a slot that references it. No JDBC DAO
+ * reads {@code tutor_profiles} in the transaction that creates it.
  */
+@Entity
+@Table(name = "tutor_profiles")
 public class Tutor {
 
     /** The agenda is marked in 30' blocks, but a class lasts one hour. */
@@ -30,19 +59,74 @@ public class Tutor {
     public static final int SLOTS_PER_DAY = MINUTES_PER_DAY / SLOT_MINUTES;
     public static final int DAYS_PER_WEEK = 7;
 
-    private final long id;
-    private final User user;
-    private final String headline;
-    private final String presentation;
-    private final boolean published;
-    private final short minutesPerClass;
-    private final Set<Modality> modalities;
-    private final Set<TutorCategory> categories;
-    private final Neighborhood neighborhood;
-    private final OffsetDateTime createdAt;
-    private final List<TutorLanguage> languages;
-    private final List<WeeklyTimeRange> availability;
-    private final RatingSummary rating;
+    /** The user's id, assigned when the profile is created: the user owns the row, so its column is the id. */
+    @Id
+    @Column(name = "tutor_id")
+    private long id;
+
+    /** Read-only: its column is the id above, which is what gets written. */
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "tutor_id", insertable = false, updatable = false)
+    private User user;
+
+    @Column(length = 140)
+    private String headline;
+
+    @Column(columnDefinition = "TEXT")
+    private String presentation;
+
+    @Column(nullable = false)
+    private boolean published;
+
+    @Column(name = "minutes_per_class", nullable = false)
+    private short minutesPerClass;
+
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "tutor_modalities", joinColumns = @JoinColumn(name = "tutor_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "modality", length = 20, nullable = false)
+    private Set<Modality> modalities = EnumSet.of(Modality.VIRTUAL);
+
+    /**
+     * {@code tutor_categories} belongs to {@code TutorCategoryDao}: only it
+     * changes this set (see {@link #replaceCategories}); {@code TutorDao} only
+     * reads it.
+     */
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "tutor_categories", joinColumns = @JoinColumn(name = "tutor_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "category", length = 30, nullable = false)
+    private Set<TutorCategory> categories = EnumSet.noneOf(TutorCategory.class);
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "neighborhood_id")
+    private Neighborhood neighborhood;
+
+    // Spelled out so validation also accepts it on HSQLDB (see User#createdAt).
+    @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
+    private OffsetDateTime createdAt;
+
+    /**
+     * Each language writes its own {@code tutor_id} ({@link TutorLanguage#getTutorId()}),
+     * so the key is read-only here. New languages are persisted along with the
+     * tutor and the ones it stops offering are deleted (see {@link #offerLanguages}).
+     */
+    @OneToMany(fetch = FetchType.LAZY, cascade = CascadeType.PERSIST, orphanRemoval = true)
+    @JoinColumn(name = "tutor_id", insertable = false, updatable = false)
+    @OrderBy("language")
+    private List<TutorLanguage> languages = new ArrayList<>();
+
+    /** The slots current today, attached by {@code TutorDao} when the page needs them. */
+    @Transient
+    private List<WeeklyTimeRange> availability = Collections.emptyList();
+
+    /** Not stored with the profile: the service attaches it from the reviews. */
+    @Transient
+    private RatingSummary rating = RatingSummary.EMPTY;
+
+    protected Tutor() {
+        // For Hibernate.
+    }
 
     private Tutor(final Builder builder) {
         this.id = builder.id;
@@ -51,12 +135,12 @@ public class Tutor {
         this.presentation = builder.presentation;
         this.published = builder.published;
         this.minutesPerClass = builder.minutesPerClass;
-        this.modalities = Collections.unmodifiableSet(builder.modalities);
-        this.categories = Collections.unmodifiableSet(builder.categories);
+        this.modalities = builder.modalities;
+        this.categories = builder.categories;
         this.neighborhood = builder.neighborhood;
         this.createdAt = builder.createdAt;
-        this.languages = Collections.unmodifiableList(builder.languages);
-        this.availability = Collections.unmodifiableList(builder.availability);
+        this.languages = builder.languages;
+        this.availability = builder.availability;
         this.rating = builder.rating;
     }
 
@@ -85,7 +169,7 @@ public class Tutor {
     }
 
     public Set<Modality> getModalities() {
-        return modalities;
+        return Collections.unmodifiableSet(modalities);
     }
 
     public boolean isVirtual() {
@@ -98,7 +182,7 @@ public class Tutor {
 
     /** What the tutor specializes in; empty when they picked none. */
     public Set<TutorCategory> getCategories() {
-        return categories;
+        return Collections.unmodifiableSet(categories);
     }
 
     /**
@@ -121,11 +205,11 @@ public class Tutor {
     }
 
     public List<TutorLanguage> getLanguages() {
-        return languages;
+        return Collections.unmodifiableList(languages);
     }
 
     public List<WeeklyTimeRange> getAvailability() {
-        return availability;
+        return Collections.unmodifiableList(availability);
     }
 
     public RatingSummary getRating() {
@@ -168,34 +252,83 @@ public class Tutor {
         return new Builder(id);
     }
 
+    /**
+     * A detached copy, to attach what is not stored with the profile (the
+     * rating, the current availability). It shares this tutor's collections,
+     * read-only: copying them would load every lazy one.
+     */
     public Builder toBuilder() {
-        return new Builder(id)
-                .user(user)
-                .headline(headline)
-                .presentation(presentation)
-                .published(published)
-                .minutesPerClass(minutesPerClass)
-                .modalities(modalities)
-                .categories(categories)
-                .neighborhood(neighborhood)
-                .createdAt(createdAt)
-                .languages(languages)
-                .availability(availability)
-                .rating(rating);
+        return new Builder(getId())
+                .user(getUser())
+                .headline(getHeadline())
+                .presentation(getPresentation())
+                .published(isPublished())
+                .minutesPerClass(getMinutesPerClass())
+                .modalities(getModalities())
+                .categories(getCategories())
+                .neighborhood(getNeighborhood())
+                .createdAt(getCreatedAt())
+                .languages(getLanguages())
+                .availability(getAvailability())
+                .rating(getRating());
     }
 
+    // The changes below are for the DAOs only: on a managed instance Hibernate
+    // writes them at flush (dirty checking), so a change made anywhere else
+    // inside a transaction would also end up in the database.
+
+    /**
+     * For {@code TutorDao}. A new set rather than an edit of the current one:
+     * Hibernate deletes the previous rows and inserts these.
+     */
+    public void updateProfile(final String headline, final String presentation, final Set<Modality> modalities,
+                              final Neighborhood neighborhood) {
+        this.headline = headline;
+        this.presentation = presentation;
+        this.modalities = new HashSet<>(modalities);
+        this.neighborhood = neighborhood;
+    }
+
+    /**
+     * For {@code TutorDao}: the tutor now offers exactly these languages, all
+     * at the same rate. A language it already offered keeps its row and is
+     * updated in place; the others are added or removed. Deleting and
+     * re-inserting a kept language would clash with
+     * {@code UNIQUE (tutor_id, language_code)}: Hibernate inserts the new
+     * IDENTITY row as soon as it persists it, before deleting the old one.
+     */
+    public void offerLanguages(final List<LanguageOffer> offers, final BigDecimal hourlyRate, final String currency) {
+        final Map<Language, LanguageOffer> pending = new LinkedHashMap<>();
+        offers.forEach(offer -> pending.put(offer.getLanguage(), offer));
+
+        languages.removeIf(language -> !pending.containsKey(language.getLanguage()));
+        for (final TutorLanguage language : languages) {
+            language.update(pending.remove(language.getLanguage()), hourlyRate, currency);
+        }
+        pending.values().forEach(offer -> languages.add(new TutorLanguage(getId(), offer, hourlyRate, currency)));
+    }
+
+    /**
+     * For {@code TutorCategoryDao}, the owner of {@code tutor_categories}. A
+     * new set, like the modalities in {@link #updateProfile}.
+     */
+    public void replaceCategories(final Set<TutorCategory> categories) {
+        this.categories = new HashSet<>(categories);
+    }
+
+    // Through the getter: on a lazy proxy only the getter answers with the id.
     @Override
     public boolean equals(Object o) {
         if (this == o)
             return true;
         if (!(o instanceof Tutor))
             return false;
-        return id == ((Tutor) o).id;
+        return getId() == ((Tutor) o).getId();
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id);
+        return Objects.hash(getId());
     }
 
     @Override
@@ -215,7 +348,7 @@ public class Tutor {
         private Set<TutorCategory> categories = EnumSet.noneOf(TutorCategory.class);
         private Neighborhood neighborhood;
         private OffsetDateTime createdAt;
-        private List<TutorLanguage> languages = Collections.emptyList();
+        private List<TutorLanguage> languages = new ArrayList<>();
         private List<WeeklyTimeRange> availability = Collections.emptyList();
         private RatingSummary rating = RatingSummary.EMPTY;
 

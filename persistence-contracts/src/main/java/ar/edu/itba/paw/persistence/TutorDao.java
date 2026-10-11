@@ -34,26 +34,25 @@ public interface TutorDao {
     Tutor createProfile(User user, String headline, String presentation, boolean published,
             short minutesPerClass, Set<Modality> modalities, Neighborhood neighborhood);
 
-    /** Inserts all of the tutor's languages in a single batch statement. */
+    /** Stores the languages the tutor offers, all at the same rate. */
     void createLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
 
-    /** Inserts all the availability slots in a single batch statement. */
+    /** Stores the weekly availability slots, valid from today. */
     void createAvailability(long tutorId, List<WeeklyTimeRange> ranges);
 
     /**
      * Replaces presentation, modalities and neighborhood of an already
-     * published profile. Modalities are replaced atomically (DELETE + INSERT
-     * batch of {@code tutor_modalities}): nothing references them from
-     * outside, so deleting them is safe.
+     * published profile. The previous modalities are deleted: nothing
+     * references {@code tutor_modalities} from outside, so that is safe.
      */
     void updateProfile(long tutorId, String headline, String presentation, Set<Modality> modalities,
             Neighborhood neighborhood);
 
     /**
-     * Atomic replacement (DELETE + INSERT batch) of the offered languages.
-     * Same as {@link #createLanguages}, but over a profile that already had
-     * languages: nothing references {@code tutor_languages} from outside, so
-     * deleting them is safe.
+     * Replaces the offered languages. Same as {@link #createLanguages}, but
+     * over a profile that already had languages: the ones it no longer offers
+     * are deleted (nothing references {@code tutor_languages} from outside, so
+     * that is safe) and the ones it keeps are updated in place.
      */
     void updateLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
 

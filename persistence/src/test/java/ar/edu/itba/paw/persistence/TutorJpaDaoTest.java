@@ -17,6 +17,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import javax.persistence.EntityManager;
+import javax.persistence.PersistenceContext;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -59,7 +62,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = TestPersistenceConfig.class)
 @Transactional
-class TutorJdbcDaoTest {
+class TutorJpaDaoTest {
 
     private static final String EMAIL = "ana@example.com";
     private static final String NAME = "Ana Perez";
@@ -75,7 +78,10 @@ class TutorJdbcDaoTest {
     private static final Neighborhood PALERMO = new Neighborhood(22, "Palermo");
 
     @Autowired
-    private TutorJdbcDao tutorDao;
+    private TutorJpaDao tutorDao;
+
+    @PersistenceContext
+    private EntityManager em;
 
     @Autowired
     private NamedParameterJdbcTemplate jdbcTemplate;
@@ -103,6 +109,7 @@ class TutorJdbcDaoTest {
                 (short) 60, EnumSet.of(Modality.PRESENCIAL), BELGRANO);
 
         // Assert
+        em.flush();
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT headline, presentation, published, minutes_per_class, neighborhood_id "
                         + "FROM tutor_profiles WHERE tutor_id = ?",
@@ -126,6 +133,7 @@ class TutorJdbcDaoTest {
                 (short) 60, EnumSet.of(Modality.VIRTUAL), null);
 
         // Assert
+        em.flush();
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT neighborhood_id FROM tutor_profiles WHERE tutor_id = ?", tutorId);
         assertNull(row.get("neighborhood_id"));
@@ -141,13 +149,14 @@ class TutorJdbcDaoTest {
                 (short) 60, EnumSet.of(Modality.VIRTUAL, Modality.PRESENCIAL), BELGRANO);
 
         // Assert
+        em.flush();
         assertEquals(Arrays.asList("PRESENCIAL", "VIRTUAL"), storedModalities());
     }
 
     // ---- createLanguages / createAvailability ----------------------------
 
     @Test
-    void createLanguagesInsertsEveryLanguageInOneBatch() {
+    void createLanguagesInsertsEveryLanguage() {
         // Arrange
         insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
 
@@ -159,6 +168,7 @@ class TutorJdbcDaoTest {
                 new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY);
 
         // Assert
+        em.flush();
         final List<Map<String, Object>> rows = jdbcTemplate.getJdbcOperations().queryForList(
                 "SELECT language_code, min_level, max_level, hourly_rate, currency "
                         + "FROM tutor_languages WHERE tutor_id = ? ORDER BY language_code",
@@ -184,6 +194,7 @@ class TutorJdbcDaoTest {
                 new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(9, 30))));
 
         // Assert
+        em.flush();
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT weekday, time_start, time_end FROM availability_rules WHERE tutor_id = ?", tutorId);
         assertEquals(MONDAY, ((Number) row.get("weekday")).shortValue());
@@ -204,6 +215,7 @@ class TutorJdbcDaoTest {
                 EnumSet.of(Modality.VIRTUAL), PALERMO);
 
         // Assert
+        em.flush();
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT headline, presentation, neighborhood_id FROM tutor_profiles WHERE tutor_id = ?", tutorId);
         assertEquals("New headline", row.get("headline"));
@@ -213,7 +225,7 @@ class TutorJdbcDaoTest {
     }
 
     @Test
-    void updateLanguagesAtomicallyReplacesTheOfferedLanguages() {
+    void updateLanguagesReplacesTheOfferedLanguages() {
         // Arrange
         insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
         insertLanguage(tutorId, "en", "A1", "C2", "7000");
@@ -224,9 +236,41 @@ class TutorJdbcDaoTest {
                 new BigDecimal("9000"), TutorLanguage.DEFAULT_CURRENCY);
 
         // Assert
+        em.flush();
         final List<String> codes = jdbcTemplate.getJdbcOperations().queryForList(
                 "SELECT language_code FROM tutor_languages WHERE tutor_id = ?", String.class, tutorId);
         assertEquals(Collections.singletonList("de"), codes);
+    }
+
+    /**
+     * Deleting and re-inserting a language the tutor keeps would violate
+     * UNIQUE (tutor_id, language_code): the new row would be inserted before
+     * the old one is deleted.
+     */
+    @Test
+    void updateLanguagesUpdatesALanguageTheTutorKeeps() {
+        // Arrange
+        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+        insertLanguage(tutorId, "en", "A1", "C2", "7000");
+
+        // Act
+        tutorDao.updateLanguages(tutorId, Arrays.asList(
+                new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.B2),
+                new LanguageOffer(Language.DE, ProficiencyLevel.A1, ProficiencyLevel.A2)),
+                new BigDecimal("9000"), TutorLanguage.DEFAULT_CURRENCY);
+
+        // Assert
+        em.flush();
+        final List<Map<String, Object>> rows = jdbcTemplate.getJdbcOperations().queryForList(
+                "SELECT language_code, min_level, max_level, hourly_rate "
+                        + "FROM tutor_languages WHERE tutor_id = ? ORDER BY language_code",
+                tutorId);
+        assertEquals(2, rows.size());
+        assertEquals("de", rows.get(0).get("language_code"));
+        assertEquals("en", rows.get(1).get("language_code"));
+        assertEquals("B1", rows.get(1).get("min_level"));
+        assertEquals("B2", rows.get(1).get("max_level"));
+        assertEquals(0, new BigDecimal("9000").compareTo((BigDecimal) rows.get(1).get("hourly_rate")));
     }
 
     @Test
@@ -423,6 +467,7 @@ class TutorJdbcDaoTest {
                 new WeeklyTimeRange(TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0))));
 
         // Assert
+        em.flush();
         final int stillThere = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT COUNT(*) FROM availability_rules WHERE availability_id = ?", Integer.class,
                 oldAvailabilityId);
@@ -447,9 +492,10 @@ class TutorJdbcDaoTest {
                 new WeeklyTimeRange(TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0))));
 
         // Assert
+        em.flush();
         final List<Short> currentWeekdays = jdbcTemplate.getJdbcOperations().queryForList(
                 "SELECT weekday FROM availability_rules a WHERE a.tutor_id = ? AND "
-                        + TutorJdbcDao.CURRENT_AVAILABILITY,
+                        + TutorJpaDao.CURRENT_AVAILABILITY,
                 Short.class, tutorId);
         assertTrue(currentWeekdays.contains(TUESDAY));
         assertFalse(currentWeekdays.contains(MONDAY));

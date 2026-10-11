@@ -12,12 +12,12 @@ import ar.edu.itba.paw.model.TutorCategory;
  */
 public interface TutorCategoryDao {
 
-    /** Inserts all of the tutor's categories in a single batch statement; an empty set inserts nothing. */
+    /** Stores the tutor's categories; an empty set stores nothing. */
     void createCategories(long tutorId, Set<TutorCategory> categories);
 
     /**
-     * Atomic replacement (DELETE + INSERT batch) of the tutor's categories; an
-     * empty set leaves the tutor with none. Nothing references
+     * Replaces the tutor's categories; an empty set leaves the tutor with
+     * none. Nothing references
      * {@code tutor_categories} from outside, so deleting them is safe.
      */
     void updateCategories(long tutorId, Set<TutorCategory> categories);

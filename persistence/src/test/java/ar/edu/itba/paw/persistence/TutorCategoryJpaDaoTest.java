@@ -5,6 +5,9 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 
+import javax.persistence.EntityManager;
+import javax.persistence.PersistenceContext;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,6 +40,9 @@ class TutorCategoryJpaDaoTest {
     @Autowired
     private NamedParameterJdbcTemplate jdbcTemplate;
 
+    @PersistenceContext
+    private EntityManager em;
+
     private long tutorId;
 
     @BeforeEach
@@ -51,6 +57,7 @@ class TutorCategoryJpaDaoTest {
         tutorCategoryDao.createCategories(tutorId, EnumSet.of(TutorCategory.LEGAL, TutorCategory.BUSINESS));
 
         // Assert
+        em.flush();
         assertEquals(Arrays.asList("BUSINESS", "LEGAL"), storedCategories());
     }
 
@@ -60,6 +67,7 @@ class TutorCategoryJpaDaoTest {
         tutorCategoryDao.createCategories(tutorId, EnumSet.noneOf(TutorCategory.class));
 
         // Assert
+        em.flush();
         assertTrue(storedCategories().isEmpty());
     }
 
@@ -73,6 +81,7 @@ class TutorCategoryJpaDaoTest {
         tutorCategoryDao.updateCategories(tutorId, EnumSet.of(TutorCategory.HEALTH));
 
         // Assert
+        em.flush();
         assertEquals(Collections.singletonList("HEALTH"), storedCategories());
     }
 
@@ -85,6 +94,7 @@ class TutorCategoryJpaDaoTest {
         tutorCategoryDao.updateCategories(tutorId, EnumSet.noneOf(TutorCategory.class));
 
         // Assert
+        em.flush();
         assertTrue(storedCategories().isEmpty());
     }
 

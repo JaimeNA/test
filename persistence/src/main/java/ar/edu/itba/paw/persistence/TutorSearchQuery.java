@@ -2,10 +2,10 @@ package ar.edu.itba.paw.persistence;
 
 import java.sql.Time;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
-
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.StudentLanguage;
@@ -29,7 +29,7 @@ final class TutorSearchQuery {
     private static final String LIKE_ESCAPE_CLAUSE = " ESCAPE '!'";
 
     private final TutorSearchCriteria criteria;
-    private final MapSqlParameterSource params = new MapSqlParameterSource();
+    private final Map<String, Object> params = new HashMap<>();
     private final StringBuilder where = new StringBuilder(" WHERE p.published = TRUE");
 
     TutorSearchQuery(final TutorSearchCriteria criteria) {
@@ -46,14 +46,15 @@ final class TutorSearchQuery {
     }
 
     /** Filter parameters; the page adds its limit/offset on top. */
-    MapSqlParameterSource filterParams() {
+    Map<String, Object> filterParams() {
         return params;
     }
 
-    MapSqlParameterSource pageParams() {
-        return new MapSqlParameterSource(params.getValues())
-                .addValue("limit", criteria.getPageSize())
-                .addValue("offset", (long) (criteria.getPage() - 1) * criteria.getPageSize());
+    Map<String, Object> pageParams() {
+        final Map<String, Object> page = new HashMap<>(params);
+        page.put("limit", criteria.getPageSize());
+        page.put("offset", (long) (criteria.getPage() - 1) * criteria.getPageSize());
+        return page;
     }
 
     /**
@@ -85,13 +86,13 @@ final class TutorSearchQuery {
         }
         where.append(" AND (LOWER(u.name) LIKE :query").append(LIKE_ESCAPE_CLAUSE)
                 .append(" OR LOWER(p.presentation) LIKE :query").append(LIKE_ESCAPE_CLAUSE);
-        params.addValue("query", "%" + escapeLike(criteria.getQuery().toLowerCase()) + "%");
+        params.put("query", "%" + escapeLike(criteria.getQuery().toLowerCase()) + "%");
 
         // The free text also matches a language name (e.g. "aleman"), resolved
         // separately by LanguageNameMatcher against the tutor's languages.
         if (criteria.getQueryLanguage() != null) {
             where.append(" OR l.language_code = :queryLanguage");
-            params.addValue("queryLanguage", criteria.getQueryLanguage().getCode());
+            params.put("queryLanguage", criteria.getQueryLanguage().getCode());
         }
         where.append(")");
     }
@@ -99,17 +100,17 @@ final class TutorSearchQuery {
     private void appendLanguageFilters() {
         if (criteria.getLanguage() != null) {
             where.append(" AND l.language_code = :languageCode");
-            params.addValue("languageCode", criteria.getLanguage().getCode());
+            params.put("languageCode", criteria.getLanguage().getCode());
         }
         if (criteria.getMinLevel() != null) {
             // CEFR codes sort lexicographically the same as their actual level.
             where.append(" AND l.max_level >= :minLevel");
-            params.addValue("minLevel", criteria.getMinLevel().name());
+            params.put("minLevel", criteria.getMinLevel().name());
         }
         appendStudentLanguagesFilter();
         if (criteria.getMaxHourlyRate() != null) {
             where.append(" AND l.hourly_rate <= :maxHourlyRate");
-            params.addValue("maxHourlyRate", criteria.getMaxHourlyRate());
+            params.put("maxHourlyRate", criteria.getMaxHourlyRate());
         }
     }
 
@@ -129,8 +130,8 @@ final class TutorSearchQuery {
             final String languageParam = "studentLanguage" + i;
             final String levelParam = "studentLevel" + i;
             pairClauses.add("(l.language_code = :" + languageParam + " AND l.max_level >= :" + levelParam + ")");
-            params.addValue(languageParam, studentLanguage.getLanguage().getCode());
-            params.addValue(levelParam, studentLanguage.getLevel().name());
+            params.put(languageParam, studentLanguage.getLanguage().getCode());
+            params.put(levelParam, studentLanguage.getLevel().name());
         }
         where.append(" AND (").append(String.join(" OR ", pairClauses)).append(")");
     }
@@ -138,14 +139,14 @@ final class TutorSearchQuery {
     private void appendProfileFilters() {
         if (criteria.getNeighborhoodId() != null) {
             where.append(" AND p.neighborhood_id = :neighborhoodId");
-            params.addValue("neighborhoodId", criteria.getNeighborhoodId());
+            params.put("neighborhoodId", criteria.getNeighborhoodId());
         }
         if (!criteria.getModalities().isEmpty()) {
             // EXISTS, not a join: a tutor can offer both modalities and the
             // join would duplicate rows against the languages one.
             where.append(" AND EXISTS (SELECT 1 FROM tutor_modalities tm"
                     + " WHERE tm.tutor_id = p.tutor_id AND tm.modality IN (:modalities))");
-            params.addValue("modalities", criteria.getModalities().stream()
+            params.put("modalities", criteria.getModalities().stream()
                     .map(Modality::name).collect(Collectors.toList()));
         }
         if (!criteria.getCategories().isEmpty()) {
@@ -154,7 +155,7 @@ final class TutorSearchQuery {
             // counted) once.
             where.append(" AND EXISTS (SELECT 1 FROM tutor_categories tc"
                     + " WHERE tc.tutor_id = p.tutor_id AND tc.category IN (:categories))");
-            params.addValue("categories", criteria.getCategories().stream()
+            params.put("categories", criteria.getCategories().stream()
                     .map(TutorCategory::name).collect(Collectors.toList()));
         }
     }
@@ -165,16 +166,16 @@ final class TutorSearchQuery {
         }
 
         where.append(" AND EXISTS (SELECT 1 FROM availability_rules a WHERE a.tutor_id = p.tutor_id AND")
-                .append(TutorJdbcDao.CURRENT_AVAILABILITY);
+                .append(TutorJpaDao.CURRENT_AVAILABILITY);
         if (criteria.getWeekday() != null) {
             where.append(" AND a.weekday = :weekday");
-            params.addValue("weekday", criteria.getWeekday());
+            params.put("weekday", criteria.getWeekday());
         }
         if (criteria.getTimeBand() != null) {
             final TimeBand band = criteria.getTimeBand();
             where.append(" AND a.time_start < :bandEnd AND a.time_end > :bandStart");
-            params.addValue("bandStart", Time.valueOf(band.getStart()));
-            params.addValue("bandEnd", Time.valueOf(band.getEnd()));
+            params.put("bandStart", Time.valueOf(band.getStart()));
+            params.put("bandEnd", Time.valueOf(band.getEnd()));
         }
         where.append(")");
     }
@@ -185,7 +186,7 @@ final class TutorSearchQuery {
             return;
         }
         where.append(" AND p.tutor_id <> :forYouUserId");
-        params.addValue("forYouUserId", criteria.getForYouUserId());
+        params.put("forYouUserId", criteria.getForYouUserId());
     }
 
     private static String escapeLike(final String value) {

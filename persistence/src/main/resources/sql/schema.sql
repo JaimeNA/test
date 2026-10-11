@@ -101,7 +101,9 @@ CREATE TABLE IF NOT EXISTS tutor_categories (
 -- language (not the level the student is after). CEFR codes ('A1'..'C2')
 -- sort lexicographically the same as their actual level, so the filter
 -- "tutors that reach at least X" is "WHERE max_level >= :level", with no
--- auxiliary ordering column or table.
+-- auxiliary ordering column or table. currency is VARCHAR, not CHAR, because
+-- Hibernate's schema validation rejects CHAR for a String: a database created
+-- with CHAR(3) is converted by migration-012-tutor-languages-currency-varchar.sql.
 CREATE TABLE IF NOT EXISTS tutor_languages (
     tutor_language_id BIGSERIAL PRIMARY KEY,
     tutor_id BIGINT NOT NULL,
@@ -109,7 +111,7 @@ CREATE TABLE IF NOT EXISTS tutor_languages (
     min_level VARCHAR(2) NOT NULL CHECK (min_level IN ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')),
     max_level VARCHAR(2) NOT NULL CHECK (max_level IN ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')),
     hourly_rate NUMERIC(10,2) NOT NULL CHECK (hourly_rate >= 0),
-    currency CHAR(3) NOT NULL,
+    currency VARCHAR(3) NOT NULL,
     UNIQUE (tutor_id, language_code),
     CONSTRAINT tutor_languages_level_range_check CHECK (max_level >= min_level),
 	FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
