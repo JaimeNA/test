@@ -72,8 +72,8 @@ model                       → javax.persistence-api (sólo las anotaciones)
   así que no puede arrastrar dependencias de ninguna: sin Spring, servlet, serialización ni Hibernate.
   Su única dependencia es la API de JPA, para que cada entidad lleve su mapeo como anotaciones; sin
   una implementación en el classpath son sólo metadatos, y fuera de `persistence` nadie las usa.
-- `persistence-contracts` / `persistence`: interfaces de DAO / implementación JPA (y JDBC, para lo que
-  todavía no se migró). Único lugar del proyecto donde existen SQL, JPQL y el `EntityManager`.
+- `persistence-contracts` / `persistence`: interfaces de DAO / implementación JPA. Único lugar del
+  proyecto donde existen SQL, JPQL y el `EntityManager`.
 - `service-contracts` / `services`: la API de la aplicación. Cada método público es una operación de
   negocio completa, con sus reglas, su transacción y sus efectos.
 - `webapp`: todo lo que es HTTP: controllers, forms, validadores, configuración (incluida la de
