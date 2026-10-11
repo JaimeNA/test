@@ -9,7 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -30,10 +30,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = TestPersistenceConfig.class)
 @Transactional
-class ReviewJdbcDaoTest {
+class ReviewJpaDaoTest {
 
     @Autowired
-    private ReviewJdbcDao reviewDao;
+    private ReviewJpaDao reviewDao;
 
     @Autowired
     private NamedParameterJdbcTemplate jdbcTemplate;
@@ -109,13 +109,14 @@ class ReviewJdbcDaoTest {
         assertEquals("Mejoró mucho.", row.get("comment"));
     }
 
+    /** The contract ReviewServiceImpl.saveReview relies on to turn a concurrent duplicate submission into ReviewAlreadyExistsException. */
     @Test
-    void createTwiceForTheSamePairViolatesTheUniqueConstraint() {
+    void createTwiceForTheSamePairThrowsDuplicateKeyException() {
         // Arrange
         insertReview(tutorId, studentId, 3, null);
 
         // Act
-        final DataIntegrityViolationException thrown = assertThrows(DataIntegrityViolationException.class,
+        final DuplicateKeyException thrown = assertThrows(DuplicateKeyException.class,
                 () -> reviewDao.create(tutorId, studentId, 4, "Otra vez"));
 
         // Assert
