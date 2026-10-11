@@ -8,7 +8,6 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
-import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
 
 import org.hibernate.query.NativeQuery;
@@ -21,7 +20,6 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
-import ar.edu.itba.paw.model.Tutor;
 
 /**
  * {@code reservations} and {@code class_records} stay native SQL only where
@@ -103,10 +101,9 @@ public class ReservationJpaDao implements ReservationDao {
         // type for. Declaring every column explicitly (instead of only the
         // four timestamps) because addScalar, once used at all, replaces
         // auto-discovery for the whole row rather than only the columns it
-        // names. The timestamps use OffsetDateTimeType (AGENTS.md: an instant
-        // is read with getObject(col, OffsetDateTime.class), never through
-        // java.sql.Timestamp/the JVM zone); this sidesteps the gap without
-        // changing the SQL itself.
+        // names. The timestamps use OffsetDateTimeType (same type Hibernate
+        // uses for the entities' OffsetDateTime fields; the instant is
+        // preserved); this sidesteps the gap without changing the SQL itself.
         final NativeQuery<Object[]> query = em.createNativeQuery(sql).unwrap(NativeQuery.class);
         query.addScalar("reservation_id", StandardBasicTypes.LONG);
         query.addScalar("tutor_id", StandardBasicTypes.LONG);
@@ -188,8 +185,8 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     public int confirm(final long reservationId) {
         // Bulk UPDATE, not em.find + save: the WHERE clause re-checks the
-        // state itself (see Review Focus #2), which a load-then-save cannot
-        // do atomically against a concurrent cancel or the stale-PENDING sweep.
+        // state itself, which a load-then-save cannot do atomically against
+        // a concurrent cancel or the stale-PENDING sweep.
         return em.createQuery(
                 "UPDATE Reservation r SET r.state = :confirmed "
                 + "WHERE r.reservationId = :reservationId AND r.state = :pending")

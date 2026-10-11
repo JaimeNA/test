@@ -1,6 +1,6 @@
 # Parla
 
-Aplicación web de reserva de clases con tutores de idiomas. Spring MVC + JSP + JDBC sobre PostgreSQL. 
+Aplicación web de reserva de clases con tutores de idiomas. Spring MVC + JSP + Hibernate sobre PostgreSQL. 
 Se encuentra en producción en la URL http://pawserver.it.itba.edu.ar/paw-2026b-02/.
 
 ## Usuarios para probar la aplicación

@@ -84,7 +84,7 @@ class ReservationJpaDaoTest {
         assertEquals("en", row.get("language_code"));
         assertEquals(PENDING, row.get("state"));
         assertEquals(0, PRICE.compareTo((BigDecimal) row.get("price")));
-        assertEquals(CURRENCY, ((String) row.get("currency")).trim());
+        assertEquals(CURRENCY, row.get("currency"));
     }
 
     @Test
@@ -105,7 +105,7 @@ class ReservationJpaDaoTest {
         assertEquals(utc(11, 0).toInstant(), reservation.getTimeEnd().toInstant());
         assertEquals(ReservationState.CONFIRMED, reservation.getState());
         assertEquals(0, PRICE.compareTo(reservation.getPrice()));
-        assertEquals(CURRENCY, reservation.getCurrency().trim());
+        assertEquals(CURRENCY, reservation.getCurrency());
     }
 
     @Test
@@ -345,6 +345,38 @@ class ReservationJpaDaoTest {
         // Assert
         assertEquals(1, page2.size());
         assertEquals(middle, page2.get(0).getReservation().getReservationId());
+    }
+
+    /** Two reservations tied on time_start must break the tie by id, or a page can skip or repeat a row. */
+    @Test
+    void findByStudentIdWithTutorNameBreaksTimeStartTiesByIdDescending() {
+        // Arrange
+        final long lowerId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        final long higherId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+
+        // Act
+        final List<ReservationWithCounterpart> page2 = reservationDao.findByStudentIdWithTutorName(studentId, 2, 1);
+
+        // Assert
+        assertEquals(1, page2.size());
+        assertEquals(lowerId, page2.get(0).getReservation().getReservationId());
+        assertTrue(higherId > lowerId);
+    }
+
+    /** Mirror of the student-side tiebreaker test, for the tutor-side listing. */
+    @Test
+    void findByTutorIdWithStudentNameBreaksTimeStartTiesByIdDescending() {
+        // Arrange
+        final long lowerId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        final long higherId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+
+        // Act
+        final List<ReservationWithCounterpart> page2 = reservationDao.findByTutorIdWithStudentName(tutorId, 2, 1);
+
+        // Assert
+        assertEquals(1, page2.size());
+        assertEquals(lowerId, page2.get(0).getReservation().getReservationId());
+        assertTrue(higherId > lowerId);
     }
 
     @Test

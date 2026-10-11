@@ -268,9 +268,10 @@ mapear filas a objetos del dominio.
   tabla ajena sólo para un JOIN que completa la entidad que construye (si `Tutor` tiene un `User`,
   `TutorDao` hace JOIN con `users` para armar el `Tutor`). Cualquier otra necesidad de datos ajenos (un
   filtro, un chequeo de existencia) se resuelve en el service, que es quien conoce el caso de uso.
-- `RowMapper`s `private static final` (no tienen estado), uno por entidad y compartido: una columna nueva
-  se mapea en un solo lugar. Nunca una query dentro de un `RowMapper`, que es un N+1 escondido: las
-  relaciones se traen con JOIN y se agrupan con un `ResultSetExtractor`.
+- El mapeo manual de fila a entidad de una native query (lo que hacen `toReservation`/`toReview` y
+  análogos) vive en un único método por entidad, compartido entre quienes la necesitan: una columna nueva
+  se mapea en un solo lugar. Nunca se emite esa query dentro de un loop, que es el mismo N+1 con otro
+  mecanismo: las relaciones se traen con JOIN en la query y se mapean juntas.
 - Un campo de la tabla = un dato: varios valores empaquetados en un string no se pueden filtrar, indexar
   ni restringir con constraints.
 - Parámetros siempre bindeados, incluidas las listas (`NamedParameterJdbcTemplate` expande

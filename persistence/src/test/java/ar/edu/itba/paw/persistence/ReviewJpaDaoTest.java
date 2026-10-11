@@ -149,6 +149,25 @@ class ReviewJpaDaoTest {
         assertEquals("Segunda", firstPage.get(0).getComment());
     }
 
+    /** Two reviews tied on updated_at must break the tie by id, or a page can skip or repeat a row. */
+    @Test
+    void findByTutorBreaksUpdatedAtTiesByIdDescending() {
+        // Arrange
+        final long otherStudentId = insertUser("other@example.com", "Otro Alumno");
+        insertReviewAt(tutorId, studentId, 3, "Primera", "2026-01-01T00:00:00Z");
+        insertReviewAt(tutorId, otherStudentId, 5, "Segunda", "2026-01-01T00:00:00Z");
+        final long lowerId = reviewIdFor(tutorId, studentId);
+        final long higherId = reviewIdFor(tutorId, otherStudentId);
+
+        // Act
+        final List<Review> page2 = reviewDao.findByTutor(tutorId, 2, 1);
+
+        // Assert
+        assertEquals(1, page2.size());
+        assertEquals(lowerId, page2.get(0).getReviewId());
+        assertTrue(higherId > lowerId);
+    }
+
     @Test
     void countByTutorCountsOnlyThatTutorsReviews() {
         // Arrange
@@ -225,5 +244,11 @@ class ReviewJpaDaoTest {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO reviews (tutor_id, student_id, rating, comment, updated_at) VALUES (?, ?, ?, ?, ?)",
                 forTutorId, forStudentId, rating, comment, java.sql.Timestamp.from(java.time.Instant.parse(updatedAtIso)));
+    }
+
+    private long reviewIdFor(final long forTutorId, final long forStudentId) {
+        return jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT review_id FROM reviews WHERE tutor_id = ? AND student_id = ?",
+                Long.class, forTutorId, forStudentId);
     }
 }

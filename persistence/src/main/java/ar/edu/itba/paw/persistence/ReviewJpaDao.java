@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.persistence;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Collections;
 import java.util.HashMap;
@@ -101,11 +102,11 @@ public class ReviewJpaDao implements ReviewDao {
     // ("No Dialect mapping for JDBC type: 2014"). Declaring every column
     // explicitly (instead of only created_at/updated_at) because addScalar,
     // once used at all, replaces auto-discovery for the whole row rather than
-    // only the columns it names. The timestamps use OffsetDateTimeType
-    // (AGENTS.md: an instant is read with getObject(col, OffsetDateTime.class),
-    // never through java.sql.Timestamp/the JVM zone); this sidesteps the gap
-    // without changing the SQL itself. Same technique as
-    // ReservationJpaDao#queryWithCounterpart.
+    // only the columns it names. The timestamps use OffsetDateTimeType (same
+    // type Hibernate uses for the entities' OffsetDateTime fields; the
+    // instant is preserved); this sidesteps the gap without changing the SQL
+    // itself. Same technique as ReservationJpaDao#queryWithCounterpart.
+    @SuppressWarnings("unchecked")
     private NativeQuery<Object[]> scalarQuery(final String sql) {
         final NativeQuery<Object[]> query = em.createNativeQuery(sql).unwrap(NativeQuery.class);
         query.addScalar("review_id", StandardBasicTypes.LONG);
@@ -119,7 +120,6 @@ public class ReviewJpaDao implements ReviewDao {
         return query;
     }
 
-    @SuppressWarnings("unchecked")
     private List<Review> rows(final NativeQuery<Object[]> query) {
         final List<Object[]> rows = query.getResultList();
         return rows.stream().map(ReviewJpaDao::toReview).collect(Collectors.toList());
@@ -157,7 +157,7 @@ public class ReviewJpaDao implements ReviewDao {
                 .getResultList();
         for (final Object[] row : rows) {
             summaries.put(((Number) row[0]).longValue(),
-                    new RatingSummary((java.math.BigDecimal) row[1], ((Number) row[2]).intValue()));
+                    new RatingSummary((BigDecimal) row[1], ((Number) row[2]).intValue()));
         }
         return summaries;
     }
