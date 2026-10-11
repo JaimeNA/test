@@ -38,7 +38,7 @@ public class Review {
     @Transient
     private String authorName;
 
-    @Column(nullable = false, columnDefinition = "SMALLINT")
+    @Column(nullable = false)
     private int rating;
 
     @Column(length = 1000)
