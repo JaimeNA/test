@@ -160,6 +160,10 @@ CREATE TABLE IF NOT EXISTS tutor_availabilty_exceptions (
     )
 );
 
+-- currency is VARCHAR, not CHAR, same reason as tutor_languages.currency
+-- above: Hibernate's schema validation rejects CHAR for a String field. A
+-- database created with CHAR(3) is converted by
+-- migration-013-reservations-currency-varchar.sql.
 CREATE TABLE IF NOT EXISTS reservations (
     reservation_id BIGSERIAL PRIMARY KEY,
     tutor_id BIGINT NOT NULL REFERENCES users (user_id),
@@ -170,7 +174,7 @@ CREATE TABLE IF NOT EXISTS reservations (
     time_end TIMESTAMPTZ NOT NULL,
     state VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     price NUMERIC(10,2) NOT NULL,
-    currency CHAR(3) NOT NULL,
+    currency VARCHAR(3) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     cancelled_at TIMESTAMPTZ,
     FOREIGN KEY(availability_id) REFERENCES availability_rules(availability_id) ON DELETE RESTRICT,

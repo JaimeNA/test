@@ -4,23 +4,69 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.Objects;
 
+import javax.persistence.Column;
+import javax.persistence.Convert;
+import javax.persistence.Entity;
+import javax.persistence.EnumType;
+import javax.persistence.Enumerated;
+import javax.persistence.GeneratedValue;
+import javax.persistence.GenerationType;
+import javax.persistence.Id;
+import javax.persistence.Table;
+
+import ar.edu.itba.paw.model.converter.LanguageCodeConverter;
+
+@Entity
+@Table(name = "reservations")
 public class Reservation {
 
     private static final long MINUTES_PER_HOUR = 60;
 
-    private final Long reservationId;
-    private final Long tutorId;
-    private final Long studentId;
-    private final Language language;
-    private final Long availabilityId;
-    private final OffsetDateTime timeStart;
-    private final OffsetDateTime timeEnd;
-    private final ReservationState state;
-    private final BigDecimal price;
-    private final String currency;
-    private final OffsetDateTime createdAt;
-    private final OffsetDateTime cancelledAt;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "reservation_id")
+    private Long reservationId;
+
+    @Column(name = "tutor_id", nullable = false)
+    private Long tutorId;
+
+    @Column(name = "student_id", nullable = false)
+    private Long studentId;
+
+    @Convert(converter = LanguageCodeConverter.class)
+    @Column(name = "language_code", length = 8, nullable = false)
+    private Language language;
+
+    @Column(name = "availability_id")
+    private Long availabilityId;
+
+    @Column(name = "time_start", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
+    private OffsetDateTime timeStart;
+
+    @Column(name = "time_end", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
+    private OffsetDateTime timeEnd;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "state", length = 20, nullable = false)
+    private ReservationState state;
+
+    @Column(nullable = false)
+    private BigDecimal price;
+
+    @Column(length = 3, nullable = false)
+    private String currency;
+
+    @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
+    private OffsetDateTime createdAt;
+
+    @Column(name = "cancelled_at", columnDefinition = "TIMESTAMP WITH TIME ZONE")
+    private OffsetDateTime cancelledAt;
+
+    protected Reservation() {
+        // For Hibernate.
+    }
 
     public Reservation(
             Long reservationId,
@@ -48,6 +94,21 @@ public class Reservation {
         this.currency = currency;
         this.createdAt = createdAt;
         this.cancelledAt = cancelledAt;
+    }
+
+    /** A new reservation, before it is stored: PENDING, created now, never cancelled yet. */
+    public Reservation(
+            final long tutorId,
+            final long studentId,
+            final Language language,
+            final Long availabilityId,
+            final OffsetDateTime timeStart,
+            final OffsetDateTime timeEnd,
+            final BigDecimal price,
+            final String currency
+    ) {
+        this(null, tutorId, studentId, language, availabilityId, timeStart, timeEnd,
+                ReservationState.PENDING, price, currency, OffsetDateTime.now(), null);
     }
 
     public Long getReservationId() {
@@ -112,5 +173,18 @@ public class Reservation {
 
     public OffsetDateTime getCancelledAt() {
         return cancelledAt;
+    }
+
+    // Through the getter: on a lazy proxy only the getter answers with the id.
+    @Override
+    public boolean equals(final Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Reservation)) return false;
+        return Objects.equals(getReservationId(), ((Reservation) o).getReservationId());
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(getReservationId());
     }
 }

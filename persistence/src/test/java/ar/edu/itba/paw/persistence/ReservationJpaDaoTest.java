@@ -8,6 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import javax.persistence.EntityManager;
+import javax.persistence.PersistenceContext;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = TestPersistenceConfig.class)
 @Transactional
-class ReservationJdbcDaoTest {
+class ReservationJpaDaoTest {
 
     private static final String CURRENCY = "ARS";
     private static final BigDecimal PRICE = new BigDecimal("8000.00");
@@ -43,10 +46,13 @@ class ReservationJdbcDaoTest {
     private static final long UNKNOWN_TUTOR_ID = 999_999L;
 
     @Autowired
-    private ReservationJdbcDao reservationDao;
+    private ReservationJpaDao reservationDao;
 
     @Autowired
     private NamedParameterJdbcTemplate jdbcTemplate;
+
+    @PersistenceContext
+    private EntityManager em;
 
     private long tutorId;
     private long studentId;
@@ -69,6 +75,7 @@ class ReservationJdbcDaoTest {
                 tutorId, studentId, Language.EN, null, start, end, PRICE, CURRENCY);
 
         // Assert
+        em.flush();
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT tutor_id, student_id, language_code, state, price, currency "
                 + "FROM reservations WHERE reservation_id = ?", reservation.getReservationId());
@@ -397,6 +404,7 @@ class ReservationJdbcDaoTest {
         reservationDao.recordClass(reservationId, tutorId, studentId, utc(11, 0));
 
         // Assert
+        em.flush();
         assertEquals(1, countClassRecords(reservationId));
     }
 
