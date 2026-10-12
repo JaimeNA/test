@@ -299,17 +299,21 @@ mapear filas a objetos del dominio.
 - Un listado paginado necesita el total (`COUNT`, para saber cuántas páginas hay) y la página. Las dos
   queries se arman con el **mismo** constructor de `WHERE` (como `TutorSearchQuery`), para que no puedan
   filtrar distinto.
-- Una entidad armada con JOINs a relaciones 1-N (un tutor con sus idiomas, categorías y disponibilidad)
-  ocupa varias filas, así que un `LIMIT/OFFSET` sobre esa query corta filas y no entidades: páginas con
-  menos elementos, o con entidades incompletas. Por eso esos listados paginan con la técnica **1 + 1**:
+- Cuando se pagina, se usa el model Page, hecho especificamente para eso.
+- **Todo listado paginado usa la técnica 1 + 1, tenga o no JOINs.** Un `LIMIT/OFFSET` sobre una query
+  con JOINs a relaciones 1-N (un tutor con sus idiomas, categorías y disponibilidad) corta filas y no
+  entidades: páginas con menos elementos, o con entidades incompletas, y la única salida sería paginar en
+  memoria. La técnica evita eso por construcción:
   1. Una query sin esos JOINs trae sólo los `id` que cumplen los filtros, con `ORDER BY` +
      `LIMIT/OFFSET`.
-  2. Una segunda query `WHERE id IN (:ids)` (lista bindeada) trae las entidades completas con sus JOINs y
-     el extractor compartido, y el resultado se reordena según los ids del paso 1. Eso no es ordenar en
-     memoria: es preservar, sobre una página ya acotada, el orden que el paso 1 resolvió en SQL.
+  2. Una segunda query `WHERE id IN (:ids)` (lista bindeada) trae las entidades completas con sus JOINs
+     y el extractor compartido, y el resultado se reordena según los ids del paso 1 (con un `Map` por
+     id, no con un segundo `ORDER BY`). Eso no es ordenar en memoria: es preservar, sobre una página ya
+     acotada, el orden que el paso 1 resolvió en SQL.
 
-  Cuando cada elemento del listado es una sola fila (JOINs 1-1 o ninguno), `LIMIT/OFFSET` sobre la query
-  completa ya pagina entidades, y el segundo paso no hace falta.
+  Se aplica aunque hoy la entidad no tenga JOINs: es un único patrón para todos los listados, así que
+  agregar un JOIN 1-N más adelante no rompe la paginación en silencio, y quien revisa no tiene que
+  analizar caso por caso si "este sí se puede paginar directo". No existe una variante "sin 1 + 1".
 - El `ORDER BY` termina con una columna única (el id) como desempate: con empates, `LIMIT/OFFSET` no es
   determinista, y un elemento puede aparecer en dos páginas o en ninguna.
 - Los filtros opcionales se arman como SQL dinámico dentro del DAO, a partir de un objeto de criterios
