@@ -74,6 +74,22 @@ public class EmailServiceImpl implements EmailService {
 
     @Async
     @Override
+    public void sendReminderEmail(
+        Reservation reservation,
+        User recipient, 
+        User other) {
+        final Context context = reservationContext(recipient, other, reservation);
+        final String htmlBody = thymeleafTemplateEngine.process("reservation-reminder", context);
+        final String subject = messageSource.getMessage("email.reservationReminder.title", null, context.getLocale());
+        try {
+            sendHtmlMessage(recipient.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send reservation reminder email to {}", recipient.getEmail(), e);
+        }
+    }
+
+    @Async
+    @Override
     public void sendReservationConfirmedStudentEmail(User student, User tutor, Reservation reservation) {
         final Context context = reservationContext(student, tutor, reservation);
         // The one piece of contact information the domain has for a

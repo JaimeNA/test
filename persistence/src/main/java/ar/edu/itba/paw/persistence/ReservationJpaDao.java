@@ -247,11 +247,9 @@ public class ReservationJpaDao implements ReservationDao {
 
         final List<Long> ids = rawIds.stream().map(Number::longValue).toList();
 
-        // +1: load the entities (with both users, since the mail needs them), restore order via map
+        // +1: load the entities, restore order via map
         final Map<Long, Reservation> byId = em.createQuery("""
                         SELECT r FROM Reservation r
-                        JOIN FETCH r.tutor
-                        JOIN FETCH r.student
                         WHERE r.id IN :ids
                         """, Reservation.class)
                 .setParameter("ids", ids)

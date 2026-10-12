@@ -17,6 +17,11 @@ public interface EmailService {
             Reservation reservation,
             String studentGoal);
 
+    void sendReminderEmail(
+        Reservation reservation,
+        User recipient, 
+        User otherParty);
+
     /**
      * Tells the student their booking request was accepted, with the
      * tutor's contact details so they can coordinate the class. The only

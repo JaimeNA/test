@@ -35,7 +35,7 @@ public interface ReservationService {
     /** How often the expiration sweep runs: every hour. */
     long EXPIRE_PENDING_SWEEP_FIXED_RATE_MS = 60 * 60 * 1000L;
 
-    String NOTIFICATION_SCHEDULE = "0 0 * * * ?";
+    String NOTIFICATION_SCHEDULE = "0 0 12 * * ?";
 
     /**
      * Creates a reservation for a class with the given tutor, on behalf of

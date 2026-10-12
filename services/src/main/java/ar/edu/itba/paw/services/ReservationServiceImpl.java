@@ -6,6 +6,7 @@ import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.List;
 
@@ -186,29 +187,36 @@ public class ReservationServiceImpl implements ReservationService {
     @Scheduled(cron = NOTIFICATION_SCHEDULE, zone = "UTC")
     @Transactional(readOnly = true)
     @Override
-    public int notifyNextDayReservations() {
-        // final OffsetDateTime from = LocalDate.now(ZoneOffset.UTC).plusDays(1)
-        //         .atStartOfDay().atOffset(ZoneOffset.UTC);
-        // final OffsetDateTime to = from.plusDays(1);
+    public int notifyNextDayReservations() {    
+        final OffsetDateTime from = LocalDate.now(ZoneOffset.UTC).plusDays(1)
+            .atStartOfDay().atOffset(ZoneOffset.UTC);
+        final OffsetDateTime to = from.plusDays(1);
 
-        // int notified = 0;
-        // int page = 1;
-        // Page<Reservation> result;
+        int notified = 0;
+        int page = 1;
+        Page<Reservation> result;
 
-        // do {
-        //     result = reservationDao.findConfirmedBetween(from, to, page, NOTIFICATION_PAGE_SIZE);
+        do {
+            result = reservationDao.findConfirmedBetween(from, to, page, NOTIFICATION_PAGE_SIZE);
 
-        //     for (final Reservation reservation : result.getItems()) {
-        //         sendReminderMail(reservation, reservation.getTutor());
-        //         sendReminderMail(reservation, reservation.getStudent());
-        //         notified++;
-        //     }
-        //     page++;
-        // } while (result.isHasNext());
+            for (final Reservation reservation : result.getItems()) {
 
-        // LOGGER.info("Queued next-day reminders for {} reservations", notified);
-        // return notified;
-        return 0;
+                // Get student and tutor from the database
+                User student = userService.findById(reservation.getStudentId())
+                    .orElseThrow(() -> new UserNotFoundException(reservation.getStudentId()));
+                User tutor = userService.findById(reservation.getTutorId())
+                    .orElseThrow(() -> new UserNotFoundException(reservation.getTutorId()));
+
+                // Send a mail to each of them
+                emailService.sendReminderEmail(reservation, student, tutor);
+                emailService.sendReminderEmail(reservation, tutor, student);
+                notified++;
+            }
+            page++;
+        } while (result.isHasNext());
+
+        LOGGER.info("Queued next-day reminders for {} reservations", notified);
+        return notified;
     }
 
     @Transactional(readOnly = true)

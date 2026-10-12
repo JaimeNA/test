@@ -65,7 +65,7 @@ public class Reservation {
     private OffsetDateTime cancelledAt;
 
     protected Reservation() {
-        // For Hibernate.
+        // For Hibernate. We love you!
     }
 
     public Reservation(
