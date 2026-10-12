@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
 
@@ -55,6 +56,11 @@ public interface ReservationDao {
      * days it shows.
      */
     List<Reservation> findActiveByTutorIdBetween(long tutorId, OffsetDateTime from, OffsetDateTime to);
+
+    /**
+     * The confirmed reservations of a user that is scheduled for the date
+     */
+    Page<Reservation> findConfirmedBetween(OffsetDateTime from, OffsetDateTime to, final int page, final int pageSize);
 
     /**
      * Takes a row lock on the tutor for the rest of the current transaction, so

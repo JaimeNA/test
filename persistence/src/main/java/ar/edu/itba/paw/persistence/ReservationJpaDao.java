@@ -210,6 +210,59 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
+    public Page<Reservation> findConfirmedBetween(final OffsetDateTime from,
+                                                        final OffsetDateTime to, final int page, final int pageSize) {
+        final Number total = (Number) em.createNativeQuery("""
+            SELECT COUNT(*)
+            FROM reservations
+            WHERE state = 'CONFIRMED'
+              AND time_start >= :from AND time_start < :to
+            """)
+            .setParameter("from", from)
+            .setParameter("to", to)
+            .getSingleResult();
+
+        // 1: only the ids for this page (page is 1-based)
+        @SuppressWarnings("unchecked")
+        final List<Number> rawIds = em.createNativeQuery("""
+                SELECT reservation_id
+                FROM reservations
+                WHERE state = 'CONFIRMED'
+                AND time_start >= :from AND time_start < :to
+                ORDER BY time_start, reservation_id
+                """)
+                .setParameter("from", from)
+                .setParameter("to", to)
+                .setFirstResult((page - 1) * pageSize)
+                .setMaxResults(pageSize)
+                .getResultList();
+
+        if (rawIds.isEmpty()) {
+            return new Page<>(List.of(), page, pageSize, total.intValue());
+        }
+
+        final List<Long> ids = rawIds.stream().map(Number::longValue).toList();
+
+        // +1: load the entities (with both users, since the mail needs them), restore order via map
+        final Map<Long, Reservation> byId = em.createQuery("""
+                        SELECT r FROM Reservation r
+                        JOIN FETCH r.tutor
+                        JOIN FETCH r.student
+                        WHERE r.id IN :ids
+                        """, Reservation.class)
+                .setParameter("ids", ids)
+                .getResultStream()
+                .collect(Collectors.toMap(Reservation::getId, Function.identity()));
+
+        final List<Reservation> items = ids.stream()
+                .map(byId::get)
+                .filter(Objects::nonNull)
+                .toList();
+
+        return new Page<>(items, page, pageSize, total.intValue());
+    }
+
+    @Override
     public void lockForBooking(final long tutorId) {
         // Tolerates an unknown tutor (no row to lock, no error): the service
         // still throws TutorNotFoundException from its own lookup right after.

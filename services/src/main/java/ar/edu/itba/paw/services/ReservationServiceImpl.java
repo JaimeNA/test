@@ -182,6 +182,13 @@ public class ReservationServiceImpl implements ReservationService {
         return expired;
     }
 
+    @Scheduled(cron = NOTIFICATION_SCHEDULE, zone = "UTC")
+    @Transactional(readOnly = true)
+    @Override
+    int notifyNextDayReservations() {
+        
+    }
+
     @Transactional(readOnly = true)
     @Override
     public Reservation getById(final long reservationId) {

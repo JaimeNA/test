@@ -35,6 +35,8 @@ public interface ReservationService {
     /** How often the expiration sweep runs: every hour. */
     long EXPIRE_PENDING_SWEEP_FIXED_RATE_MS = 60 * 60 * 1000L;
 
+    String NOTIFICATION_SCHEDULE = "0 0 * * * ?";
+
     /**
      * Creates a reservation for a class with the given tutor, on behalf of
      * the given student. Pending until the tutor accepts or declines it from
@@ -129,4 +131,11 @@ public interface ReservationService {
      * @return how many requests were expired.
      */
     int expireStalePendingReservations();
+
+    /**
+     * Notifies the users that have a reserved class the next day.
+     *
+     * @return how many requests were notified.
+     */
+    int notifyNextDayReservations();
 }
