@@ -44,7 +44,8 @@ import ar.edu.itba.paw.persistence.ReservationDao;
 public class ReservationServiceImpl implements ReservationService {
         
     private static final int MINUTES_PER_DAY = 24 * 60;
-
+    
+    private static final int NOTIFICATION_PAGE_SIZE = 200;
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservationServiceImpl.class);
 
     private final ReservationDao reservationDao;
@@ -185,8 +186,29 @@ public class ReservationServiceImpl implements ReservationService {
     @Scheduled(cron = NOTIFICATION_SCHEDULE, zone = "UTC")
     @Transactional(readOnly = true)
     @Override
-    int notifyNextDayReservations() {
-        
+    public int notifyNextDayReservations() {
+        // final OffsetDateTime from = LocalDate.now(ZoneOffset.UTC).plusDays(1)
+        //         .atStartOfDay().atOffset(ZoneOffset.UTC);
+        // final OffsetDateTime to = from.plusDays(1);
+
+        // int notified = 0;
+        // int page = 1;
+        // Page<Reservation> result;
+
+        // do {
+        //     result = reservationDao.findConfirmedBetween(from, to, page, NOTIFICATION_PAGE_SIZE);
+
+        //     for (final Reservation reservation : result.getItems()) {
+        //         sendReminderMail(reservation, reservation.getTutor());
+        //         sendReminderMail(reservation, reservation.getStudent());
+        //         notified++;
+        //     }
+        //     page++;
+        // } while (result.isHasNext());
+
+        // LOGGER.info("Queued next-day reminders for {} reservations", notified);
+        // return notified;
+        return 0;
     }
 
     @Transactional(readOnly = true)

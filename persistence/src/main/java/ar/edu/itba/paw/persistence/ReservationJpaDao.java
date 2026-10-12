@@ -3,8 +3,11 @@ package ar.edu.itba.paw.persistence;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
@@ -15,6 +18,7 @@ import org.hibernate.type.OffsetDateTimeType;
 import org.hibernate.type.StandardBasicTypes;
 import org.springframework.stereotype.Repository;
 
+import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Reservation;
@@ -252,7 +256,7 @@ public class ReservationJpaDao implements ReservationDao {
                         """, Reservation.class)
                 .setParameter("ids", ids)
                 .getResultStream()
-                .collect(Collectors.toMap(Reservation::getId, Function.identity()));
+                .collect(Collectors.toMap(Reservation::getReservationId, Function.identity()));
 
         final List<Reservation> items = ids.stream()
                 .map(byId::get)
