@@ -9,7 +9,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import ar.edu.itba.paw.model.exceptions.InvalidTokenException;
 import ar.edu.itba.paw.model.Token;
 import ar.edu.itba.paw.model.TokenType;
 import ar.edu.itba.paw.model.User;
@@ -108,9 +107,8 @@ public class TokenServiceImpl implements TokenService {
 
     @Override
     @Transactional(readOnly = true)
-    public Token findByToken(final String token) {
+    public Optional<Token> findByToken(final String token) {
         return tokenDao.findByToken(token)
-            .filter(t -> !isTokenExpired(t))
-            .orElseThrow(() -> new InvalidTokenException(token));
+            .filter(t -> !isTokenExpired(t));
     }
 }

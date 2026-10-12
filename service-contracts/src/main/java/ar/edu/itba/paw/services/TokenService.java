@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.services;
 
+import java.util.Optional;
+
 import ar.edu.itba.paw.model.Token;
 import ar.edu.itba.paw.model.TokenType;
 import ar.edu.itba.paw.model.User;
@@ -16,6 +18,6 @@ public interface TokenService {
 
     boolean isValidToken(String token);
 
-    Token findByToken(final String token);
+    Optional<Token> findByToken(final String token);
 
 }
