@@ -268,11 +268,13 @@ public class ReservationServiceImpl implements ReservationService {
     /** Same as {@link #getByStudentIdWithTutorName(long, int, int)}, from the tutor's side. */
     @Transactional(readOnly = true)
     @Override
-    public Page<ReservationWithCounterpart> getByTutorIdWithStudentName(final long tutorId, final int page, final int pageSize) {
-        final int totalItems = reservationDao.countByTutorId(tutorId);
+    public Page<ReservationWithCounterpart> getByTutorIdWithStudentName(final long tutorId, final int page,
+                                                                          final int pageSize,
+                                                                          final ReservationState stateFilter) {
+        final int totalItems = reservationDao.countByTutorId(tutorId, stateFilter);
         final List<ReservationWithCounterpart> items = totalItems == 0
                 ? Collections.emptyList()
-                : reservationDao.findByTutorIdWithStudentName(tutorId, page, pageSize);
+                : reservationDao.findByTutorIdWithStudentName(tutorId, page, pageSize, stateFilter);
         return new Page<>(items, page, pageSize, totalItems);
     }
 

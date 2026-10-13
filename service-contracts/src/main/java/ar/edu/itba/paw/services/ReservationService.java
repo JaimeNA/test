@@ -8,6 +8,7 @@ import ar.edu.itba.paw.model.BookingCalendar;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.Reservation;
+import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
 import ar.edu.itba.paw.model.WeeklyGrid;
 
@@ -91,8 +92,13 @@ public interface ReservationService {
     /** The student's "my classes" tab, each row carrying the tutor's name, paginated. */
     Page<ReservationWithCounterpart> getByStudentIdWithTutorName(long studentId, int page, int pageSize);
 
-    /** The tutor's "my classes" tab, each row carrying the student's name, paginated. */
-    Page<ReservationWithCounterpart> getByTutorIdWithStudentName(long tutorId, int page, int pageSize);
+    /**
+     * The tutor's "my classes" tab, each row carrying the student's name, paginated.
+     *
+     * @param stateFilter restricts the listing to this state, or {@code null} for every state.
+     */
+    Page<ReservationWithCounterpart> getByTutorIdWithStudentName(long tutorId, int page, int pageSize,
+                                                                   ReservationState stateFilter);
 
     /**
      * Cancels (deletes) a reservation on behalf of the tutor, pending or

@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 
 import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.ReservationService;
@@ -41,16 +42,18 @@ public class ClassesController {
     @RequestMapping(method = RequestMethod.GET)
     public ModelAndView classes(
             @RequestParam(name = "tab", defaultValue = "STUDENT") final ClassesTab tab,
+            @RequestParam(name = "state", required = false) final ReservationState state,
             @ModelAttribute("pageForm") final ClassesPageForm pageForm,
             @ModelAttribute("currentUser") final User currentUser
     ) {
         final Page<ReservationWithCounterpart> studentClasses = reservationService.getByStudentIdWithTutorName(
                 currentUser.getUserId(), pageForm.getStudentPage(), pageForm.getStudentPageSize());
         final Page<ReservationWithCounterpart> tutorClasses = reservationService.getByTutorIdWithStudentName(
-                currentUser.getUserId(), pageForm.getTutorPage(), pageForm.getTutorPageSize());
+                currentUser.getUserId(), pageForm.getTutorPage(), pageForm.getTutorPageSize(), state);
 
         return new ModelAndView(VIEW)
                 .addObject("tab", tab)
+                .addObject("tutorState", state)
                 .addObject("pageForm", pageForm)
                 .addObject("studentClasses", studentClasses)
                 .addObject("tutorClasses", tutorClasses);

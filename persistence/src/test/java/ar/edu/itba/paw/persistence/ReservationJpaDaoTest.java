@@ -239,13 +239,28 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final List<ReservationWithCounterpart> rows = reservationDao.findByTutorIdWithStudentName(tutorId, 1, 1);
+        final List<ReservationWithCounterpart> rows = reservationDao.findByTutorIdWithStudentName(tutorId, 1, 1, null);
 
         // Assert
         assertEquals(1, rows.size());
         assertEquals("Ana Perez", rows.get(0).getCounterpartName());
         assertEquals("student@example.com", rows.get(0).getCounterpartEmail());
         assertEquals(tutorId, rows.get(0).getReservation().getTutorId());
+    }
+
+    @Test
+    void findByTutorIdWithStudentNameOnlyReturnsTheFilteredState() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        final long confirmed = insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), CONFIRMED);
+
+        // Act
+        final List<ReservationWithCounterpart> rows =
+                reservationDao.findByTutorIdWithStudentName(tutorId, 1, 10, ReservationState.CONFIRMED);
+
+        // Assert
+        assertEquals(1, rows.size());
+        assertEquals(confirmed, rows.get(0).getReservation().getReservationId());
     }
 
     @Test
@@ -273,7 +288,21 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), CONFIRMED);
 
         // Act
-        final int count = reservationDao.countByTutorId(tutorId);
+        final int count = reservationDao.countByTutorId(tutorId, null);
+
+        // Assert
+        assertEquals(2, count);
+    }
+
+    @Test
+    void countByTutorIdCountsOnlyTheFilteredState() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), CONFIRMED);
+        insertReservation(tutorId, studentId, utc(16, 0), utc(17, 0), CONFIRMED);
+
+        // Act
+        final int count = reservationDao.countByTutorId(tutorId, ReservationState.CONFIRMED);
 
         // Assert
         assertEquals(2, count);
@@ -340,7 +369,8 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING); // newest, page 1
 
         // Act
-        final List<ReservationWithCounterpart> page2 = reservationDao.findByTutorIdWithStudentName(tutorId, 2, 1);
+        final List<ReservationWithCounterpart> page2 =
+                reservationDao.findByTutorIdWithStudentName(tutorId, 2, 1, null);
 
         // Assert
         assertEquals(1, page2.size());
@@ -371,7 +401,8 @@ class ReservationJpaDaoTest {
         final long higherId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final List<ReservationWithCounterpart> page2 = reservationDao.findByTutorIdWithStudentName(tutorId, 2, 1);
+        final List<ReservationWithCounterpart> page2 =
+                reservationDao.findByTutorIdWithStudentName(tutorId, 2, 1, null);
 
         // Assert
         assertEquals(1, page2.size());

@@ -46,7 +46,7 @@
     <c:choose>
         <c:when test="${activeTab == 'TUTOR' and isTutor}">
             <ui:classesList rows="${tutorClasses.items}" totalItems="${tutorClasses.totalItems}"
-                            form="${pageForm}" tab="${activeTab}" tutorSide="true" />
+                            form="${pageForm}" tab="${activeTab}" tutorSide="true" stateFilter="${tutorState}" />
         </c:when>
         <c:otherwise>
             <ui:classesList rows="${studentClasses.items}" totalItems="${studentClasses.totalItems}"
@@ -59,7 +59,7 @@
         <nav class="paw-pagination" aria-label="${paginationAria}">
             <c:choose>
                 <c:when test="${activePage.hasPrevious}">
-                    <a class="paw-btn paw-btn-ghost paw-btn-sm" href="<ui:classesLink form='${pageForm}' tab='${activeTab}' page='${activePage.page - 1}'/>">&#8592; <spring:message code="myclasses.paginationPrev" /></a>
+                    <a class="paw-btn paw-btn-ghost paw-btn-sm" href="<ui:classesLink form='${pageForm}' tab='${activeTab}' page='${activePage.page - 1}' state='${tutorState}'/>">&#8592; <spring:message code="myclasses.paginationPrev" /></a>
                 </c:when>
                 <c:otherwise>
                     <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true">&#8592; <spring:message code="myclasses.paginationPrev" /></span>
@@ -70,7 +70,7 @@
 
             <c:choose>
                 <c:when test="${activePage.hasNext}">
-                    <a class="paw-btn paw-btn-ghost paw-btn-sm" href="<ui:classesLink form='${pageForm}' tab='${activeTab}' page='${activePage.page + 1}'/>"><spring:message code="myclasses.paginationNext" /> &#8594;</a>
+                    <a class="paw-btn paw-btn-ghost paw-btn-sm" href="<ui:classesLink form='${pageForm}' tab='${activeTab}' page='${activePage.page + 1}' state='${tutorState}'/>"><spring:message code="myclasses.paginationNext" /> &#8594;</a>
                 </c:when>
                 <c:otherwise>
                     <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true"><spring:message code="myclasses.paginationNext" /> &#8594;</span>

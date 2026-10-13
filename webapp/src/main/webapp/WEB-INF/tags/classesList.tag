@@ -14,8 +14,36 @@
              description="needed to build the 'go to first page' link" %>
 <%@ attribute name="tab" required="true" rtexprvalue="true"
              description="STUDENT or TUTOR: which tab the 'go to first page' link should land on" %>
+<%@ attribute name="stateFilter" required="false" rtexprvalue="true" type="ar.edu.itba.paw.model.ReservationState"
+             description="the tutor side's active state filter (PENDING/CONFIRMED), or null/absent for all" %>
 
 <c:set var="now" value="${paw:nowUtc()}" />
+
+<%-- Filter pills, tutor side only: a toggle between three discrete states,
+     not a combinable filter set, so plain links (not a <form>) are enough
+     (AGENTS.md's "one <form method=get>" rule targets combinable filters).
+     Switching filter always lands on tutorPage=1: the new subset may not
+     have as many pages as the one being left. --%>
+<c:if test="${tutorSide}">
+    <spring:message var="filterAllText" code="myclasses.filter.all" htmlEscape="false" />
+    <spring:message var="filterPendingText" code="myclasses.state.PENDING" htmlEscape="false" />
+    <spring:message var="filterConfirmedText" code="myclasses.state.CONFIRMED" htmlEscape="false" />
+    <%-- A custom tag nested inside another custom tag's attribute value is
+         never invoked (Jasper only expands nested tags inside plain template
+         text, e.g. a literal <a href="...">); the href has to be resolved
+         into a variable first, same as classes.jsp's editTutorUrl. --%>
+    <c:set var="filterAllHref"><ui:classesLink form="${form}" tab="TUTOR" page="1"/></c:set>
+    <c:set var="filterPendingHref"><ui:classesLink form="${form}" tab="TUTOR" page="1" state="PENDING"/></c:set>
+    <c:set var="filterConfirmedHref"><ui:classesLink form="${form}" tab="TUTOR" page="1" state="CONFIRMED"/></c:set>
+    <div class="paw-myclasses-filters">
+        <ui:button text="${filterAllText}" size="sm" type="${empty stateFilter ? 'primary' : 'ghost'}"
+                   href="${filterAllHref}" />
+        <ui:button text="${filterPendingText}" size="sm" type="${stateFilter == 'PENDING' ? 'primary' : 'ghost'}"
+                   href="${filterPendingHref}" />
+        <ui:button text="${filterConfirmedText}" size="sm" type="${stateFilter == 'CONFIRMED' ? 'primary' : 'ghost'}"
+                   href="${filterConfirmedHref}" />
+    </div>
+</c:if>
 
 <%-- Both sides of a reservation look alike and act differently: the student
      only cancels, the tutor accepts, declines or cancels. One parametrized
@@ -31,8 +59,14 @@
                     <spring:message var="emptyPageText" code="myclasses.emptyPage" arguments="${totalItems}" htmlEscape="false" />
                     <p><c:out value="${emptyPageText}" /></p>
                     <spring:message var="goToFirstPageText" code="myclasses.goToFirstPage" htmlEscape="false" />
-                    <ui:button text="${goToFirstPageText}" type="ghost" size="md"
-                               href="<ui:classesLink form='${form}' tab='${tab}' page='1'/>" />
+                    <c:set var="firstPageHref"><ui:classesLink form="${form}" tab="${tab}" page="1" state="${stateFilter}"/></c:set>
+                    <ui:button text="${goToFirstPageText}" type="ghost" size="md" href="${firstPageHref}" />
+                </c:when>
+                <c:when test="${tutorSide and not empty stateFilter}">
+                    <p><spring:message code="myclasses.filter.empty" /></p>
+                    <spring:message var="viewAllText" code="myclasses.filter.all" htmlEscape="false" />
+                    <c:set var="viewAllHref"><ui:classesLink form="${form}" tab="TUTOR" page="1"/></c:set>
+                    <ui:button text="${viewAllText}" type="ghost" size="md" href="${viewAllHref}" />
                 </c:when>
                 <c:when test="${tutorSide}">
                     <p><spring:message code="myclasses.empty.tutor" /></p>

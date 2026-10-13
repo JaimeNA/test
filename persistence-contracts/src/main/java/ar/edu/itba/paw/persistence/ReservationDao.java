@@ -8,6 +8,7 @@ import java.util.Optional;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Page;
 import ar.edu.itba.paw.model.Reservation;
+import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.ReservationWithCounterpart;
 
 public interface ReservationDao {
@@ -27,14 +28,19 @@ public interface ReservationDao {
     /** The student's "my classes" tab: joins the tutor's name in one query, no N+1. */
     List<ReservationWithCounterpart> findByStudentIdWithTutorName(long studentId, int page, int pageSize);
 
-    /** The tutor's "my classes" tab: joins the student's name in one query, no N+1. */
-    List<ReservationWithCounterpart> findByTutorIdWithStudentName(long tutorId, int page, int pageSize);
+    /**
+     * The tutor's "my classes" tab: joins the student's name in one query, no N+1.
+     *
+     * @param stateFilter restricts the listing to this state, or {@code null} for every state.
+     */
+    List<ReservationWithCounterpart> findByTutorIdWithStudentName(long tutorId, int page, int pageSize,
+                                                                    ReservationState stateFilter);
 
     /** How many reservations the student has, for {@link Page}: same 2-query rule as any listing. */
     int countByStudentId(long studentId);
 
-    /** How many reservations the tutor has, for {@link Page}. */
-    int countByTutorId(long tutorId);
+    /** How many reservations the tutor has, for {@link Page}, under the same {@code stateFilter} as the listing. */
+    int countByTutorId(long tutorId, ReservationState stateFilter);
 
     /** Cancelling a reservation deletes it: a cancelled class is not kept around. */
     void delete(long reservationId);

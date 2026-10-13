@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -495,11 +496,12 @@ class ReservationServiceImplTest {
         // Arrange
         final List<ReservationWithCounterpart> found = List.of(
                 new ReservationWithCounterpart(persisted(), "Ana Perez", "student@example.com"));
-        when(reservationDao.countByTutorId(TUTOR_ID)).thenReturn(3);
-        when(reservationDao.findByTutorIdWithStudentName(TUTOR_ID, 1, 2)).thenReturn(found);
+        when(reservationDao.countByTutorId(TUTOR_ID, null)).thenReturn(3);
+        when(reservationDao.findByTutorIdWithStudentName(TUTOR_ID, 1, 2, null)).thenReturn(found);
 
         // Act
-        final Page<ReservationWithCounterpart> page = reservationService.getByTutorIdWithStudentName(TUTOR_ID, 1, 2);
+        final Page<ReservationWithCounterpart> page =
+                reservationService.getByTutorIdWithStudentName(TUTOR_ID, 1, 2, null);
 
         // Assert
         assertEquals(found, page.getItems());
@@ -512,11 +514,45 @@ class ReservationServiceImplTest {
     @Test
     void getByTutorIdWithStudentNameReturnsAnEmptyPageWhenTheTutorHasNoReservations() {
         // Arrange
-        when(reservationDao.countByTutorId(TUTOR_ID)).thenReturn(0);
+        when(reservationDao.countByTutorId(TUTOR_ID, null)).thenReturn(0);
 
         // Act
         final Page<ReservationWithCounterpart> page =
-                reservationService.getByTutorIdWithStudentName(TUTOR_ID, 1, Page.DEFAULT_PAGE_SIZE);
+                reservationService.getByTutorIdWithStudentName(TUTOR_ID, 1, Page.DEFAULT_PAGE_SIZE, null);
+
+        // Assert
+        assertTrue(page.isEmpty());
+        assertEquals(0, page.getTotalItems());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ReservationState.class, names = {"PENDING", "CONFIRMED"})
+    void getByTutorIdWithStudentNamePassesTheStateFilterThrough(final ReservationState stateFilter) {
+        // Arrange
+        final List<ReservationWithCounterpart> found = List.of(
+                new ReservationWithCounterpart(persisted(), "Ana Perez", "student@example.com"));
+        when(reservationDao.countByTutorId(TUTOR_ID, stateFilter)).thenReturn(1);
+        when(reservationDao.findByTutorIdWithStudentName(TUTOR_ID, 1, Page.DEFAULT_PAGE_SIZE, stateFilter))
+                .thenReturn(found);
+
+        // Act
+        final Page<ReservationWithCounterpart> page = reservationService.getByTutorIdWithStudentName(
+                TUTOR_ID, 1, Page.DEFAULT_PAGE_SIZE, stateFilter);
+
+        // Assert
+        assertEquals(found, page.getItems());
+        assertEquals(1, page.getTotalItems());
+    }
+
+    /** The tutor has reservations, just none in the filtered state: an empty page, not an error. */
+    @Test
+    void getByTutorIdWithStudentNameReturnsAnEmptyPageWhenNoneMatchTheStateFilter() {
+        // Arrange
+        when(reservationDao.countByTutorId(TUTOR_ID, ReservationState.CONFIRMED)).thenReturn(0);
+
+        // Act
+        final Page<ReservationWithCounterpart> page = reservationService.getByTutorIdWithStudentName(
+                TUTOR_ID, 1, Page.DEFAULT_PAGE_SIZE, ReservationState.CONFIRMED);
 
         // Assert
         assertTrue(page.isEmpty());

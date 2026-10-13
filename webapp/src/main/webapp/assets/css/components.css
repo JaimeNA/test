@@ -1335,6 +1335,13 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 .paw-tab-panel[hidden] { display: none; }
 
 /* ---------- "My classes" tab: /profile and /tutor/profile/edit ---------- */
+.paw-myclasses-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
 .paw-myclasses-list {
     display: flex;
     flex-direction: column;

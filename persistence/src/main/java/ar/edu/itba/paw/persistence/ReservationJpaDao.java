@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import javax.persistence.TypedQuery;
 
 import org.hibernate.query.NativeQuery;
 import org.hibernate.type.OffsetDateTimeType;
@@ -62,9 +63,10 @@ public class ReservationJpaDao implements ReservationDao {
             + "r.time_start, r.time_end, r.state, r.price, r.currency, r.created_at, r.cancelled_at, "
             + "s.name AS counterpart_name, s.email AS counterpart_email "
             + "FROM reservations r JOIN users s ON s.user_id = r.student_id "
-            + "WHERE r.tutor_id = :tutorId "
-            + "ORDER BY r.time_start DESC, r.reservation_id DESC "
-            + "LIMIT :limit OFFSET :offset";
+            + "WHERE r.tutor_id = :tutorId";
+
+    private static final String ORDER_LIMIT_OFFSET =
+            " ORDER BY r.time_start DESC, r.reservation_id DESC LIMIT :limit OFFSET :offset";
 
     @PersistenceContext
     private EntityManager em;
@@ -87,19 +89,25 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     public List<ReservationWithCounterpart> findByStudentIdWithTutorName(final long studentId, final int page,
                                                                           final int pageSize) {
-        return queryWithCounterpart(SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME, "studentId", studentId, page, pageSize);
+        return queryWithCounterpart(SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME, "studentId", studentId, page, pageSize,
+                null);
     }
 
     @Override
     public List<ReservationWithCounterpart> findByTutorIdWithStudentName(final long tutorId, final int page,
-                                                                          final int pageSize) {
-        return queryWithCounterpart(SELECT_BY_TUTOR_ID_WITH_STUDENT_NAME, "tutorId", tutorId, page, pageSize);
+                                                                          final int pageSize,
+                                                                          final ReservationState stateFilter) {
+        final String sql = SELECT_BY_TUTOR_ID_WITH_STUDENT_NAME
+                + (stateFilter != null ? " AND r.state = :state" : "")
+                + ORDER_LIMIT_OFFSET;
+        return queryWithCounterpart(sql, "tutorId", tutorId, page, pageSize, stateFilter);
     }
 
     @SuppressWarnings("unchecked")
     private List<ReservationWithCounterpart> queryWithCounterpart(final String sql, final String idParam,
                                                                     final long idValue, final int page,
-                                                                    final int pageSize) {
+                                                                    final int pageSize,
+                                                                    final ReservationState stateFilter) {
         // HSQLDB's JDBC driver reports TIMESTAMPTZ columns under a JDBC type
         // code Hibernate's generic HSQLDialect cannot auto-discover a scalar
         // type for. Declaring every column explicitly (instead of only the
@@ -124,11 +132,13 @@ public class ReservationJpaDao implements ReservationDao {
         query.addScalar("counterpart_name", StandardBasicTypes.STRING);
         query.addScalar("counterpart_email", StandardBasicTypes.STRING);
 
-        final List<Object[]> rows = query
-                .setParameter(idParam, idValue)
+        query.setParameter(idParam, idValue)
                 .setParameter("limit", pageSize)
-                .setParameter("offset", (long) (page - 1) * pageSize)
-                .getResultList();
+                .setParameter("offset", (long) (page - 1) * pageSize);
+        if (stateFilter != null) {
+            query.setParameter("state", stateFilter.name());
+        }
+        final List<Object[]> rows = query.getResultList();
 
         return rows.stream().map(ReservationJpaDao::toReservationWithCounterpart).collect(Collectors.toList());
     }
@@ -160,8 +170,14 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
-    public int countByTutorId(final long tutorId) {
-        return count("SELECT COUNT(r) FROM Reservation r WHERE r.tutorId = :tutorId", "tutorId", tutorId);
+    public int countByTutorId(final long tutorId, final ReservationState stateFilter) {
+        final String jpql = "SELECT COUNT(r) FROM Reservation r WHERE r.tutorId = :tutorId"
+                + (stateFilter != null ? " AND r.state = :state" : "");
+        final TypedQuery<Long> query = em.createQuery(jpql, Long.class).setParameter("tutorId", tutorId);
+        if (stateFilter != null) {
+            query.setParameter("state", stateFilter);
+        }
+        return query.getSingleResult().intValue();
     }
 
     @Override
