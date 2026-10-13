@@ -43,7 +43,13 @@
   var text = {
     noSelection: panel.dataset.textNoSelection,
     selection: panel.dataset.textSelection,
-    summary: panel.dataset.textSummary
+    summary: panel.dataset.textSummary,
+    selectionRecurring: panel.dataset.textSelectionRecurring,
+    summaryRecurring: panel.dataset.textSummaryRecurring,
+    firstClass: panel.dataset.textFirstClass,
+    pricePerClass: panel.dataset.textPricePerClass,
+    enrollBtn: panel.dataset.textEnrollBtn,
+    enrollBtnRecurring: panel.dataset.textEnrollBtnRecurring
   };
 
   function cellKey(cell) { return P.slotKey(Number(cell.dataset.day), Number(cell.dataset.slot)); }
@@ -69,6 +75,45 @@
   }
 
   function dayName(day) { return column(day).dataset.dayName; }
+  function dayEvery(day) {
+    var c = column(day);
+    return c ? (c.dataset.dayEvery || c.dataset.dayName) : "";
+  }
+
+  var currentMode = "single";
+  var modeBtns = panel.querySelectorAll("[data-booking-mode]");
+  var $recurring = document.getElementById("enroll-recurring");
+  var $firstClass = document.getElementById("enroll-first-class");
+  var $price = document.getElementById("enroll-price");
+  var $recurringDetails = document.getElementById("enroll-recurring-details");
+  var $recurringNotice = document.getElementById("enroll-recurring-notice");
+
+  function setBookingMode(mode) {
+    currentMode = mode;
+    if ($recurring) $recurring.value = (mode === "recurring");
+    modeBtns.forEach(function (btn) {
+      var active = btn.dataset.bookingMode === mode;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-checked", active ? "true" : "false");
+    });
+    if (mode === "recurring") {
+      grid.classList.add("paw-slotgrid-recurring");
+      panel.classList.add("paw-mode-recurring");
+    } else {
+      grid.classList.remove("paw-slotgrid-recurring");
+      panel.classList.remove("paw-mode-recurring");
+    }
+    sel = null;
+    dragState = null;
+    paintGrid();
+  }
+
+  modeBtns.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      if (btn.dataset.bookingMode === currentMode) return;
+      setBookingMode(btn.dataset.bookingMode);
+    });
+  });
 
   var sel = null;       // { day, from, to } - one continuous run, ends included
   var dragState = null; // { day, from, to, onSelection } - the run being drawn
@@ -107,11 +152,18 @@
     // book - so it is written before the label: nothing that happens while
     // describing the selection can leave the student unable to book it.
     enrollBtn.disabled = !sel;
+    enrollBtn.textContent = (currentMode === "recurring" && text.enrollBtnRecurring)
+      ? text.enrollBtnRecurring
+      : (text.enrollBtn || enrollBtn.textContent);
 
     var run = currentRun();
-    selectionLabel.textContent = run
-      ? P.format(text.selection, [dayName(run.day), P.timeOf(run.from), P.timeOf(run.to + 1), minutesOf(run)])
-      : text.noSelection;
+    if (run) {
+      selectionLabel.textContent = currentMode === "recurring"
+        ? P.format(text.selectionRecurring, [dayEvery(run.day), P.timeOf(run.from), P.timeOf(run.to + 1), minutesOf(run)])
+        : P.format(text.selection, [dayName(run.day), P.timeOf(run.from), P.timeOf(run.to + 1), minutesOf(run)]);
+    } else {
+      selectionLabel.textContent = text.noSelection;
+    }
   }
 
   grid.addEventListener("mousedown", function (e) {
@@ -175,9 +227,28 @@
     var col = column(sel.day);
     var colDate = col ? col.dataset.date : "";
     var formattedDate = P.formatDate(colDate);
-    $summary.textContent = P.format(text.summary, [
-      tutor.name, dayName(sel.day), formattedDate, P.timeOf(sel.from), P.timeOf(sel.to + 1), P.money(total)
-    ]);
+
+    if (currentMode === "recurring") {
+      $summary.textContent = P.format(text.summaryRecurring, [
+        tutor.name, dayEvery(sel.day), P.timeOf(sel.from), P.timeOf(sel.to + 1)
+      ]);
+      if ($firstClass) {
+        $firstClass.textContent = P.format(text.firstClass, [
+          formattedDate, P.timeOf(sel.from), P.timeOf(sel.to + 1)
+        ]);
+      }
+      if ($price) {
+        $price.textContent = P.format(text.pricePerClass, [P.money(total)]);
+      }
+      if ($recurringDetails) $recurringDetails.style.display = "flex";
+      if ($recurringNotice) $recurringNotice.style.display = "flex";
+    } else {
+      $summary.textContent = P.format(text.summary, [
+        tutor.name, dayName(sel.day), formattedDate, P.timeOf(sel.from), P.timeOf(sel.to + 1), P.money(total)
+      ]);
+      if ($recurringDetails) $recurringDetails.style.display = "none";
+      if ($recurringNotice) $recurringNotice.style.display = "none";
+    }
     $confirm.disabled = false;
     enrollModal.show();
   }
@@ -189,6 +260,7 @@
     $date.value = column(sel.day).dataset.date;
     $from.value = sel.from;
     $to.value = sel.to + 1;
+    if ($recurring) $recurring.value = (currentMode === "recurring");
 
     showEnrollModal();
   });
@@ -196,6 +268,9 @@
   // Back from a booking the server turned down: it drew the form again with the
   // values the student had sent, so the run they had picked is read off those
   // same fields and the modal reopens on top of the field errors.
+  if ($recurring && ($recurring.value === "true" || $recurring.value === true)) {
+    setBookingMode("recurring");
+  }
   sel = selectionFrom($date.value, $from.value, $to.value);
   paintGrid();
   if (sel) showEnrollModal();

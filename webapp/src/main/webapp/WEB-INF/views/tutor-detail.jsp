@@ -35,6 +35,13 @@
 <spring:message var="noSelectionText" code="tutor.detail.noSelection" htmlEscape="false" />
 <spring:message var="selectionText" code="tutor.detail.selectionLabel" htmlEscape="false" />
 <spring:message var="summaryText" code="tutor.detail.summary" htmlEscape="false" />
+<spring:message var="selectionRecurringText" code="tutor.detail.selectionRecurring" htmlEscape="false" />
+<spring:message var="summaryRecurringText" code="tutor.detail.summaryRecurring" htmlEscape="false" />
+<spring:message var="firstClassText" code="tutor.detail.firstClass" htmlEscape="false" />
+<spring:message var="pricePerClassText" code="tutor.detail.pricePerClass" htmlEscape="false" />
+<spring:message var="enrollBtnSingleText" code="tutor.detail.enrollBtn" htmlEscape="false" />
+<spring:message var="enrollBtnRecurringText" code="tutor.detail.enrollBtnRecurring" htmlEscape="false" />
+<spring:message var="modeLabelText" code="tutor.detail.mode.label" htmlEscape="false" />
 
 <%-- A tutor never books a class with themselves: the server enforces this
      too (ReservationSelfBookingException). On their own page the agenda is
@@ -261,14 +268,32 @@
              data-text-no-selection="<c:out value='${noSelectionText}'/>"
              data-text-selection="<c:out value='${selectionText}'/>"
              data-text-summary="<c:out value='${summaryText}'/>"
+             data-text-selection-recurring="<c:out value='${selectionRecurringText}'/>"
+             data-text-summary-recurring="<c:out value='${summaryRecurringText}'/>"
+             data-text-first-class="<c:out value='${firstClassText}'/>"
+             data-text-price-per-class="<c:out value='${pricePerClassText}'/>"
+             data-text-enroll-btn="<c:out value='${enrollBtnSingleText}'/>"
+             data-text-enroll-btn-recurring="<c:out value='${enrollBtnRecurringText}'/>"
              </c:if>>
             <div class="paw-tutor-panel-head">
-                <h4 class="paw-slotgrid-title">
-                    <c:choose>
-                        <c:when test="${isOwnProfile}"><spring:message code="tutor.detail.ownGridTitle" /></c:when>
-                        <c:otherwise><spring:message code="tutor.detail.gridTitle" /></c:otherwise>
-                    </c:choose>
-                </h4>
+                <div class="paw-tutor-panel-title-group">
+                    <h4 class="paw-slotgrid-title">
+                        <c:choose>
+                            <c:when test="${isOwnProfile}"><spring:message code="tutor.detail.ownGridTitle" /></c:when>
+                            <c:otherwise><spring:message code="tutor.detail.gridTitle" /></c:otherwise>
+                        </c:choose>
+                    </h4>
+                    <c:if test="${!isOwnProfile}">
+                        <div class="paw-mode-switch" role="radiogroup" aria-label="<c:out value='${modeLabelText}'/>">
+                            <button type="button" class="paw-mode-switch-btn is-active" data-booking-mode="single" role="radio" aria-checked="true">
+                                <spring:message code="tutor.detail.mode.single" />
+                            </button>
+                            <button type="button" class="paw-mode-switch-btn" data-booking-mode="recurring" role="radio" aria-checked="false">
+                                <spring:message code="tutor.detail.mode.recurring" />
+                            </button>
+                        </div>
+                    </c:if>
+                </div>
                 <div class="paw-slotgrid-legend">
                     <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-free"></span><spring:message code="tutor.detail.legendFree" /></span>
                     <span class="paw-legend-item"><span class="paw-legend-swatch paw-legend-busy"></span><spring:message code="tutor.detail.legendBusy" /></span>
@@ -277,7 +302,7 @@
                     </c:if>
                     <%-- Wrapped days always start on Monday: when the first column is not next week, none is. --%>
                     <c:if test="${availability.nextWeek[0]}">
-                        <span class="paw-legend-item"><span class="paw-slotgrid-nextweek-mark" aria-hidden="true"></span><spring:message code="calendar.nextWeek" /></span>
+                        <span class="paw-legend-item paw-legend-item-nextweek"><span class="paw-slotgrid-nextweek-mark" aria-hidden="true"></span><spring:message code="calendar.nextWeek" /></span>
                     </c:if>
                 </div>
             </div>
@@ -341,6 +366,7 @@
                     <form:hidden path="date" id="enroll-date" />
                     <form:hidden path="fromSlot" id="enroll-from" />
                     <form:hidden path="toSlot" id="enroll-to" />
+                    <form:hidden path="recurring" id="enroll-recurring" />
                     <div class="modal-header">
                         <h3 class="modal-title paw-modal-title" id="modal-enroll-label">
                             <spring:message code="tutor.detail.modalTitle" />
@@ -350,6 +376,22 @@
                     </div>
                     <div class="modal-body paw-modal-body">
                         <p class="paw-modal-summary" id="enroll-summary"></p>
+                        <div class="paw-modal-details" id="enroll-recurring-details" style="display: none;">
+                            <div class="paw-modal-detail-item">
+                                <span class="paw-modal-detail-icon" aria-hidden="true">📅</span>
+                                <span id="enroll-first-class"></span>
+                            </div>
+                            <div class="paw-modal-detail-item">
+                                <span class="paw-modal-detail-icon" aria-hidden="true">💳</span>
+                                <span id="enroll-price"></span>
+                            </div>
+                        </div>
+                        <div class="paw-modal-notice" id="enroll-recurring-notice" style="display: none;">
+                            <span class="paw-modal-notice-icon" aria-hidden="true">ℹ️</span>
+                            <div class="paw-modal-notice-text">
+                                <spring:message code="tutor.detail.modalNoticeRecurring" />
+                            </div>
+                        </div>
                         <form:errors path="date" element="span" cssClass="paw-field-error" />
                         <form:errors path="fromSlot" element="span" cssClass="paw-field-error" />
                         <form:errors path="toSlot" element="span" cssClass="paw-field-error" />
