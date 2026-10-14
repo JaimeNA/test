@@ -149,6 +149,36 @@ public class ReservationController {
         return toClassesTab(redirectAttributes, ClassesTab.STUDENT, "myclasses.action.cancelled");
     }
 
+    @PostMapping("/recurring-reservations/{reservationId:\\d+}/confirm")
+    @PreAuthorize("hasPermission(#reservationId, 'recurringReservation', 'tutor')")
+    public ModelAndView confirmRecurringReservation(
+            @PathVariable("reservationId") final long reservationId,
+            final RedirectAttributes redirectAttributes
+    ) {
+        recurringReservationService.confirmReservation(reservationId);
+        return toTutorClasses(redirectAttributes, "myclasses.action.confirmed");
+    }
+
+    @PostMapping("/recurring-reservations/{reservationId:\\d+}/cancel-tutor")
+    @PreAuthorize("hasPermission(#reservationId, 'recurringReservation', 'tutor')")
+    public ModelAndView cancelRecurringByTutor(
+            @PathVariable("reservationId") final long reservationId,
+            final RedirectAttributes redirectAttributes
+    ) {
+        recurringReservationService.cancelByTutor(reservationId);
+        return toTutorClasses(redirectAttributes, "myclasses.action.cancelled");
+    }
+
+    @PostMapping("/recurring-reservations/{reservationId:\\d+}/cancel-student")
+    @PreAuthorize("hasPermission(#reservationId, 'recurringReservation', 'student')")
+    public ModelAndView cancelRecurringByStudent(
+            @PathVariable("reservationId") final long reservationId,
+            final RedirectAttributes redirectAttributes
+    ) {
+        recurringReservationService.cancelByStudent(reservationId);
+        return toClassesTab(redirectAttributes, ClassesTab.STUDENT, "myclasses.action.cancelled");
+    }
+
     private static ModelAndView toTutorClasses(final RedirectAttributes redirectAttributes, final String messageKey) {
         return toClassesTab(redirectAttributes, ClassesTab.TUTOR, messageKey);
     }

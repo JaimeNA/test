@@ -13,6 +13,7 @@
 <c:set var="activeTab" value="${isTutor and tab == 'TUTOR' ? 'TUTOR' : 'STUDENT'}" />
 <c:set var="titleKey" value="${activeTab == 'TUTOR' ? 'classes.pageTitle.tutor' : 'classes.pageTitle.student'}" />
 <c:set var="activePage" value="${activeTab == 'TUTOR' ? tutorClasses : studentClasses}" />
+<c:set var="activeRecurringClasses" value="${activeTab == 'TUTOR' ? tutorRecurringClasses : studentRecurringClasses}" />
 
 <spring:message var="pageTitle" code="${titleKey}" htmlEscape="false" />
 <ui:pageHead title="${pageTitle}" />
@@ -41,6 +42,20 @@
 
     <c:if test="${not empty classActionMessageKey}">
         <div class="paw-form-success" role="status"><spring:message code="${classActionMessageKey}" /></div>
+    </c:if>
+
+    <c:if test="${not empty activeRecurringClasses and not empty activeRecurringClasses.items}">
+        <div class="paw-section" style="margin-bottom: 2rem;">
+            <h2 class="paw-heading paw-heading-2" style="font-size: 1.25rem; font-weight: 600; margin-bottom: 1rem;">
+                <spring:message code="myclasses.recurring.title" />
+            </h2>
+            <ui:recurringClassesList rows="${activeRecurringClasses.items}" tutorSide="${activeTab == 'TUTOR' and isTutor}" />
+        </div>
+        <c:if test="${not empty activePage.items}">
+            <h2 class="paw-heading paw-heading-2" style="font-size: 1.25rem; font-weight: 600; margin-bottom: 1rem;">
+                <spring:message code="myclasses.single.title" />
+            </h2>
+        </c:if>
     </c:if>
 
     <c:choose>

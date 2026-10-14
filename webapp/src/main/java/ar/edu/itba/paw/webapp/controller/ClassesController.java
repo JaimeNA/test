@@ -32,10 +32,13 @@ public class ClassesController {
     private static final String VIEW = "classes";
 
     private final ReservationService reservationService;
+    private final ar.edu.itba.paw.services.RecurringReservationService recurringReservationService;
 
     @Autowired
-    public ClassesController(final ReservationService reservationService) {
+    public ClassesController(final ReservationService reservationService,
+                             final ar.edu.itba.paw.services.RecurringReservationService recurringReservationService) {
         this.reservationService = reservationService;
+        this.recurringReservationService = recurringReservationService;
     }
 
     @RequestMapping(method = RequestMethod.GET)
@@ -49,10 +52,19 @@ public class ClassesController {
         final Page<ReservationWithCounterpart> tutorClasses = reservationService.getByTutorIdWithStudentName(
                 currentUser.getUserId(), pageForm.getTutorPage(), pageForm.getTutorPageSize());
 
+        final Page<ar.edu.itba.paw.model.RecurringReservationWithCounterpart> studentRecurringClasses =
+                recurringReservationService.getByStudentIdWithTutorName(
+                        currentUser.getUserId(), 1, 50);
+        final Page<ar.edu.itba.paw.model.RecurringReservationWithCounterpart> tutorRecurringClasses =
+                recurringReservationService.getByTutorIdWithStudentName(
+                        currentUser.getUserId(), 1, 50);
+
         return new ModelAndView(VIEW)
                 .addObject("tab", tab)
                 .addObject("pageForm", pageForm)
                 .addObject("studentClasses", studentClasses)
-                .addObject("tutorClasses", tutorClasses);
+                .addObject("tutorClasses", tutorClasses)
+                .addObject("studentRecurringClasses", studentRecurringClasses)
+                .addObject("tutorRecurringClasses", tutorRecurringClasses);
     }
 }

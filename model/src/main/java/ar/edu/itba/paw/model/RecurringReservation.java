@@ -147,6 +147,14 @@ public class RecurringReservation {
         return timeEnd;
     }
 
+    public String getFormattedTimeStart() {
+        return String.format("%02d:%02d", timeStart.getHour(), timeStart.getMinute());
+    }
+
+    public String getFormattedTimeEnd() {
+        return timeEnd.getSecond() > 0 ? "24:00" : String.format("%02d:%02d", timeEnd.getHour(), timeEnd.getMinute());
+    }
+
     public LocalDate getFirstClassDate() {
         return firstClassDate;
     }
