@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 
 import javax.validation.Valid;
@@ -15,6 +17,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.services.RecurringReservationService;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 
@@ -25,11 +28,17 @@ public class ReservationController {
     static final String CLASS_ACTION_MESSAGE_ATTRIBUTE = "classActionMessageKey";
 
     private final ReservationService reservationService;
+    private final RecurringReservationService recurringReservationService;
     private final TutorDetailView tutorDetailView;
 
     @Autowired
-    public ReservationController(final ReservationService reservationService, final TutorDetailView tutorDetailView) {
+    public ReservationController(
+            final ReservationService reservationService,
+            final RecurringReservationService recurringReservationService,
+            final TutorDetailView tutorDetailView
+    ) {
         this.reservationService = reservationService;
+        this.recurringReservationService = recurringReservationService;
         this.tutorDetailView = tutorDetailView;
     }
 
@@ -60,15 +69,39 @@ public class ReservationController {
             return tutorDetailView.of(id, viewerZone, currentUser, 1);
         }
 
-        reservationService.createReservation(
-                id,
-                currentUser.getUserId(),
-                form.getLanguage(),
-                form.startAt(viewerZone),
-                form.endAt(viewerZone)
-        );
+        final OffsetDateTime startAt = form.startAt(viewerZone);
+        final OffsetDateTime endAt = form.endAt(viewerZone);
 
-        redirectAttributes.addFlashAttribute("reservationSuccess", true);
+        if (form.isRecurring()) {
+            final short weekday = (short) (startAt.getDayOfWeek().getValue() - 1);
+            recurringReservationService.bookRecurringClass(
+                    id,
+                    currentUser.getUserId(),
+                    form.getLanguage(),
+                    weekday,
+                    startAt.toLocalTime(),
+                    endAt.toLocalTime()
+            );
+            final LocalDate firstClassDate = recurringReservationService.calculateNextFreeClassDate(
+                    id,
+                    weekday,
+                    startAt.toLocalTime(),
+                    endAt.toLocalTime(),
+                    viewerZone
+            );
+            final OffsetDateTime firstClassInstant = firstClassDate.atTime(startAt.toLocalTime()).atZone(viewerZone).toOffsetDateTime();
+            redirectAttributes.addFlashAttribute("recurringSuccess", true);
+            redirectAttributes.addFlashAttribute("recurringFirstClassDate", firstClassInstant);
+        } else {
+            reservationService.createReservation(
+                    id,
+                    currentUser.getUserId(),
+                    form.getLanguage(),
+                    startAt,
+                    endAt
+            );
+            redirectAttributes.addFlashAttribute("reservationSuccess", true);
+        }
 
         return ReservationRedirect.toTutor(id);
     }

@@ -78,6 +78,9 @@ public interface ReservationService {
      */
     WeeklyGrid getBookedGrid(long tutorId, ZoneId zone, LocalDate firstDay);
 
+    /** True if an active single reservation overlaps with the slot. */
+    boolean hasOverlappingReservation(long tutorId, OffsetDateTime timeStart, OffsetDateTime timeEnd);
+
     /**
      * The tutor page's booking grid: the tutor, their agenda and the hours
      * already taken, for the seven days starting tomorrow in the viewer's

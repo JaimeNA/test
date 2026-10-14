@@ -1,0 +1,67 @@
+package ar.edu.itba.paw.persistence;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Optional;
+
+import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.RecurringReservation;
+import ar.edu.itba.paw.model.RecurringReservationWithCounterpart;
+
+public interface RecurringReservationDao {
+
+    RecurringReservation create(
+            long tutorId,
+            long studentId,
+            Language language,
+            short weekday,
+            LocalTime timeStart,
+            LocalTime timeEnd,
+            LocalDate firstClassDate,
+            BigDecimal price,
+            String currency
+    );
+
+    Optional<RecurringReservation> findById(long recurringReservationId);
+
+    /** All pending or confirmed recurring reservations for a tutor. */
+    List<RecurringReservation> findActiveByTutorId(long tutorId);
+
+    /** All pending or confirmed recurring reservations for a tutor on a given weekday. */
+    List<RecurringReservation> findActiveByTutorIdAndWeekday(long tutorId, short weekday);
+
+    /** All pending or confirmed recurring reservations for a student. */
+    List<RecurringReservation> findActiveByStudentId(long studentId);
+
+    /** True if an active (PENDING or CONFIRMED) recurring reservation overlaps with the slot. */
+    boolean hasOverlappingReservation(long tutorId, short weekday, LocalTime timeStart, LocalTime timeEnd);
+
+    /** True if an active (PENDING or CONFIRMED) recurring reservation overlaps with the slot on or after its first class date. */
+    boolean hasOverlappingReservationOnDate(long tutorId, LocalDate date, short weekday, LocalTime timeStart, LocalTime timeEnd);
+
+    /** How many PENDING recurring requests this student has open against this tutor. */
+    int countPendingByTutorAndStudent(long tutorId, long studentId);
+
+    /** Paged recurring classes for the student tab, joined with tutor name and email. */
+    List<RecurringReservationWithCounterpart> findByStudentIdWithTutorName(long studentId, int page, int pageSize);
+
+    /** Paged recurring classes for the tutor tab, joined with student name and email. */
+    List<RecurringReservationWithCounterpart> findByTutorIdWithStudentName(long tutorId, int page, int pageSize);
+
+    /** Total count of recurring reservations for a student. */
+    int countByStudentId(long studentId);
+
+    /** Total count of recurring reservations for a tutor. */
+    int countByTutorId(long tutorId);
+
+    /**
+     * Confirms a PENDING recurring reservation.
+     * @return how many rows were updated: 0 or 1.
+     */
+    int confirm(long recurringReservationId);
+
+    /** Deletes a recurring reservation. */
+    void delete(long recurringReservationId);
+}

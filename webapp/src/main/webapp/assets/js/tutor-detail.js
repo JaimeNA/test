@@ -47,22 +47,65 @@
     selectionRecurring: panel.dataset.textSelectionRecurring,
     summaryRecurring: panel.dataset.textSummaryRecurring,
     firstClass: panel.dataset.textFirstClass,
+    firstClassDeferred: panel.dataset.textFirstClassDeferred,
     pricePerClass: panel.dataset.textPricePerClass,
     enrollBtn: panel.dataset.textEnrollBtn,
     enrollBtnRecurring: panel.dataset.textEnrollBtnRecurring
   };
 
+  function addDays(isoDate, days) {
+    if (!isoDate) return "";
+    var parts = String(isoDate).split("-");
+    if (parts.length !== 3) return isoDate;
+    var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0);
+    d.setDate(d.getDate() + days);
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, "0");
+    var day = String(d.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + day;
+  }
+
   function cellKey(cell) { return P.slotKey(Number(cell.dataset.day), Number(cell.dataset.slot)); }
 
-  // Initial calendar state: whatever the server painted.
-  var free = new Set();
-  var booked = new Set();
-  grid.querySelectorAll(".paw-slotgrid-cell-free").forEach(function (cell) { free.add(cellKey(cell)); });
-  grid.querySelectorAll(".paw-slotgrid-cell-busy").forEach(function (cell) { booked.add(cellKey(cell)); });
+  var cellsByKey = {};
+  grid.querySelectorAll(".paw-slotgrid-cell").forEach(function (cell) {
+    cellsByKey[cellKey(cell)] = cell;
+  });
+
+  function getCell(day, slot) {
+    return cellsByKey[P.slotKey(day, slot)];
+  }
+
+  function isAvailable(day, slot) {
+    var cell = getCell(day, slot);
+    return cell ? cell.dataset.available === "true" : false;
+  }
+
+  function isRecurringBusy(day, slot) {
+    var cell = getCell(day, slot);
+    return cell ? cell.dataset.recurringBusy === "true" : false;
+  }
+
+  function isSingleBusy(day, slot) {
+    var cell = getCell(day, slot);
+    return cell ? cell.dataset.singleBusy === "true" : false;
+  }
+
+  function isRecurringStarted(day, slot) {
+    var cell = getCell(day, slot);
+    return cell ? cell.dataset.recurringStarted === "true" : false;
+  }
+
+  function isBusy(day, slot) {
+    if (currentMode === "recurring") {
+      return isRecurringBusy(day, slot);
+    } else {
+      return isSingleBusy(day, slot) || isRecurringStarted(day, slot);
+    }
+  }
 
   function isBookable(day, slot) {
-    var key = P.slotKey(day, slot);
-    return free.has(key) && !booked.has(key);
+    return isAvailable(day, slot) && !isBusy(day, slot);
   }
 
   /** True when every block between the two ends can be booked, ends included. */
@@ -136,15 +179,17 @@
 
   function paintGrid() {
     grid.querySelectorAll(".paw-slotgrid-cell").forEach(function (cell) {
-      var day = Number(cell.dataset.day), slot = Number(cell.dataset.slot), key = P.slotKey(day, slot);
+      var day = Number(cell.dataset.day), slot = Number(cell.dataset.slot);
       var inDrag = dragState && dragState.day === day &&
         slot >= Math.min(dragState.from, dragState.to) && slot <= Math.max(dragState.from, dragState.to);
       // While a drag is on, its run is the whole preview: the selection it is
       // about to replace stops being painted, so what you see is what you get.
-      var state = booked.has(key) ? "busy"
+      var busy = isBusy(day, slot);
+      var avail = isAvailable(day, slot);
+      var state = busy ? "busy"
         : inDrag ? "drag"
         : (!dragState && inSelection(day, slot)) ? "sel"
-        : free.has(key) ? "free" : "off";
+        : avail ? "free" : "off";
       cell.className = "paw-slotgrid-cell paw-slotgrid-cell-" + state;
     });
 
@@ -232,10 +277,27 @@
       $summary.textContent = P.format(text.summaryRecurring, [
         tutor.name, dayEvery(sel.day), P.timeOf(sel.from), P.timeOf(sel.to + 1)
       ]);
+
+      var hasSingleConflict = false;
+      for (var s = sel.from; s <= sel.to; s++) {
+        if (isSingleBusy(sel.day, s)) {
+          hasSingleConflict = true;
+          break;
+        }
+      }
+
       if ($firstClass) {
-        $firstClass.textContent = P.format(text.firstClass, [
-          formattedDate, P.timeOf(sel.from), P.timeOf(sel.to + 1)
-        ]);
+        if (hasSingleConflict) {
+          var deferredDate = addDays(colDate, 7);
+          var formattedDeferredDate = P.formatDate(deferredDate);
+          $firstClass.textContent = P.format(text.firstClassDeferred, [
+            formattedDeferredDate, P.timeOf(sel.from), P.timeOf(sel.to + 1), formattedDate
+          ]);
+        } else {
+          $firstClass.textContent = P.format(text.firstClass, [
+            formattedDate, P.timeOf(sel.from), P.timeOf(sel.to + 1)
+          ]);
+        }
       }
       if ($price) {
         $price.textContent = P.format(text.pricePerClass, [P.money(total)]);

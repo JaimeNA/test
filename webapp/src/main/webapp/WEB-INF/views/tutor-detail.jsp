@@ -38,6 +38,7 @@
 <spring:message var="selectionRecurringText" code="tutor.detail.selectionRecurring" htmlEscape="false" />
 <spring:message var="summaryRecurringText" code="tutor.detail.summaryRecurring" htmlEscape="false" />
 <spring:message var="firstClassText" code="tutor.detail.firstClass" htmlEscape="false" />
+<spring:message var="firstClassDeferredText" code="tutor.detail.firstClassDeferred" htmlEscape="false" />
 <spring:message var="pricePerClassText" code="tutor.detail.pricePerClass" htmlEscape="false" />
 <spring:message var="enrollBtnSingleText" code="tutor.detail.enrollBtn" htmlEscape="false" />
 <spring:message var="enrollBtnRecurringText" code="tutor.detail.enrollBtnRecurring" htmlEscape="false" />
@@ -68,6 +69,14 @@
         <spring:message var="resSuccessText" code="reservation.success.text" htmlEscape="false" />
         <ui:alert id="alert-reservation-success" title="${resSuccessTitle}"
                   text="${resSuccessText}" show="${true}"
+                  type="info" />
+    </c:if>
+    <c:if test="${recurringSuccess}">
+        <spring:message var="recSuccessTitle" code="reservation.success.recurring.title" htmlEscape="false" />
+        <fmt:formatDate var="firstClassDateFormatted" value="${paw:asDate(recurringFirstClassDate)}" dateStyle="long" type="date" />
+        <spring:message var="recSuccessText" code="reservation.success.recurring.text" arguments="${firstClassDateFormatted}" htmlEscape="false" />
+        <ui:alert id="alert-recurring-success" title="${recSuccessTitle}"
+                  text="${recSuccessText}" show="${true}"
                   type="info" />
     </c:if>
     <c:if test="${not empty reservationRejection}">
@@ -271,6 +280,7 @@
              data-text-selection-recurring="<c:out value='${selectionRecurringText}'/>"
              data-text-summary-recurring="<c:out value='${summaryRecurringText}'/>"
              data-text-first-class="<c:out value='${firstClassText}'/>"
+             data-text-first-class-deferred="<c:out value='${firstClassDeferredText}'/>"
              data-text-price-per-class="<c:out value='${pricePerClassText}'/>"
              data-text-enroll-btn="<c:out value='${enrollBtnSingleText}'/>"
              data-text-enroll-btn-recurring="<c:out value='${enrollBtnRecurringText}'/>"
@@ -319,7 +329,9 @@
                 </sec:authorize>
             </p>
             <ui:calendarGrid gridId="detail-grid" mode="view" availability="${availability}"
-                             booked="${booked}" startHour="${availability.startHour}"
+                             booked="${booked}" recurringBooked="${recurringBooked}"
+                             effectiveRecurringBooked="${effectiveRecurringBooked}"
+                             startHour="${availability.startHour}"
                              endHour="${availability.endHour}" />
             <c:choose>
                 <c:when test="${isOwnProfile}">

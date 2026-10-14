@@ -52,6 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
@@ -111,6 +112,9 @@ class ReservationServiceImplTest {
     @Mock
     private EmailService emailService;
 
+    @Mock
+    private RecurringReservationService recurringReservationService;
+
     @InjectMocks
     private ReservationServiceImpl reservationService;
 
@@ -162,6 +166,8 @@ class ReservationServiceImplTest {
                         User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
         lenient().when(reservationDao.create(anyLong(), anyLong(), any(), any(), any(), any(), any(), anyString()))
                 .thenReturn(persisted());
+        lenient().when(recurringReservationService.hasOverlappingRecurringReservationOnDate(anyLong(), any(), anyShort(), any(), any()))
+                .thenReturn(false);
     }
 
     private Reservation book(final OffsetDateTime start, final OffsetDateTime end) {
@@ -349,6 +355,23 @@ class ReservationServiceImplTest {
     }
 
     @Test
+    void aSpanAlreadyTakenByARecurringReservationIsRefused() {
+        // Arrange
+        givenTutorWithGapInAgenda();
+        when(reservationDao.hasOverlappingReservation(anyLong(), any(), any())).thenReturn(false);
+        when(recurringReservationService.hasOverlappingRecurringReservationOnDate(anyLong(), any(), anyShort(), any(), any()))
+                .thenReturn(true);
+
+        // Act
+        final ReservationRejectedException rejected = assertThrows(
+                ReservationConflictException.class,
+                () -> book(MONDAY_MORNING, MONDAY_MORNING.plusHours(1)));
+
+        // Assert
+        assertEquals(ReservationRejection.CONFLICT, rejected.getRejection());
+    }
+
+    @Test
     void aTutorCannotBookAClassWithThemselves() {
         // Arrange
         givenTutorWithGapInAgenda();
@@ -443,6 +466,10 @@ class ReservationServiceImplTest {
         when(reservationDao.findActiveByTutorIdBetween(anyLong(), any(), any()))
                 .thenReturn(Collections.emptyList());
         final LocalDate viewersTomorrow = LocalDate.now(MADRID).plusDays(1);
+        when(recurringReservationService.getRecurringBookedGrid(anyLong(), any(), any()))
+                .thenReturn(new WeeklyGrid(MADRID, viewersTomorrow));
+        when(recurringReservationService.getEffectiveRecurringBookedGrid(anyLong(), any(), any()))
+                .thenReturn(new WeeklyGrid(MADRID, viewersTomorrow));
 
         // Act
         final BookingCalendar calendar = reservationService.getBookingCalendar(TUTOR_ID, MADRID);
@@ -450,6 +477,8 @@ class ReservationServiceImplTest {
         // Assert
         assertEquals(viewersTomorrow, calendar.getAvailability().getFirstDay());
         assertEquals(viewersTomorrow, calendar.getBooked().getFirstDay());
+        assertEquals(viewersTomorrow, calendar.getRecurringBooked().getFirstDay());
+        assertEquals(viewersTomorrow, calendar.getEffectiveRecurringBooked().getFirstDay());
     }
 
     private static Reservation reservation(final OffsetDateTime start, final OffsetDateTime end) {
