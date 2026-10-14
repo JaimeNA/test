@@ -293,6 +293,8 @@ mapear filas a objetos del dominio.
   deliberada y revisable. Que un `ALTER` sea idempotente no lo vuelve lógica de arranque: igual corre en
   cada deploy, toma locks sobre la tabla y puede reescribirla. **Ninguna migración pierde datos**: son de
   los usuarios, y perderlos es irreversible.
+- No poner configuracion de logging en los tests persistence, deberia ser agnostico 
+  a eso.
 
 ## Listados, búsqueda y paginación
 
