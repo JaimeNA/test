@@ -13,6 +13,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,18 +54,21 @@ public class ReservationServiceImpl implements ReservationService {
     private final UserService userService;
     private final TutorService tutorService;
     private final EmailService emailService;
+    private final RecurringReservationService recurringReservationService;
 
     @Autowired
     public ReservationServiceImpl(
             final ReservationDao reservationDao,
             final UserService userService,
             final TutorService tutorService,
-            final EmailService emailService
+            final EmailService emailService,
+            @Lazy final RecurringReservationService recurringReservationService
     ) {
         this.reservationDao = reservationDao;
         this.userService = userService;
         this.tutorService = tutorService;
         this.emailService = emailService;
+        this.recurringReservationService = recurringReservationService;
     }
 
     /**
@@ -125,6 +129,16 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         if (reservationDao.hasOverlappingReservation(tutorId, timeStart, timeEnd)) {
+            throw new ReservationConflictException(tutorId);
+        }
+
+        final ZoneId tutorZone = tutor.getTimezone();
+        final java.time.ZonedDateTime startInTutorZone = timeStart.atZoneSameInstant(tutorZone);
+        final java.time.ZonedDateTime endInTutorZone = timeEnd.atZoneSameInstant(tutorZone);
+        final short weekday = (short) (startInTutorZone.getDayOfWeek().getValue() - 1);
+        final LocalDate dateInTutorZone = startInTutorZone.toLocalDate();
+        if (recurringReservationService.hasOverlappingRecurringReservationOnDate(tutorId, dateInTutorZone, weekday,
+                startInTutorZone.toLocalTime(), endInTutorZone.toLocalTime())) {
             throw new ReservationConflictException(tutorId);
         }
 
@@ -243,6 +257,12 @@ public class ReservationServiceImpl implements ReservationService {
         return grid;
     }
 
+    @Transactional(readOnly = true)
+    @Override
+    public boolean hasOverlappingReservation(final long tutorId, final OffsetDateTime timeStart, final OffsetDateTime timeEnd) {
+        return reservationDao.hasOverlappingReservation(tutorId, timeStart, timeEnd);
+    }
+
     /**
      * getBookedGrid is called on this, so it skips the proxy: it runs inside
      * this method's own read-only transaction, which is what both reads need.
@@ -252,7 +272,10 @@ public class ReservationServiceImpl implements ReservationService {
     public BookingCalendar getBookingCalendar(final long tutorId, final ZoneId zone) {
         final Tutor tutor = tutorService.getPublishedById(tutorId);
         final LocalDate firstDay = LocalDate.now(zone).plusDays(1);
-        return new BookingCalendar(tutor, tutor.agendaFor(zone, firstDay), getBookedGrid(tutorId, zone, firstDay));
+        final WeeklyGrid singleBooked = getBookedGrid(tutorId, zone, firstDay);
+        final WeeklyGrid recurringBooked = recurringReservationService.getRecurringBookedGrid(tutorId, zone, firstDay);
+        final WeeklyGrid effectiveRecurringBooked = recurringReservationService.getEffectiveRecurringBookedGrid(tutorId, zone, firstDay);
+        return new BookingCalendar(tutor, tutor.agendaFor(zone, firstDay), singleBooked, recurringBooked, effectiveRecurringBooked);
     }
 
     @Transactional(readOnly = true)

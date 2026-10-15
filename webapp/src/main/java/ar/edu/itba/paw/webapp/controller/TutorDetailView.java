@@ -29,6 +29,12 @@ class TutorDetailView {
     /** The hours already taken on those same days, in the viewer's zone. */
     static final String BOOKED_ATTRIBUTE = "booked";
 
+    /** The weekly recurring hours already taken on those same days. */
+    static final String RECURRING_BOOKED_ATTRIBUTE = "recurringBooked";
+
+    /** The weekly recurring hours that have started on or before those days. */
+    static final String EFFECTIVE_RECURRING_BOOKED_ATTRIBUTE = "effectiveRecurringBooked";
+
     /** Model attribute the review form on the page binds to. */
     static final String REVIEW_FORM_ATTRIBUTE = "reviewForm";
 
@@ -83,6 +89,8 @@ class TutorDetailView {
                 .addObject("tutor", calendar.getTutor())
                 .addObject(AVAILABILITY_ATTRIBUTE, calendar.getAvailability())
                 .addObject(BOOKED_ATTRIBUTE, calendar.getBooked())
+                .addObject(RECURRING_BOOKED_ATTRIBUTE, calendar.getRecurringBooked())
+                .addObject(EFFECTIVE_RECURRING_BOOKED_ATTRIBUTE, calendar.getEffectiveRecurringBooked())
                 .addObject(REVIEWS_ATTRIBUTE, reviewService.getReviews(tutorId, reviewPage, REVIEWS_PAGE_SIZE))
                 .addObject(CAN_REVIEW_ATTRIBUTE, canReview)
                 .addObject(REVIEW_FORM_ATTRIBUTE, reviewForm);

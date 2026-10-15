@@ -242,7 +242,35 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
     gap: 16px;
 }
 .paw-tutor-panel[hidden] { display: none; }
-.paw-tutor-panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; flex-wrap: wrap; }
+.paw-tutor-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+.paw-tutor-panel-title-group { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.paw-mode-switch {
+    display: inline-flex;
+    background: rgba(0, 0, 0, 0.18);
+    border-radius: 9999px;
+    padding: 3px;
+    gap: 3px;
+}
+.paw-mode-switch-btn {
+    border: none;
+    background: transparent;
+    padding: 5px 12px;
+    border-radius: 9999px;
+    font-family: var(--paw-font-sans);
+    font-weight: 500;
+    font-size: 12px;
+    color: rgba(244, 241, 234, 0.75);
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.paw-mode-switch-btn:hover:not(.is-active) {
+    color: var(--paw-cream);
+}
+.paw-mode-switch-btn.is-active {
+    background: var(--paw-cream);
+    color: var(--paw-ink);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
 .paw-slotgrid-title { font-size: 16px; font-weight: 600; margin: 0; color: inherit; }
 .paw-slotgrid-legend { display: flex; gap: 16px; font-size: 12px; opacity: 0.85; align-items: center; }
 /* Which clock the grid is on: it is the viewer's, not the tutor's, and that is worth a line */
@@ -264,6 +292,21 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-slotgrid-day-nextweek .paw-slotgrid-dayname { color: var(--paw-gold); opacity: 1; }
 .paw-slotgrid-day-nextweek + .paw-slotgrid-day:not(.paw-slotgrid-day-nextweek) { position: relative; }
 .paw-slotgrid-day-nextweek + .paw-slotgrid-day:not(.paw-slotgrid-day-nextweek)::before { content: ""; position: absolute; top: 0; bottom: 0; left: -3px; border-left: 1px dashed var(--paw-gold); }
+
+/* In recurring mode, the grid represents an abstract weekly template: hide calendar date numbers and next-week splits */
+.paw-slotgrid.paw-slotgrid-recurring .paw-slotgrid-daynumber,
+.paw-slotgrid.paw-slotgrid-recurring .paw-slotgrid-nextweek-mark {
+    display: none !important;
+}
+.paw-slotgrid.paw-slotgrid-recurring .paw-slotgrid-dayname {
+    color: inherit !important;
+}
+.paw-slotgrid.paw-slotgrid-recurring .paw-slotgrid-day-nextweek + .paw-slotgrid-day:not(.paw-slotgrid-day-nextweek)::before {
+    display: none !important;
+}
+.paw-tutor-panel.paw-mode-recurring .paw-legend-item-nextweek {
+    display: none !important;
+}
 .paw-slotgrid-cell { height: 18px; border-radius: 2px; cursor: pointer; background: rgba(0,0,0,0.1); }
 .paw-slotgrid-cell-free { background: rgba(255,255,255,0.85); }
 .paw-slotgrid-cell-busy { background: rgba(0,0,0,0.28); cursor: not-allowed; }
@@ -471,6 +514,48 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-modal-title { font-family: var(--paw-font-serif); font-weight: 400; font-size: 28px; margin: 0; }
 .paw-modal-body { display: flex; flex-direction: column; gap: 18px; }
 .paw-modal-summary { margin: 0; font-size: 15px; line-height: 1.6; color: var(--paw-ink-soft); }
+.paw-modal-details {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    background: var(--paw-cream, #f7f5ef);
+    border: 1px solid var(--paw-line, #e2ded4);
+    border-radius: 8px;
+    font-size: 14px;
+}
+.paw-modal-detail-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--paw-ink);
+}
+.paw-modal-detail-icon {
+    font-size: 15px;
+    line-height: 1;
+}
+.paw-modal-notice {
+    display: flex;
+    gap: 12px;
+    padding: 12px 14px;
+    background: #eef4f2;
+    border-left: 4px solid var(--paw-teal);
+    border-radius: 0 8px 8px 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--paw-teal-dark);
+}
+.paw-modal-notice-icon {
+    font-size: 16px;
+    flex-shrink: 0;
+    line-height: 1.3;
+}
+.paw-modal-notice-text {
+    flex: 1;
+}
+.paw-modal-notice-text strong {
+    color: var(--paw-teal-dark);
+}
 
 /* ---------- Reusable 2-column form grid (register, profile, tutor forms) ---------- */
 .paw-form-grid { display: grid; grid-template-columns: 1fr; gap: 20px 24px; }
@@ -1370,23 +1455,105 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 }
 
 @media (min-width: 900px) {
-    .paw-myclasses-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-    .paw-myclasses-main { display: grid; grid-template-columns: 2fr 2fr 1fr auto auto; align-items: center; }
+    .paw-myclasses-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 170px;
+        align-items: center;
+        gap: 16px;
+    }
+    .paw-myclasses-main {
+        display: grid;
+        grid-template-columns: minmax(0, 1.6fr) minmax(0, 2.1fr) minmax(0, 0.8fr) minmax(0, 1.5fr) 105px;
+        align-items: center;
+        gap: 16px;
+    }
 }
 
-.paw-myclasses-with { color: var(--paw-ink); font-weight: 600; }
+.paw-myclasses-with {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--paw-ink);
+    font-weight: 600;
+}
 .paw-myclasses-with a { color: inherit; }
+.paw-myclasses-name {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 /* The other party's email under their name, on both sides of a booking. */
-.paw-myclasses-email { display: block; font-size: 13px; font-weight: 400; color: var(--paw-muted); }
+.paw-myclasses-email {
+    display: block;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--paw-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.paw-myclasses-when {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.paw-myclasses-schedule {
+    font-weight: 500;
+    color: var(--paw-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.paw-myclasses-date-hint {
+    font-size: 13px;
+    color: var(--paw-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.paw-myclasses-lang {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 
 /* Total on top, "rate x hours" as a small line under it. */
-.paw-myclasses-price { display: flex; flex-direction: column; line-height: 1.2; }
-.paw-myclasses-price .paw-price { font-size: 20px; }
-.paw-myclasses-price-detail { font-size: 12px; color: var(--paw-muted); white-space: nowrap; }
+.paw-myclasses-price {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+}
+.paw-myclasses-price .paw-price {
+    font-size: 18px;
+    white-space: nowrap;
+}
+.paw-myclasses-price .paw-price-suffix {
+    font-size: 12px;
+}
+.paw-myclasses-price-detail {
+    font-size: 12px;
+    color: var(--paw-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 
 .paw-myclasses-actions {
     display: flex;
     gap: 8px;
+    justify-content: flex-end;
+}
+
+.paw-myclasses-main .paw-badge {
+    justify-self: start;
+    white-space: nowrap;
 }
 
 .paw-badge {

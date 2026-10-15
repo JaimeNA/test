@@ -15,6 +15,13 @@
     </function>
 
     <function>
+        <description>LocalDate to java.util.Date, for JSTL fmt tags.</description>
+        <name>asDateFromLocalDate</name>
+        <function-class>ar.edu.itba.paw.webapp.jsp.PawFunctions</function-class>
+        <function-signature>java.util.Date asDateFromLocalDate(java.time.LocalDate)</function-signature>
+    </function>
+
+    <function>
         <description>Current instant, for comparing against a reservation's end time in EL.</description>
         <name>nowUtc</name>
         <function-class>ar.edu.itba.paw.webapp.jsp.PawFunctions</function-class>

@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.jsp;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Date;
 
@@ -17,6 +18,10 @@ public final class PawFunctions {
 
     public static Date asDate(final OffsetDateTime instant) {
         return instant == null ? null : Date.from(instant.toInstant());
+    }
+
+    public static Date asDateFromLocalDate(final LocalDate date) {
+        return date == null ? null : java.sql.Date.valueOf(date);
     }
 
     public static OffsetDateTime nowUtc() {

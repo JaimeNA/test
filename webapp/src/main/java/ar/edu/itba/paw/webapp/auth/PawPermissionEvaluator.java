@@ -22,15 +22,21 @@ import ar.edu.itba.paw.services.ReservationService;
 public class PawPermissionEvaluator implements PermissionEvaluator {
 
     private static final String RESERVATION = "reservation";
+    private static final String RECURRING_RESERVATION = "recurringReservation";
     private static final String TUTOR_PROFILE = "tutorProfile";
     private static final String AS_STUDENT = "student";
     private static final String AS_TUTOR = "tutor";
 
     private final ReservationService reservationService;
+    private final ar.edu.itba.paw.services.RecurringReservationService recurringReservationService;
 
     @Autowired
-    public PawPermissionEvaluator(final ReservationService reservationService) {
+    public PawPermissionEvaluator(
+            final ReservationService reservationService,
+            final ar.edu.itba.paw.services.RecurringReservationService recurringReservationService
+    ) {
         this.reservationService = reservationService;
+        this.recurringReservationService = recurringReservationService;
     }
 
     @Override
@@ -51,11 +57,25 @@ public class PawPermissionEvaluator implements PermissionEvaluator {
         switch (targetType) {
             case RESERVATION:
                 return hasReservationPermission(id, principalId, String.valueOf(permission));
+            case RECURRING_RESERVATION:
+                return hasRecurringReservationPermission(id, principalId, String.valueOf(permission));
             case TUTOR_PROFILE:
                 return id == principalId;
             default:
                 return false;
         }
+    }
+
+    private boolean hasRecurringReservationPermission(final long recurringReservationId, final long principalId,
+                                                      final String permission) {
+        final ar.edu.itba.paw.model.RecurringReservation reservation = recurringReservationService.getById(recurringReservationId);
+        if (AS_STUDENT.equals(permission)) {
+            return reservation.getStudentId() == principalId;
+        }
+        if (AS_TUTOR.equals(permission)) {
+            return reservation.getTutorId() == principalId;
+        }
+        return false;
     }
 
     private boolean hasReservationPermission(final long reservationId, final long principalId,
