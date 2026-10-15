@@ -1,4 +1,4 @@
-package ar.edu.itba.paw.model;
+package ar.edu.itba.paw.model.dto;
 
 /**
  * An image that is not stored yet: its bytes and the MIME type they were
@@ -6,12 +6,12 @@ package ar.edu.itba.paw.model;
  * (the {@code Content-Type} a client declares is not trustworthy); from here
  * on the type is only stored and served back.
  */
-public class ImageContent {
+public class ImageContentDTO {
 
     private final byte[] bytes;
     private final String contentType;
 
-    public ImageContent(final byte[] bytes, final String contentType) {
+    public ImageContentDTO(final byte[] bytes, final String contentType) {
         this.bytes = bytes;
         this.contentType = contentType;
     }
@@ -21,6 +21,6 @@ public class ImageContent {
 
     @Override
     public String toString() {
-        return "ImageContent{contentType=" + contentType + ", size=" + bytes.length + "}";
+        return "ImageContentDTO{contentType=" + contentType + ", size=" + bytes.length + "}";
     }
 }

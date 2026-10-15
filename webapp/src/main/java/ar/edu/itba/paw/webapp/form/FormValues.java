@@ -5,7 +5,7 @@ import java.io.UncheckedIOException;
 
 import org.springframework.web.multipart.MultipartFile;
 
-import ar.edu.itba.paw.model.ImageContent;
+import ar.edu.itba.paw.model.dto.ImageContentDTO;
 import ar.edu.itba.paw.webapp.form.validation.ImageFormat;
 
 /**
@@ -28,7 +28,7 @@ public final class FormValues {
      * {@code null} when no file was uploaded. Only for fields annotated with
      * {@code @ProfilePhoto}: the validator already rejected any other format.
      */
-    public static ImageContent imageOf(final MultipartFile file) {
+    public static ImageContentDTO imageOf(final MultipartFile file) {
         if (file == null || file.isEmpty()) {
             return null;
         }
@@ -40,6 +40,6 @@ public final class FormValues {
         }
         final ImageFormat format = ImageFormat.detect(bytes)
                 .orElseThrow(() -> new IllegalStateException("Upload reached the form without a validated image format"));
-        return new ImageContent(bytes, format.getContentType());
+        return new ImageContentDTO(bytes, format.getContentType());
     }
 }

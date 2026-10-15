@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import ar.edu.itba.paw.model.Page;
-import ar.edu.itba.paw.model.RatingSummary;
+import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
 import ar.edu.itba.paw.model.Review;
 
 public interface ReviewService {
@@ -31,11 +31,11 @@ public interface ReviewService {
     Optional<Review> findOwnReview(long studentId, long tutorId);
 
     /** A tutor's reviews, most recently edited first. */
-    Page<Review> getReviews(long tutorId, int page, int pageSize);
+    PageDTO<Review> getReviews(long tutorId, int page, int pageSize);
 
-    /** {@link RatingSummary#EMPTY} for a tutor with no reviews. */
-    RatingSummary getSummary(long tutorId);
+    /** {@link RatingSummaryDTO#EMPTY} for a tutor with no reviews. */
+    RatingSummaryDTO getSummary(long tutorId);
 
     /** One summary per id that has at least one review; the rest are simply absent. */
-    Map<Long, RatingSummary> getSummaries(List<Long> tutorIds);
+    Map<Long, RatingSummaryDTO> getSummaries(List<Long> tutorIds);
 }

@@ -1,6 +1,6 @@
 package ar.edu.itba.paw.webapp.form;
 
-import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.dto.PageDTO;
 
 /**
  * Which page of each "my classes" tab is showing, as it travels in the query
@@ -18,10 +18,10 @@ public class ClassesPageForm {
     public int getStudentPage() { return Math.max(studentPage, 1); }
     public void setStudentPage(final int studentPage) { this.studentPage = studentPage; }
 
-    public int getStudentPageSize() { return Page.DEFAULT_PAGE_SIZE; }
+    public int getStudentPageSize() { return PageDTO.DEFAULT_PAGE_SIZE; }
 
     public int getTutorPage() { return Math.max(tutorPage, 1); }
     public void setTutorPage(final int tutorPage) { this.tutorPage = tutorPage; }
 
-    public int getTutorPageSize() { return Page.DEFAULT_PAGE_SIZE; }
+    public int getTutorPageSize() { return PageDTO.DEFAULT_PAGE_SIZE; }
 }

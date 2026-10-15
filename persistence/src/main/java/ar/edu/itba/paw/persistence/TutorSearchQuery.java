@@ -11,7 +11,7 @@ import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.TutorCategory;
-import ar.edu.itba.paw.model.TutorSearchCriteria;
+import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.TutorSortField;
 
 /**
@@ -28,11 +28,11 @@ final class TutorSearchQuery {
     private static final char LIKE_ESCAPE = '!';
     private static final String LIKE_ESCAPE_CLAUSE = " ESCAPE '!'";
 
-    private final TutorSearchCriteria criteria;
+    private final TutorSearchCriteriaDTO criteria;
     private final Map<String, Object> params = new HashMap<>();
     private final StringBuilder where = new StringBuilder(" WHERE p.published = TRUE");
 
-    TutorSearchQuery(final TutorSearchCriteria criteria) {
+    TutorSearchQuery(final TutorSearchCriteriaDTO criteria) {
         this.criteria = criteria;
         appendTextFilter();
         appendLanguageFilters();

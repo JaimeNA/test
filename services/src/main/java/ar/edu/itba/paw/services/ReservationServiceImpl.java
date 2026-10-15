@@ -19,13 +19,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.WeeklyTimeRange;
-import ar.edu.itba.paw.model.BookingCalendar;
+import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
-import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
-import ar.edu.itba.paw.model.ReservationWithCounterpart;
+import ar.edu.itba.paw.model.dto.ReservationWithCounterpartDTO;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
@@ -208,7 +208,7 @@ public class ReservationServiceImpl implements ReservationService {
 
         int notified = 0;
         int page = 1;
-        Page<Reservation> result;
+        PageDTO<Reservation> result;
 
         do {
             result = reservationDao.findConfirmedBetween(from, to, page, NOTIFICATION_PAGE_SIZE);
@@ -269,36 +269,36 @@ public class ReservationServiceImpl implements ReservationService {
      */
     @Transactional(readOnly = true)
     @Override
-    public BookingCalendar getBookingCalendar(final long tutorId, final ZoneId zone) {
+    public BookingCalendarDTO getBookingCalendar(final long tutorId, final ZoneId zone) {
         final Tutor tutor = tutorService.getPublishedById(tutorId);
         final LocalDate firstDay = LocalDate.now(zone).plusDays(1);
         final WeeklyGrid singleBooked = getBookedGrid(tutorId, zone, firstDay);
         final WeeklyGrid recurringBooked = recurringReservationService.getRecurringBookedGrid(tutorId, zone, firstDay);
         final WeeklyGrid effectiveRecurringBooked = recurringReservationService.getEffectiveRecurringBookedGrid(tutorId, zone, firstDay);
-        return new BookingCalendar(tutor, tutor.agendaFor(zone, firstDay), singleBooked, recurringBooked, effectiveRecurringBooked);
+        return new BookingCalendarDTO(tutor, tutor.agendaFor(zone, firstDay), singleBooked, recurringBooked, effectiveRecurringBooked);
     }
 
     @Transactional(readOnly = true)
     @Override
-    public Page<ReservationWithCounterpart> getByStudentIdWithTutorName(final long studentId, final int page, final int pageSize) {
+    public PageDTO<ReservationWithCounterpartDTO> getByStudentIdWithTutorName(final long studentId, final int page, final int pageSize) {
         final int totalItems = reservationDao.countByStudentId(studentId);
-        final List<ReservationWithCounterpart> items = totalItems == 0
+        final List<ReservationWithCounterpartDTO> items = totalItems == 0
                 ? Collections.emptyList()
                 : reservationDao.findByStudentIdWithTutorName(studentId, page, pageSize);
-        return new Page<>(items, page, pageSize, totalItems);
+        return new PageDTO<>(items, page, pageSize, totalItems);
     }
 
     /** Same as {@link #getByStudentIdWithTutorName(long, int, int)}, from the tutor's side. */
     @Transactional(readOnly = true)
     @Override
-    public Page<ReservationWithCounterpart> getByTutorIdWithStudentName(final long tutorId, final int page,
+    public PageDTO<ReservationWithCounterpartDTO> getByTutorIdWithStudentName(final long tutorId, final int page,
                                                                           final int pageSize,
                                                                           final ReservationState stateFilter) {
         final int totalItems = reservationDao.countByTutorId(tutorId, stateFilter);
-        final List<ReservationWithCounterpart> items = totalItems == 0
+        final List<ReservationWithCounterpartDTO> items = totalItems == 0
                 ? Collections.emptyList()
                 : reservationDao.findByTutorIdWithStudentName(tutorId, page, pageSize, stateFilter);
-        return new Page<>(items, page, pageSize, totalItems);
+        return new PageDTO<>(items, page, pageSize, totalItems);
     }
 
     /**

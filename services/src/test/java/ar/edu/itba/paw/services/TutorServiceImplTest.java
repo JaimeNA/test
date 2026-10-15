@@ -20,22 +20,22 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import ar.edu.itba.paw.model.ImageContent;
+import ar.edu.itba.paw.model.dto.ImageContentDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
-import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.ProficiencyLevel;
-import ar.edu.itba.paw.model.RatingSummary;
+import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
-import ar.edu.itba.paw.model.TutorMatch;
-import ar.edu.itba.paw.model.TutorPublication;
-import ar.edu.itba.paw.model.TutorRecommendationCriteria;
-import ar.edu.itba.paw.model.TutorSearchCriteria;
+import ar.edu.itba.paw.model.dto.TutorMatchDTO;
+import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
+import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
+import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
@@ -98,8 +98,8 @@ class TutorServiceImplTest {
     @InjectMocks
     private TutorServiceImpl tutorService;
 
-    private static TutorPublication.Builder basePublication() {
-        return TutorPublication.builder()
+    private static TutorPublicationDTO.Builder basePublication() {
+        return TutorPublicationDTO.builder()
                 .presentation("Clases de conversación.")
                 .modalities(EnumSet.of(Modality.VIRTUAL))
                 .hourlyRate(new BigDecimal("7000"))
@@ -109,15 +109,15 @@ class TutorServiceImplTest {
                     new WeeklyTimeRange((short) 0, LocalTime.of(8, 0), LocalTime.of(9, 0))));
     }
 
-    private static TutorPublication publication() {
+    private static TutorPublicationDTO publication() {
         return basePublication().build();
     }
 
-    private static TutorPublication publicationWithPhoto(final ImageContent photo) {
+    private static TutorPublicationDTO publicationWithPhoto(final ImageContentDTO photo) {
         return basePublication().profilePhoto(photo).build();
     }
 
-    private static TutorPublication presencialPublication(final long neighborhoodId) {
+    private static TutorPublicationDTO presencialPublication(final long neighborhoodId) {
         return basePublication().modalities(EnumSet.of(Modality.PRESENCIAL)).neighborhoodId(neighborhoodId).build();
     }
 
@@ -173,7 +173,7 @@ class TutorServiceImplTest {
     void publishStoresTheUploadedPhotoOnTheAccountAndCreatesTheProfileForTheUpdatedUser() {
         // Arrange
         final Tutor created = publishedTutor();
-        final ImageContent photo = new ImageContent(new byte[] { 1, 2, 3 }, "image/png");
+        final ImageContentDTO photo = new ImageContentDTO(new byte[] { 1, 2, 3 }, "image/png");
         final User updatedUser = userWithPhoto();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
         when(userService.updateProfilePhoto(USER_ID, photo)).thenReturn(updatedUser);
@@ -271,7 +271,7 @@ class TutorServiceImplTest {
     void publishThrowsWhenALanguageIsRepeated() {
         // Arrange
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.empty());
-        final TutorPublication repeated = basePublication()
+        final TutorPublicationDTO repeated = basePublication()
                 .languages(Arrays.asList(
                         new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1),
                         new LanguageOffer(Language.EN, ProficiencyLevel.A1, ProficiencyLevel.A2)))
@@ -308,13 +308,13 @@ class TutorServiceImplTest {
     @Test
     void searchReturnsTheRequestedPageWithTheTotalCount() {
         // Arrange
-        final TutorSearchCriteria criteria = TutorSearchCriteria.builder().page(2).pageSize(2).build();
+        final TutorSearchCriteriaDTO criteria = TutorSearchCriteriaDTO.builder().page(2).pageSize(2).build();
         final List<Tutor> found = Arrays.asList(Tutor.builder(1L).build(), Tutor.builder(2L).build());
         when(tutorDao.count(criteria)).thenReturn(5);
         when(tutorDao.search(criteria)).thenReturn(found);
 
         // Act
-        final Page<Tutor> page = tutorService.search(criteria);
+        final PageDTO<Tutor> page = tutorService.search(criteria);
 
         // Assert
         assertEquals(found, page.getItems());
@@ -332,11 +332,11 @@ class TutorServiceImplTest {
     @Test
     void searchReturnsAnEmptyPageWhenNoTutorMatches() {
         // Arrange
-        final TutorSearchCriteria criteria = TutorSearchCriteria.builder().build();
+        final TutorSearchCriteriaDTO criteria = TutorSearchCriteriaDTO.builder().build();
         when(tutorDao.count(criteria)).thenReturn(0);
 
         // Act
-        final Page<Tutor> page = tutorService.search(criteria);
+        final PageDTO<Tutor> page = tutorService.search(criteria);
 
         // Assert
         assertTrue(page.isEmpty());
@@ -348,29 +348,29 @@ class TutorServiceImplTest {
     @Test
     void searchComposesRatingSummariesForEveryTutorInThePage() {
         // Arrange
-        final TutorSearchCriteria criteria = TutorSearchCriteria.builder().build();
+        final TutorSearchCriteriaDTO criteria = TutorSearchCriteriaDTO.builder().build();
         final Tutor tutorA = Tutor.builder(1L).build();
         final Tutor tutorB = Tutor.builder(2L).build();
-        final RatingSummary summaryA = new RatingSummary(new BigDecimal("4.5"), 8);
+        final RatingSummaryDTO summaryA = new RatingSummaryDTO(new BigDecimal("4.5"), 8);
         when(tutorDao.count(criteria)).thenReturn(2);
         when(tutorDao.search(criteria)).thenReturn(List.of(tutorA, tutorB));
         when(reviewService.getSummaries(eq(List.of(1L, 2L)))).thenReturn(Map.of(1L, summaryA));
 
         // Act
-        final Page<Tutor> page = tutorService.search(criteria);
+        final PageDTO<Tutor> page = tutorService.search(criteria);
 
         // Assert
         final Map<Long, Tutor> byId = page.getItems().stream()
                 .collect(Collectors.toMap(Tutor::getId, t -> t));
         assertEquals(summaryA, byId.get(1L).getRating());
-        assertEquals(RatingSummary.EMPTY, byId.get(2L).getRating());
+        assertEquals(RatingSummaryDTO.EMPTY, byId.get(2L).getRating());
     }
 
     @Test
     void searchForYouReplacesTheChosenLanguageFiltersWithTheStudentLanguages() {
         // Arrange
         final List<StudentLanguage> studying = List.of(new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.B1, null));
-        final TutorSearchCriteria criteria = TutorSearchCriteria.builder()
+        final TutorSearchCriteriaDTO criteria = TutorSearchCriteriaDTO.builder()
                 .language(Language.DE)
                 .minLevel(ProficiencyLevel.C1)
                 .forYouUserId(USER_ID)
@@ -383,7 +383,7 @@ class TutorServiceImplTest {
                 && c.getStudentLanguages().equals(studying)))).thenReturn(found);
 
         // Act
-        final Page<Tutor> page = tutorService.search(criteria);
+        final PageDTO<Tutor> page = tutorService.search(criteria);
 
         // Assert
         assertEquals(found, page.getItems());
@@ -392,7 +392,7 @@ class TutorServiceImplTest {
     @Test
     void searchForYouWithoutStudentLanguagesKeepsTheChosenFilters() {
         // Arrange
-        final TutorSearchCriteria criteria = TutorSearchCriteria.builder()
+        final TutorSearchCriteriaDTO criteria = TutorSearchCriteriaDTO.builder()
                 .language(Language.DE)
                 .forYouUserId(USER_ID)
                 .build();
@@ -402,7 +402,7 @@ class TutorServiceImplTest {
         when(tutorDao.search(criteria)).thenReturn(found);
 
         // Act
-        final Page<Tutor> page = tutorService.search(criteria);
+        final PageDTO<Tutor> page = tutorService.search(criteria);
 
         // Assert
         assertEquals(found, page.getItems());
@@ -425,7 +425,7 @@ class TutorServiceImplTest {
     void getPublishedByIdComposesTheTutorsRatingSummary() {
         // Arrange
         final Tutor tutor = publishedTutor();
-        final RatingSummary summary = new RatingSummary(new BigDecimal("4.5"), 8);
+        final RatingSummaryDTO summary = new RatingSummaryDTO(new BigDecimal("4.5"), 8);
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(tutor));
         when(reviewService.getSummary(USER_ID)).thenReturn(summary);
 
@@ -492,7 +492,7 @@ class TutorServiceImplTest {
     void updateProfileStoresTheNewPhotoOnTheAccountWhenOneIsGiven() {
         // Arrange
         final Tutor existing = publishedTutor();
-        final ImageContent photo = new ImageContent(new byte[] { 1, 2, 3 }, "image/png");
+        final ImageContentDTO photo = new ImageContentDTO(new byte[] { 1, 2, 3 }, "image/png");
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(existing));
         when(userService.updateProfilePhoto(USER_ID, photo)).thenReturn(userWithPhoto());
 
@@ -537,7 +537,7 @@ class TutorServiceImplTest {
     void updateProfileThrowsWhenALanguageIsRepeated() {
         // Arrange
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(publishedTutor()));
-        final TutorPublication repeated = basePublication()
+        final TutorPublicationDTO repeated = basePublication()
                 .languages(Arrays.asList(
                         new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1),
                         new LanguageOffer(Language.EN, ProficiencyLevel.A1, ProficiencyLevel.A2)))
@@ -554,18 +554,18 @@ class TutorServiceImplTest {
     @Test
     void recommendReturnsTutorsRankedWithAffinityScore() {
         // Arrange
-        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+        final TutorRecommendationCriteriaDTO criteria = TutorRecommendationCriteriaDTO.builder(Language.EN)
                 .level(ProficiencyLevel.B1)
                 .modality(Modality.VIRTUAL)
                 .maxHourlyRate(new BigDecimal("6000"))
                 .build();
         when(tutorDao.recommend(criteria))
-                .thenReturn(Collections.singletonList(new TutorMatch(publishedTutor(), 85)));
+                .thenReturn(Collections.singletonList(new TutorMatchDTO(publishedTutor(), 85)));
         when(reviewService.getSummaries(Collections.singletonList(USER_ID)))
                 .thenReturn(Collections.emptyMap());
 
         // Act
-        final List<TutorMatch> matches = tutorService.recommend(criteria);
+        final List<TutorMatchDTO> matches = tutorService.recommend(criteria);
 
         // Assert
         assertEquals(1, matches.size());
@@ -576,13 +576,13 @@ class TutorServiceImplTest {
     @Test
     void recommendReturnsEmptyListWhenDaoReturnsNoRankedTutors() {
         // Arrange
-        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+        final TutorRecommendationCriteriaDTO criteria = TutorRecommendationCriteriaDTO.builder(Language.EN)
                 .level(ProficiencyLevel.B1)
                 .build();
         when(tutorDao.recommend(criteria)).thenReturn(Collections.emptyList());
 
         // Act
-        final List<TutorMatch> matches = tutorService.recommend(criteria);
+        final List<TutorMatchDTO> matches = tutorService.recommend(criteria);
 
         // Assert
         assertTrue(matches.isEmpty());
@@ -591,14 +591,14 @@ class TutorServiceImplTest {
     @Test
     void recommendComposesTheRatingSummaryOfEachRecommendedTutorAndKeepsItsAffinity() {
         // Arrange
-        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN).build();
-        final RatingSummary summary = new RatingSummary(new BigDecimal("4.5"), 8);
+        final TutorRecommendationCriteriaDTO criteria = TutorRecommendationCriteriaDTO.builder(Language.EN).build();
+        final RatingSummaryDTO summary = new RatingSummaryDTO(new BigDecimal("4.5"), 8);
         when(tutorDao.recommend(criteria))
-                .thenReturn(Collections.singletonList(new TutorMatch(Tutor.builder(1L).build(), 66)));
+                .thenReturn(Collections.singletonList(new TutorMatchDTO(Tutor.builder(1L).build(), 66)));
         when(reviewService.getSummaries(eq(List.of(1L)))).thenReturn(Map.of(1L, summary));
 
         // Act
-        final List<TutorMatch> matches = tutorService.recommend(criteria);
+        final List<TutorMatchDTO> matches = tutorService.recommend(criteria);
 
         // Assert
         assertEquals(summary, matches.get(0).getTutor().getRating());
@@ -608,16 +608,16 @@ class TutorServiceImplTest {
     @Test
     void recommendGivesAnEmptyRatingToTutorsWithoutReviews() {
         // Arrange
-        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN).build();
+        final TutorRecommendationCriteriaDTO criteria = TutorRecommendationCriteriaDTO.builder(Language.EN).build();
         when(tutorDao.recommend(criteria))
-                .thenReturn(Collections.singletonList(new TutorMatch(Tutor.builder(1L).build(), 100)));
+                .thenReturn(Collections.singletonList(new TutorMatchDTO(Tutor.builder(1L).build(), 100)));
         when(reviewService.getSummaries(eq(List.of(1L)))).thenReturn(Collections.emptyMap());
 
         // Act
-        final List<TutorMatch> matches = tutorService.recommend(criteria);
+        final List<TutorMatchDTO> matches = tutorService.recommend(criteria);
 
         // Assert
-        assertEquals(RatingSummary.EMPTY, matches.get(0).getTutor().getRating());
+        assertEquals(RatingSummaryDTO.EMPTY, matches.get(0).getTutor().getRating());
     }
 
     // ---- categories --------------------------------------------------------
@@ -637,7 +637,7 @@ class TutorServiceImplTest {
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
         when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), any()))
                 .thenReturn(created);
-        final TutorPublication publication = basePublication().categories(firstCategories(chosen)).build();
+        final TutorPublicationDTO publication = basePublication().categories(firstCategories(chosen)).build();
 
         // Act
         final Tutor published = tutorService.publish(USER_ID, publication);
@@ -651,7 +651,7 @@ class TutorServiceImplTest {
     void publishThrowsWhenMoreThanTheMaximumCategoriesAreChosen(final int chosen) {
         // Arrange
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.empty());
-        final TutorPublication tooMany = basePublication().categories(firstCategories(chosen)).build();
+        final TutorPublicationDTO tooMany = basePublication().categories(firstCategories(chosen)).build();
 
         // Act
         final TooManyCategoriesException thrown = assertThrows(TooManyCategoriesException.class,
@@ -668,7 +668,7 @@ class TutorServiceImplTest {
     void updateProfileThrowsWhenMoreThanTheMaximumCategoriesAreChosen(final int chosen) {
         // Arrange
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(publishedTutor()));
-        final TutorPublication tooMany = basePublication().categories(firstCategories(chosen)).build();
+        final TutorPublicationDTO tooMany = basePublication().categories(firstCategories(chosen)).build();
 
         // Act
         final TooManyCategoriesException thrown = assertThrows(TooManyCategoriesException.class,

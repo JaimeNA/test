@@ -6,11 +6,11 @@ import java.util.Set;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
-import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.TutorCategory;
-import ar.edu.itba.paw.model.TutorSearchCriteria;
+import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.TutorSortField;
 
 /**
@@ -93,7 +93,7 @@ public class TutorSearchForm {
     public void setPage(final int page) { this.page = page; }
 
     /** Fixed for now: no page-size selector, and no query param can override it. */
-    public int getPageSize() { return Page.DEFAULT_PAGE_SIZE; }
+    public int getPageSize() { return PageDTO.DEFAULT_PAGE_SIZE; }
 
     public BigDecimal getPriceFloor() { return PRICE_FLOOR; }
 
@@ -127,8 +127,8 @@ public class TutorSearchForm {
      *               only when {@link #isForYou()}, and the service decides what
      *               "tutors for you" means for that user.
      */
-    public TutorSearchCriteria toCriteria(final Long userId) {
-        return TutorSearchCriteria.builder()
+    public TutorSearchCriteriaDTO toCriteria(final Long userId) {
+        return TutorSearchCriteriaDTO.builder()
                 .query(getQ())
                 .language(language)
                 .minLevel(level)

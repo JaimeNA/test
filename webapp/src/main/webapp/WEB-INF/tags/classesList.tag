@@ -5,7 +5,7 @@
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="paw" uri="http://paw.itba.edu.ar/tags/functions" %>
 <%@ attribute name="rows" required="true" rtexprvalue="true" type="java.util.List"
-             description="the classes to list, each a ReservationWithCounterpart" %>
+             description="the classes to list, each a ReservationWithCounterpartDTO" %>
 <%@ attribute name="tutorSide" required="false" rtexprvalue="true" type="java.lang.Boolean"
              description="true for the tutor's side (accepts/declines), false/absent for the student's" %>
 <%@ attribute name="totalItems" required="true" rtexprvalue="true" type="java.lang.Integer"

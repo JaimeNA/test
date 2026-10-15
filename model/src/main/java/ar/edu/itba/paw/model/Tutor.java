@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.model;
 
+import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -122,7 +124,7 @@ public class Tutor {
 
     /** Not stored with the profile: the service attaches it from the reviews. */
     @Transient
-    private RatingSummary rating = RatingSummary.EMPTY;
+    private RatingSummaryDTO rating = RatingSummaryDTO.EMPTY;
 
     protected Tutor() {
         // For Hibernate.
@@ -212,7 +214,7 @@ public class Tutor {
         return Collections.unmodifiableList(availability);
     }
 
-    public RatingSummary getRating() {
+    public RatingSummaryDTO getRating() {
         return rating;
     }
 
@@ -350,7 +352,7 @@ public class Tutor {
         private OffsetDateTime createdAt;
         private List<TutorLanguage> languages = new ArrayList<>();
         private List<WeeklyTimeRange> availability = Collections.emptyList();
-        private RatingSummary rating = RatingSummary.EMPTY;
+        private RatingSummaryDTO rating = RatingSummaryDTO.EMPTY;
 
         private Builder(final long id) {
             this.id = id;
@@ -411,7 +413,7 @@ public class Tutor {
             return this;
         }
 
-        public Builder rating(final RatingSummary rating) {
+        public Builder rating(final RatingSummaryDTO rating) {
             this.rating = rating;
             return this;
         }

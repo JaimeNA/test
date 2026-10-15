@@ -1,11 +1,14 @@
-package ar.edu.itba.paw.model;
+package ar.edu.itba.paw.model.dto;
+
+import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.WeeklyGrid;
 
 /**
  * What the tutor page paints: the tutor, the agenda they published and the
  * hours already taken by single and recurring classes, both grids read on the
  * viewer's clock for the same seven days.
  */
-public final class BookingCalendar {
+public final class BookingCalendarDTO {
 
     private final Tutor tutor;
     private final WeeklyGrid availability;
@@ -13,8 +16,8 @@ public final class BookingCalendar {
     private final WeeklyGrid recurringBooked;
     private final WeeklyGrid effectiveRecurringBooked;
 
-    public BookingCalendar(final Tutor tutor, final WeeklyGrid availability, final WeeklyGrid booked,
-                           final WeeklyGrid recurringBooked, final WeeklyGrid effectiveRecurringBooked) {
+    public BookingCalendarDTO(final Tutor tutor, final WeeklyGrid availability, final WeeklyGrid booked,
+                              final WeeklyGrid recurringBooked, final WeeklyGrid effectiveRecurringBooked) {
         this.tutor = tutor;
         this.availability = availability;
         this.booked = booked;
@@ -22,12 +25,12 @@ public final class BookingCalendar {
         this.effectiveRecurringBooked = effectiveRecurringBooked;
     }
 
-    public BookingCalendar(final Tutor tutor, final WeeklyGrid availability, final WeeklyGrid booked,
-                           final WeeklyGrid recurringBooked) {
+    public BookingCalendarDTO(final Tutor tutor, final WeeklyGrid availability, final WeeklyGrid booked,
+                              final WeeklyGrid recurringBooked) {
         this(tutor, availability, booked, recurringBooked, null);
     }
 
-    public BookingCalendar(final Tutor tutor, final WeeklyGrid availability, final WeeklyGrid booked) {
+    public BookingCalendarDTO(final Tutor tutor, final WeeklyGrid availability, final WeeklyGrid booked) {
         this(tutor, availability, booked, null, null);
     }
 

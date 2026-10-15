@@ -42,9 +42,9 @@ import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
-import ar.edu.itba.paw.model.TutorMatch;
-import ar.edu.itba.paw.model.TutorRecommendationCriteria;
-import ar.edu.itba.paw.model.TutorSearchCriteria;
+import ar.edu.itba.paw.model.dto.TutorMatchDTO;
+import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
+import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
@@ -1024,14 +1024,14 @@ class TutorJpaDaoTest {
         insertProfile(t3, null, "Presentation 3", true, Modality.VIRTUAL, null, JANUARY);
         insertLanguage(t3, "de", "A1", "C2", "4000");
 
-        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+        final TutorRecommendationCriteriaDTO criteria = TutorRecommendationCriteriaDTO.builder(Language.EN)
                 .level(ProficiencyLevel.A1)
                 .modality(Modality.VIRTUAL)
                 .maxHourlyRate(new BigDecimal("6000"))
                 .build();
 
         // Act
-        final List<TutorMatch> recommendations = tutorDao.recommend(criteria);
+        final List<TutorMatchDTO> recommendations = tutorDao.recommend(criteria);
 
         // Assert
         final List<Long> rankedIds = recommendations.stream()
@@ -1052,14 +1052,14 @@ class TutorJpaDaoTest {
         insertProfile(t1, null, "Presentation 1", true, Modality.PRESENCIAL, null, JANUARY);
         insertLanguage(t1, "de", "C1", "C2", "12000");
 
-        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+        final TutorRecommendationCriteriaDTO criteria = TutorRecommendationCriteriaDTO.builder(Language.EN)
                 .level(ProficiencyLevel.A1)
                 .modality(Modality.VIRTUAL)
                 .maxHourlyRate(new BigDecimal("5000"))
                 .build();
 
         // Act: search for EN (which nobody teaches)
-        final List<TutorMatch> recommendations = tutorDao.recommend(criteria);
+        final List<TutorMatchDTO> recommendations = tutorDao.recommend(criteria);
 
         // Assert: no tutors teaching EN exist
         assertTrue(recommendations.isEmpty());
@@ -1075,12 +1075,12 @@ class TutorJpaDaoTest {
         final long tutor = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
         insertCategory(tutor, TutorCategory.LEGAL);
         insertCategory(tutor, TutorCategory.HEALTH);
-        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+        final TutorRecommendationCriteriaDTO criteria = TutorRecommendationCriteriaDTO.builder(Language.EN)
                 .categories(categoriesOf(chosen))
                 .build();
 
         // Act
-        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+        final List<TutorMatchDTO> matches = tutorDao.recommend(criteria);
 
         // Assert
         assertEquals(expectedAffinity, affinityOf(matches, tutor));
@@ -1094,12 +1094,12 @@ class TutorJpaDaoTest {
         final long tutor = insertUser(CARLA_EMAIL, "Carla Diaz");
         insertProfile(tutor, null, "Presentation", true, Modality.VIRTUAL, null, JANUARY);
         insertLanguage(tutor, "en", "B1", "B2", "8000");
-        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+        final TutorRecommendationCriteriaDTO criteria = TutorRecommendationCriteriaDTO.builder(Language.EN)
                 .level(level)
                 .build();
 
         // Act
-        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+        final List<TutorMatchDTO> matches = tutorDao.recommend(criteria);
 
         // Assert
         assertEquals(expectedAffinity, affinityOf(matches, tutor));
@@ -1118,12 +1118,12 @@ class TutorJpaDaoTest {
         // Arrange
         final long tutor = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
         insertAvailability(tutor, MONDAY, slotStart, slotEnd);
-        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+        final TutorRecommendationCriteriaDTO criteria = TutorRecommendationCriteriaDTO.builder(Language.EN)
                 .timeBands(Collections.singleton(band))
                 .build();
 
         // Act
-        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+        final List<TutorMatchDTO> matches = tutorDao.recommend(criteria);
 
         // Assert
         assertEquals(expectedAffinity, affinityOf(matches, tutor));
@@ -1136,12 +1136,12 @@ class TutorJpaDaoTest {
         // Arrange
         final long tutor = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
         insertAvailability(tutor, weekday, "10:00:00", "11:00:00");
-        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+        final TutorRecommendationCriteriaDTO criteria = TutorRecommendationCriteriaDTO.builder(Language.EN)
                 .weekend(true)
                 .build();
 
         // Act
-        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+        final List<TutorMatchDTO> matches = tutorDao.recommend(criteria);
 
         // Assert
         assertEquals(expectedAffinity, affinityOf(matches, tutor));
@@ -1152,12 +1152,12 @@ class TutorJpaDaoTest {
         // Arrange
         final long tutor = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
         insertExpiredAvailability(tutor, MONDAY, "08:00:00", "10:00:00");
-        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+        final TutorRecommendationCriteriaDTO criteria = TutorRecommendationCriteriaDTO.builder(Language.EN)
                 .timeBands(Collections.singleton(TimeBand.MORNING))
                 .build();
 
         // Act
-        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+        final List<TutorMatchDTO> matches = tutorDao.recommend(criteria);
 
         // Assert
         assertEquals(0, affinityOf(matches, tutor));
@@ -1171,12 +1171,12 @@ class TutorJpaDaoTest {
         final long tutor = insertUser(CARLA_EMAIL, "Carla Diaz");
         insertProfile(tutor, null, "Presentation", true, Modality.VIRTUAL, null, JANUARY);
         insertLanguage(tutor, "en", "A1", "C2", "6000");
-        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+        final TutorRecommendationCriteriaDTO criteria = TutorRecommendationCriteriaDTO.builder(Language.EN)
                 .maxHourlyRate(maxPrice)
                 .build();
 
         // Act
-        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+        final List<TutorMatchDTO> matches = tutorDao.recommend(criteria);
 
         // Assert
         assertEquals(expectedAffinity, affinityOf(matches, tutor));
@@ -1193,13 +1193,13 @@ class TutorJpaDaoTest {
         insertProfile(tutor, null, "Presentation", true, Modality.VIRTUAL, null, JANUARY);
         insertLanguage(tutor, "en", "A1", "A2", "9000");
         insertLanguage(tutor, "de", "A1", "C2", "1000");
-        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+        final TutorRecommendationCriteriaDTO criteria = TutorRecommendationCriteriaDTO.builder(Language.EN)
                 .level(ProficiencyLevel.C1)
                 .maxHourlyRate(new BigDecimal("2000"))
                 .build();
 
         // Act
-        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+        final List<TutorMatchDTO> matches = tutorDao.recommend(criteria);
 
         // Assert
         assertEquals(0, affinityOf(matches, tutor));
@@ -1210,10 +1210,10 @@ class TutorJpaDaoTest {
         // Arrange
         final long visible = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
         tutorWith("draft@example.com", "Draft", false, Modality.VIRTUAL, "en");
-        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN).build();
+        final TutorRecommendationCriteriaDTO criteria = TutorRecommendationCriteriaDTO.builder(Language.EN).build();
 
         // Act
-        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+        final List<TutorMatchDTO> matches = tutorDao.recommend(criteria);
 
         // Assert
         final List<Long> ids = matches.stream().map(match -> match.getTutor().getId()).collect(Collectors.toList());
@@ -1225,12 +1225,12 @@ class TutorJpaDaoTest {
         // Arrange
         final long own = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
         final long other = tutorWith("other@example.com", "Other", true, Modality.VIRTUAL, "en");
-        final TutorRecommendationCriteria criteria = TutorRecommendationCriteria.builder(Language.EN)
+        final TutorRecommendationCriteriaDTO criteria = TutorRecommendationCriteriaDTO.builder(Language.EN)
                 .excludeTutorId(own)
                 .build();
 
         // Act
-        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+        final List<TutorMatchDTO> matches = tutorDao.recommend(criteria);
 
         // Assert
         final List<Long> ids = matches.stream().map(match -> match.getTutor().getId()).collect(Collectors.toList());
@@ -1239,16 +1239,16 @@ class TutorJpaDaoTest {
 
     // ---- fixture helpers (raw SQL only) ----------------------------------
 
-    private static int affinityOf(final List<TutorMatch> matches, final long tutorId) {
+    private static int affinityOf(final List<TutorMatchDTO> matches, final long tutorId) {
         return matches.stream()
                 .filter(match -> match.getTutor().getId() == tutorId)
-                .mapToInt(TutorMatch::getAffinityPercent)
+                .mapToInt(TutorMatchDTO::getAffinityPercent)
                 .findFirst()
                 .orElse(-1);
     }
 
-    private static TutorSearchCriteria.Builder criteria() {
-        return TutorSearchCriteria.builder();
+    private static TutorSearchCriteriaDTO.Builder criteria() {
+        return TutorSearchCriteriaDTO.builder();
     }
 
     private static List<Long> idsOf(final List<Tutor> tutors) {

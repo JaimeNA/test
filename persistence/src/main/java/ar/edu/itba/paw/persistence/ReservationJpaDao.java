@@ -19,12 +19,12 @@ import org.hibernate.type.OffsetDateTimeType;
 import org.hibernate.type.StandardBasicTypes;
 import org.springframework.stereotype.Repository;
 
-import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
-import ar.edu.itba.paw.model.ReservationWithCounterpart;
+import ar.edu.itba.paw.model.dto.ReservationWithCounterpartDTO;
 
 /**
  * {@code reservations} and {@code class_records} stay native SQL only where
@@ -87,14 +87,14 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
-    public List<ReservationWithCounterpart> findByStudentIdWithTutorName(final long studentId, final int page,
+    public List<ReservationWithCounterpartDTO> findByStudentIdWithTutorName(final long studentId, final int page,
                                                                           final int pageSize) {
         return queryWithCounterpart(SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME, "studentId", studentId, page, pageSize,
                 null);
     }
 
     @Override
-    public List<ReservationWithCounterpart> findByTutorIdWithStudentName(final long tutorId, final int page,
+    public List<ReservationWithCounterpartDTO> findByTutorIdWithStudentName(final long tutorId, final int page,
                                                                           final int pageSize,
                                                                           final ReservationState stateFilter) {
         final String sql = SELECT_BY_TUTOR_ID_WITH_STUDENT_NAME
@@ -104,7 +104,7 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @SuppressWarnings("unchecked")
-    private List<ReservationWithCounterpart> queryWithCounterpart(final String sql, final String idParam,
+    private List<ReservationWithCounterpartDTO> queryWithCounterpart(final String sql, final String idParam,
                                                                     final long idValue, final int page,
                                                                     final int pageSize,
                                                                     final ReservationState stateFilter) {
@@ -143,8 +143,8 @@ public class ReservationJpaDao implements ReservationDao {
         return rows.stream().map(ReservationJpaDao::toReservationWithCounterpart).collect(Collectors.toList());
     }
 
-    private static ReservationWithCounterpart toReservationWithCounterpart(final Object[] row) {
-        return new ReservationWithCounterpart(toReservation(row), (String) row[12], (String) row[13]);
+    private static ReservationWithCounterpartDTO toReservationWithCounterpart(final Object[] row) {
+        return new ReservationWithCounterpartDTO(toReservation(row), (String) row[12], (String) row[13]);
     }
 
     private static Reservation toReservation(final Object[] row) {
@@ -230,7 +230,7 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
-    public Page<Reservation> findConfirmedBetween(final OffsetDateTime from,
+    public PageDTO<Reservation> findConfirmedBetween(final OffsetDateTime from,
                                                         final OffsetDateTime to, final int page, final int pageSize) {
         final Number total = (Number) em.createNativeQuery("""
             SELECT COUNT(*)
@@ -258,7 +258,7 @@ public class ReservationJpaDao implements ReservationDao {
                 .getResultList();
 
         if (rawIds.isEmpty()) {
-            return new Page<>(List.of(), page, pageSize, total.intValue());
+            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
         }
 
         final List<Long> ids = rawIds.stream().map(Number::longValue).toList();
@@ -277,7 +277,7 @@ public class ReservationJpaDao implements ReservationDao {
                 .filter(Objects::nonNull)
                 .toList();
 
-        return new Page<>(items, page, pageSize, total.intValue());
+        return new PageDTO<>(items, page, pageSize, total.intValue());
     }
 
     @Override

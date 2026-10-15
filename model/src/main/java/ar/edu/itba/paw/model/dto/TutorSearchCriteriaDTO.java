@@ -1,4 +1,13 @@
-package ar.edu.itba.paw.model;
+package ar.edu.itba.paw.model.dto;
+
+import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.Modality;
+import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.SortDirection;
+import ar.edu.itba.paw.model.StudentLanguage;
+import ar.edu.itba.paw.model.TimeBand;
+import ar.edu.itba.paw.model.TutorCategory;
+import ar.edu.itba.paw.model.TutorSortField;
 
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -11,7 +20,7 @@ import java.util.Set;
  * builds one from the form, the service completes the language the free text
  * names, and the DAO turns it into dynamic SQL.
  */
-public class TutorSearchCriteria {
+public class TutorSearchCriteriaDTO {
 
     private final String query;
     private final Language queryLanguage;
@@ -37,7 +46,7 @@ public class TutorSearchCriteria {
     private final int page;
     private final int pageSize;
 
-    private TutorSearchCriteria(Builder b) {
+    private TutorSearchCriteriaDTO(Builder b) {
         this.query = b.query;
         this.queryLanguage = b.queryLanguage;
         this.language = b.language;
@@ -78,7 +87,7 @@ public class TutorSearchCriteria {
     }
 
     /** Same criteria, with the language the free text named (resolved by the service). */
-    public TutorSearchCriteria withQueryLanguage(final Language queryLanguage) {
+    public TutorSearchCriteriaDTO withQueryLanguage(final Language queryLanguage) {
         return toBuilder().queryLanguage(queryLanguage).build();
     }
 
@@ -122,7 +131,7 @@ public class TutorSearchCriteria {
         private TutorSortField sortField = TutorSortField.NEWEST;
         private SortDirection sortDirection = SortDirection.DESC;
         private int page = 1;
-        private int pageSize = Page.DEFAULT_PAGE_SIZE;
+        private int pageSize = PageDTO.DEFAULT_PAGE_SIZE;
 
         private Builder() { }
 
@@ -143,6 +152,6 @@ public class TutorSearchCriteria {
         public Builder page(int page) { this.page = page; return this; }
         public Builder pageSize(int pageSize) { this.pageSize = pageSize; return this; }
 
-        public TutorSearchCriteria build() { return new TutorSearchCriteria(this); }
+        public TutorSearchCriteriaDTO build() { return new TutorSearchCriteriaDTO(this); }
     }
 }

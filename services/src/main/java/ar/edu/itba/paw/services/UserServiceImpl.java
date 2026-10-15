@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import ar.edu.itba.paw.model.ImageContent;
+import ar.edu.itba.paw.model.dto.ImageContentDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
@@ -82,7 +82,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public User create(final String email, final String name, final String password, final String locale,
-                       final ZoneId timezone, final ImageContent profilePhoto) {
+                       final ZoneId timezone, final ImageContentDTO profilePhoto) {
         // Stored first so the user row is born pointing at its photo: no
         // second UPDATE, and a duplicate email below rolls the orphan image
         // back with the rest of the transaction.
@@ -124,7 +124,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public User updateProfile(final long userId, final String name, final String locale,
-                               final ZoneId timezone, final ImageContent profilePhoto, final Language nativeLanguage,
+                               final ZoneId timezone, final ImageContentDTO profilePhoto, final Language nativeLanguage,
                                final List<StudentLanguage> languages) {
         final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
         requireNoRepeatedLanguage(languages);
@@ -152,7 +152,7 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public User updateProfilePhoto(final long userId, final ImageContent profilePhoto) {
+    public User updateProfilePhoto(final long userId, final ImageContentDTO profilePhoto) {
         final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
         final Long oldProfileImageId = current.getProfileImageId();
 

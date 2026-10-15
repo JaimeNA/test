@@ -16,17 +16,17 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Neighborhood;
-import ar.edu.itba.paw.model.Page;
-import ar.edu.itba.paw.model.RatingSummary;
+import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
-import ar.edu.itba.paw.model.TutorMatch;
-import ar.edu.itba.paw.model.TutorPublication;
-import ar.edu.itba.paw.model.TutorRecommendationCriteria;
-import ar.edu.itba.paw.model.TutorSearchCriteria;
+import ar.edu.itba.paw.model.dto.TutorMatchDTO;
+import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
+import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
+import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
@@ -77,7 +77,7 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional
     @Override
-    public Tutor publish(final long userId, final TutorPublication publication) {
+    public Tutor publish(final long userId, final TutorPublicationDTO publication) {
         // tutor_profiles.tutor_id is the user's own id (1:1, no surrogate),
         // so a second publish would otherwise reach the DAO and blow up on
         // the primary key: catch it here as the domain rule it actually is.
@@ -165,17 +165,17 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional(readOnly = true)
     @Override
-    public Page<Tutor> search(final TutorSearchCriteria criteria) {
-        final TutorSearchCriteria forYou = withForYouLanguages(criteria);
+    public PageDTO<Tutor> search(final TutorSearchCriteriaDTO criteria) {
+        final TutorSearchCriteriaDTO forYou = withForYouLanguages(criteria);
         // Typing a language's name (e.g. "aleman") also finds the tutors teaching it.
-        final TutorSearchCriteria resolved = languageNameMatcher.match(forYou.getQuery())
+        final TutorSearchCriteriaDTO resolved = languageNameMatcher.match(forYou.getQuery())
                 .map(forYou::withQueryLanguage)
                 .orElse(forYou);
 
         final int totalItems = tutorDao.count(resolved);
         final List<Tutor> tutors = totalItems == 0 ? Collections.emptyList() : tutorDao.search(resolved);
 
-        return new Page<>(withRatings(tutors), resolved.getPage(), resolved.getPageSize(), totalItems);
+        return new PageDTO<>(withRatings(tutors), resolved.getPage(), resolved.getPageSize(), totalItems);
     }
 
     /**
@@ -183,7 +183,7 @@ public class TutorServiceImpl implements TutorService {
      * language/level filters they picked by hand. A student with none loaded
      * gets the search as filtered, so the shortcut never empties the listing.
      */
-    private TutorSearchCriteria withForYouLanguages(final TutorSearchCriteria criteria) {
+    private TutorSearchCriteriaDTO withForYouLanguages(final TutorSearchCriteriaDTO criteria) {
         if (criteria.getForYouUserId() == null) {
             return criteria;
         }
@@ -204,15 +204,15 @@ public class TutorServiceImpl implements TutorService {
             return tutors;
         }
         final List<Long> ids = tutors.stream().map(Tutor::getId).collect(Collectors.toList());
-        final Map<Long, RatingSummary> summaries = reviewService.getSummaries(ids);
+        final Map<Long, RatingSummaryDTO> summaries = reviewService.getSummaries(ids);
         return tutors.stream()
                 .map(tutor -> withRating(tutor, summaries))
                 .collect(Collectors.toList());
     }
 
-    private static Tutor withRating(final Tutor tutor, final Map<Long, RatingSummary> summaries) {
+    private static Tutor withRating(final Tutor tutor, final Map<Long, RatingSummaryDTO> summaries) {
         return tutor.toBuilder()
-                .rating(summaries.getOrDefault(tutor.getId(), RatingSummary.EMPTY))
+                .rating(summaries.getOrDefault(tutor.getId(), RatingSummaryDTO.EMPTY))
                 .build();
     }
 
@@ -228,7 +228,7 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional
     @Override
-    public Tutor updateProfile(final long tutorId, final TutorPublication publication) {
+    public Tutor updateProfile(final long tutorId, final TutorPublicationDTO publication) {
         final Tutor current = tutorDao.findPublishedById(tutorId)
                 .orElseThrow(() -> new TutorNotFoundException(tutorId));
         requireNoRepeatedLanguage(publication.getLanguages());
@@ -265,16 +265,16 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional(readOnly = true)
     @Override
-    public List<TutorMatch> recommend(final TutorRecommendationCriteria criteria) {
-        final List<TutorMatch> matches = tutorDao.recommend(criteria);
+    public List<TutorMatchDTO> recommend(final TutorRecommendationCriteriaDTO criteria) {
+        final List<TutorMatchDTO> matches = tutorDao.recommend(criteria);
         if (matches.isEmpty()) {
             return matches;
         }
-        final Map<Long, RatingSummary> summaries = reviewService.getSummaries(matches.stream()
+        final Map<Long, RatingSummaryDTO> summaries = reviewService.getSummaries(matches.stream()
                 .map(match -> match.getTutor().getId())
                 .collect(Collectors.toList()));
         return matches.stream()
-                .map(match -> new TutorMatch(withRating(match.getTutor(), summaries), match.getAffinityPercent()))
+                .map(match -> new TutorMatchDTO(withRating(match.getTutor(), summaries), match.getAffinityPercent()))
                 .collect(Collectors.toList());
     }
 }

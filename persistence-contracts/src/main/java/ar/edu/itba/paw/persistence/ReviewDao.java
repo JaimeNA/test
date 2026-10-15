@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import ar.edu.itba.paw.model.RatingSummary;
+import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
 import ar.edu.itba.paw.model.Review;
 
 public interface ReviewDao {
@@ -21,5 +21,5 @@ public interface ReviewDao {
     int countByTutor(long tutorId);
 
     /** One entry per id that has at least one review; an id with none is simply absent. */
-    Map<Long, RatingSummary> getSummaries(List<Long> tutorIds);
+    Map<Long, RatingSummaryDTO> getSummaries(List<Long> tutorIds);
 }

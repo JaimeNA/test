@@ -9,9 +9,9 @@ import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Tutor;
-import ar.edu.itba.paw.model.TutorMatch;
-import ar.edu.itba.paw.model.TutorRecommendationCriteria;
-import ar.edu.itba.paw.model.TutorSearchCriteria;
+import ar.edu.itba.paw.model.dto.TutorMatchDTO;
+import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
+import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 
@@ -71,21 +71,21 @@ public interface TutorDao {
      * SQL. Each tutor comes with its user, all its languages and its
      * categories; the availability does not (the listing does not show it).
      */
-    List<Tutor> search(TutorSearchCriteria criteria);
+    List<Tutor> search(TutorSearchCriteriaDTO criteria);
 
     /** How many tutors match the criteria, ignoring page and order. */
-    int count(TutorSearchCriteria criteria);
+    int count(TutorSearchCriteriaDTO criteria);
 
     /** The published profile with that id, with its user, languages, categories and availability. */
     Optional<Tutor> findPublishedById(long tutorId);
 
     /**
      * The published tutors teaching the criteria's language, best affinity
-     * first and at most {@link TutorRecommendationCriteria#getLimit()} of them.
+     * first and at most {@link TutorRecommendationCriteriaDTO#getLimit()} of them.
      * The affinity (0–100) is the share of the other preferences each tutor
      * meets, computed in SQL; a tutor meeting none is still eligible. Each
      * tutor comes with its user, all its languages and its categories, as in
      * {@link #search}.
      */
-    List<TutorMatch> recommend(TutorRecommendationCriteria criteria);
+    List<TutorMatchDTO> recommend(TutorRecommendationCriteriaDTO criteria);
 }

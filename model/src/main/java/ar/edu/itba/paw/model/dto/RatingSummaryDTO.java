@@ -1,19 +1,19 @@
-package ar.edu.itba.paw.model;
+package ar.edu.itba.paw.model.dto;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Objects;
 
 /** A tutor's aggregate rating: the average of their reviews, and how many there are. */
-public class RatingSummary {
+public class RatingSummaryDTO {
 
     /** A tutor with no reviews yet: no average to show, nothing to round. */
-    public static final RatingSummary EMPTY = new RatingSummary(null, 0);
+    public static final RatingSummaryDTO EMPTY = new RatingSummaryDTO(null, 0);
 
     private final BigDecimal average;
     private final int count;
 
-    public RatingSummary(final BigDecimal average, final int count) {
+    public RatingSummaryDTO(final BigDecimal average, final int count) {
         this.average = average;
         this.count = count;
     }
@@ -36,8 +36,8 @@ public class RatingSummary {
     @Override
     public boolean equals(final Object o) {
         if (this == o) return true;
-        if (!(o instanceof RatingSummary)) return false;
-        final RatingSummary other = (RatingSummary) o;
+        if (!(o instanceof RatingSummaryDTO)) return false;
+        final RatingSummaryDTO other = (RatingSummaryDTO) o;
         if (count != other.count) return false;
         if (average == null) return other.average == null;
         return other.average != null && average.compareTo(other.average) == 0;

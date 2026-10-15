@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
-import ar.edu.itba.paw.model.ReservationWithCounterpart;
+import ar.edu.itba.paw.model.dto.ReservationWithCounterpartDTO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -224,7 +224,7 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final List<ReservationWithCounterpart> rows = reservationDao.findByStudentIdWithTutorName(studentId, 1, 1);
+        final List<ReservationWithCounterpartDTO> rows = reservationDao.findByStudentIdWithTutorName(studentId, 1, 1);
 
         // Assert
         assertEquals(1, rows.size());
@@ -239,7 +239,7 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final List<ReservationWithCounterpart> rows = reservationDao.findByTutorIdWithStudentName(tutorId, 1, 1, null);
+        final List<ReservationWithCounterpartDTO> rows = reservationDao.findByTutorIdWithStudentName(tutorId, 1, 1, null);
 
         // Assert
         assertEquals(1, rows.size());
@@ -255,7 +255,7 @@ class ReservationJpaDaoTest {
         final long confirmed = insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), CONFIRMED);
 
         // Act
-        final List<ReservationWithCounterpart> rows =
+        final List<ReservationWithCounterpartDTO> rows =
                 reservationDao.findByTutorIdWithStudentName(tutorId, 1, 10, ReservationState.CONFIRMED);
 
         // Assert
@@ -354,7 +354,7 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING); // newest, page 1
 
         // Act
-        final List<ReservationWithCounterpart> page2 = reservationDao.findByStudentIdWithTutorName(studentId, 2, 1);
+        final List<ReservationWithCounterpartDTO> page2 = reservationDao.findByStudentIdWithTutorName(studentId, 2, 1);
 
         // Assert
         assertEquals(1, page2.size());
@@ -369,7 +369,7 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING); // newest, page 1
 
         // Act
-        final List<ReservationWithCounterpart> page2 =
+        final List<ReservationWithCounterpartDTO> page2 =
                 reservationDao.findByTutorIdWithStudentName(tutorId, 2, 1, null);
 
         // Assert
@@ -385,7 +385,7 @@ class ReservationJpaDaoTest {
         final long higherId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final List<ReservationWithCounterpart> page2 = reservationDao.findByStudentIdWithTutorName(studentId, 2, 1);
+        final List<ReservationWithCounterpartDTO> page2 = reservationDao.findByStudentIdWithTutorName(studentId, 2, 1);
 
         // Assert
         assertEquals(1, page2.size());
@@ -401,7 +401,7 @@ class ReservationJpaDaoTest {
         final long higherId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final List<ReservationWithCounterpart> page2 =
+        final List<ReservationWithCounterpartDTO> page2 =
                 reservationDao.findByTutorIdWithStudentName(tutorId, 2, 1, null);
 
         // Assert

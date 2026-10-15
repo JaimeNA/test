@@ -8,9 +8,9 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 
-import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.ReservationState;
-import ar.edu.itba.paw.model.ReservationWithCounterpart;
+import ar.edu.itba.paw.model.dto.ReservationWithCounterpartDTO;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.webapp.form.ClassesPageForm;
@@ -49,15 +49,15 @@ public class ClassesController {
             @ModelAttribute("pageForm") final ClassesPageForm pageForm,
             @ModelAttribute("currentUser") final User currentUser
     ) {
-        final Page<ReservationWithCounterpart> studentClasses = reservationService.getByStudentIdWithTutorName(
+        final PageDTO<ReservationWithCounterpartDTO> studentClasses = reservationService.getByStudentIdWithTutorName(
                 currentUser.getUserId(), pageForm.getStudentPage(), pageForm.getStudentPageSize());
-        final Page<ReservationWithCounterpart> tutorClasses = reservationService.getByTutorIdWithStudentName(
+        final PageDTO<ReservationWithCounterpartDTO> tutorClasses = reservationService.getByTutorIdWithStudentName(
                 currentUser.getUserId(), pageForm.getTutorPage(), pageForm.getTutorPageSize(), state);
 
-        final Page<ar.edu.itba.paw.model.RecurringReservationWithCounterpart> studentRecurringClasses =
+        final PageDTO<ar.edu.itba.paw.model.RecurringReservationWithCounterpart> studentRecurringClasses =
                 recurringReservationService.getByStudentIdWithTutorName(
                         currentUser.getUserId(), 1, 50);
-        final Page<ar.edu.itba.paw.model.RecurringReservationWithCounterpart> tutorRecurringClasses =
+        final PageDTO<ar.edu.itba.paw.model.RecurringReservationWithCounterpart> tutorRecurringClasses =
                 recurringReservationService.getByTutorIdWithStudentName(
                         currentUser.getUserId(), 1, 50);
 

@@ -1,9 +1,9 @@
-package ar.edu.itba.paw.model;
+package ar.edu.itba.paw.model.dto;
 
 import java.util.Collections;
 import java.util.List;
 
-public class Page<T> {
+public class PageDTO<T> {
 
     public static final int DEFAULT_PAGE_SIZE = 12;
 
@@ -12,7 +12,7 @@ public class Page<T> {
     private final int pageSize;
     private final int totalItems;
 
-    public Page(List<T> items, int page, int pageSize, int totalItems) {
+    public PageDTO(List<T> items, int page, int pageSize, int totalItems) {
         this.items = Collections.unmodifiableList(items);
         this.page = page;
         this.pageSize = pageSize;

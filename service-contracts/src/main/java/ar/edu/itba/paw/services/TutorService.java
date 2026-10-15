@@ -2,12 +2,12 @@ package ar.edu.itba.paw.services;
 
 import java.util.List;
 
-import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Tutor;
-import ar.edu.itba.paw.model.TutorMatch;
-import ar.edu.itba.paw.model.TutorPublication;
-import ar.edu.itba.paw.model.TutorRecommendationCriteria;
-import ar.edu.itba.paw.model.TutorSearchCriteria;
+import ar.edu.itba.paw.model.dto.TutorMatchDTO;
+import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
+import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
+import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 
 public interface TutorService {
 
@@ -64,13 +64,13 @@ public interface TutorService {
      *                                                                          {@code
      *                                                                          TutorCategory.MAX_PER_TUTOR}.
      */
-    Tutor publish(long userId, TutorPublication publication);
+    Tutor publish(long userId, TutorPublicationDTO publication);
 
     /**
      * Page of published tutors matching the criteria. Filtering, ordering
      * and pagination are resolved in SQL.
      */
-    Page<Tutor> search(TutorSearchCriteria criteria);
+    PageDTO<Tutor> search(TutorSearchCriteriaDTO criteria);
 
     /**
      * The published profile with that id, with its languages and availability.
@@ -144,13 +144,13 @@ public interface TutorService {
      *                                                                          {@code
      *                                                                          TutorCategory.MAX_PER_TUTOR}.
      */
-    Tutor updateProfile(long tutorId, TutorPublication publication);
+    Tutor updateProfile(long tutorId, TutorPublicationDTO publication);
 
     /**
      * The tutors teaching the assistant's language, ranked by how many of the
      * other answers (level, modality, schedule, budget) they meet, with their
-     * rating. Up to {@link TutorRecommendationCriteria#getLimit()} of them,
+     * rating. Up to {@link TutorRecommendationCriteriaDTO#getLimit()} of them,
      * even if their affinity is 0: only the language filters.
      */
-    List<TutorMatch> recommend(TutorRecommendationCriteria criteria);
+    List<TutorMatchDTO> recommend(TutorRecommendationCriteriaDTO criteria);
 }

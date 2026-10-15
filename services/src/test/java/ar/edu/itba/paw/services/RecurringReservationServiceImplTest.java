@@ -19,7 +19,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.model.Language;
-import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.RecurringReservationWithCounterpart;
@@ -362,7 +362,7 @@ public class RecurringReservationServiceImplTest {
                 .thenReturn(Collections.singletonList(item));
 
         // Act
-        final Page<RecurringReservationWithCounterpart> page =
+        final PageDTO<RecurringReservationWithCounterpart> page =
                 recurringReservationService.getByStudentIdWithTutorName(STUDENT_ID, 1, 10);
 
         // Assert
@@ -384,7 +384,7 @@ public class RecurringReservationServiceImplTest {
                 .thenReturn(Collections.singletonList(item));
 
         // Act
-        final Page<RecurringReservationWithCounterpart> page =
+        final PageDTO<RecurringReservationWithCounterpart> page =
                 recurringReservationService.getByTutorIdWithStudentName(TUTOR_ID, 1, 10);
 
         // Assert

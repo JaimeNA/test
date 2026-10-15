@@ -22,14 +22,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import ar.edu.itba.paw.model.BookingCalendar;
+import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
-import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationRejection;
 import ar.edu.itba.paw.model.ReservationState;
-import ar.edu.itba.paw.model.ReservationWithCounterpart;
+import ar.edu.itba.paw.model.dto.ReservationWithCounterpartDTO;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
@@ -473,7 +473,7 @@ class ReservationServiceImplTest {
                 .thenReturn(new WeeklyGrid(MADRID, viewersTomorrow));
 
         // Act
-        final BookingCalendar calendar = reservationService.getBookingCalendar(TUTOR_ID, MADRID);
+        final BookingCalendarDTO calendar = reservationService.getBookingCalendar(TUTOR_ID, MADRID);
 
         // Assert
         assertEquals(viewersTomorrow, calendar.getAvailability().getFirstDay());
@@ -490,13 +490,13 @@ class ReservationServiceImplTest {
     @Test
     void getByStudentIdWithTutorNameReturnsThePageWithTheTotalCount() {
         // Arrange
-        final List<ReservationWithCounterpart> found = List.of(
-                new ReservationWithCounterpart(persisted(), "Bruno Diaz", "tutor@example.com"));
+        final List<ReservationWithCounterpartDTO> found = List.of(
+                new ReservationWithCounterpartDTO(persisted(), "Bruno Diaz", "tutor@example.com"));
         when(reservationDao.countByStudentId(STUDENT_ID)).thenReturn(5);
         when(reservationDao.findByStudentIdWithTutorName(STUDENT_ID, 2, 1)).thenReturn(found);
 
         // Act
-        final Page<ReservationWithCounterpart> page = reservationService.getByStudentIdWithTutorName(STUDENT_ID, 2, 1);
+        final PageDTO<ReservationWithCounterpartDTO> page = reservationService.getByStudentIdWithTutorName(STUDENT_ID, 2, 1);
 
         // Assert
         assertEquals(found, page.getItems());
@@ -512,8 +512,8 @@ class ReservationServiceImplTest {
         when(reservationDao.countByStudentId(STUDENT_ID)).thenReturn(0);
 
         // Act
-        final Page<ReservationWithCounterpart> page =
-                reservationService.getByStudentIdWithTutorName(STUDENT_ID, 1, Page.DEFAULT_PAGE_SIZE);
+        final PageDTO<ReservationWithCounterpartDTO> page =
+                reservationService.getByStudentIdWithTutorName(STUDENT_ID, 1, PageDTO.DEFAULT_PAGE_SIZE);
 
         // Assert
         assertTrue(page.isEmpty());
@@ -523,13 +523,13 @@ class ReservationServiceImplTest {
     @Test
     void getByTutorIdWithStudentNameReturnsThePageWithTheTotalCount() {
         // Arrange
-        final List<ReservationWithCounterpart> found = List.of(
-                new ReservationWithCounterpart(persisted(), "Ana Perez", "student@example.com"));
+        final List<ReservationWithCounterpartDTO> found = List.of(
+                new ReservationWithCounterpartDTO(persisted(), "Ana Perez", "student@example.com"));
         when(reservationDao.countByTutorId(TUTOR_ID, null)).thenReturn(3);
         when(reservationDao.findByTutorIdWithStudentName(TUTOR_ID, 1, 2, null)).thenReturn(found);
 
         // Act
-        final Page<ReservationWithCounterpart> page =
+        final PageDTO<ReservationWithCounterpartDTO> page =
                 reservationService.getByTutorIdWithStudentName(TUTOR_ID, 1, 2, null);
 
         // Assert
@@ -546,8 +546,8 @@ class ReservationServiceImplTest {
         when(reservationDao.countByTutorId(TUTOR_ID, null)).thenReturn(0);
 
         // Act
-        final Page<ReservationWithCounterpart> page =
-                reservationService.getByTutorIdWithStudentName(TUTOR_ID, 1, Page.DEFAULT_PAGE_SIZE, null);
+        final PageDTO<ReservationWithCounterpartDTO> page =
+                reservationService.getByTutorIdWithStudentName(TUTOR_ID, 1, PageDTO.DEFAULT_PAGE_SIZE, null);
 
         // Assert
         assertTrue(page.isEmpty());
@@ -558,15 +558,15 @@ class ReservationServiceImplTest {
     @EnumSource(value = ReservationState.class, names = {"PENDING", "CONFIRMED"})
     void getByTutorIdWithStudentNamePassesTheStateFilterThrough(final ReservationState stateFilter) {
         // Arrange
-        final List<ReservationWithCounterpart> found = List.of(
-                new ReservationWithCounterpart(persisted(), "Ana Perez", "student@example.com"));
+        final List<ReservationWithCounterpartDTO> found = List.of(
+                new ReservationWithCounterpartDTO(persisted(), "Ana Perez", "student@example.com"));
         when(reservationDao.countByTutorId(TUTOR_ID, stateFilter)).thenReturn(1);
-        when(reservationDao.findByTutorIdWithStudentName(TUTOR_ID, 1, Page.DEFAULT_PAGE_SIZE, stateFilter))
+        when(reservationDao.findByTutorIdWithStudentName(TUTOR_ID, 1, PageDTO.DEFAULT_PAGE_SIZE, stateFilter))
                 .thenReturn(found);
 
         // Act
-        final Page<ReservationWithCounterpart> page = reservationService.getByTutorIdWithStudentName(
-                TUTOR_ID, 1, Page.DEFAULT_PAGE_SIZE, stateFilter);
+        final PageDTO<ReservationWithCounterpartDTO> page = reservationService.getByTutorIdWithStudentName(
+                TUTOR_ID, 1, PageDTO.DEFAULT_PAGE_SIZE, stateFilter);
 
         // Assert
         assertEquals(found, page.getItems());
@@ -580,8 +580,8 @@ class ReservationServiceImplTest {
         when(reservationDao.countByTutorId(TUTOR_ID, ReservationState.CONFIRMED)).thenReturn(0);
 
         // Act
-        final Page<ReservationWithCounterpart> page = reservationService.getByTutorIdWithStudentName(
-                TUTOR_ID, 1, Page.DEFAULT_PAGE_SIZE, ReservationState.CONFIRMED);
+        final PageDTO<ReservationWithCounterpartDTO> page = reservationService.getByTutorIdWithStudentName(
+                TUTOR_ID, 1, PageDTO.DEFAULT_PAGE_SIZE, ReservationState.CONFIRMED);
 
         // Assert
         assertTrue(page.isEmpty());

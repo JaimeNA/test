@@ -25,7 +25,7 @@ import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
-import ar.edu.itba.paw.model.TutorPublication;
+import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.webapp.form.validation.NeighborhoodRequiredWhenPresencial;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
@@ -124,12 +124,12 @@ public class TutorProfileForm {
     public MultipartFile getProfilePhoto() { return profilePhoto; }
     public void setProfilePhoto(final MultipartFile profilePhoto) { this.profilePhoto = profilePhoto; }
 
-    public TutorPublication toPublication() {
+    public TutorPublicationDTO toPublication() {
         final List<LanguageOffer> offers = languages.stream()
                 .map(TutorLanguageForm::toOffer)
                 .collect(Collectors.toList());
 
-        return TutorPublication.builder()
+        return TutorPublicationDTO.builder()
                 .presentation(getPresentation())
                 .modalities(getModalities())
                 .categories(getCategories())

@@ -4,7 +4,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
-import ar.edu.itba.paw.model.ImageContent;
+import ar.edu.itba.paw.model.dto.ImageContentDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
@@ -22,7 +22,7 @@ public interface UserService {
      * @throws ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException
      *         if there is already an account with that email.
      */
-    User create(String email, String name, String password, String locale, ZoneId timezone, ImageContent profilePhoto);
+    User create(String email, String name, String password, String locale, ZoneId timezone, ImageContentDTO profilePhoto);
 
     /**
      * The account with that email, roles included: every {@link User} this
@@ -48,7 +48,7 @@ public interface UserService {
      *         if the same language appears more than once in {@code languages}.
      */
     User updateProfile(long userId, String name, String locale, ZoneId timezone,
-                        ImageContent profilePhoto, Language nativeLanguage, List<StudentLanguage> languages);
+                        ImageContentDTO profilePhoto, Language nativeLanguage, List<StudentLanguage> languages);
 
     /**
      * Stores {@code profilePhoto} and makes it the user's one profile photo,
@@ -57,7 +57,7 @@ public interface UserService {
      *
      * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
      */
-    User updateProfilePhoto(long userId, ImageContent profilePhoto);
+    User updateProfilePhoto(long userId, ImageContentDTO profilePhoto);
 
     /** The languages the given user is learning, in no particular order. */
     List<StudentLanguage> getLanguages(long userId);

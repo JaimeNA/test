@@ -1,4 +1,9 @@
-package ar.edu.itba.paw.model;
+package ar.edu.itba.paw.model.dto;
+
+import ar.edu.itba.paw.model.LanguageOffer;
+import ar.edu.itba.paw.model.Modality;
+import ar.edu.itba.paw.model.TutorCategory;
+import ar.edu.itba.paw.model.WeeklyTimeRange;
 
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -15,7 +20,7 @@ import java.util.Set;
  * from the form and the service splits it among user, profile, languages,
  * categories, availability and image inside a single transaction.
  */
-public class TutorPublication {
+public class TutorPublicationDTO {
 
     private final String presentation;
     private final Set<Modality> modalities;
@@ -24,9 +29,9 @@ public class TutorPublication {
     private final BigDecimal hourlyRate;
     private final List<LanguageOffer> languages;
     private final List<WeeklyTimeRange> availability;
-    private final ImageContent profilePhoto;
+    private final ImageContentDTO profilePhoto;
 
-    private TutorPublication(final Builder builder) {
+    private TutorPublicationDTO(final Builder builder) {
         this.presentation = builder.presentation;
         this.modalities = Collections.unmodifiableSet(builder.modalities);
         this.categories = Collections.unmodifiableSet(builder.categories);
@@ -44,7 +49,7 @@ public class TutorPublication {
     public BigDecimal getHourlyRate() { return hourlyRate; }
     public List<LanguageOffer> getLanguages() { return languages; }
     public List<WeeklyTimeRange> getAvailability() { return availability; }
-    public ImageContent getProfilePhoto() { return profilePhoto; }
+    public ImageContentDTO getProfilePhoto() { return profilePhoto; }
 
     public boolean hasProfilePhoto() {
         return profilePhoto != null;
@@ -68,7 +73,7 @@ public class TutorPublication {
         private BigDecimal hourlyRate = BigDecimal.ZERO;
         private List<LanguageOffer> languages = Collections.emptyList();
         private List<WeeklyTimeRange> availability = Collections.emptyList();
-        private ImageContent profilePhoto;
+        private ImageContentDTO profilePhoto;
 
         private Builder() { }
 
@@ -79,8 +84,8 @@ public class TutorPublication {
         public Builder hourlyRate(final BigDecimal hourlyRate) { this.hourlyRate = hourlyRate; return this; }
         public Builder languages(final List<LanguageOffer> languages) { this.languages = languages; return this; }
         public Builder availability(final List<WeeklyTimeRange> availability) { this.availability = availability; return this; }
-        public Builder profilePhoto(final ImageContent profilePhoto) { this.profilePhoto = profilePhoto; return this; }
+        public Builder profilePhoto(final ImageContentDTO profilePhoto) { this.profilePhoto = profilePhoto; return this; }
 
-        public TutorPublication build() { return new TutorPublication(this); }
+        public TutorPublicationDTO build() { return new TutorPublicationDTO(this); }
     }
 }

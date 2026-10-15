@@ -15,7 +15,7 @@ import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Image;
-import ar.edu.itba.paw.model.ImageContent;
+import ar.edu.itba.paw.model.dto.ImageContentDTO;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -41,7 +41,7 @@ class ImageJpaDaoTest {
     @Test
     void createPersistsImageAndReturnsIt() {
         // Arrange
-        final ImageContent content = new ImageContent(BYTES, CONTENT_TYPE);
+        final ImageContentDTO content = new ImageContentDTO(BYTES, CONTENT_TYPE);
 
         // Act
         final Image created = imageDao.create(content);
@@ -67,7 +67,7 @@ class ImageJpaDaoTest {
     @Test
     void createInsertsRowWithoutWaitingForFlush() {
         // Arrange
-        final ImageContent content = new ImageContent(BYTES, CONTENT_TYPE);
+        final ImageContentDTO content = new ImageContentDTO(BYTES, CONTENT_TYPE);
 
         // Act
         final Image created = imageDao.create(content);

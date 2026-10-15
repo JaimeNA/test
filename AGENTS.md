@@ -68,7 +68,9 @@ model                       → javax.persistence-api (sólo las anotaciones)
  └─ webapp (war)            → service-contracts, model, services (runtime)
 ```
 
-- `model`: el dominio (entidades, value objects, excepciones de dominio). Todas las capas lo comparten,
+- `model`: el dominio (entidades, value objects, excepciones de dominio). Los objetos sin identidad que
+  sólo transportan datos entre capas (criterios, páginas, resultados compuestos) viven en `model.dto` y
+  llevan el sufijo `DTO`, para distinguirlos de las entidades a simple vista. Todas las capas lo comparten,
   así que no puede arrastrar dependencias de ninguna: sin Spring, servlet, serialización ni Hibernate.
   Su única dependencia es la API de JPA, para que cada entidad lleve su mapeo como anotaciones; sin
   una implementación en el classpath son sólo metadatos, y fuera de `persistence` nadie las usa.
@@ -301,7 +303,7 @@ mapear filas a objetos del dominio.
 - Un listado paginado necesita el total (`COUNT`, para saber cuántas páginas hay) y la página. Las dos
   queries se arman con el **mismo** constructor de `WHERE` (como `TutorSearchQuery`), para que no puedan
   filtrar distinto.
-- Cuando se pagina, se usa el model Page, hecho especificamente para eso.
+- Cuando se pagina, se usa `PageDTO`, hecho específicamente para eso.
 - **Todo listado paginado usa la técnica 1 + 1, tenga o no JOINs.** Un `LIMIT/OFFSET` sobre una query
   con JOINs a relaciones 1-N (un tutor con sus idiomas, categorías y disponibilidad) corta filas y no
   entidades: páginas con menos elementos, o con entidades incompletas, y la única salida sería paginar en
@@ -319,7 +321,7 @@ mapear filas a objetos del dominio.
 - El `ORDER BY` termina con una columna única (el id) como desempate: con empates, `LIMIT/OFFSET` no es
   determinista, y un elemento puede aparecer en dos páginas o en ninguna.
 - Los filtros opcionales se arman como SQL dinámico dentro del DAO, a partir de un objeto de criterios
-  tipado (`TutorSearchCriteria`); la web no sabe nada de SQL.
+  tipado (`TutorSearchCriteriaDTO`); la web no sabe nada de SQL.
 - El campo de orden sale de un enum (`TutorSortField`), nunca de un string del request: un nombre de
   columna no se puede bindear como parámetro, así que interpolarlo es inyección.
 - Búsqueda y filtros van en un único `<form method="get">`: la URL queda compartible y navegable con
@@ -337,7 +339,7 @@ mapear filas a objetos del dominio.
   manda el cliente no es confiable), y eso es trabajo técnico de la web: lo hace una única
   implementación en `webapp` (`ImageFormat`), que usan el validator y los getters del form. Así el
   archivo se rechaza apenas llega el request, y el service recibe la imagen con su content type ya
-  resuelto (`ImageContent`) y lo guarda tal cual. Todo flujo que suba imágenes pasa por ese mismo
+  resuelto (`ImageContentDTO`) y lo guarda tal cual. Todo flujo que suba imágenes pasa por ese mismo
   validator.
 - El límite de upload también se configura en el `MultipartResolver`: sin él, un request enorme se lee
   entero a memoria antes de que corra cualquier validación. Excederlo se informa como un error de

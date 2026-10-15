@@ -6,10 +6,10 @@ import java.util.List;
 import java.util.Optional;
 
 import ar.edu.itba.paw.model.Language;
-import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
-import ar.edu.itba.paw.model.ReservationWithCounterpart;
+import ar.edu.itba.paw.model.dto.ReservationWithCounterpartDTO;
 
 public interface ReservationDao {
 
@@ -26,20 +26,20 @@ public interface ReservationDao {
     Optional<Reservation> findById(long reservationId);
 
     /** The student's "my classes" tab: joins the tutor's name in one query, no N+1. */
-    List<ReservationWithCounterpart> findByStudentIdWithTutorName(long studentId, int page, int pageSize);
+    List<ReservationWithCounterpartDTO> findByStudentIdWithTutorName(long studentId, int page, int pageSize);
 
     /**
      * The tutor's "my classes" tab: joins the student's name in one query, no N+1.
      *
      * @param stateFilter restricts the listing to this state, or {@code null} for every state.
      */
-    List<ReservationWithCounterpart> findByTutorIdWithStudentName(long tutorId, int page, int pageSize,
+    List<ReservationWithCounterpartDTO> findByTutorIdWithStudentName(long tutorId, int page, int pageSize,
                                                                     ReservationState stateFilter);
 
-    /** How many reservations the student has, for {@link Page}: same 2-query rule as any listing. */
+    /** How many reservations the student has, for {@link PageDTO}: same 2-query rule as any listing. */
     int countByStudentId(long studentId);
 
-    /** How many reservations the tutor has, for {@link Page}, under the same {@code stateFilter} as the listing. */
+    /** How many reservations the tutor has, for {@link PageDTO}, under the same {@code stateFilter} as the listing. */
     int countByTutorId(long tutorId, ReservationState stateFilter);
 
     /** Cancelling a reservation deletes it: a cancelled class is not kept around. */
@@ -66,7 +66,7 @@ public interface ReservationDao {
     /**
      * The confirmed reservations of a user that is scheduled for the date
      */
-    Page<Reservation> findConfirmedBetween(OffsetDateTime from, OffsetDateTime to, final int page, final int pageSize);
+    PageDTO<Reservation> findConfirmedBetween(OffsetDateTime from, OffsetDateTime to, final int page, final int pageSize);
 
     /**
      * Takes a row lock on the tutor for the rest of the current transaction, so

@@ -15,7 +15,7 @@ import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.TutorCategory;
-import ar.edu.itba.paw.model.TutorRecommendationCriteria;
+import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 
 /**
  * Translates the assistant's answers into the ranked id query: the language
@@ -38,7 +38,7 @@ final class TutorRecommendationQuery {
     private final List<String> scoreTerms = new ArrayList<>();
     private String excludeTutorClause = "";
 
-    TutorRecommendationQuery(final TutorRecommendationCriteria criteria) {
+    TutorRecommendationQuery(final TutorRecommendationCriteriaDTO criteria) {
         params.put("language", criteria.getLanguage().getCode());
         params.put("limit", criteria.getLimit());
         addCategoryTerm(criteria.getCategories());

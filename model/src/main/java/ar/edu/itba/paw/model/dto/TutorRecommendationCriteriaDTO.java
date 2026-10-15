@@ -1,4 +1,10 @@
-package ar.edu.itba.paw.model;
+package ar.edu.itba.paw.model.dto;
+
+import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.Modality;
+import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.TimeBand;
+import ar.edu.itba.paw.model.TutorCategory;
 
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -10,7 +16,7 @@ import java.util.Set;
  * that adds to the tutor's affinity when met; the ones left null (or empty,
  * for collections) are not counted.
  */
-public class TutorRecommendationCriteria {
+public class TutorRecommendationCriteriaDTO {
 
     /** How many tutors the assistant recommends. */
     public static final int DEFAULT_LIMIT = 3;
@@ -25,7 +31,7 @@ public class TutorRecommendationCriteria {
     private final int limit;
     private final Long excludeTutorId;
 
-    private TutorRecommendationCriteria(final Builder b) {
+    private TutorRecommendationCriteriaDTO(final Builder b) {
         this.language = b.language;
         this.categories = Collections.unmodifiableSet(b.categories);
         this.level = b.level;
@@ -78,6 +84,6 @@ public class TutorRecommendationCriteria {
         public Builder limit(int limit) { this.limit = limit; return this; }
         public Builder excludeTutorId(Long excludeTutorId) { this.excludeTutorId = excludeTutorId; return this; }
 
-        public TutorRecommendationCriteria build() { return new TutorRecommendationCriteria(this); }
+        public TutorRecommendationCriteriaDTO build() { return new TutorRecommendationCriteriaDTO(this); }
     }
 }

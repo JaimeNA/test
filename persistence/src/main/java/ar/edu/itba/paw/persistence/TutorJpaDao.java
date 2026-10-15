@@ -24,9 +24,9 @@ import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Tutor;
-import ar.edu.itba.paw.model.TutorMatch;
-import ar.edu.itba.paw.model.TutorRecommendationCriteria;
-import ar.edu.itba.paw.model.TutorSearchCriteria;
+import ar.edu.itba.paw.model.dto.TutorMatchDTO;
+import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
+import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 
@@ -172,7 +172,7 @@ public class TutorJpaDao implements TutorDao {
     }
 
     @Override
-    public List<Tutor> search(final TutorSearchCriteria criteria) {
+    public List<Tutor> search(final TutorSearchCriteriaDTO criteria) {
         final TutorSearchQuery query = new TutorSearchQuery(criteria);
 
         // 1 + 1 queries
@@ -221,7 +221,7 @@ public class TutorJpaDao implements TutorDao {
     }
 
     @Override
-    public int count(final TutorSearchCriteria criteria) {
+    public int count(final TutorSearchCriteriaDTO criteria) {
         final TutorSearchQuery query = new TutorSearchQuery(criteria);
 
         final Number count = (Number) bind(em.createNativeQuery(COUNT_SEARCH + query.whereClause()),
@@ -246,7 +246,7 @@ public class TutorJpaDao implements TutorDao {
     }
 
     @Override
-    public List<TutorMatch> recommend(final TutorRecommendationCriteria criteria) {
+    public List<TutorMatchDTO> recommend(final TutorRecommendationCriteriaDTO criteria) {
         final TutorRecommendationQuery query = new TutorRecommendationQuery(criteria);
 
         // 1 + 1 queries, as in search: the ranked ids with their affinity first...
@@ -259,7 +259,7 @@ public class TutorJpaDao implements TutorDao {
 
         // ...then the full tutors, in that same order.
         return findByIdsInOrder(new ArrayList<>(affinityById.keySet())).stream()
-                .map(tutor -> new TutorMatch(tutor, affinityById.get(tutor.getId())))
+                .map(tutor -> new TutorMatchDTO(tutor, affinityById.get(tutor.getId())))
                 .collect(Collectors.toList());
     }
 

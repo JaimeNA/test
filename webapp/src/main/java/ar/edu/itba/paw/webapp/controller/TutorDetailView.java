@@ -6,7 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.ModelAndView;
 
-import ar.edu.itba.paw.model.BookingCalendar;
+import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.ReviewService;
@@ -79,7 +79,7 @@ class TutorDetailView {
      */
     ModelAndView of(final long tutorId, final ZoneId viewerZone, final User viewer, final int reviewPage,
                     final ReviewForm boundForm) {
-        final BookingCalendar calendar = reservationService.getBookingCalendar(tutorId, viewerZone);
+        final BookingCalendarDTO calendar = reservationService.getBookingCalendar(tutorId, viewerZone);
 
         final boolean canReview = viewer != null && reviewService.canReview(viewer.getUserId(), tutorId);
 

@@ -19,7 +19,7 @@ import java.util.List;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
-import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TimeBand;
@@ -86,7 +86,7 @@ public class TutorController {
             @ModelAttribute("currentUser") final User currentUser) {
 
         final Long userId = currentUser == null ? null : currentUser.getUserId();
-        final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria(userId));
+        final PageDTO<Tutor> tutors = tutorService.search(searchForm.toCriteria(userId));
 
         // Only to decide whether the "tutors for you" button is shown: what that
         // button means is the service's business, resolved from the user id.

@@ -1,4 +1,6 @@
-package ar.edu.itba.paw.model;
+package ar.edu.itba.paw.model.dto;
+
+import ar.edu.itba.paw.model.Reservation;
 
 /**
  * A {@link Reservation} together with the name and email of the other party
@@ -6,13 +8,13 @@ package ar.edu.itba.paw.model;
  * read from the tutor's side. Resolved with a single JOIN in the DAO query
  * that produces it, never by looking the other user up per row.
  */
-public class ReservationWithCounterpart {
+public class ReservationWithCounterpartDTO {
 
     private final Reservation reservation;
     private final String counterpartName;
     private final String counterpartEmail;
 
-    public ReservationWithCounterpart(final Reservation reservation, final String counterpartName,
+    public ReservationWithCounterpartDTO(final Reservation reservation, final String counterpartName,
                                       final String counterpartEmail) {
         this.reservation = reservation;
         this.counterpartName = counterpartName;

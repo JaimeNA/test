@@ -14,7 +14,7 @@ import javax.persistence.Transient;
 /**
  * A student's review of a tutor: 1-5 stars plus an optional comment. Carries
  * the author's display name, not a full {@link User} — same reasoning as
- * {@link ReservationWithCounterpart}: the view needs a name, not every
+ * {@link ar.edu.itba.paw.model.dto.ReservationWithCounterpartDTO}: the view needs a name, not every
  * column of the author's account. {@code authorName} is not a column of
  * {@code reviews}: it comes from the JOIN against {@code users} that
  * {@code ReviewJpaDao}'s read queries already do, same as before this class

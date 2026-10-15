@@ -18,7 +18,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
-import ar.edu.itba.paw.model.RatingSummary;
+import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
 import ar.edu.itba.paw.model.Review;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -195,7 +195,7 @@ class ReviewJpaDaoTest {
         insertTutorProfile(untouchedTutorId);
 
         // Act
-        final Map<Long, RatingSummary> summaries = reviewDao.getSummaries(
+        final Map<Long, RatingSummaryDTO> summaries = reviewDao.getSummaries(
                 List.of(tutorId, otherTutorId, untouchedTutorId));
 
         // Assert
@@ -213,7 +213,7 @@ class ReviewJpaDaoTest {
         final List<Long> noTutors = List.of();
 
         // Act
-        final Map<Long, RatingSummary> summaries = reviewDao.getSummaries(noTutors);
+        final Map<Long, RatingSummaryDTO> summaries = reviewDao.getSummaries(noTutors);
 
         // Assert
         assertTrue(summaries.isEmpty());

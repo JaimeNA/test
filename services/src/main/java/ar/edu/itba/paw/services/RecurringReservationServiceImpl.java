@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Language;
-import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.RecurringReservationWithCounterpart;
 import ar.edu.itba.paw.model.ReservationState;
@@ -187,23 +187,23 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     }
 
     @Override
-    public Page<RecurringReservationWithCounterpart> getByStudentIdWithTutorName(final long studentId,
+    public PageDTO<RecurringReservationWithCounterpart> getByStudentIdWithTutorName(final long studentId,
                                                                                 final int page,
                                                                                 final int pageSize) {
         final int total = recurringReservationDao.countByStudentId(studentId);
         final List<RecurringReservationWithCounterpart> items =
                 recurringReservationDao.findByStudentIdWithTutorName(studentId, page, pageSize);
-        return new Page<>(items, page, pageSize, total);
+        return new PageDTO<>(items, page, pageSize, total);
     }
 
     @Override
-    public Page<RecurringReservationWithCounterpart> getByTutorIdWithStudentName(final long tutorId,
+    public PageDTO<RecurringReservationWithCounterpart> getByTutorIdWithStudentName(final long tutorId,
                                                                               final int page,
                                                                               final int pageSize) {
         final int total = recurringReservationDao.countByTutorId(tutorId);
         final List<RecurringReservationWithCounterpart> items =
                 recurringReservationDao.findByTutorIdWithStudentName(tutorId, page, pageSize);
-        return new Page<>(items, page, pageSize, total);
+        return new PageDTO<>(items, page, pageSize, total);
     }
 
     @Transactional

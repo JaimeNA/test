@@ -17,7 +17,7 @@ import org.hibernate.type.OffsetDateTimeType;
 import org.hibernate.type.StandardBasicTypes;
 import org.springframework.stereotype.Repository;
 
-import ar.edu.itba.paw.model.RatingSummary;
+import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
 import ar.edu.itba.paw.model.Review;
 
 /**
@@ -146,18 +146,18 @@ public class ReviewJpaDao implements ReviewDao {
 
     @Override
     @SuppressWarnings("unchecked")
-    public Map<Long, RatingSummary> getSummaries(final List<Long> tutorIds) {
+    public Map<Long, RatingSummaryDTO> getSummaries(final List<Long> tutorIds) {
         if (tutorIds.isEmpty()) {
             return Collections.emptyMap();
         }
 
-        final Map<Long, RatingSummary> summaries = new HashMap<>();
+        final Map<Long, RatingSummaryDTO> summaries = new HashMap<>();
         final List<Object[]> rows = em.createNativeQuery(SELECT_SUMMARIES)
                 .setParameter("tutorIds", tutorIds)
                 .getResultList();
         for (final Object[] row : rows) {
             summaries.put(((Number) row[0]).longValue(),
-                    new RatingSummary((BigDecimal) row[1], ((Number) row[2]).intValue()));
+                    new RatingSummaryDTO((BigDecimal) row[1], ((Number) row[2]).intValue()));
         }
         return summaries;
     }
