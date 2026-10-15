@@ -1,9 +1,14 @@
--- Migration 002: replaces tutor_profiles.address (free text) with
+-- Migration 016: replaces tutor_profiles.address (free text) with
 -- tutor_profiles.neighborhood_id, an FK to the catalog of CABA neighborhoods.
 --
 -- NOT run at application startup: migrations are not startup logic. Run once,
 -- by hand, against an existing database:
---   psql -d paw2026b02 -f migration-002-neighborhoods.sql
+--   psql -d paw2026b02 -f migration-016-neighborhoods.sql
+--
+-- It used to be numbered 002, a number migration-002-tutor-modalities.sql
+-- already had. It only depends on migration-001 (which creates address), so
+-- running it after 015 is safe. A database that already ran it as 002 must not
+-- run it again: address no longer exists there and the rename would fail.
 --
 -- On an empty database it is not needed: schema.sql already creates
 -- everything this way.
