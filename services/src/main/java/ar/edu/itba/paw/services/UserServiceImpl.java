@@ -22,7 +22,6 @@ import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Token;
 import ar.edu.itba.paw.model.TokenType;
-import ar.edu.itba.paw.persistence.StudentLanguageDao;
 import ar.edu.itba.paw.persistence.UserDao;
 import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
@@ -47,21 +46,17 @@ public class UserServiceImpl implements UserService {
 
     private final TokenService tokenService;
 
-    private final StudentLanguageDao studentLanguageDao;
-
     @Autowired
     public UserServiceImpl(
         final UserDao userDao,
         final PasswordEncoder passwordEncoder,
         final RoleService roleService,
         final ImageService imageService,
-        final StudentLanguageDao studentLanguageDao, 
         @Lazy final TokenService tokenService) {
         this.userDao = userDao;
         this.passwordEncoder = passwordEncoder;
         this.roleService = roleService;
         this.imageService = imageService;
-        this.studentLanguageDao = studentLanguageDao;
         this.tokenService = tokenService;
     }
 
@@ -140,7 +135,7 @@ public class UserServiceImpl implements UserService {
 
         userDao.update(userId, name, locale, timezone, profileImageId,
                 nativeLanguage == null ? null : nativeLanguage.getCode());
-        studentLanguageDao.replaceAll(userId, languages);
+        userDao.replaceLanguages(userId, languages);
 
         if (hasNewPhoto && oldProfileImageId != null) {
             imageService.delete(oldProfileImageId);
@@ -172,7 +167,7 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     @Override
     public List<StudentLanguage> getLanguages(final long userId) {
-        return studentLanguageDao.findByStudentId(userId);
+        return userDao.findLanguages(userId);
     }
 
     /** A language repeated in the list would violate the (student_id, language_code) PK as a raw database error. */

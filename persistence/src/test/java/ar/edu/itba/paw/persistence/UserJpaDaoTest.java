@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.persistence;
 
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -20,6 +21,8 @@ import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -321,6 +324,105 @@ class UserJpaDaoTest {
         assertTrue(enabled);
     }
 
+    @Test
+    void findLanguagesIsEmptyForAUserWithNoLanguages() {
+        // Arrange
+        final long id = insertUser("student@test.com");
+
+        // Act
+        final List<StudentLanguage> languages = userDao.findLanguages(id);
+
+        // Assert
+        assertTrue(languages.isEmpty());
+    }
+
+    @Test
+    void findLanguagesMapsLanguageLevelAndGoal() {
+        // Arrange
+        final long id = insertUser("student@test.com");
+        insertLanguage(id, "en", "B2", "Trabajo remoto");
+
+        // Act
+        final List<StudentLanguage> languages = userDao.findLanguages(id);
+
+        // Assert
+        assertEquals(1, languages.size());
+        assertEquals(id, languages.get(0).getStudentId());
+        assertEquals(Language.EN, languages.get(0).getLanguage());
+        assertEquals(ProficiencyLevel.B2, languages.get(0).getLevel());
+        assertEquals("Trabajo remoto", languages.get(0).getGoal());
+    }
+
+    @Test
+    void replaceLanguagesInsertsEveryLanguageGiven() {
+        // Arrange
+        final long id = insertUser("student@test.com");
+        final List<StudentLanguage> languages = List.of(
+                new StudentLanguage(id, Language.EN, ProficiencyLevel.B2, "Trabajo remoto"),
+                new StudentLanguage(id, Language.FR, ProficiencyLevel.A1, null));
+
+        // Act
+        userDao.replaceLanguages(id, languages);
+
+        // Assert
+        final List<Map<String, Object>> rows = storedLanguages(id);
+        assertEquals(2, rows.size());
+        assertEquals("en", rows.get(0).get("language_code"));
+        assertEquals("B2", rows.get(0).get("level"));
+        assertEquals("Trabajo remoto", rows.get(0).get("goal"));
+        assertEquals("fr", rows.get(1).get("language_code"));
+        assertNull(rows.get(1).get("goal"));
+    }
+
+    @Test
+    void replaceLanguagesDropsLanguagesNoLongerInTheList() {
+        // Arrange
+        final long id = insertUser("student@test.com");
+        insertLanguage(id, "en", "B2", null);
+        insertLanguage(id, "fr", "A1", null);
+
+        // Act
+        userDao.replaceLanguages(id, List.of(
+                new StudentLanguage(id, Language.DE, ProficiencyLevel.C1, "Mudarme a Berlin")));
+
+        // Assert
+        final List<Map<String, Object>> rows = storedLanguages(id);
+        assertEquals(1, rows.size());
+        assertEquals("de", rows.get(0).get("language_code"));
+        assertEquals("C1", rows.get(0).get("level"));
+        assertEquals("Mudarme a Berlin", rows.get(0).get("goal"));
+    }
+
+    @Test
+    void replaceLanguagesWithAnEmptyListClearsEveryLanguage() {
+        // Arrange
+        final long id = insertUser("student@test.com");
+        insertLanguage(id, "en", "B2", null);
+
+        // Act
+        userDao.replaceLanguages(id, List.of());
+
+        // Assert
+        assertTrue(storedLanguages(id).isEmpty());
+    }
+
+    @Test
+    void replaceLanguagesNeverTouchesAnotherUsersLanguages() {
+        // Arrange
+        final long id = insertUser("student@test.com");
+        final long otherId = insertUser("other@test.com");
+        insertLanguage(otherId, "it", "A2", null);
+
+        // Act
+        userDao.replaceLanguages(id, List.of(
+                new StudentLanguage(id, Language.EN, ProficiencyLevel.B2, null)));
+
+        // Assert
+        final List<Map<String, Object>> otherRows = storedLanguages(otherId);
+        assertEquals(1, otherRows.size());
+        assertEquals("it", otherRows.get(0).get("language_code"));
+    }
+
     private long insertUser(final String email) {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO users (email, name, locale) VALUES (?, ?, ?)", email, "Original Name", "es");
@@ -334,5 +436,18 @@ class UserJpaDaoTest {
                 "image/png", 3, new byte[] {1, 2, 3});
         return jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT MAX(image_id) FROM images", Long.class);
+    }
+
+    private void insertLanguage(final long ownerId, final String languageCode, final String level,
+                                final String goal) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO student_languages (student_id, language_code, level, goal) VALUES (?, ?, ?, ?)",
+                ownerId, languageCode, level, goal);
+    }
+
+    private List<Map<String, Object>> storedLanguages(final long ownerId) {
+        return jdbcTemplate.getJdbcOperations().queryForList(
+                "SELECT language_code, level, goal FROM student_languages WHERE student_id = ? ORDER BY language_code",
+                ownerId);
     }
 }

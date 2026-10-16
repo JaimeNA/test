@@ -33,7 +33,6 @@ import ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException;
 import ar.edu.itba.paw.model.exceptions.InvalidPasswordTokenException;
 import ar.edu.itba.paw.model.exceptions.UserAlreadyVerifiedException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
-import ar.edu.itba.paw.persistence.StudentLanguageDao;
 import ar.edu.itba.paw.persistence.UserDao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -68,9 +67,6 @@ class UserServiceImplTest {
 
     @Mock
     private TokenService tokenService;
-
-    @Mock
-    private StudentLanguageDao studentLanguageDao;
 
     @InjectMocks
     private UserServiceImpl userService;
