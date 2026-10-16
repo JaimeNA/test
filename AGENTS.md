@@ -235,6 +235,12 @@ logging de las acciones.
 - **Cada service usa sólo su DAO**; para otras entidades depende de otros services, nunca de DAOs
   ajenos. El service dueño de una entidad es donde viven sus reglas (por ejemplo, qué es un tutor
   "publicado"), e ir directo a su DAO se las saltea. Por lo mismo, un DAO no es usado por dos services.
+- **Los ids sólo en la entrada del service.** Un id es un `long` que no dice qué representa: dos ids del
+  mismo tipo se pasan en el orden equivocado y el código compila igual. Por eso los ids entran sólo por el
+  método público que invoca la web (vienen del request): ese método busca las entidades una sola vez al
+  principio, dentro de su transacción, y de ahí en adelante los métodos internos y los DAOs reciben
+  entidades (`saveReview(User student, Tutor tutor)`), no ids. Con JPA, además, Hibernate asocia una
+  entidad con otra a partir de la referencia, sin consultas extra.
 - **AOP vía proxy.** `@Transactional`, `@Async` y compañía funcionan porque Spring envuelve el bean en un
   proxy, y eso tiene dos límites silenciosos (no dan error: simplemente no aplican). (1) El proxy sólo
   intercepta los métodos públicos de la interfaz: una anotación en otro método se ignora. (2) Sólo
@@ -266,6 +272,10 @@ mapear filas a objetos del dominio.
 - **Cada tabla tiene un único DAO dueño**, que concentra sus escrituras; una tabla puente tiene un único
   dueño para lecturas y escrituras. Si una tabla se escribe desde varios lugares, sus invariantes y cada
   cambio de schema hay que rastrearlos en todos.
+- **Una tabla que sólo existe como parte de otra entidad no tiene DAO propio**: la maneja el DAO de esa
+  entidad (las categorías de un tutor las maneja `TutorDao`; los idiomas que estudia un usuario,
+  `UserDao`). Con un DAO aparte, el service dueño de la entidad necesitaría dos DAOs para una sola
+  operación, y las reglas de esa parte quedarían repartidas.
 - **Un DAO no invoca a otro DAO** y nunca crea ni modifica filas de una tabla ajena. Su query toca una
   tabla ajena sólo para un JOIN que completa la entidad que construye (si `Tutor` tiene un `User`,
   `TutorDao` hace JOIN con `users` para armar el `Tutor`). Cualquier otra necesidad de datos ajenos (un
