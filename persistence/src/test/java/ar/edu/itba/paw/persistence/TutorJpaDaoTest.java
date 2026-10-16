@@ -273,6 +273,63 @@ class TutorJpaDaoTest {
         assertEquals(0, new BigDecimal("9000").compareTo((BigDecimal) rows.get(1).get("hourly_rate")));
     }
 
+    // ---- createCategories / updateCategories ------------------------------
+
+    @Test
+    void createCategoriesInsertsEveryChosenCategory() {
+        // Arrange
+        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+
+        // Act
+        tutorDao.createCategories(tutorId, EnumSet.of(TutorCategory.LEGAL, TutorCategory.BUSINESS));
+
+        // Assert
+        em.flush();
+        assertEquals(Arrays.asList("BUSINESS", "LEGAL"), storedCategories());
+    }
+
+    @Test
+    void createCategoriesInsertsNothingForAnEmptySet() {
+        // Arrange
+        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+
+        // Act
+        tutorDao.createCategories(tutorId, EnumSet.noneOf(TutorCategory.class));
+
+        // Assert
+        em.flush();
+        assertTrue(storedCategories().isEmpty());
+    }
+
+    @Test
+    void updateCategoriesReplacesThePreviousSet() {
+        // Arrange
+        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+        insertCategory(tutorId, TutorCategory.BUSINESS);
+        insertCategory(tutorId, TutorCategory.LEGAL);
+
+        // Act
+        tutorDao.updateCategories(tutorId, EnumSet.of(TutorCategory.HEALTH));
+
+        // Assert
+        em.flush();
+        assertEquals(Collections.singletonList("HEALTH"), storedCategories());
+    }
+
+    @Test
+    void updateCategoriesWithAnEmptySetLeavesTheTutorWithNone() {
+        // Arrange
+        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+        insertCategory(tutorId, TutorCategory.BUSINESS);
+
+        // Act
+        tutorDao.updateCategories(tutorId, EnumSet.noneOf(TutorCategory.class));
+
+        // Assert
+        em.flush();
+        assertTrue(storedCategories().isEmpty());
+    }
+
     @Test
     void findPublishedByIdReturnsTheTutorsCategories() {
         // Arrange
@@ -1258,6 +1315,11 @@ class TutorJpaDaoTest {
     private List<String> storedModalities() {
         return jdbcTemplate.getJdbcOperations().queryForList(
                 "SELECT modality FROM tutor_modalities WHERE tutor_id = ? ORDER BY modality", String.class, tutorId);
+    }
+
+    private List<String> storedCategories() {
+        return jdbcTemplate.getJdbcOperations().queryForList(
+                "SELECT category FROM tutor_categories WHERE tutor_id = ? ORDER BY category", String.class, tutorId);
     }
 
     /**

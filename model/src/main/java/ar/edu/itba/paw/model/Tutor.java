@@ -89,11 +89,7 @@ public class Tutor {
     @Column(name = "modality", length = 20, nullable = false)
     private Set<Modality> modalities = EnumSet.of(Modality.VIRTUAL);
 
-    /**
-     * {@code tutor_categories} belongs to {@code TutorCategoryDao}: only it
-     * changes this set (see {@link #replaceCategories}); {@code TutorDao} only
-     * reads it.
-     */
+    /** Stored in {@code tutor_categories}; changed only through {@link #replaceCategories}. */
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "tutor_categories", joinColumns = @JoinColumn(name = "tutor_id"))
     @Enumerated(EnumType.STRING)
@@ -311,8 +307,8 @@ public class Tutor {
     }
 
     /**
-     * For {@code TutorCategoryDao}, the owner of {@code tutor_categories}. A
-     * new set, like the modalities in {@link #updateProfile}.
+     * For {@code TutorDao}, the owner of {@code tutor_categories}. A new set,
+     * like the modalities in {@link #updateProfile}.
      */
     public void replaceCategories(final Set<TutorCategory> categories) {
         this.categories = new HashSet<>(categories);

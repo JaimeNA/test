@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.persistence;
 
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 
 import javax.persistence.EntityManager;
@@ -9,6 +10,7 @@ import javax.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 
 /**
@@ -66,5 +68,24 @@ public class UserJpaDao implements UserDao {
     @Override
     public void enable(final long userId) {
         findById(userId).ifPresent(User::enable);
+    }
+
+    @Override
+    public List<StudentLanguage> findLanguages(final long userId) {
+        return em.createQuery("FROM StudentLanguage sl WHERE sl.studentId = :studentId", StudentLanguage.class)
+                .setParameter("studentId", userId)
+                .getResultList();
+    }
+
+    @Override
+    public void replaceLanguages(final long userId, final List<StudentLanguage> languages) {
+        em.createQuery("DELETE FROM StudentLanguage sl WHERE sl.studentId = :studentId")
+                .setParameter("studentId", userId)
+                .executeUpdate();
+
+        for (final StudentLanguage language : languages) {
+            em.persist(language);
+        }
+        em.flush();
     }
 }

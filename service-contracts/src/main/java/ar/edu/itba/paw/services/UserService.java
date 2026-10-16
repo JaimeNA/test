@@ -40,7 +40,7 @@ public interface UserService {
      * {@code profilePhoto} is non-null; the existing one is kept
      * otherwise — a blank file input never means "remove the photo"),
      * the native language, and the languages being learned (an atomic
-     * replace via {@code StudentLanguageDao.replaceAll}). Returns the user
+     * replace via {@code UserDao.replaceLanguages}). Returns the user
      * as it now reads.
      *
      * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
