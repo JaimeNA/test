@@ -10,7 +10,7 @@ import org.springframework.web.servlet.ModelAndView;
 
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.ReservationState;
-import ar.edu.itba.paw.model.dto.ReservationWithCounterpartDTO;
+import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.webapp.form.ClassesPageForm;
@@ -49,9 +49,9 @@ public class ClassesController {
             @ModelAttribute("pageForm") final ClassesPageForm pageForm,
             @ModelAttribute("currentUser") final User currentUser
     ) {
-        final PageDTO<ReservationWithCounterpartDTO> studentClasses = reservationService.getByStudentIdWithTutorName(
+        final PageDTO<Reservation> studentClasses = reservationService.getByStudentId(
                 currentUser.getUserId(), pageForm.getStudentPage(), pageForm.getStudentPageSize());
-        final PageDTO<ReservationWithCounterpartDTO> tutorClasses = reservationService.getByTutorIdWithStudentName(
+        final PageDTO<Reservation> tutorClasses = reservationService.getByTutorId(
                 currentUser.getUserId(), pageForm.getTutorPage(), pageForm.getTutorPageSize(), state);
 
         final PageDTO<ar.edu.itba.paw.model.RecurringReservationWithCounterpart> studentRecurringClasses =

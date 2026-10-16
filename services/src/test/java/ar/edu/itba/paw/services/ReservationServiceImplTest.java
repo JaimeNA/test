@@ -29,7 +29,6 @@ import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationRejection;
 import ar.edu.itba.paw.model.ReservationState;
-import ar.edu.itba.paw.model.dto.ReservationWithCounterpartDTO;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;

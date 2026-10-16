@@ -27,7 +27,6 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
-import ar.edu.itba.paw.model.dto.ReservationWithCounterpartDTO;
 
 /**
  * {@code reservations} and {@code class_records} stay native SQL only where
