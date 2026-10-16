@@ -130,7 +130,7 @@ class ReservationServiceImplTest {
         return ZonedDateTime.of(year, month, day, hour, minute, 0, 0, TUTOR_ZONE).toOffsetDateTime();
     }
 
-    private static Tutor tutor() {
+        private static Tutor tutor() {
         return Tutor.builder(TUTOR_ID)
                 .published(true)
                 .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, "es", TUTOR_ZONE,
@@ -142,34 +142,39 @@ class ReservationServiceImplTest {
                         new WeeklyTimeRange(MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0)),
                         new WeeklyTimeRange(MONDAY, LocalTime.of(14, 0), LocalTime.of(15, 0))))
                 .build();
-    }
+        }
 
-    private static Reservation persisted() {
-        return new Reservation(RESERVATION_ID, TUTOR_ID, STUDENT_ID, Language.EN, null,
+        private static User student() {
+        return new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", TUTOR_ZONE,
+                OffsetDateTime.now(), true);
+        }
+
+        private static Reservation persisted() {
+        return new Reservation(RESERVATION_ID, tutor(), student(), Language.EN, null,
                 OffsetDateTime.now(), OffsetDateTime.now(), ReservationState.PENDING,
                 new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
-    }
+        }
 
-    private static Reservation reservationEnding(final OffsetDateTime timeEnd, final ReservationState state) {
-        return new Reservation(RESERVATION_ID, TUTOR_ID, STUDENT_ID, Language.EN, null,
+        private static Reservation reservationEnding(final OffsetDateTime timeEnd, final ReservationState state) {
+        return new Reservation(RESERVATION_ID, tutor(), student(), Language.EN, null,
                 timeEnd.minusHours(1), timeEnd, state,
                 new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
-    }
+        }
 
-    /**
-     * Every case reaches the tutor lookup, but only the ones that get past the
-     * agenda check touch the DAO or the collaborators behind it.
-     */
-    private void givenTutorWithGapInAgenda() {
-        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
-        lenient().when(userService.findById(STUDENT_ID))
-                .thenReturn(Optional.of(new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es",
-                        User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
-        lenient().when(reservationDao.create(anyLong(), anyLong(), any(), any(), any(), any(), any(), anyString()))
-                .thenReturn(persisted());
-        lenient().when(recurringReservationService.hasOverlappingRecurringReservationOnDate(anyLong(), any(), anyShort(), any(), any()))
-                .thenReturn(false);
-    }
+	/**
+	 * Every case reaches the tutor lookup, but only the ones that get past the
+	 * agenda check touch the DAO or the collaborators behind it.
+	 */
+	private void givenTutorWithGapInAgenda() {
+		when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+		lenient().when(userService.findById(STUDENT_ID))
+				.thenReturn(Optional.of(new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es",
+						User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
+		lenient().when(reservationDao.create(any(Tutor.class), any(User.class), any(), any(), any(), any(), any(), anyString()))
+				.thenReturn(persisted());
+		lenient().when(recurringReservationService.hasOverlappingRecurringReservationOnDate(anyLong(), any(), anyShort(), any(), any()))
+				.thenReturn(false);
+	}
 
     private Reservation book(final OffsetDateTime start, final OffsetDateTime end) {
         return reservationService.createReservation(TUTOR_ID, STUDENT_ID, Language.EN, start, end);
@@ -483,109 +488,8 @@ class ReservationServiceImplTest {
     }
 
     private static Reservation reservation(final OffsetDateTime start, final OffsetDateTime end) {
-        return new Reservation(1L, TUTOR_ID, STUDENT_ID, Language.EN, null, start, end, ReservationState.PENDING,
+        return new Reservation(1L, tutor(), student(), Language.EN, null, start, end, ReservationState.PENDING,
                 new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
-    }
-
-    @Test
-    void getByStudentIdWithTutorNameReturnsThePageWithTheTotalCount() {
-        // Arrange
-        final List<ReservationWithCounterpartDTO> found = List.of(
-                new ReservationWithCounterpartDTO(persisted(), "Bruno Diaz", "tutor@example.com"));
-        when(reservationDao.countByStudentId(STUDENT_ID)).thenReturn(5);
-        when(reservationDao.findByStudentIdWithTutorName(STUDENT_ID, 2, 1)).thenReturn(found);
-
-        // Act
-        final PageDTO<ReservationWithCounterpartDTO> page = reservationService.getByStudentIdWithTutorName(STUDENT_ID, 2, 1);
-
-        // Assert
-        assertEquals(found, page.getItems());
-        assertEquals(5, page.getTotalItems());
-        assertEquals(2, page.getPage());
-        assertEquals(1, page.getPageSize());
-    }
-
-    /** With a zero count the page query is skipped altogether (findByStudentIdWithTutorName is not stubbed). */
-    @Test
-    void getByStudentIdWithTutorNameReturnsAnEmptyPageWhenTheStudentHasNoReservations() {
-        // Arrange
-        when(reservationDao.countByStudentId(STUDENT_ID)).thenReturn(0);
-
-        // Act
-        final PageDTO<ReservationWithCounterpartDTO> page =
-                reservationService.getByStudentIdWithTutorName(STUDENT_ID, 1, PageDTO.DEFAULT_PAGE_SIZE);
-
-        // Assert
-        assertTrue(page.isEmpty());
-        assertEquals(0, page.getTotalItems());
-    }
-
-    @Test
-    void getByTutorIdWithStudentNameReturnsThePageWithTheTotalCount() {
-        // Arrange
-        final List<ReservationWithCounterpartDTO> found = List.of(
-                new ReservationWithCounterpartDTO(persisted(), "Ana Perez", "student@example.com"));
-        when(reservationDao.countByTutorId(TUTOR_ID, null)).thenReturn(3);
-        when(reservationDao.findByTutorIdWithStudentName(TUTOR_ID, 1, 2, null)).thenReturn(found);
-
-        // Act
-        final PageDTO<ReservationWithCounterpartDTO> page =
-                reservationService.getByTutorIdWithStudentName(TUTOR_ID, 1, 2, null);
-
-        // Assert
-        assertEquals(found, page.getItems());
-        assertEquals(3, page.getTotalItems());
-        assertEquals(1, page.getPage());
-        assertEquals(2, page.getPageSize());
-    }
-
-    /** With a zero count the page query is skipped altogether (findByTutorIdWithStudentName is not stubbed). */
-    @Test
-    void getByTutorIdWithStudentNameReturnsAnEmptyPageWhenTheTutorHasNoReservations() {
-        // Arrange
-        when(reservationDao.countByTutorId(TUTOR_ID, null)).thenReturn(0);
-
-        // Act
-        final PageDTO<ReservationWithCounterpartDTO> page =
-                reservationService.getByTutorIdWithStudentName(TUTOR_ID, 1, PageDTO.DEFAULT_PAGE_SIZE, null);
-
-        // Assert
-        assertTrue(page.isEmpty());
-        assertEquals(0, page.getTotalItems());
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = ReservationState.class, names = {"PENDING", "CONFIRMED"})
-    void getByTutorIdWithStudentNamePassesTheStateFilterThrough(final ReservationState stateFilter) {
-        // Arrange
-        final List<ReservationWithCounterpartDTO> found = List.of(
-                new ReservationWithCounterpartDTO(persisted(), "Ana Perez", "student@example.com"));
-        when(reservationDao.countByTutorId(TUTOR_ID, stateFilter)).thenReturn(1);
-        when(reservationDao.findByTutorIdWithStudentName(TUTOR_ID, 1, PageDTO.DEFAULT_PAGE_SIZE, stateFilter))
-                .thenReturn(found);
-
-        // Act
-        final PageDTO<ReservationWithCounterpartDTO> page = reservationService.getByTutorIdWithStudentName(
-                TUTOR_ID, 1, PageDTO.DEFAULT_PAGE_SIZE, stateFilter);
-
-        // Assert
-        assertEquals(found, page.getItems());
-        assertEquals(1, page.getTotalItems());
-    }
-
-    /** The tutor has reservations, just none in the filtered state: an empty page, not an error. */
-    @Test
-    void getByTutorIdWithStudentNameReturnsAnEmptyPageWhenNoneMatchTheStateFilter() {
-        // Arrange
-        when(reservationDao.countByTutorId(TUTOR_ID, ReservationState.CONFIRMED)).thenReturn(0);
-
-        // Act
-        final PageDTO<ReservationWithCounterpartDTO> page = reservationService.getByTutorIdWithStudentName(
-                TUTOR_ID, 1, PageDTO.DEFAULT_PAGE_SIZE, ReservationState.CONFIRMED);
-
-        // Assert
-        assertTrue(page.isEmpty());
-        assertEquals(0, page.getTotalItems());
     }
 
     @Test

@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 import javax.persistence.TypedQuery;
+import javax.persistence.Query;
 
 import org.hibernate.query.NativeQuery;
 import org.hibernate.type.OffsetDateTimeType;
@@ -22,6 +23,8 @@ import org.springframework.stereotype.Repository;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.dto.ReservationWithCounterpartDTO;
@@ -72,11 +75,12 @@ public class ReservationJpaDao implements ReservationDao {
     private EntityManager em;
 
     @Override
-    public Reservation create(final long tutorId, final long studentId, final Language language,
+    public Reservation create(final Tutor tutor, final User student, final Language language,
                               final Long availabilityId, final OffsetDateTime timeStart,
-                              final OffsetDateTime timeEnd, final BigDecimal price, final String currency) {
+                              final OffsetDateTime timeEnd, final BigDecimal price,
+                              final String currency) {
         final Reservation reservation =
-                new Reservation(tutorId, studentId, language, availabilityId, timeStart, timeEnd, price, currency);
+            new Reservation(tutor, student, language, availabilityId, timeStart, timeEnd, price, currency);
         em.persist(reservation);
         return reservation;
     }
@@ -87,91 +91,110 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
-    public List<ReservationWithCounterpartDTO> findByStudentIdWithTutorName(final long studentId, final int page,
-                                                                          final int pageSize) {
-        return queryWithCounterpart(SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME, "studentId", studentId, page, pageSize,
-                null);
+    public PageDTO<Reservation> findByStudentId(final long studentId, final int page, final int pageSize) {
+        final Number total = (Number) em.createNativeQuery("""
+                SELECT COUNT(*)
+                FROM reservations
+                WHERE student_id = :studentId
+                """)
+            .setParameter("studentId", studentId)
+            .getSingleResult();
+
+        // 1: only the ids for this page (page is 1-based)
+        @SuppressWarnings("unchecked")
+        final List<Number> rawIds = em.createNativeQuery("""
+                SELECT reservation_id
+                FROM reservations
+                WHERE student_id = :studentId
+                ORDER BY time_start DESC, reservation_id DESC
+                """)
+            .setParameter("studentId", studentId)
+            .setFirstResult((page - 1) * pageSize)
+            .setMaxResults(pageSize)
+            .getResultList();
+
+        if (rawIds.isEmpty()) {
+            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
+        }
+
+        final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
+
+        // +1: load the entities with the tutor fetched, restore order via map
+        final Map<Long, Reservation> byId = em.createQuery("""
+                SELECT r FROM Reservation r
+                JOIN FETCH r.tutor
+                WHERE r.reservationId IN :ids
+                """, Reservation.class)
+            .setParameter("ids", ids)
+            .getResultStream()
+            .collect(Collectors.toMap(Reservation::getReservationId, Function.identity()));
+
+        final List<Reservation> items = ids.stream()
+            .map(byId::get)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toList());
+
+        return new PageDTO<>(items, page, pageSize, total.intValue());
     }
 
     @Override
-    public List<ReservationWithCounterpartDTO> findByTutorIdWithStudentName(final long tutorId, final int page,
-                                                                          final int pageSize,
-                                                                          final ReservationState stateFilter) {
-        final String sql = SELECT_BY_TUTOR_ID_WITH_STUDENT_NAME
-                + (stateFilter != null ? " AND r.state = :state" : "")
-                + ORDER_LIMIT_OFFSET;
-        return queryWithCounterpart(sql, "tutorId", tutorId, page, pageSize, stateFilter);
-    }
+    public PageDTO<Reservation> findByTutorId(final long tutorId, final int page, final int pageSize,
+                                            final ReservationState stateFilter) {
+        final String stateClause = stateFilter != null ? " AND state = :state" : "";
 
-    @SuppressWarnings("unchecked")
-    private List<ReservationWithCounterpartDTO> queryWithCounterpart(final String sql, final String idParam,
-                                                                    final long idValue, final int page,
-                                                                    final int pageSize,
-                                                                    final ReservationState stateFilter) {
-        // HSQLDB's JDBC driver reports TIMESTAMPTZ columns under a JDBC type
-        // code Hibernate's generic HSQLDialect cannot auto-discover a scalar
-        // type for. Declaring every column explicitly (instead of only the
-        // four timestamps) because addScalar, once used at all, replaces
-        // auto-discovery for the whole row rather than only the columns it
-        // names. The timestamps use OffsetDateTimeType (same type Hibernate
-        // uses for the entities' OffsetDateTime fields; the instant is
-        // preserved); this sidesteps the gap without changing the SQL itself.
-        final NativeQuery<Object[]> query = em.createNativeQuery(sql).unwrap(NativeQuery.class);
-        query.addScalar("reservation_id", StandardBasicTypes.LONG);
-        query.addScalar("tutor_id", StandardBasicTypes.LONG);
-        query.addScalar("student_id", StandardBasicTypes.LONG);
-        query.addScalar("language_code", StandardBasicTypes.STRING);
-        query.addScalar("availability_id", StandardBasicTypes.LONG);
-        query.addScalar("time_start", OffsetDateTimeType.INSTANCE);
-        query.addScalar("time_end", OffsetDateTimeType.INSTANCE);
-        query.addScalar("state", StandardBasicTypes.STRING);
-        query.addScalar("price", StandardBasicTypes.BIG_DECIMAL);
-        query.addScalar("currency", StandardBasicTypes.STRING);
-        query.addScalar("created_at", OffsetDateTimeType.INSTANCE);
-        query.addScalar("cancelled_at", OffsetDateTimeType.INSTANCE);
-        query.addScalar("counterpart_name", StandardBasicTypes.STRING);
-        query.addScalar("counterpart_email", StandardBasicTypes.STRING);
-
-        query.setParameter(idParam, idValue)
-                .setParameter("limit", pageSize)
-                .setParameter("offset", (long) (page - 1) * pageSize);
+        final Query countQuery = em.createNativeQuery(
+                "SELECT COUNT(*) FROM reservations WHERE tutor_id = :tutorId" + stateClause)
+            .setParameter("tutorId", tutorId);
         if (stateFilter != null) {
-            query.setParameter("state", stateFilter.name());
+            countQuery.setParameter("state", stateFilter.name());
         }
-        final List<Object[]> rows = query.getResultList();
+        final Number total = (Number) countQuery.getSingleResult();
 
-        return rows.stream().map(ReservationJpaDao::toReservationWithCounterpart).collect(Collectors.toList());
-    }
+        // 1: only the ids for this page (page is 1-based)
+        final Query idsQuery = em.createNativeQuery(
+                "SELECT reservation_id FROM reservations WHERE tutor_id = :tutorId" + stateClause
+                    + " ORDER BY time_start DESC, reservation_id DESC")
+            .setParameter("tutorId", tutorId)
+            .setFirstResult((page - 1) * pageSize)
+            .setMaxResults(pageSize);
+        if (stateFilter != null) {
+            idsQuery.setParameter("state", stateFilter.name());
+        }
+        @SuppressWarnings("unchecked")
+        final List<Number> rawIds = idsQuery.getResultList();
 
-    private static ReservationWithCounterpartDTO toReservationWithCounterpart(final Object[] row) {
-        return new ReservationWithCounterpartDTO(toReservation(row), (String) row[12], (String) row[13]);
-    }
+        if (rawIds.isEmpty()) {
+            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
+        }
 
-    private static Reservation toReservation(final Object[] row) {
-        final Long availabilityId = row[4] == null ? null : ((Number) row[4]).longValue();
-        return new Reservation(
-                ((Number) row[0]).longValue(),
-                ((Number) row[1]).longValue(),
-                ((Number) row[2]).longValue(),
-                Language.fromCode((String) row[3]),
-                availabilityId,
-                (OffsetDateTime) row[5],
-                (OffsetDateTime) row[6],
-                ReservationState.valueOf((String) row[7]),
-                (BigDecimal) row[8],
-                (String) row[9],
-                (OffsetDateTime) row[10],
-                (OffsetDateTime) row[11]);
+        final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
+
+        // +1: load the entities with the student fetched, restore order via map
+        final Map<Long, Reservation> byId = em.createQuery("""
+                SELECT r FROM Reservation r
+                JOIN FETCH r.student
+                WHERE r.reservationId IN :ids
+                """, Reservation.class)
+            .setParameter("ids", ids)
+            .getResultStream()
+            .collect(Collectors.toMap(Reservation::getReservationId, Function.identity()));
+
+        final List<Reservation> items = ids.stream()
+            .map(byId::get)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toList());
+
+        return new PageDTO<>(items, page, pageSize, total.intValue());
     }
 
     @Override
     public int countByStudentId(final long studentId) {
-        return count("SELECT COUNT(r) FROM Reservation r WHERE r.studentId = :studentId", "studentId", studentId);
+        return count("SELECT COUNT(r) FROM Reservation r WHERE r.student.userId = :studentId", "studentId", studentId);
     }
 
     @Override
     public int countByTutorId(final long tutorId, final ReservationState stateFilter) {
-        final String jpql = "SELECT COUNT(r) FROM Reservation r WHERE r.tutorId = :tutorId"
+        final String jpql = "SELECT COUNT(r) FROM Reservation r WHERE r.tutor.id = :tutorId"
                 + (stateFilter != null ? " AND r.state = :state" : "");
         final TypedQuery<Long> query = em.createQuery(jpql, Long.class).setParameter("tutorId", tutorId);
         if (stateFilter != null) {
@@ -184,7 +207,7 @@ public class ReservationJpaDao implements ReservationDao {
     public int countPendingByTutorAndStudent(final long tutorId, final long studentId) {
         return (int) (long) (Long) em.createQuery(
                 "SELECT COUNT(r) FROM Reservation r "
-                + "WHERE r.tutorId = :tutorId AND r.studentId = :studentId AND r.state = :pending")
+                + "WHERE r.tutor.id = :tutorId AND r.student.userId = :studentId AND r.state = :pending")
                 .setParameter("tutorId", tutorId)
                 .setParameter("studentId", studentId)
                 .setParameter("pending", ReservationState.PENDING)
@@ -220,7 +243,7 @@ public class ReservationJpaDao implements ReservationDao {
     public List<Reservation> findActiveByTutorIdBetween(final long tutorId, final OffsetDateTime from,
                                                          final OffsetDateTime to) {
         return em.createQuery(
-                "SELECT r FROM Reservation r WHERE r.tutorId = :tutorId AND r.state IN :states "
+                "SELECT r FROM Reservation r WHERE r.tutor.id = :tutorId AND r.state IN :states "
                 + "AND r.timeStart < :to AND r.timeEnd > :from ORDER BY r.timeStart ASC", Reservation.class)
                 .setParameter("tutorId", tutorId)
                 .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
@@ -291,7 +314,7 @@ public class ReservationJpaDao implements ReservationDao {
     public boolean hasOverlappingReservation(final long tutorId, final OffsetDateTime timeStart,
                                              final OffsetDateTime timeEnd) {
         final Long count = (Long) em.createQuery(
-                "SELECT COUNT(r) FROM Reservation r WHERE r.tutorId = :tutorId AND r.state <> :cancelled "
+                "SELECT COUNT(r) FROM Reservation r WHERE r.tutor.id = :tutorId AND r.state <> :cancelled "
                 + "AND r.timeStart < :timeEnd AND r.timeEnd > :timeStart")
                 .setParameter("tutorId", tutorId)
                 .setParameter("cancelled", ReservationState.CANCELLED)
