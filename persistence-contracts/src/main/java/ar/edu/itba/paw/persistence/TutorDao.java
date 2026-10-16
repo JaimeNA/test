@@ -9,6 +9,7 @@ import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
@@ -17,11 +18,10 @@ import ar.edu.itba.paw.model.WeeklyTimeRange;
 
 /**
  * Owner of the tables of the tutor aggregate: {@code tutor_profiles},
- * {@code tutor_modalities}, {@code tutor_languages} and
- * {@code availability_rules}. It reads them joining {@code users}, which
- * belongs to {@code UserDao}, to avoid one query per listed tutor. It also
- * joins {@code tutor_categories} to complete the {@code Tutor} entity, but
- * never writes it: that table's sole owner is {@code TutorCategoryDao}.
+ * {@code tutor_modalities}, {@code tutor_languages},
+ * {@code tutor_categories} and {@code availability_rules}. It reads them
+ * joining {@code users}, which belongs to {@code UserDao}, to avoid one query
+ * per listed tutor.
  */
 public interface TutorDao {
 
@@ -36,6 +36,9 @@ public interface TutorDao {
 
     /** Stores the languages the tutor offers, all at the same rate. */
     void createLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
+
+    /** Stores the tutor's categories; an empty set stores nothing. */
+    void createCategories(long tutorId, Set<TutorCategory> categories);
 
     /** Stores the weekly availability slots, valid from today. */
     void createAvailability(long tutorId, List<WeeklyTimeRange> ranges);
@@ -55,6 +58,13 @@ public interface TutorDao {
      * that is safe) and the ones it keeps are updated in place.
      */
     void updateLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
+
+    /**
+     * Replaces the tutor's categories; an empty set leaves the tutor with
+     * none. Nothing references {@code tutor_categories} from outside, so
+     * deleting them is safe.
+     */
+    void updateCategories(long tutorId, Set<TutorCategory> categories);
 
     /**
      * Replaces the current weekly availability with the given slots. Unlike

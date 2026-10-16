@@ -24,6 +24,7 @@ import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
@@ -141,6 +142,14 @@ public class TutorJpaDao implements TutorDao {
     }
 
     @Override
+    public void createCategories(final long tutorId, final Set<TutorCategory> categories) {
+        if (categories == null || categories.isEmpty()) {
+            return;
+        }
+        updateCategories(tutorId, categories);
+    }
+
+    @Override
     public void createAvailability(final long tutorId, final List<WeeklyTimeRange> ranges) {
         for (final WeeklyTimeRange range : ranges) {
             em.persist(new AvailabilityRule(tutorId, range));
@@ -157,6 +166,11 @@ public class TutorJpaDao implements TutorDao {
     public void updateLanguages(final long tutorId, final List<LanguageOffer> offers, final BigDecimal hourlyRate,
                                 final String currency) {
         findById(tutorId).ifPresent(tutor -> tutor.offerLanguages(offers, hourlyRate, currency));
+    }
+
+    @Override
+    public void updateCategories(final long tutorId, final Set<TutorCategory> categories) {
+        findById(tutorId).ifPresent(tutor -> tutor.replaceCategories(categories));
     }
 
     @Override
