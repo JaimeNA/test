@@ -1,6 +1,9 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import java.io.IOException;
+
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.BeanPropertyBindingResult;
@@ -84,20 +87,16 @@ public class GlobalExceptionHandler {
         // 404 with no body: callers requesting a missing image do not need HTML.
     }
 
-    /** A missing certificate is a 404, shown by the container's error page (web.xml). */
-    @ExceptionHandler(CertificateNotFoundException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public void certificateNotFound() {
-    }
-
     /**
-     * A certificate for a language the publication does not offer: the form
-     * only posts the files of the selected languages, so this is a tampered
-     * request, same category as duplicateTutorLanguage below.
+     * A certificate the tutor does not have (no file for that language, or a
+     * language they do not teach). sendError, not @ResponseStatus on a void
+     * handler: only sendError makes the container render the error page
+     * web.xml maps to the status; setStatus alone sends an empty body and the
+     * browser shows its own page.
      */
-    @ExceptionHandler(CertificateLanguageNotOfferedException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public void certificateLanguageNotOffered() {
+    @ExceptionHandler(CertificateNotFoundException.class)
+    public void certificateNotFound(final HttpServletResponse response) throws IOException {
+        response.sendError(HttpServletResponse.SC_NOT_FOUND);
     }
 
     @ExceptionHandler(UserNotFoundException.class)
@@ -106,84 +105,45 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * A request beyond the MultipartResolver's limits, which sit well above
-     * what the forms validate (see WebConfig#multipartResolver): a file that is
-     * merely too big comes back as an error on its field instead. Reaching this
-     * takes a request no form produces, so a plain 400 is enough.
+     * Requests the forms never produce, or that a stale tab or a double
+     * submit can still send. All are a 400 with the app's own error page (see
+     * certificateNotFound for why sendError):
+     * <ul>
+     *   <li>{@code MaxUploadSizeExceededException}: beyond the MultipartResolver's
+     *   limits, which sit well above what the forms validate (see
+     *   WebConfig#multipartResolver); a file that is merely too big comes back
+     *   as an error on its field instead.</li>
+     *   <li>{@code NeighborhoodNotFoundException}: a neighborhood id outside the
+     *   catalog; the form only offers real ids.</li>
+     *   <li>{@code DuplicateStudentLanguageException},
+     *   {@code DuplicateTutorLanguageException}: the same language twice; the
+     *   chip pickers only let a language be added once.</li>
+     *   <li>{@code TooManyCategoriesException}: more than
+     *   {@code TutorCategory.MAX_PER_TUTOR}; the picker and the form cap them.</li>
+     *   <li>{@code CertificateLanguageNotOfferedException}: a certificate for a
+     *   language the publication does not offer; the form only posts the
+     *   files of the selected languages.</li>
+     *   <li>{@code ReviewNotAllowedException}: a review from a student who never
+     *   had a completed class with the tutor; the form only renders when
+     *   {@code canReview} is true, so tampering or a stale tab.</li>
+     *   <li>{@code ReviewAlreadyExistsException}: two near-simultaneous first
+     *   reviews; UNIQUE(tutor_id, student_id) lets only one insert through.</li>
+     *   <li>{@code ReservationAlreadyPastException}: a cancel on a class that
+     *   already happened; classesList.tag does not render the button for it.</li>
+     * </ul>
      */
-    @ExceptionHandler(MaxUploadSizeExceededException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public void invalidUpload() {
-    }
-
-    /**
-     * A publish that named a neighborhood id outside the catalog: the form
-     * only offers real ids, so this is a tampered request, not a user mistake.
-     */
-    @ExceptionHandler(NeighborhoodNotFoundException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public void neighborhoodNotFound() {
-    }
-
-    /**
-     * A profile edit that listed the same learning language twice: the chip
-     * picker only lets you add a language once, so this means tampering,
-     * same category as neighborhoodNotFound above.
-     */
-    @ExceptionHandler(DuplicateStudentLanguageException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public void duplicateStudentLanguage(final DuplicateStudentLanguageException e) {
-    }
-
-    /**
-     * A tutor publish/edit that listed the same taught language twice: the
-     * chip picker only lets a language be added once, same tampering
-     * category as duplicateStudentLanguage above.
-     */
-    @ExceptionHandler(DuplicateTutorLanguageException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public void duplicateTutorLanguage(final DuplicateTutorLanguageException e) {
-    }
-
-    /**
-     * A tutor publish/edit that chose more categories than
-     * {@code TutorCategory.MAX_PER_TUTOR}. The picker disables the rest at the
-     * limit and the form caps them too, so this is only reached by a caller
-     * that skipped both: same tampering category as duplicateTutorLanguage.
-     */
-    @ExceptionHandler(TooManyCategoriesException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public void tooManyCategories(final TooManyCategoriesException e) {
-    }
-
-    /**
-     * A submit for a student who never had a completed class with this
-     * tutor: the form only renders when {@code canReview} is true, so this
-     * means either tampering or a stale tab left open past that point.
-     */
-    @ExceptionHandler(ReviewNotAllowedException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public void reviewNotAllowed(final ReviewNotAllowedException e) {
-    }
-
-    /**
-     * Two near-simultaneous submits of the same student's first review on a
-     * tutor: the UNIQUE(tutor_id, student_id) index lets only one insert
-     * through, the other lands here instead of a raw 500.
-     */
-    @ExceptionHandler(ReviewAlreadyExistsException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public void reviewAlreadyExists(final ReviewAlreadyExistsException e) {
-    }
-
-    /**
-     * A cancel on a class whose time already passed: the cancel buttons in
-     * classesList.tag do not render for a past class, so this too is
-     * tampering or a stale tab.
-     */
-    @ExceptionHandler(ReservationAlreadyPastException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public void reservationAlreadyPast(final ReservationAlreadyPastException e) {
+    @ExceptionHandler({
+            MaxUploadSizeExceededException.class,
+            NeighborhoodNotFoundException.class,
+            DuplicateStudentLanguageException.class,
+            DuplicateTutorLanguageException.class,
+            TooManyCategoriesException.class,
+            CertificateLanguageNotOfferedException.class,
+            ReviewNotAllowedException.class,
+            ReviewAlreadyExistsException.class,
+            ReservationAlreadyPastException.class })
+    public void badRequest(final HttpServletResponse response) throws IOException {
+        response.sendError(HttpServletResponse.SC_BAD_REQUEST);
     }
 
     /**
