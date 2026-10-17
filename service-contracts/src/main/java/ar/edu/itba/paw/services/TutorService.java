@@ -2,6 +2,8 @@ package ar.edu.itba.paw.services;
 
 import java.util.List;
 
+import ar.edu.itba.paw.model.Certificate;
+import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
@@ -14,7 +16,7 @@ public interface TutorService {
     /**
      * Publishes a tutor profile for the authenticated user: grants
      * ROLE_TUTOR, stores the photo if one came, and creates the profile with
-     * its languages and weekly availability. All in a single transaction: the
+     * its languages (with the certificates that came) and weekly availability. All in a single transaction: the
      * profile ends up complete, or not created at all.
      *
      * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException
@@ -63,6 +65,8 @@ public interface TutorService {
      *                                                                          than
      *                                                                          {@code
      *                                                                          TutorCategory.MAX_PER_TUTOR}.
+     * @throws ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException
+     *         if a certificate came for a language the publication does not offer.
      */
     Tutor publish(long userId, TutorPublicationDTO publication);
 
@@ -85,8 +89,10 @@ public interface TutorService {
 
     /**
      * Replaces presentation, modalities, neighborhood, languages+prices,
-     * availability and photo of an already published profile, in a single
-     * transaction. The photo: if {@code publication} does not carry a new
+     * availability, photo and certificates of an already published profile,
+     * in a single transaction. A new certificate replaces the stored one of its
+     * language, the removed ones and those of the languages no longer offered
+     * are deleted, and the others are kept. The photo: if {@code publication} does not carry a new
      * one, the profile keeps the one it already had.
      *
      * <p>
@@ -143,6 +149,8 @@ public interface TutorService {
      *                                                                          than
      *                                                                          {@code
      *                                                                          TutorCategory.MAX_PER_TUTOR}.
+     * @throws ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException
+     *         if a certificate came for a language the publication does not offer.
      */
     Tutor updateProfile(long tutorId, TutorPublicationDTO publication);
 
@@ -153,4 +161,14 @@ public interface TutorService {
      * even if their affinity is 0: only the language filters.
      */
     List<TutorMatchDTO> recommend(TutorRecommendationCriteriaDTO criteria);
+
+    /**
+     * The certificate the tutor uploaded for that language.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
+     *         if there is no published tutor with that id.
+     * @throws ar.edu.itba.paw.model.exceptions.CertificateNotFoundException
+     *         if the tutor does not teach that language or has no certificate for it.
+     */
+    Certificate getCertificate(long tutorId, Language language);
 }

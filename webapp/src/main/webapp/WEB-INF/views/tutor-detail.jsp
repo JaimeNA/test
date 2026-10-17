@@ -100,7 +100,13 @@
             <div class="paw-detail-info">
                 <div class="paw-detail-langs">
                     <c:forEach var="lang" items="${tutor.languages}">
-                        <ui:languageChip language="${lang.language}" minLevel="${lang.minLevel}" maxLevel="${lang.maxLevel}" />
+                        <span class="paw-detail-lang">
+                            <ui:languageChip language="${lang.language}" minLevel="${lang.minLevel}" maxLevel="${lang.maxLevel}" />
+                            <c:if test="${not empty lang.certificateId}">
+                                <a class="paw-cert-link" target="_blank" rel="noopener"
+                                   href="<c:url value='/tutors/${tutor.id}/certificates/${lang.language}'/>"><spring:message code="tutor.certificate.view" /></a>
+                            </c:if>
+                        </span>
                     </c:forEach>
                 </div>
                 <div class="paw-detail-meta">

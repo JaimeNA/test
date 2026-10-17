@@ -12,6 +12,19 @@ CREATE TABLE IF NOT EXISTS images (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- A tutor's proof of level for one language they teach (a PDF or an image).
+-- Its own table, like images: tutor listings load tutor_languages and must
+-- never load the bytes. Goes before tutor_languages, which references it.
+-- Added after the first deploy: migration-017-tutor-language-certificates.sql
+-- creates it on an existing database.
+CREATE TABLE IF NOT EXISTS certificates (
+    certificate_id BIGSERIAL PRIMARY KEY,
+    content_type VARCHAR(100) NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    bytes BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- timezone, profile_image_id and native_language_code came after the table:
 -- migration-011-users-added-columns.sql adds them to a database created before.
 CREATE TABLE IF NOT EXISTS users (
@@ -104,6 +117,8 @@ CREATE TABLE IF NOT EXISTS tutor_categories (
 -- auxiliary ordering column or table. currency is VARCHAR, not CHAR, because
 -- Hibernate's schema validation rejects CHAR for a String: a database created
 -- with CHAR(3) is converted by migration-012-tutor-languages-currency-varchar.sql.
+-- certificate_id/certificate_verified came after the table: a database created
+-- before gets them from migration-017-tutor-language-certificates.sql.
 CREATE TABLE IF NOT EXISTS tutor_languages (
     tutor_language_id BIGSERIAL PRIMARY KEY,
     tutor_id BIGINT NOT NULL,
@@ -112,8 +127,13 @@ CREATE TABLE IF NOT EXISTS tutor_languages (
     max_level VARCHAR(2) NOT NULL CHECK (max_level IN ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')),
     hourly_rate NUMERIC(10,2) NOT NULL CHECK (hourly_rate >= 0),
     currency VARCHAR(3) NOT NULL,
+    certificate_id BIGINT REFERENCES certificates(certificate_id) ON DELETE SET NULL,
+    certificate_verified BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (tutor_id, language_code),
     CONSTRAINT tutor_languages_level_range_check CHECK (max_level >= min_level),
+    -- Only a stored certificate can be verified.
+    CONSTRAINT tutor_languages_verified_needs_certificate
+        CHECK (certificate_id IS NOT NULL OR certificate_verified = FALSE),
 	FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 

@@ -20,11 +20,13 @@ import javax.persistence.Query;
 import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.AvailabilityRule;
+import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
+import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
@@ -171,6 +173,21 @@ public class TutorJpaDao implements TutorDao {
     @Override
     public void updateCategories(final long tutorId, final Set<TutorCategory> categories) {
         findById(tutorId).ifPresent(tutor -> tutor.replaceCategories(categories));
+    }
+
+    /**
+     * On the instance the service holds, not on one looked up by id: a language
+     * the tutor just started offering is still waiting for the flush that
+     * inserts it, and gets inserted with its certificate.
+     */
+    @Override
+    public void replaceCertificate(final TutorLanguage language, final Certificate certificate) {
+        language.replaceCertificate(certificate.getCertificateId());
+    }
+
+    @Override
+    public void removeCertificate(final TutorLanguage language) {
+        language.removeCertificate();
     }
 
     @Override

@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import javax.persistence.CascadeType;
@@ -204,6 +205,13 @@ public class Tutor {
 
     public List<TutorLanguage> getLanguages() {
         return Collections.unmodifiableList(languages);
+    }
+
+    /** The tutor's offer for that language, if they teach it. */
+    public Optional<TutorLanguage> findLanguage(final Language language) {
+        return languages.stream()
+                .filter(offered -> offered.getLanguage() == language)
+                .findFirst();
     }
 
     public List<WeeklyTimeRange> getAvailability() {

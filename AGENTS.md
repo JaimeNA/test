@@ -354,7 +354,10 @@ mapear filas a objetos del dominio.
   por uno de esos validators.
 - El límite de upload también se configura en el `MultipartResolver`: sin él, un request enorme se lee
   entero a memoria antes de que corra cualquier validación. Excederlo se informa como un error de
-  validación, no como un 500.
+  validación, no como un 500. Por eso el límite del resolver queda con margen por encima del de los
+  validators: si fueran iguales, el resolver cortaría el request antes de que exista el form, y un
+  archivo apenas más grande de lo permitido terminaría en una página de error, con todo lo cargado
+  perdido, en vez de volver como error de su campo.
 
 ## Modelo de dominio
 

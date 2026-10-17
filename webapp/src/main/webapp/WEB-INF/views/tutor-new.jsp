@@ -26,7 +26,7 @@
                             </header>
 
                             <form:form method="post" modelAttribute="tutorProfileForm"
-                                id="new-tutor-form" cssClass="paw-newtutor-form">
+                                id="new-tutor-form" cssClass="paw-newtutor-form" enctype="multipart/form-data">
 
 
 
@@ -71,6 +71,8 @@
                                                                 data-lang="${lang}" data-level="${lvl}">${lvl}</button>
                                                         </c:forEach>
                                                     </div>
+                                                    <ui:certificateField language="${lang}"
+                                                        submittedFile="${tutorProfileForm.certificates[lang]}" />
                                                 </div>
                                             </c:forEach>
                                         </div>
@@ -211,6 +213,9 @@
                                                 value="<c:out value='${lang.minLevel}'/>">
                                             <input type="hidden" name="languages[${s.index}].maxLevel"
                                                 value="<c:out value='${lang.maxLevel}'/>">
+                                        </c:forEach>
+                                        <c:forEach var="removed" items="${tutorProfileForm.removedCertificates}">
+                                            <input type="hidden" name="removedCertificates" value="<c:out value='${removed}'/>">
                                         </c:forEach>
                                     </div>
 

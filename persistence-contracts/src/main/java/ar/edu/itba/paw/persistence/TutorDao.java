@@ -5,11 +5,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
+import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
@@ -65,6 +67,15 @@ public interface TutorDao {
      * deleting them is safe.
      */
     void updateCategories(long tutorId, Set<TutorCategory> categories);
+
+    /**
+     * The language now has this certificate, unverified. Only the reference
+     * is stored here: the certificate itself belongs to {@code CertificateDao}.
+     */
+    void replaceCertificate(TutorLanguage language, Certificate certificate);
+
+    /** The language stays offered, without a certificate. */
+    void removeCertificate(TutorLanguage language);
 
     /**
      * Replaces the current weekly availability with the given slots. Unlike

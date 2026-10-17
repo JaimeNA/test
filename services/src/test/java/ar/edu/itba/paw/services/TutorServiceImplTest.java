@@ -20,6 +20,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
@@ -32,6 +33,7 @@ import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
+import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
 import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
@@ -39,6 +41,8 @@ import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
+import ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException;
+import ar.edu.itba.paw.model.exceptions.CertificateNotFoundException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
@@ -91,6 +95,9 @@ class TutorServiceImplTest {
     @Mock
     private ReviewService reviewService;
 
+    @Mock
+    private CertificateService certificateService;
+
     @InjectMocks
     private TutorServiceImpl tutorService;
 
@@ -128,6 +135,17 @@ class TutorServiceImplTest {
 
     private static Tutor publishedTutor() {
         return Tutor.builder(USER_ID).published(true).build();
+    }
+
+    private static final long CERTIFICATE_ID = 55L;
+    private static final FileContentDTO PDF = new FileContentDTO(new byte[] { 0x25, 0x50, 0x44, 0x46, 0x2D },
+            "application/pdf");
+
+    /** A published tutor teaching English, with that certificate (or none). */
+    private static Tutor tutorTeachingEnglish(final Long certificateId) {
+        final TutorLanguage english = new TutorLanguage(7L, USER_ID, Language.EN, ProficiencyLevel.B1,
+                ProficiencyLevel.C1, new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY, certificateId, false);
+        return Tutor.builder(USER_ID).published(true).languages(Collections.singletonList(english)).build();
     }
 
     @Test
@@ -673,5 +691,94 @@ class TutorServiceImplTest {
         // Assert
         assertEquals(chosen, thrown.getChosen());
         assertEquals(TutorCategory.MAX_PER_TUTOR, thrown.getMax());
+    }
+
+    // ---- certificates ---------------------------------------------------
+
+    @Test
+    void publishThrowsWhenACertificateComesForALanguageThePublicationDoesNotOffer() {
+        // Arrange
+        final TutorPublicationDTO publication = basePublication()
+                .certificates(Map.of(Language.FR, PDF))
+                .build();
+
+        // Act
+        final CertificateLanguageNotOfferedException thrown = assertThrows(
+                CertificateLanguageNotOfferedException.class, () -> tutorService.publish(USER_ID, publication));
+
+        // Assert
+        assertEquals(Language.FR, thrown.getLanguage());
+    }
+
+    /** The tutor taught French before, but this publication drops it: no certificate can land on it. */
+    @Test
+    void updateProfileThrowsWhenACertificateComesForALanguageThePublicationDoesNotOffer() {
+        // Arrange
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(tutorTeachingEnglish(null)));
+        final TutorPublicationDTO publication = basePublication()
+                .certificates(Map.of(Language.FR, PDF))
+                .build();
+
+        // Act
+        final CertificateLanguageNotOfferedException thrown = assertThrows(
+                CertificateLanguageNotOfferedException.class,
+                () -> tutorService.updateProfile(USER_ID, publication));
+
+        // Assert
+        assertEquals(Language.FR, thrown.getLanguage());
+    }
+
+    @Test
+    void getCertificateReturnsTheCertificateOfThatLanguage() {
+        // Arrange
+        final Certificate certificate = new Certificate(CERTIFICATE_ID, PDF.getBytes(), PDF.getContentType());
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(tutorTeachingEnglish(CERTIFICATE_ID)));
+        when(certificateService.findById(CERTIFICATE_ID)).thenReturn(Optional.of(certificate));
+
+        // Act
+        final Certificate found = tutorService.getCertificate(USER_ID, Language.EN);
+
+        // Assert
+        assertEquals(certificate, found);
+    }
+
+    @Test
+    void getCertificateThrowsWhenThereIsNoPublishedTutorWithThatId() {
+        // Arrange
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.empty());
+
+        // Act
+        final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
+                () -> tutorService.getCertificate(USER_ID, Language.EN));
+
+        // Assert
+        assertEquals(USER_ID, thrown.getTutorId());
+    }
+
+    @Test
+    void getCertificateThrowsWhenTheTutorDoesNotTeachThatLanguage() {
+        // Arrange
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(tutorTeachingEnglish(CERTIFICATE_ID)));
+
+        // Act
+        final CertificateNotFoundException thrown = assertThrows(CertificateNotFoundException.class,
+                () -> tutorService.getCertificate(USER_ID, Language.FR));
+
+        // Assert
+        assertEquals(Language.FR, thrown.getLanguage());
+    }
+
+    @Test
+    void getCertificateThrowsWhenTheLanguageHasNoCertificate() {
+        // Arrange
+        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(tutorTeachingEnglish(null)));
+
+        // Act
+        final CertificateNotFoundException thrown = assertThrows(CertificateNotFoundException.class,
+                () -> tutorService.getCertificate(USER_ID, Language.EN));
+
+        // Assert
+        assertEquals(USER_ID, thrown.getTutorId());
+        assertEquals(Language.EN, thrown.getLanguage());
     }
 }

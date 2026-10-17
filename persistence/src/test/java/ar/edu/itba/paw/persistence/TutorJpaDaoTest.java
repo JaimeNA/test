@@ -32,6 +32,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
@@ -271,6 +272,88 @@ class TutorJpaDaoTest {
         assertEquals("B1", rows.get(1).get("min_level"));
         assertEquals("B2", rows.get(1).get("max_level"));
         assertEquals(0, new BigDecimal("9000").compareTo((BigDecimal) rows.get(1).get("hourly_rate")));
+    }
+
+    /**
+     * The regression that matters for certificates: if offerLanguages ever
+     * deleted and re-inserted a kept language, its certificate would be lost.
+     */
+    @Test
+    void updateLanguagesKeepsTheCertificateOfALanguageTheTutorKeeps() {
+        // Arrange
+        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+        final long certificateId = insertCertificate();
+        insertLanguageWithCertificate(tutorId, "en", "A1", "C2", certificateId, true);
+
+        // Act
+        tutorDao.updateLanguages(tutorId, Collections.singletonList(
+                new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C2)),
+                new BigDecimal("9000"), TutorLanguage.DEFAULT_CURRENCY);
+
+        // Assert
+        em.flush();
+        final Map<String, Object> row = languageRow(tutorId, "en");
+        assertEquals(certificateId, ((Number) row.get("certificate_id")).longValue());
+        assertEquals(Boolean.TRUE, row.get("certificate_verified"));
+    }
+
+    @Test
+    void updateLanguagesUnverifiesTheCertificateWhenTheTopLevelChanges() {
+        // Arrange
+        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+        final long certificateId = insertCertificate();
+        insertLanguageWithCertificate(tutorId, "en", "A1", "B2", certificateId, true);
+
+        // Act
+        tutorDao.updateLanguages(tutorId, Collections.singletonList(
+                new LanguageOffer(Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2)),
+                new BigDecimal("9000"), TutorLanguage.DEFAULT_CURRENCY);
+
+        // Assert
+        em.flush();
+        final Map<String, Object> row = languageRow(tutorId, "en");
+        assertEquals(certificateId, ((Number) row.get("certificate_id")).longValue());
+        assertEquals(Boolean.FALSE, row.get("certificate_verified"));
+    }
+
+    // ---- replaceCertificate / removeCertificate --------------------------
+
+    @Test
+    void replaceCertificateStoresTheNewOneUnverified() {
+        // Arrange
+        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+        final long previous = insertCertificate();
+        final long next = insertCertificate();
+        final long tutorLanguageId = insertLanguageWithCertificate(tutorId, "en", "A1", "C2", previous, true);
+        final TutorLanguage language = em.find(TutorLanguage.class, tutorLanguageId);
+        final Certificate certificate = em.find(Certificate.class, next);
+
+        // Act
+        tutorDao.replaceCertificate(language, certificate);
+
+        // Assert
+        em.flush();
+        final Map<String, Object> row = languageRow(tutorId, "en");
+        assertEquals(next, ((Number) row.get("certificate_id")).longValue());
+        assertEquals(Boolean.FALSE, row.get("certificate_verified"));
+    }
+
+    @Test
+    void removeCertificateLeavesTheLanguageOfferedWithoutCertificate() {
+        // Arrange
+        insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+        final long certificateId = insertCertificate();
+        final long tutorLanguageId = insertLanguageWithCertificate(tutorId, "en", "A1", "C2", certificateId, true);
+        final TutorLanguage language = em.find(TutorLanguage.class, tutorLanguageId);
+
+        // Act
+        tutorDao.removeCertificate(language);
+
+        // Assert
+        em.flush();
+        final Map<String, Object> row = languageRow(tutorId, "en");
+        assertNull(row.get("certificate_id"));
+        assertEquals(Boolean.FALSE, row.get("certificate_verified"));
     }
 
     // ---- createCategories / updateCategories ------------------------------
@@ -1432,6 +1515,33 @@ class TutorJpaDaoTest {
                 "INSERT INTO tutor_languages (tutor_id, language_code, min_level, max_level, hourly_rate, currency) "
                         + "VALUES (?, ?, ?, ?, ?, ?)",
                 id, languageCode, minLevel, maxLevel, new BigDecimal(hourlyRate), TutorLanguage.DEFAULT_CURRENCY);
+    }
+
+    private long insertCertificate() {
+        final byte[] bytes = {0x25, 0x50, 0x44, 0x46, 0x2D};
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO certificates (content_type, size_bytes, bytes) VALUES (?, ?, ?)",
+                "application/pdf", bytes.length, bytes);
+        return jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT MAX(certificate_id) FROM certificates", Long.class);
+    }
+
+    private long insertLanguageWithCertificate(final long id, final String languageCode, final String minLevel,
+            final String maxLevel, final long certificateId, final boolean verified) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO tutor_languages (tutor_id, language_code, min_level, max_level, hourly_rate, currency, "
+                        + "certificate_id, certificate_verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                id, languageCode, minLevel, maxLevel, new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY,
+                certificateId, verified);
+        return jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT tutor_language_id FROM tutor_languages WHERE tutor_id = ? AND language_code = ?",
+                Long.class, id, languageCode);
+    }
+
+    private Map<String, Object> languageRow(final long id, final String languageCode) {
+        return jdbcTemplate.getJdbcOperations().queryForMap(
+                "SELECT certificate_id, certificate_verified FROM tutor_languages "
+                        + "WHERE tutor_id = ? AND language_code = ?", id, languageCode);
     }
 
     private void insertAvailability(final long id, final short weekday, final String start, final String end) {

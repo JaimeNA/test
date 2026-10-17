@@ -48,6 +48,8 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import org.thymeleaf.templateresolver.ITemplateResolver;
 
 import ar.edu.itba.paw.model.AppLocale;
+import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.webapp.form.validation.CertificateFileValidator;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import ar.edu.itba.paw.webapp.i18n.ViewerLocaleContextResolver;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -232,13 +234,28 @@ public class WebConfig implements WebMvcConfigurer {
     }
 
     /**
-     * Hard upload limit, the same one the form validates: without it a huge
-     * request is read whole into memory before any validation runs.
+     * How far above the forms' own limits the MultipartResolver cuts. Below
+     * this, a file that is too big still reaches its validator and comes back
+     * as an error on its field, with the rest of the form kept; only a request
+     * far beyond anything the forms offer is cut before validation.
+     */
+    private static final long UPLOAD_LIMIT_MARGIN = 2;
+
+    /**
+     * Hard upload limits: without them a huge request is read whole before any
+     * validation runs. They sit UPLOAD_LIMIT_MARGIN times above what the forms
+     * validate, so an oversized file is a validation error, not this cut. Per
+     * file, the largest kind of upload; per request, the most a
+     * form can carry: the tutor profile, with a photo and one certificate per
+     * language.
      */
     @Bean
     public MultipartResolver multipartResolver() {
         final CommonsMultipartResolver resolver = new CommonsMultipartResolver();
-        resolver.setMaxUploadSizePerFile(ProfilePhotoValidator.MAX_BYTES);
+        resolver.setMaxUploadSizePerFile(UPLOAD_LIMIT_MARGIN
+                * Math.max(ProfilePhotoValidator.MAX_BYTES, CertificateFileValidator.MAX_BYTES));
+        resolver.setMaxUploadSize(UPLOAD_LIMIT_MARGIN
+                * (ProfilePhotoValidator.MAX_BYTES + Language.values().length * CertificateFileValidator.MAX_BYTES));
         return resolver;
     }
 
