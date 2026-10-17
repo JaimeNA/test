@@ -29,7 +29,7 @@ public class TutorPublicationDTO {
     private final BigDecimal hourlyRate;
     private final List<LanguageOffer> languages;
     private final List<WeeklyTimeRange> availability;
-    private final ImageContentDTO profilePhoto;
+    private final FileContentDTO profilePhoto;
 
     private TutorPublicationDTO(final Builder builder) {
         this.presentation = builder.presentation;
@@ -49,7 +49,7 @@ public class TutorPublicationDTO {
     public BigDecimal getHourlyRate() { return hourlyRate; }
     public List<LanguageOffer> getLanguages() { return languages; }
     public List<WeeklyTimeRange> getAvailability() { return availability; }
-    public ImageContentDTO getProfilePhoto() { return profilePhoto; }
+    public FileContentDTO getProfilePhoto() { return profilePhoto; }
 
     public boolean hasProfilePhoto() {
         return profilePhoto != null;
@@ -73,7 +73,7 @@ public class TutorPublicationDTO {
         private BigDecimal hourlyRate = BigDecimal.ZERO;
         private List<LanguageOffer> languages = Collections.emptyList();
         private List<WeeklyTimeRange> availability = Collections.emptyList();
-        private ImageContentDTO profilePhoto;
+        private FileContentDTO profilePhoto;
 
         private Builder() { }
 
@@ -84,7 +84,7 @@ public class TutorPublicationDTO {
         public Builder hourlyRate(final BigDecimal hourlyRate) { this.hourlyRate = hourlyRate; return this; }
         public Builder languages(final List<LanguageOffer> languages) { this.languages = languages; return this; }
         public Builder availability(final List<WeeklyTimeRange> availability) { this.availability = availability; return this; }
-        public Builder profilePhoto(final ImageContentDTO profilePhoto) { this.profilePhoto = profilePhoto; return this; }
+        public Builder profilePhoto(final FileContentDTO profilePhoto) { this.profilePhoto = profilePhoto; return this; }
 
         public TutorPublicationDTO build() { return new TutorPublicationDTO(this); }
     }

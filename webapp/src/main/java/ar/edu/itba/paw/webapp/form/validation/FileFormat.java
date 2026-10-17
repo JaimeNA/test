@@ -1,17 +1,26 @@
 package ar.edu.itba.paw.webapp.form.validation;
 
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.Optional;
+import java.util.Set;
 
 /**
- * Image formats accepted for uploads. The real format is read from the
+ * File formats accepted for uploads. The real format is read from the
  * file's first bytes, not from the {@code Content-Type} the browser declares
- * (which the user can forge).
+ * (which the user can forge). Each upload accepts its own subset: a profile
+ * photo only {@link #IMAGES}, a certificate {@link #DOCUMENTS}.
  */
-public enum ImageFormat {
+public enum FileFormat {
 
     PNG("image/png", new int[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }),
     JPEG("image/jpeg", new int[] { 0xFF, 0xD8, 0xFF }),
-    WEBP("image/webp", new int[] { 0x52, 0x49, 0x46, 0x46 });
+    WEBP("image/webp", new int[] { 0x52, 0x49, 0x46, 0x46 }),
+    // "%PDF-"
+    PDF("application/pdf", new int[] { 0x25, 0x50, 0x44, 0x46, 0x2D });
+
+    public static final Set<FileFormat> IMAGES = Collections.unmodifiableSet(EnumSet.of(PNG, JPEG, WEBP));
+    public static final Set<FileFormat> DOCUMENTS = Collections.unmodifiableSet(EnumSet.of(PNG, JPEG, WEBP, PDF));
 
     private static final int WEBP_TAG_OFFSET = 8;
     private static final int[] WEBP_TAG = { 0x57, 0x45, 0x42, 0x50 };
@@ -19,7 +28,7 @@ public enum ImageFormat {
     private final String contentType;
     private final int[] magic;
 
-    ImageFormat(final String contentType, final int[] magic) {
+    FileFormat(final String contentType, final int[] magic) {
         this.contentType = contentType;
         this.magic = magic;
     }
@@ -29,11 +38,11 @@ public enum ImageFormat {
     }
 
     /** The file's format, or empty if it is none of the accepted ones. */
-    public static Optional<ImageFormat> detect(final byte[] bytes) {
+    public static Optional<FileFormat> detect(final byte[] bytes, final Set<FileFormat> accepted) {
         if (bytes == null) {
             return Optional.empty();
         }
-        for (final ImageFormat format : values()) {
+        for (final FileFormat format : accepted) {
             if (format.matches(bytes)) {
                 return Optional.of(format);
             }

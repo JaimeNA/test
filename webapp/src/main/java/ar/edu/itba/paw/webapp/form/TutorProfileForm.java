@@ -27,6 +27,7 @@ import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
+import ar.edu.itba.paw.webapp.form.validation.FileFormat;
 import ar.edu.itba.paw.webapp.form.validation.NeighborhoodRequiredWhenPresencial;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
 import ar.edu.itba.paw.webapp.form.validation.AvailabilityGrid;
@@ -137,7 +138,7 @@ public class TutorProfileForm {
                 .hourlyRate(getHourlyRate())
                 .languages(offers)
                 .availability(fromSlotGrid(availability))
-                .profilePhoto(FormValues.imageOf(profilePhoto))
+                .profilePhoto(FormValues.fileOf(profilePhoto, FileFormat.IMAGES))
                 .build();
     }
     

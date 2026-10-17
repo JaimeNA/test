@@ -1,7 +1,7 @@
 package ar.edu.itba.paw.services;
 
 import ar.edu.itba.paw.model.Image;
-import ar.edu.itba.paw.model.dto.ImageContentDTO;
+import ar.edu.itba.paw.model.dto.FileContentDTO;
 
 public interface ImageService {
 
@@ -9,7 +9,7 @@ public interface ImageService {
      * Stores an image. Its content type was already detected from the bytes by
      * whoever received the upload; it is stored as given.
      */
-    Image store(ImageContentDTO content);
+    Image store(FileContentDTO content);
 
     /**
      * @throws ar.edu.itba.paw.model.exceptions.ImageNotFoundException

@@ -20,7 +20,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import ar.edu.itba.paw.model.dto.ImageContentDTO;
+import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
@@ -109,7 +109,7 @@ class TutorServiceImplTest {
         return basePublication().build();
     }
 
-    private static TutorPublicationDTO publicationWithPhoto(final ImageContentDTO photo) {
+    private static TutorPublicationDTO publicationWithPhoto(final FileContentDTO photo) {
         return basePublication().profilePhoto(photo).build();
     }
 
@@ -169,7 +169,7 @@ class TutorServiceImplTest {
     void publishStoresTheUploadedPhotoOnTheAccountAndCreatesTheProfileForTheUpdatedUser() {
         // Arrange
         final Tutor created = publishedTutor();
-        final ImageContentDTO photo = new ImageContentDTO(new byte[] { 1, 2, 3 }, "image/png");
+        final FileContentDTO photo = new FileContentDTO(new byte[] { 1, 2, 3 }, "image/png");
         final User updatedUser = userWithPhoto();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
         when(userService.updateProfilePhoto(USER_ID, photo)).thenReturn(updatedUser);
@@ -488,7 +488,7 @@ class TutorServiceImplTest {
     void updateProfileStoresTheNewPhotoOnTheAccountWhenOneIsGiven() {
         // Arrange
         final Tutor existing = publishedTutor();
-        final ImageContentDTO photo = new ImageContentDTO(new byte[] { 1, 2, 3 }, "image/png");
+        final FileContentDTO photo = new FileContentDTO(new byte[] { 1, 2, 3 }, "image/png");
         when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(existing));
         when(userService.updateProfilePhoto(USER_ID, photo)).thenReturn(userWithPhoto());
 
