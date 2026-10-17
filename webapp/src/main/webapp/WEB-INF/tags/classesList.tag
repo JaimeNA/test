@@ -173,6 +173,14 @@
                                     <button type="submit" class="paw-btn paw-btn-ghost paw-btn-sm"><spring:message code="myclasses.actions.cancel" /></button>
                                 </form>
                                 </c:if>
+                                <%-- A confirmed class that already ended is the completed class
+                                     ReviewService.canReview requires; the tutor's page re-checks it
+                                     and only renders the form if it holds. --%>
+                                <c:if test="${row.state == 'CONFIRMED' and not paw:isAfter(row.timeEnd, now)}">
+                                    <spring:message var="leaveReviewText" code="myclasses.actions.leaveReview" htmlEscape="false" />
+                                    <c:url var="leaveReviewUrl" value="/tutors/${counterpartId}#reviews" />
+                                    <ui:button text="${leaveReviewText}" type="primary" size="sm" href="${leaveReviewUrl}" />
+                                </c:if>
                             </c:otherwise>
                         </c:choose>
                     </div>

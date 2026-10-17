@@ -159,8 +159,9 @@
             </p>
         </section>
 
+        <%-- id: target of "Leave a review" in the student's class list. --%>
         <c:if test="${canReview or tutor.rating.count > 0}">
-        <section class="paw-detail-section">
+        <section class="paw-detail-section" id="reviews">
             <h2 class="paw-detail-section-title"><spring:message code="tutor.detail.reviewsTitle" /></h2>
 
             <c:if test="${tutor.rating.count > 0}">
