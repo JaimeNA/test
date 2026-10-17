@@ -347,13 +347,17 @@ mapear filas a objetos del dominio.
 - Tipo y tamaño se validan en el form con un custom validator, para que el error se muestre como
   cualquier otro error de validación. El formato real se detecta por los bytes (el `Content-Type` que
   manda el cliente no es confiable), y eso es trabajo técnico de la web: lo hace una única
-  implementación en `webapp` (`ImageFormat`), que usan el validator y los getters del form. Así el
-  archivo se rechaza apenas llega el request, y el service recibe la imagen con su content type ya
-  resuelto (`ImageContentDTO`) y lo guarda tal cual. Todo flujo que suba imágenes pasa por ese mismo
-  validator.
+  implementación en `webapp` (`FileFormat`), que usan los validators y los getters del form; cada
+  validator declara qué formatos acepta (la foto de perfil, sólo imágenes; un certificado, también
+  PDF). Así el archivo se rechaza apenas llega el request, y el service recibe el archivo con su
+  content type ya resuelto (`FileContentDTO`) y lo guarda tal cual. Todo flujo que suba archivos pasa
+  por uno de esos validators.
 - El límite de upload también se configura en el `MultipartResolver`: sin él, un request enorme se lee
   entero a memoria antes de que corra cualquier validación. Excederlo se informa como un error de
-  validación, no como un 500.
+  validación, no como un 500. Por eso el límite del resolver queda con margen por encima del de los
+  validators: si fueran iguales, el resolver cortaría el request antes de que exista el form, y un
+  archivo apenas más grande de lo permitido terminaría en una página de error, con todo lo cargado
+  perdido, en vez de volver como error de su campo.
 
 ## Modelo de dominio
 

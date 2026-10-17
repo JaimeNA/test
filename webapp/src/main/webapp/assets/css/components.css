@@ -592,6 +592,28 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-lang-row-name { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; min-width: 130px; }
 .paw-lang-row .paw-lang-flag { background-color: transparent; }
 .paw-lang-row [data-goal-input] { flex: 1 1 240px; min-width: 160px; }
+/* Certificate of a language row (tutor profile form) and its link/X wherever it shows. */
+.paw-cert { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-top: 10px; border-top: 1px dashed var(--paw-line); font-size: 13px; }
+.paw-cert [hidden] { display: none; }
+.paw-cert-current, .paw-cert-pending { display: inline-flex; align-items: center; gap: 8px; }
+.paw-cert-pending { color: var(--paw-muted); }
+.paw-cert-label { font-weight: 600; }
+.paw-cert-input { font-family: var(--paw-font-sans); font-size: 13px; color: var(--paw-muted); flex: 1 1 280px; min-width: 0; max-width: 100%; cursor: pointer; }
+/* The native picker button, dressed as .paw-btn .paw-btn-ghost .paw-btn-sm; the file name stays native. */
+.paw-cert-input::file-selector-button {
+    font-family: var(--paw-font-sans); font-weight: 500; font-size: 13px;
+    padding: 6px 12px; margin-right: 10px; border-radius: 10px; cursor: pointer;
+    background: transparent; color: var(--paw-ink); border: 1px solid var(--paw-border-strong);
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.paw-cert-input:hover::file-selector-button { background: var(--paw-ink); color: var(--paw-surface); }
+.paw-cert-input:focus-visible { outline: 2px solid var(--paw-orange); outline-offset: 2px; border-radius: 10px; }
+.paw-cert-link { color: inherit; text-decoration: underline; }
+.paw-cert-remove, .paw-cert-undo { background: none; border: 0; padding: 0 4px; color: inherit; cursor: pointer; font: inherit; }
+.paw-cert-remove { font-size: 18px; line-height: 1; }
+.paw-cert-undo { text-decoration: underline; }
+.paw-cert-remove:focus-visible, .paw-cert-undo:focus-visible { outline: 2px solid var(--paw-orange); outline-offset: 2px; }
+.paw-cert-reselect { color: var(--paw-orange-dark); }
 .paw-level-toggles { display: flex; flex-wrap: wrap; gap: 6px; }
 /* levels as a contiguous range: ends in full teal, middle ones lighter, hover = preview */
 .paw-level-toggle-mid { background: var(--paw-teal-light); border-color: var(--paw-teal-light); color: var(--paw-surface); }
@@ -893,6 +915,16 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 .paw-detail-info { padding: 32px 34px; display: flex; flex-direction: column; gap: 16px; }
 .paw-detail-info .paw-heading { color: inherit; font-size: 40px; line-height: 1.05; }
 .paw-detail-langs { display: flex; flex-wrap: wrap; gap: 8px; }
+/* A language and its certificate read as one unit: the chip's border wraps both, a thin rule splits them. */
+.paw-detail-lang { display: inline-flex; align-items: stretch; border: 1px solid rgba(244,241,234,0.55); font-size: 12px; }
+.paw-detail-lang .paw-lang-chip { border: 0; }
+.paw-detail-lang .paw-cert-link {
+    display: flex; align-items: center; padding: 5px 10px;
+    border-left: 1px solid rgba(244,241,234,0.35); background: rgba(244,241,234,0.08);
+    text-decoration: none; font-weight: 600; transition: background 0.15s ease;
+}
+.paw-detail-lang .paw-cert-link:hover { background: rgba(244,241,234,0.18); text-decoration: underline; }
+.paw-detail-lang .paw-cert-link:focus-visible { outline: 2px solid var(--paw-gold); outline-offset: -2px; }
 .paw-detail-meta { display: flex; flex-direction: column; gap: 6px; font-size: 14px; opacity: 0.9; }
 .paw-detail-meta .paw-detail-meta-row { display: flex; gap: 8px; }
 .paw-detail-meta .paw-detail-meta-k { font-family: var(--paw-font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; min-width: 92px; }

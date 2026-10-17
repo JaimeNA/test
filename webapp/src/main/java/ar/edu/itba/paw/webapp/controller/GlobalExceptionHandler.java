@@ -17,6 +17,8 @@ import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
 import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
+import ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException;
+import ar.edu.itba.paw.model.exceptions.CertificateNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ImageNotFoundException;
 import ar.edu.itba.paw.model.exceptions.InvalidPasswordTokenException;
 import ar.edu.itba.paw.model.exceptions.UserAlreadyVerifiedException;
@@ -82,14 +84,32 @@ public class GlobalExceptionHandler {
         // 404 with no body: callers requesting a missing image do not need HTML.
     }
 
+    /** A missing certificate is a 404, shown by the container's error page (web.xml). */
+    @ExceptionHandler(CertificateNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public void certificateNotFound() {
+    }
+
+    /**
+     * A certificate for a language the publication does not offer: the form
+     * only posts the files of the selected languages, so this is a tampered
+     * request, same category as duplicateTutorLanguage below.
+     */
+    @ExceptionHandler(CertificateLanguageNotOfferedException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public void certificateLanguageNotOffered() {
+    }
+
     @ExceptionHandler(UserNotFoundException.class)
     public ModelAndView userNotFound() {
         return new ModelAndView("redirect:/");
     }
 
     /**
-     * The upload size limit is enforced by the MultipartResolver before any
-     * validation runs; the form already validates the same with a friendly message.
+     * A request beyond the MultipartResolver's limits, which sit well above
+     * what the forms validate (see WebConfig#multipartResolver): a file that is
+     * merely too big comes back as an error on its field instead. Reaching this
+     * takes a request no form produces, so a plain 400 is enough.
      */
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)

@@ -8,7 +8,7 @@ import javax.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.Image;
-import ar.edu.itba.paw.model.dto.ImageContentDTO;
+import ar.edu.itba.paw.model.dto.FileContentDTO;
 
 @Repository
 public class ImageJpaDao implements ImageDao {
@@ -17,7 +17,7 @@ public class ImageJpaDao implements ImageDao {
     private EntityManager em;
 
     @Override
-    public Image create(final ImageContentDTO content) {
+    public Image create(final FileContentDTO content) {
         final Image image = new Image(content.getBytes(), content.getContentType());
         em.persist(image);
         return image;

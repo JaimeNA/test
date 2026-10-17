@@ -32,6 +32,10 @@
   // Checked modalities (VIRTUAL, PRESENCIAL or both).
   var selectedModalities = new Set();
 
+  // Languages whose saved certificate the tutor marked with the X. Nothing is
+  // deleted until the form is sent, same as deselecting a language.
+  var removedCertificates = new Set();
+
   // ---- hour range -----------------------------------------------
   function fillHourOptions(select, values, labelFor) {
     select.innerHTML = "";
@@ -210,6 +214,30 @@
     btn.addEventListener("mouseleave", function () { paintLevelRow(btn.dataset.lang); });
   });
 
+  // ---- certificates: the X marks a saved one for removal ---------
+  function paintCertificate(code) {
+    var box = document.querySelector('.paw-cert[data-cert-lang="' + code + '"]');
+    if (!box) return;
+    var current = box.querySelector("[data-cert-current]");
+    var pending = box.querySelector("[data-cert-pending]");
+    if (!current || !pending) return;
+    var removed = removedCertificates.has(code);
+    current.hidden = removed;
+    pending.hidden = !removed;
+  }
+  document.querySelectorAll("[data-cert-remove]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      removedCertificates.add(btn.dataset.certRemove);
+      paintCertificate(btn.dataset.certRemove);
+    });
+  });
+  document.querySelectorAll("[data-cert-undo]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      removedCertificates.delete(btn.dataset.certUndo);
+      paintCertificate(btn.dataset.certUndo);
+    });
+  });
+
   // ---- modality: non-exclusive toggle, one or both can be checked --------
   var $modeVirtual = document.getElementById("nt-mode-virtual");
   var $modePresencial = document.getElementById("nt-mode-presencial");
@@ -245,6 +273,12 @@
   function rehydrate() {
     $dynamic.querySelectorAll('input[name="modalities"]').forEach(function (input) {
       if (input.value) selectedModalities.add(input.value);
+    });
+
+    $dynamic.querySelectorAll('input[name="removedCertificates"]').forEach(function (input) {
+      if (!input.value) return;
+      removedCertificates.add(input.value);
+      paintCertificate(input.value);
     });
 
     $dynamic.querySelectorAll('input[name^="availability["]').forEach(function (input) {
@@ -283,6 +317,10 @@
 
     Array.from(selectedModalities).forEach(function (modality) {
       $dynamic.appendChild(hiddenInput("modalities", modality));
+    });
+
+    Array.from(removedCertificates).forEach(function (code) {
+      $dynamic.appendChild(hiddenInput("removedCertificates", code));
     });
 
     Array.from(editAvailability).forEach(function (key) {

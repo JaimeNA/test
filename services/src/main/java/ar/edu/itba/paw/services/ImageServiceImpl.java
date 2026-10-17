@@ -5,7 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Image;
-import ar.edu.itba.paw.model.dto.ImageContentDTO;
+import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.persistence.ImageDao;
 import ar.edu.itba.paw.model.exceptions.ImageNotFoundException;
 
@@ -21,7 +21,7 @@ public class ImageServiceImpl implements ImageService {
 
     @Transactional
     @Override
-    public Image store(final ImageContentDTO content) {
+    public Image store(final FileContentDTO content) {
         return imageDao.create(content);
     }
 

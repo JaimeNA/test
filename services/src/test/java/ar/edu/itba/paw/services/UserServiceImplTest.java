@@ -18,7 +18,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import ar.edu.itba.paw.model.Image;
-import ar.edu.itba.paw.model.dto.ImageContentDTO;
+import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Role;
@@ -173,7 +173,7 @@ class UserServiceImplTest {
     @Test
     void updateProfilePhotoStoresThePhotoAndReturnsTheReloadedUser() {
         // Arrange
-        final ImageContentDTO photo = new ImageContentDTO(new byte[] {1, 2, 3}, "image/png");
+        final FileContentDTO photo = new FileContentDTO(new byte[] {1, 2, 3}, "image/png");
         final User current = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
                 OffsetDateTime.now(), null, null, true);
         final User reloaded = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
@@ -194,7 +194,7 @@ class UserServiceImplTest {
     @Test
     void updateProfilePhotoThrowsWhenTheUserDoesNotExist() {
         // Arrange
-        final ImageContentDTO photo = new ImageContentDTO(new byte[] {1, 2, 3}, "image/png");
+        final FileContentDTO photo = new FileContentDTO(new byte[] {1, 2, 3}, "image/png");
         when(userDao.findById(USER_ID)).thenReturn(Optional.empty());
 
         // Act

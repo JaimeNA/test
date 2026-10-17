@@ -53,6 +53,14 @@ public class TutorLanguage {
     @Column(length = 3, nullable = false)
     private String currency;
 
+    /** The id only: the bytes live in {@code certificates} and no tutor query loads them. */
+    @Column(name = "certificate_id")
+    private Long certificateId;
+
+    /** Nobody verifies certificates yet: every one stays unverified for now. */
+    @Column(name = "certificate_verified", nullable = false)
+    private boolean certificateVerified;
+
     protected TutorLanguage() {
         // For Hibernate.
     }
@@ -69,6 +77,15 @@ public class TutorLanguage {
         this.currency = currency;
     }
 
+    public TutorLanguage(final long id, final long tutorId, final Language language,
+                         final ProficiencyLevel minLevel, final ProficiencyLevel maxLevel,
+                         final BigDecimal hourlyRate, final String currency,
+                         final Long certificateId, final boolean certificateVerified) {
+        this(id, tutorId, language, minLevel, maxLevel, hourlyRate, currency);
+        this.certificateId = certificateId;
+        this.certificateVerified = certificateVerified;
+    }
+
     /** A language the tutor starts offering, before it is stored. */
     TutorLanguage(final long tutorId, final LanguageOffer offer, final BigDecimal hourlyRate, final String currency) {
         this.tutorId = tutorId;
@@ -83,9 +100,34 @@ public class TutorLanguage {
     public ProficiencyLevel getMaxLevel() { return maxLevel; }
     public BigDecimal getHourlyRate() { return hourlyRate; }
     public String getCurrency() { return currency; }
+    public Long getCertificateId() { return certificateId; }
+    public boolean isCertificateVerified() { return certificateVerified; }
 
-    /** For its {@link Tutor}: the same language, offered on new terms. */
+    public boolean hasCertificate() {
+        return certificateId != null;
+    }
+
+    /** For {@code TutorDao}: a new file is unverified until someone reviews it. */
+    public void replaceCertificate(final long certificateId) {
+        this.certificateId = certificateId;
+        this.certificateVerified = false;
+    }
+
+    /** For {@code TutorDao}: the language stays, without a certificate. */
+    public void removeCertificate() {
+        this.certificateId = null;
+        this.certificateVerified = false;
+    }
+
+    /**
+     * For its {@link Tutor}: the same language, offered on new terms. The
+     * certificate stays; if the top level changes it is no longer verified,
+     * since it backed the previous one.
+     */
     void update(final LanguageOffer offer, final BigDecimal hourlyRate, final String currency) {
+        if (offer.getMaxLevel() != maxLevel) {
+            this.certificateVerified = false;
+        }
         this.minLevel = offer.getMinLevel();
         this.maxLevel = offer.getMaxLevel();
         this.hourlyRate = hourlyRate;

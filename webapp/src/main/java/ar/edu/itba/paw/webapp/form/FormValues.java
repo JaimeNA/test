@@ -2,11 +2,12 @@ package ar.edu.itba.paw.webapp.form;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Set;
 
 import org.springframework.web.multipart.MultipartFile;
 
-import ar.edu.itba.paw.model.dto.ImageContentDTO;
-import ar.edu.itba.paw.webapp.form.validation.ImageFormat;
+import ar.edu.itba.paw.model.dto.FileContentDTO;
+import ar.edu.itba.paw.webapp.form.validation.FileFormat;
 
 /**
  * Normalizations several forms need, kept in one place so they cannot drift
@@ -24,11 +25,11 @@ public final class FormValues {
     }
 
     /**
-     * The uploaded image with the content type detected from its bytes, or
-     * {@code null} when no file was uploaded. Only for fields annotated with
-     * {@code @ProfilePhoto}: the validator already rejected any other format.
+     * The uploaded file with the content type detected from its bytes, or
+     * {@code null} when no file was uploaded. Only for fields whose validator
+     * already rejected any format outside {@code accepted}.
      */
-    public static ImageContentDTO imageOf(final MultipartFile file) {
+    public static FileContentDTO fileOf(final MultipartFile file, final Set<FileFormat> accepted) {
         if (file == null || file.isEmpty()) {
             return null;
         }
@@ -38,8 +39,8 @@ public final class FormValues {
         } catch (final IOException e) {
             throw new UncheckedIOException("Could not read the uploaded file", e);
         }
-        final ImageFormat format = ImageFormat.detect(bytes)
-                .orElseThrow(() -> new IllegalStateException("Upload reached the form without a validated image format"));
-        return new ImageContentDTO(bytes, format.getContentType());
+        final FileFormat format = FileFormat.detect(bytes, accepted)
+                .orElseThrow(() -> new IllegalStateException("Upload reached the form without a validated file format"));
+        return new FileContentDTO(bytes, format.getContentType());
     }
 }

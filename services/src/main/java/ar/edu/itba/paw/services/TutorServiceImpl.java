@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services;
 
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -13,9 +14,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Neighborhood;
+import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
 import ar.edu.itba.paw.model.Role;
@@ -30,6 +33,8 @@ import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
+import ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException;
+import ar.edu.itba.paw.model.exceptions.CertificateNotFoundException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
@@ -58,18 +63,21 @@ public class TutorServiceImpl implements TutorService {
     private final NeighborhoodService neighborhoodService;
     private final LanguageNameMatcher languageNameMatcher;
     private final ReviewService reviewService;
+    private final CertificateService certificateService;
 
     @Autowired
     public TutorServiceImpl(final TutorDao tutorDao,
             final UserService userService,
             final NeighborhoodService neighborhoodService,
             final LanguageNameMatcher languageNameMatcher,
-            final ReviewService reviewService) {
+            final ReviewService reviewService,
+            final CertificateService certificateService) {
         this.tutorDao = tutorDao;
         this.userService = userService;
         this.neighborhoodService = neighborhoodService;
         this.languageNameMatcher = languageNameMatcher;
         this.reviewService = reviewService;
+        this.certificateService = certificateService;
     }
 
     @Transactional
@@ -83,6 +91,7 @@ public class TutorServiceImpl implements TutorService {
         }
         requireNoRepeatedLanguage(publication.getLanguages());
         requireAtMostMaxCategories(publication.getCategories());
+        requireCertificatesOfOfferedLanguages(publication);
 
         // assignRole doubles as the existence check: it throws UserNotFoundException
         // for an unknown id, so no separate lookup is needed.
@@ -108,6 +117,7 @@ public class TutorServiceImpl implements TutorService {
 
         tutorDao.createLanguages(tutor.getId(), publication.getLanguages(),
                 publication.getHourlyRate(), TutorLanguage.DEFAULT_CURRENCY);
+        attachCertificates(tutor, publication.getCertificates());
 
         tutorDao.createCategories(tutor.getId(), publication.getCategories());
 
@@ -115,8 +125,9 @@ public class TutorServiceImpl implements TutorService {
 
         tutorDao.createAvailability(tutor.getId(), availability);
 
-        LOGGER.info("Tutor profile published: tutorId={}, languages={}, ranges={}",
-                tutor.getId(), publication.getLanguages().size(), availability.size());
+        LOGGER.info("Tutor profile published: tutorId={}, languages={}, certificates={}, ranges={}",
+                tutor.getId(), publication.getLanguages().size(), publication.getCertificates().size(),
+                availability.size());
 
         return tutor;
     }
@@ -145,6 +156,22 @@ public class TutorServiceImpl implements TutorService {
         if (categories.size() > TutorCategory.MAX_PER_TUTOR) {
             throw new TooManyCategoriesException(categories.size(), TutorCategory.MAX_PER_TUTOR);
         }
+    }
+
+    /** A certificate always backs one of the languages the same publication offers. */
+    private static void requireCertificatesOfOfferedLanguages(final TutorPublicationDTO publication) {
+        final Set<Language> offered = languagesOf(publication.getLanguages());
+        for (final Language language : publication.getCertificates().keySet()) {
+            if (!offered.contains(language)) {
+                throw new CertificateLanguageNotOfferedException(language);
+            }
+        }
+    }
+
+    private static Set<Language> languagesOf(final List<LanguageOffer> offers) {
+        final Set<Language> languages = EnumSet.noneOf(Language.class);
+        offers.forEach(offer -> languages.add(offer.getLanguage()));
+        return languages;
     }
 
     /**
@@ -230,6 +257,7 @@ public class TutorServiceImpl implements TutorService {
                 .orElseThrow(() -> new TutorNotFoundException(tutorId));
         requireNoRepeatedLanguage(publication.getLanguages());
         requireAtMostMaxCategories(publication.getCategories());
+        requireCertificatesOfOfferedLanguages(publication);
 
         final Neighborhood neighborhood = resolveNeighborhood(publication.getEffectiveNeighborhoodId());
 
@@ -241,8 +269,7 @@ public class TutorServiceImpl implements TutorService {
         tutorDao.updateProfile(tutorId, current.getHeadline(), publication.getPresentation(),
                 publication.getModalities(), neighborhood);
 
-        tutorDao.updateLanguages(tutorId, publication.getLanguages(), publication.getHourlyRate(),
-                TutorLanguage.DEFAULT_CURRENCY);
+        final int deletedCertificates = updateLanguagesAndCertificates(current, publication);
 
         tutorDao.updateCategories(tutorId, publication.getCategories());
 
@@ -250,14 +277,86 @@ public class TutorServiceImpl implements TutorService {
 
         tutorDao.updateAvailability(tutorId, availability);
 
-        LOGGER.info("Tutor profile updated: tutorId={}, languages={}, ranges={}",
-                tutorId, publication.getLanguages().size(), availability.size());
+        LOGGER.info("Tutor profile updated: tutorId={}, languages={}, certificatesAttached={}, "
+                + "certificatesDeleted={}, ranges={}", tutorId, publication.getLanguages().size(),
+                publication.getCertificates().size(), deletedCertificates, availability.size());
 
         return tutorDao.findPublishedById(tutorId)
                 .orElseThrow(() -> new TutorNotFoundException(tutorId))
                 .toBuilder()
                 .user(account)
                 .build();
+    }
+
+    /**
+     * The offered languages and their certificates. {@code current} is the
+     * instance {@code updateLanguages} changes (same persistence context), so
+     * after that call it already holds the languages just added, which can
+     * receive a certificate too. Returns how many stored certificates were
+     * deleted: those of the languages dropped, replaced or removed, in one
+     * statement.
+     */
+    private int updateLanguagesAndCertificates(final Tutor current, final TutorPublicationDTO publication) {
+        final List<Long> discarded = discardedCertificates(current, publication);
+
+        tutorDao.updateLanguages(current.getId(), publication.getLanguages(), publication.getHourlyRate(),
+                TutorLanguage.DEFAULT_CURRENCY);
+
+        final Set<Language> removed = EnumSet.noneOf(Language.class);
+        removed.addAll(publication.getRemovedCertificates());
+        // A new file for the same language wins: it replaces the stored one instead.
+        removed.removeAll(publication.getCertificates().keySet());
+        detachCertificates(current, removed);
+        attachCertificates(current, publication.getCertificates());
+
+        certificateService.deleteAll(discarded);
+        return discarded.size();
+    }
+
+    /** The stored certificates this publication leaves without a language: dropped, replaced or removed. */
+    private static List<Long> discardedCertificates(final Tutor current, final TutorPublicationDTO publication) {
+        final Set<Language> offered = languagesOf(publication.getLanguages());
+        return current.getLanguages().stream()
+                .filter(TutorLanguage::hasCertificate)
+                .filter(language -> !offered.contains(language.getLanguage())
+                        || publication.getCertificates().containsKey(language.getLanguage())
+                        || publication.getRemovedCertificates().contains(language.getLanguage()))
+                .map(TutorLanguage::getCertificateId)
+                .collect(Collectors.toList());
+    }
+
+    /** Stores each new certificate and attaches it to its language, unverified. */
+    private void attachCertificates(final Tutor tutor, final Map<Language, FileContentDTO> certificates) {
+        certificates.forEach((language, content) -> {
+            final TutorLanguage offered = tutor.findLanguage(language)
+                    .orElseThrow(() -> new CertificateLanguageNotOfferedException(language));
+            tutorDao.replaceCertificate(offered, certificateService.store(content));
+        });
+    }
+
+    /**
+     * A language no longer offered is skipped: it is gone already, and its
+     * certificate with it. One without a certificate is skipped too: the end
+     * state is the one asked for.
+     */
+    private void detachCertificates(final Tutor tutor, final Set<Language> languages) {
+        for (final Language language : languages) {
+            tutor.findLanguage(language)
+                    .filter(TutorLanguage::hasCertificate)
+                    .ifPresent(tutorDao::removeCertificate);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Certificate getCertificate(final long tutorId, final Language language) {
+        final Tutor tutor = tutorDao.findPublishedById(tutorId)
+                .orElseThrow(() -> new TutorNotFoundException(tutorId));
+        final TutorLanguage certified = tutor.findLanguage(language)
+                .filter(TutorLanguage::hasCertificate)
+                .orElseThrow(() -> new CertificateNotFoundException(tutorId, language));
+        return certificateService.findById(certified.getCertificateId())
+                .orElseThrow(() -> new CertificateNotFoundException(tutorId, language));
     }
 
     @Transactional(readOnly = true)

@@ -3,7 +3,7 @@ package ar.edu.itba.paw.persistence;
 import java.util.Optional;
 
 import ar.edu.itba.paw.model.Image;
-import ar.edu.itba.paw.model.dto.ImageContentDTO;
+import ar.edu.itba.paw.model.dto.FileContentDTO;
 
 /**
  * Owner of the {@code images} table. Raw bytes live here rather than in the domain
@@ -11,7 +11,7 @@ import ar.edu.itba.paw.model.dto.ImageContentDTO;
  */
 public interface ImageDao {
 
-    Image create(ImageContentDTO content);
+    Image create(FileContentDTO content);
 
     Optional<Image> findById(long imageId);
 
