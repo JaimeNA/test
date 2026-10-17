@@ -25,7 +25,6 @@ import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
-import ar.edu.itba.paw.model.dto.ReservationWithCounterpartDTO;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
@@ -160,8 +159,8 @@ public class ReservationServiceImpl implements ReservationService {
         // goes out here: the tutor accepts or declines it from their "my
         // classes" tab, and that is what triggers the first notification.
         final Reservation reservation = reservationDao.create(
-                tutorId,
-                student.getUserId(),
+                tutor,
+                student,
                 language,
                 availabilityId,
                 timeStart,
@@ -216,10 +215,10 @@ public class ReservationServiceImpl implements ReservationService {
             for (final Reservation reservation : result.getItems()) {
 
                 // Get student and tutor from the database
-                User student = userService.findById(reservation.getStudentId())
-                    .orElseThrow(() -> new UserNotFoundException(reservation.getStudentId()));
-                User tutor = userService.findById(reservation.getTutorId())
-                    .orElseThrow(() -> new UserNotFoundException(reservation.getTutorId()));
+                User student = userService.findById(reservation.getStudent().getUserId())
+                    .orElseThrow(() -> new UserNotFoundException(reservation.getStudent().getUserId()));
+                User tutor = userService.findById(reservation.getTutor().getId())
+                    .orElseThrow(() -> new UserNotFoundException(reservation.getTutor().getId()));
 
                 // Send a mail to each of them
                 emailService.sendReminderEmail(reservation, student, tutor);
@@ -280,25 +279,16 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Transactional(readOnly = true)
     @Override
-    public PageDTO<ReservationWithCounterpartDTO> getByStudentIdWithTutorName(final long studentId, final int page, final int pageSize) {
-        final int totalItems = reservationDao.countByStudentId(studentId);
-        final List<ReservationWithCounterpartDTO> items = totalItems == 0
-                ? Collections.emptyList()
-                : reservationDao.findByStudentIdWithTutorName(studentId, page, pageSize);
-        return new PageDTO<>(items, page, pageSize, totalItems);
+    public PageDTO<Reservation> getByStudentId(final long studentId, final int page, final int pageSize) {
+        return reservationDao.findByStudentId(studentId, page, pageSize);
     }
 
-    /** Same as {@link #getByStudentIdWithTutorName(long, int, int)}, from the tutor's side. */
     @Transactional(readOnly = true)
     @Override
-    public PageDTO<ReservationWithCounterpartDTO> getByTutorIdWithStudentName(final long tutorId, final int page,
+    public PageDTO<Reservation> getByTutorId(final long tutorId, final int page,
                                                                           final int pageSize,
                                                                           final ReservationState stateFilter) {
-        final int totalItems = reservationDao.countByTutorId(tutorId, stateFilter);
-        final List<ReservationWithCounterpartDTO> items = totalItems == 0
-                ? Collections.emptyList()
-                : reservationDao.findByTutorIdWithStudentName(tutorId, page, pageSize, stateFilter);
-        return new PageDTO<>(items, page, pageSize, totalItems);
+        return reservationDao.findByTutorId(tutorId, page, pageSize, stateFilter);
     }
 
     /**
@@ -318,9 +308,9 @@ public class ReservationServiceImpl implements ReservationService {
         reservationDao.deleteClassRecordIfUpcoming(reservationId, OffsetDateTime.now());
         LOGGER.info("Reservation cancelled by tutor: id={}", reservationId);
 
-        final User student = userService.findById(reservation.getStudentId())
+        final User student = userService.findById(reservation.getStudent().getUserId())
                 .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-        final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
+        final Tutor tutor = tutorService.getPublishedById(reservation.getTutor().getId());
         emailService.sendReservationCancelledStudentEmail(student, tutor.getUser(), reservation);
 
         return reservation;
@@ -337,9 +327,9 @@ public class ReservationServiceImpl implements ReservationService {
         reservationDao.deleteClassRecordIfUpcoming(reservationId, OffsetDateTime.now());
         LOGGER.info("Reservation cancelled by student: id={}", reservationId);
 
-        final User student = userService.findById(reservation.getStudentId())
+        final User student = userService.findById(reservation.getStudent().getUserId())
                 .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-        final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
+        final Tutor tutor = tutorService.getPublishedById(reservation.getTutor().getId());
         emailService.sendReservationCancelledTutorEmail(student, tutor.getUser(), reservation);
 
         return reservation;
@@ -358,15 +348,15 @@ public class ReservationServiceImpl implements ReservationService {
             if (reservationDao.confirm(reservationId) == 0) {
                 throw new ReservationNotFoundException(reservationId);
             }
-            reservationDao.recordClass(reservationId, reservation.getTutorId(), reservation.getStudentId(),
+            reservationDao.recordClass(reservationId, reservation.getTutor().getId(), reservation.getStudent().getUserId(),
                     reservation.getTimeEnd());
             LOGGER.info("Reservation confirmed: id={}", reservationId);
 
             // Notify the student only on initial confirmation, with the
             // tutor's contact details so they can coordinate the class.
-            final User student = userService.findById(reservation.getStudentId())
+            final User student = userService.findById(reservation.getStudent().getUserId())
                     .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-            final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
+            final Tutor tutor = tutorService.getPublishedById(reservation.getTutor().getId());
             emailService.sendReservationConfirmedStudentEmail(student, tutor.getUser(), reservation);
         }
 

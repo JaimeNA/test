@@ -54,7 +54,7 @@
         <div class="paw-tutor-empty">
             <c:choose>
                 <%-- Real data exists, this page just doesn't have any of it: an
-                     out-of-range page number is not the same as "no classes". --%>
+                    out-of-range page number is not the same as "no classes". --%>
                 <c:when test="${totalItems > 0}">
                     <spring:message var="emptyPageText" code="myclasses.emptyPage" arguments="${totalItems}" htmlEscape="false" />
                     <p><c:out value="${emptyPageText}" /></p>
@@ -62,15 +62,18 @@
                     <c:set var="firstPageHref"><ui:classesLink form="${form}" tab="${tab}" page="1" state="${stateFilter}"/></c:set>
                     <ui:button text="${goToFirstPageText}" type="ghost" size="md" href="${firstPageHref}" />
                 </c:when>
+
                 <c:when test="${tutorSide and not empty stateFilter}">
                     <p><spring:message code="myclasses.filter.empty" /></p>
                     <spring:message var="viewAllText" code="myclasses.filter.all" htmlEscape="false" />
                     <c:set var="viewAllHref"><ui:classesLink form="${form}" tab="TUTOR" page="1"/></c:set>
                     <ui:button text="${viewAllText}" type="ghost" size="md" href="${viewAllHref}" />
                 </c:when>
+
                 <c:when test="${tutorSide}">
                     <p><spring:message code="myclasses.empty.tutor" /></p>
                 </c:when>
+
                 <c:otherwise>
                     <p><spring:message code="myclasses.empty.student" /></p>
                     <spring:message var="findTutorsText" code="myclasses.empty.student.cta" htmlEscape="false" />
@@ -87,55 +90,62 @@
 
         <div class="paw-myclasses-list">
             <c:forEach var="row" items="${rows}">
-                <c:set var="counterpartId" value="${tutorSide ? row.reservation.studentId : row.reservation.tutorId}" />
+                <c:set var="counterpartId" value="${tutorSide ? row.student.userId : row.tutor.id}" />
                 <div class="paw-myclasses-row">
                     <div class="paw-myclasses-main">
                         <span class="paw-myclasses-with">
                             <span class="paw-myclasses-name">
                                 <spring:message code="myclasses.withLabel" />
                                 <%-- A tutor has a public page to link to; a student does not.
-                                     Both sides get the other party's email to reach them. --%>
+                                    Both sides get the other party's email to reach them. --%>
                                 <c:choose>
-                                    <c:when test="${tutorSide}">
-                                        <c:out value="${row.counterpartName}" />
-                                    </c:when>
-                                    <c:otherwise>
-                                        <a href="<c:url value='/tutors/${counterpartId}'/>"><c:out value="${row.counterpartName}" /></a>
-                                    </c:otherwise>
+                                <c:when test="${tutorSide}">
+                                    <c:out value="${row.student.name}" />
+                                </c:when>
+                                <c:otherwise>
+                                    <a href="<c:url value='/tutors/${counterpartId}'/>"><c:out value="${row.tutor.user.name}" /></a>
+                                </c:otherwise>
                                 </c:choose>
                             </span>
-                            <a class="paw-myclasses-email" href="mailto:<c:out value='${row.counterpartEmail}' />"><c:out value="${row.counterpartEmail}" /></a>
-                        </span>
-                        <span class="paw-myclasses-when">
+                            <c:choose>
+                                <c:when test="${tutorSide}">
+                                <a class="paw-myclasses-email" href="mailto:<c:out value='${row.student.email}' />"><c:out value="${row.student.email}" /></a>
+                                </c:when>
+                                <c:otherwise>
+                                <a class="paw-myclasses-email" href="mailto:<c:out value='${row.tutor.user.email}' />"><c:out value="${row.tutor.user.email}" /></a>
+                                </c:otherwise>
+                            </c:choose>
+                            </span>
+                            <span class="paw-myclasses-when">
                             <span class="paw-myclasses-schedule">
-                                <ui:dateTimeRange from="${row.reservation.timeStart}" to="${row.reservation.timeEnd}" zone="${currentUser.timezone}" />
+                                <ui:dateTimeRange from="${row.timeStart}" to="${row.timeEnd}" zone="${currentUser.timezone}" />
                             </span>
                         </span>
-                        <span class="paw-myclasses-lang"><spring:message code="language.${row.reservation.language}" /></span>
+                        <span class="paw-myclasses-lang"><spring:message code="language.${row.language}" /></span>
                         <%-- The student pays (and the tutor earns) rate x hours, not the rate the
                              tutor's page advertises: the breakdown says where the total comes from. --%>
                         <span class="paw-myclasses-price">
-                            <ui:price amount="${row.reservation.totalPrice}" />
-                            <fmt:formatNumber var="hourlyRateText" value="${row.reservation.price}" pattern="#,##0" />
-                            <fmt:formatNumber var="hoursText" value="${row.reservation.hours}" maxFractionDigits="1" />
+                            <ui:price amount="${row.totalPrice}" />
+                            <fmt:formatNumber var="hourlyRateText" value="${row.price}" pattern="#,##0" />
+                            <fmt:formatNumber var="hoursText" value="${row.hours}" maxFractionDigits="1" />
                             <span class="paw-myclasses-price-detail">
                                 <spring:message code="myclasses.priceBreakdown" arguments="${hourlyRateText}|${hoursText}" argumentSeparator="|" />
                             </span>
                         </span>
-                        <span class="paw-badge paw-badge-${row.reservation.state}"><spring:message code="myclasses.state.${row.reservation.state}" /></span>
+                        <span class="paw-badge paw-badge-${row.state}"><spring:message code="myclasses.state.${row.state}" /></span>
                     </div>
 
                     <div class="paw-myclasses-actions">
                         <c:choose>
                             <c:when test="${tutorSide}">
-                                <c:if test="${row.reservation.state == 'PENDING'}">
-                                    <form method="post" action="<c:url value='/reservations/${row.reservation.reservationId}/confirm'/>">
+                                <c:if test="${row.state == 'PENDING'}">
+                                    <form method="post" action="<c:url value='/reservations/${row.reservationId}/confirm'/>">
                                         <c:if test="${not empty _csrf}">
                                             <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
                                         </c:if>
                                         <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm"><spring:message code="myclasses.actions.accept" /></button>
                                     </form>
-                                    <form method="post" action="<c:url value='/reservations/${row.reservation.reservationId}/cancel-tutor'/>"
+                                    <form method="post" action="<c:url value='/reservations/${row.reservationId}/cancel-tutor'/>"
                                           data-confirm-message="<spring:message code='myclasses.actions.confirmDecline' />">
                                         <c:if test="${not empty _csrf}">
                                             <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
@@ -143,8 +153,8 @@
                                         <button type="submit" class="paw-btn paw-btn-ghost paw-btn-sm"><spring:message code="myclasses.actions.decline" /></button>
                                     </form>
                                 </c:if>
-                                <c:if test="${row.reservation.state == 'CONFIRMED' and paw:isAfter(row.reservation.timeEnd, now)}">
-                                    <form method="post" action="<c:url value='/reservations/${row.reservation.reservationId}/cancel-tutor'/>"
+                                <c:if test="${row.state == 'CONFIRMED' and paw:isAfter(row.timeEnd, now)}">
+                                    <form method="post" action="<c:url value='/reservations/${row.reservationId}/cancel-tutor'/>"
                                           data-confirm-message="<spring:message code='myclasses.actions.confirmCancel' />">
                                         <c:if test="${not empty _csrf}">
                                             <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
@@ -154,8 +164,8 @@
                                 </c:if>
                             </c:when>
                             <c:otherwise>
-                                <c:if test="${paw:isAfter(row.reservation.timeEnd, now)}">
-                                <form method="post" action="<c:url value='/reservations/${row.reservation.reservationId}/cancel-student'/>"
+                                <c:if test="${paw:isAfter(row.timeEnd, now)}">
+                                <form method="post" action="<c:url value='/reservations/${row.reservationId}/cancel-student'/>"
                                       data-confirm-message="<spring:message code='myclasses.actions.confirmCancel' />">
                                     <c:if test="${not empty _csrf}">
                                         <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />

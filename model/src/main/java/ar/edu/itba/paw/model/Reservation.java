@@ -15,6 +15,9 @@ import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
 import javax.persistence.Table;
+import javax.persistence.JoinColumn;
+import javax.persistence.FetchType;
+import javax.persistence.ManyToOne;
 
 import ar.edu.itba.paw.model.converter.LanguageCodeConverter;
 
@@ -29,11 +32,13 @@ public class Reservation {
     @Column(name = "reservation_id")
     private Long reservationId;
 
-    @Column(name = "tutor_id", nullable = false)
-    private Long tutorId;
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "tutor_id", nullable = false)
+    private Tutor tutor;
 
-    @Column(name = "student_id", nullable = false)
-    private Long studentId;
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "student_id", nullable = false)
+    private User student;
 
     @Convert(converter = LanguageCodeConverter.class)
     @Column(name = "language_code", length = 8, nullable = false)
@@ -70,8 +75,8 @@ public class Reservation {
 
     public Reservation(
             Long reservationId,
-            Long tutorId,
-            Long studentId,
+            Tutor tutor,
+            User student,
             Language language,
             Long availabilityId,
             OffsetDateTime timeStart,
@@ -83,8 +88,8 @@ public class Reservation {
             OffsetDateTime cancelledAt
     ) {
         this.reservationId = reservationId;
-        this.tutorId = tutorId;
-        this.studentId = studentId;
+        this.tutor = tutor;
+        this.student = student;
         this.language = language;
         this.availabilityId = availabilityId;
         this.timeStart = timeStart;
@@ -98,8 +103,8 @@ public class Reservation {
 
     /** A new reservation, before it is stored: PENDING, created now, never cancelled yet. */
     public Reservation(
-            final long tutorId,
-            final long studentId,
+            final Tutor tutor,
+            final User student,
             final Language language,
             final Long availabilityId,
             final OffsetDateTime timeStart,
@@ -107,7 +112,7 @@ public class Reservation {
             final BigDecimal price,
             final String currency
     ) {
-        this(null, tutorId, studentId, language, availabilityId, timeStart, timeEnd,
+        this(null, tutor, student, language, availabilityId, timeStart, timeEnd,
                 ReservationState.PENDING, price, currency, OffsetDateTime.now(), null);
     }
 
@@ -115,12 +120,12 @@ public class Reservation {
         return reservationId;
     }
 
-    public Long getTutorId() {
-        return tutorId;
+    public Tutor getTutor() {
+        return tutor;
     }
 
-    public Long getStudentId() {
-        return studentId;
+    public User getStudent() {
+        return student;
     }
 
     public Language getLanguage() {

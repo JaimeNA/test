@@ -82,10 +82,10 @@ public class PawPermissionEvaluator implements PermissionEvaluator {
                                               final String permission) {
         final Reservation reservation = reservationService.getById(reservationId);
         if (AS_STUDENT.equals(permission)) {
-            return reservation.getStudentId() == principalId;
+            return reservation.getStudent().getUserId() == principalId;
         }
         if (AS_TUTOR.equals(permission)) {
-            return reservation.getTutorId() == principalId;
+            return reservation.getTutor().getId() == principalId;
         }
         return false;
     }

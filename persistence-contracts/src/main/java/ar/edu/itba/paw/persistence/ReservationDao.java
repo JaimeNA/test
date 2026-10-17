@@ -6,16 +6,17 @@ import java.util.List;
 import java.util.Optional;
 
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
-import ar.edu.itba.paw.model.dto.ReservationWithCounterpartDTO;
 
 public interface ReservationDao {
 
     Reservation create(
-            long tutorId,
-            long studentId,
+            Tutor tutor,
+            User student,
             Language language,
             Long availabilityId,
             OffsetDateTime timeStart,
@@ -25,15 +26,10 @@ public interface ReservationDao {
 
     Optional<Reservation> findById(long reservationId);
 
-    /** The student's "my classes" tab: joins the tutor's name in one query, no N+1. */
-    List<ReservationWithCounterpartDTO> findByStudentIdWithTutorName(long studentId, int page, int pageSize);
 
-    /**
-     * The tutor's "my classes" tab: joins the student's name in one query, no N+1.
-     *
-     * @param stateFilter restricts the listing to this state, or {@code null} for every state.
-     */
-    List<ReservationWithCounterpartDTO> findByTutorIdWithStudentName(long tutorId, int page, int pageSize,
+    PageDTO<Reservation> findByStudentId(long studentId, int page, int pageSize);
+    
+    PageDTO<Reservation> findByTutorId(long tutorId, int page, int pageSize,
                                                                     ReservationState stateFilter);
 
     /** How many reservations the student has, for {@link PageDTO}: same 2-query rule as any listing. */

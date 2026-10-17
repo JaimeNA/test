@@ -23,7 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
-import ar.edu.itba.paw.model.dto.ReservationWithCounterpartDTO;
+import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.dto.PageDTO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -56,12 +58,16 @@ class ReservationJpaDaoTest {
 
     private long tutorId;
     private long studentId;
+    private Tutor tutor;
+    private User student;
 
     @BeforeEach
     void insertParticipants() {
         tutorId = insertUser("tutor@example.com", "Bruno Diaz");
         studentId = insertUser("student@example.com", "Ana Perez");
         insertTutorProfile(tutorId);
+        tutor = em.find(Tutor.class, tutorId);
+        student = em.find(User.class, studentId);
     }
 
     @Test
@@ -72,13 +78,13 @@ class ReservationJpaDaoTest {
 
         // Act
         final Reservation reservation = reservationDao.create(
-                tutorId, studentId, Language.EN, null, start, end, PRICE, CURRENCY);
+                tutor, student, Language.EN, null, start, end, PRICE, CURRENCY);
 
         // Assert
         em.flush();
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT tutor_id, student_id, language_code, state, price, currency "
-                + "FROM reservations WHERE reservation_id = ?", reservation.getReservationId());
+                        + "FROM reservations WHERE reservation_id = ?", reservation.getReservationId());
         assertEquals(tutorId, ((Number) row.get("tutor_id")).longValue());
         assertEquals(studentId, ((Number) row.get("student_id")).longValue());
         assertEquals("en", row.get("language_code"));
@@ -98,8 +104,8 @@ class ReservationJpaDaoTest {
         // Assert
         final Reservation reservation = found.orElseThrow(AssertionError::new);
         assertEquals(reservationId, reservation.getReservationId());
-        assertEquals(tutorId, reservation.getTutorId());
-        assertEquals(studentId, reservation.getStudentId());
+        assertEquals(tutorId, reservation.getTutor().getId());
+        assertEquals(studentId, reservation.getStudent().getUserId());
         assertEquals(Language.EN, reservation.getLanguage());
         assertEquals(utc(10, 0).toInstant(), reservation.getTimeStart().toInstant());
         assertEquals(utc(11, 0).toInstant(), reservation.getTimeEnd().toInstant());
@@ -219,48 +225,47 @@ class ReservationJpaDaoTest {
     }
 
     @Test
-    void findByStudentIdWithTutorNameJoinsTheTutorsName() {
+    void findByStudentIdJoinsTheTutorsName() {
         // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final List<ReservationWithCounterpartDTO> rows = reservationDao.findByStudentIdWithTutorName(studentId, 1, 1);
+        final PageDTO<Reservation> page = reservationDao.findByStudentId(studentId, 1, 1);
 
         // Assert
-        assertEquals(1, rows.size());
-        assertEquals("Bruno Diaz", rows.get(0).getCounterpartName());
-        assertEquals("tutor@example.com", rows.get(0).getCounterpartEmail());
-        assertEquals(studentId, rows.get(0).getReservation().getStudentId());
+        assertEquals(1, page.getItems().size());
+        assertEquals("Bruno Diaz", page.getItems().get(0).getTutor().getUser().getName());
+        assertEquals("tutor@example.com", page.getItems().get(0).getTutor().getUser().getEmail());
+        assertEquals(studentId, page.getItems().get(0).getStudent().getUserId());
     }
 
     @Test
-    void findByTutorIdWithStudentNameJoinsTheStudentsName() {
+    void findByTutorIdJoinsTheStudentsName() {
         // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final List<ReservationWithCounterpartDTO> rows = reservationDao.findByTutorIdWithStudentName(tutorId, 1, 1, null);
+        final PageDTO<Reservation> page = reservationDao.findByTutorId(tutorId, 1, 1, null);
 
         // Assert
-        assertEquals(1, rows.size());
-        assertEquals("Ana Perez", rows.get(0).getCounterpartName());
-        assertEquals("student@example.com", rows.get(0).getCounterpartEmail());
-        assertEquals(tutorId, rows.get(0).getReservation().getTutorId());
+        assertEquals(1, page.getItems().size());
+        assertEquals("Ana Perez", page.getItems().get(0).getStudent().getName());
+        assertEquals("student@example.com", page.getItems().get(0).getStudent().getEmail());
+        assertEquals(tutorId, page.getItems().get(0).getTutor().getId());
     }
 
     @Test
-    void findByTutorIdWithStudentNameOnlyReturnsTheFilteredState() {
+    void findByTutorIdOnlyReturnsTheFilteredState() {
         // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
         final long confirmed = insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), CONFIRMED);
 
         // Act
-        final List<ReservationWithCounterpartDTO> rows =
-                reservationDao.findByTutorIdWithStudentName(tutorId, 1, 10, ReservationState.CONFIRMED);
+        final PageDTO<Reservation> page = reservationDao.findByTutorId(tutorId, 1, 10, ReservationState.CONFIRMED);
 
         // Assert
-        assertEquals(1, rows.size());
-        assertEquals(confirmed, rows.get(0).getReservation().getReservationId());
+        assertEquals(1, page.getItems().size());
+        assertEquals(confirmed, page.getItems().get(0).getReservationId());
     }
 
     @Test
@@ -347,66 +352,64 @@ class ReservationJpaDaoTest {
 
     /** Nothing exercised the OFFSET before this test: page 1 and page 2 with pageSize 1 must not return the same row. */
     @Test
-    void findByStudentIdWithTutorNamePageTwoSkipsTheNewestReservation() {
+    void findByStudentIdPageTwoSkipsTheNewestReservation() {
         // Arrange
         insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), PENDING);
         final long middle = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
         insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING); // newest, page 1
 
         // Act
-        final List<ReservationWithCounterpartDTO> page2 = reservationDao.findByStudentIdWithTutorName(studentId, 2, 1);
+        final PageDTO<Reservation> page2 = reservationDao.findByStudentId(studentId, 2, 1);
 
         // Assert
-        assertEquals(1, page2.size());
-        assertEquals(middle, page2.get(0).getReservation().getReservationId());
+        assertEquals(1, page2.getItems().size());
+        assertEquals(middle, page2.getItems().get(0).getReservationId());
     }
 
     @Test
-    void findByTutorIdWithStudentNamePageTwoSkipsTheNewestReservation() {
+    void findByTutorIdPageTwoSkipsTheNewestReservation() {
         // Arrange
         insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), PENDING);
         final long middle = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
         insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING); // newest, page 1
 
         // Act
-        final List<ReservationWithCounterpartDTO> page2 =
-                reservationDao.findByTutorIdWithStudentName(tutorId, 2, 1, null);
+        final PageDTO<Reservation> page2 = reservationDao.findByTutorId(tutorId, 2, 1, null);
 
         // Assert
-        assertEquals(1, page2.size());
-        assertEquals(middle, page2.get(0).getReservation().getReservationId());
+        assertEquals(1, page2.getItems().size());
+        assertEquals(middle, page2.getItems().get(0).getReservationId());
     }
 
     /** Two reservations tied on time_start must break the tie by id, or a page can skip or repeat a row. */
     @Test
-    void findByStudentIdWithTutorNameBreaksTimeStartTiesByIdDescending() {
+    void findByStudentIdBreaksTimeStartTiesByIdDescending() {
         // Arrange
         final long lowerId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
         final long higherId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final List<ReservationWithCounterpartDTO> page2 = reservationDao.findByStudentIdWithTutorName(studentId, 2, 1);
+        final PageDTO<Reservation> page2 = reservationDao.findByStudentId(studentId, 2, 1);
 
         // Assert
-        assertEquals(1, page2.size());
-        assertEquals(lowerId, page2.get(0).getReservation().getReservationId());
+        assertEquals(1, page2.getItems().size());
+        assertEquals(lowerId, page2.getItems().get(0).getReservationId());
         assertTrue(higherId > lowerId);
     }
 
     /** Mirror of the student-side tiebreaker test, for the tutor-side listing. */
     @Test
-    void findByTutorIdWithStudentNameBreaksTimeStartTiesByIdDescending() {
+    void findByTutorIdBreaksTimeStartTiesByIdDescending() {
         // Arrange
         final long lowerId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
         final long higherId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final List<ReservationWithCounterpartDTO> page2 =
-                reservationDao.findByTutorIdWithStudentName(tutorId, 2, 1, null);
+        final PageDTO<Reservation> page2 = reservationDao.findByTutorId(tutorId, 2, 1, null);
 
         // Assert
-        assertEquals(1, page2.size());
-        assertEquals(lowerId, page2.get(0).getReservation().getReservationId());
+        assertEquals(1, page2.getItems().size());
+        assertEquals(lowerId, page2.getItems().get(0).getReservationId());
         assertTrue(higherId > lowerId);
     }
 
@@ -552,7 +555,7 @@ class ReservationJpaDaoTest {
                                    final OffsetDateTime end, final String state) {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO reservations (tutor_id, student_id, language_code, time_start, time_end, state, price, currency) "
-                + "VALUES (?, ?, 'en', ?, ?, ?, ?, ?)",
+                        + "VALUES (?, ?, 'en', ?, ?, ?, ?, ?)",
                 forTutorId, forStudentId, Timestamp.from(start.toInstant()), Timestamp.from(end.toInstant()),
                 state, PRICE, CURRENCY);
         return jdbcTemplate.getJdbcOperations().queryForObject(
@@ -560,12 +563,12 @@ class ReservationJpaDaoTest {
     }
 
     private long insertReservationCreatedAt(final long forTutorId, final long forStudentId,
-                                             final OffsetDateTime start, final OffsetDateTime end,
-                                             final String state, final OffsetDateTime createdAt) {
+                                            final OffsetDateTime start, final OffsetDateTime end,
+                                            final String state, final OffsetDateTime createdAt) {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO reservations "
-                + "(tutor_id, student_id, language_code, time_start, time_end, state, price, currency, created_at) "
-                + "VALUES (?, ?, 'en', ?, ?, ?, ?, ?, ?)",
+                        + "(tutor_id, student_id, language_code, time_start, time_end, state, price, currency, created_at) "
+                        + "VALUES (?, ?, 'en', ?, ?, ?, ?, ?, ?)",
                 forTutorId, forStudentId, Timestamp.from(start.toInstant()), Timestamp.from(end.toInstant()),
                 state, PRICE, CURRENCY, Timestamp.from(createdAt.toInstant()));
         return jdbcTemplate.getJdbcOperations().queryForObject(

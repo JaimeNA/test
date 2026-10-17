@@ -9,7 +9,6 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
-import ar.edu.itba.paw.model.dto.ReservationWithCounterpartDTO;
 import ar.edu.itba.paw.model.WeeklyGrid;
 
 public interface ReservationService {
@@ -92,15 +91,9 @@ public interface ReservationService {
      */
     BookingCalendarDTO getBookingCalendar(long tutorId, ZoneId zone);
 
-    /** The student's "my classes" tab, each row carrying the tutor's name, paginated. */
-    PageDTO<ReservationWithCounterpartDTO> getByStudentIdWithTutorName(long studentId, int page, int pageSize);
+    PageDTO<Reservation> getByStudentId(long studentId, int page, int pageSize);
 
-    /**
-     * The tutor's "my classes" tab, each row carrying the student's name, paginated.
-     *
-     * @param stateFilter restricts the listing to this state, or {@code null} for every state.
-     */
-    PageDTO<ReservationWithCounterpartDTO> getByTutorIdWithStudentName(long tutorId, int page, int pageSize,
+    PageDTO<Reservation> getByTutorId(long tutorId, int page, int pageSize,
                                                                    ReservationState stateFilter);
 
     /**
