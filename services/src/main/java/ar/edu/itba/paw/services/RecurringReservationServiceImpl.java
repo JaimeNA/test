@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.scheduling.annotation.Scheduled;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
@@ -234,5 +235,13 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         recurringReservationDao.delete(recurringReservationId);
         LOGGER.info("Recurring reservation cancelled by tutor: id={}", recurringReservationId);
         return r;
+    }
+
+    @Scheduled(cron = NOTIFICATION_SCHEDULE, zone = "UTC")
+    @Transactional(readOnly = true)
+    @Override
+    public int notifyNextDayReservations() {    
+        // TODO: Implement
+        return 0;
     }
 }

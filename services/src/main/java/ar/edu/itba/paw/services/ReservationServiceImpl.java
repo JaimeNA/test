@@ -213,16 +213,9 @@ public class ReservationServiceImpl implements ReservationService {
             result = reservationDao.findConfirmedBetween(from, to, page, NOTIFICATION_PAGE_SIZE);
 
             for (final Reservation reservation : result.getItems()) {
-
-                // Get student and tutor from the database
-                User student = userService.findById(reservation.getStudent().getUserId())
-                    .orElseThrow(() -> new UserNotFoundException(reservation.getStudent().getUserId()));
-                User tutor = userService.findById(reservation.getTutor().getId())
-                    .orElseThrow(() -> new UserNotFoundException(reservation.getTutor().getId()));
-
                 // Send a mail to each of them
-                emailService.sendReminderEmail(reservation, student, tutor);
-                emailService.sendReminderEmail(reservation, tutor, student);
+                emailService.sendReminderEmail(reservation, reservation.getStudent(), reservation.getTutor().getUser());
+                emailService.sendReminderEmail(reservation, reservation.getTutor().getUser(), reservation.getStudent());
                 notified++;
             }
             page++;

@@ -37,6 +37,11 @@ public interface RecurringReservationDao {
     /** All pending or confirmed recurring reservations for a student. */
     List<RecurringReservation> findActiveByStudentId(long studentId);
 
+    /**
+     * The confirmed reservations of a user that is scheduled for the date
+     */
+    PageDTO<RecurringReservation> findConfirmedInWeekday(short weekday, final int page, final int pageSize);
+
     /** True if an active (PENDING or CONFIRMED) recurring reservation overlaps with the slot. */
     boolean hasOverlappingReservation(long tutorId, short weekday, LocalTime timeStart, LocalTime timeEnd);
 

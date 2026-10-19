@@ -84,6 +84,12 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
     }
 
     @Override
+    public PageDTO<RecurringReservation> findConfirmedInWeekday(short weekday, final int page, final int pageSize) {
+        // TODO: Implement
+        return new PageDTO<>(List.of(), page, pageSize, 0);
+    }
+
+    @Override
     public boolean hasOverlappingReservation(final long tutorId, final short weekday,
                                              final LocalTime timeStart, final LocalTime timeEnd) {
         final Long count = (Long) em.createQuery(

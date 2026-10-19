@@ -14,6 +14,8 @@ import ar.edu.itba.paw.model.WeeklyGrid;
 
 public interface RecurringReservationService {
 
+    String NOTIFICATION_SCHEDULE = "0 0 12 * * ?";
+
     /**
      * Books a weekly recurring class for a student with a tutor.
      * Evaluates availability only against the tutor's weekly recurring calendar.
@@ -57,4 +59,6 @@ public interface RecurringReservationService {
     RecurringReservation cancelByStudent(long recurringReservationId);
 
     RecurringReservation cancelByTutor(long recurringReservationId);
+
+    int notifyNextDayReservations();
 }
