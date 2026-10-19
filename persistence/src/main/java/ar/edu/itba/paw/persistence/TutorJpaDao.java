@@ -294,6 +294,40 @@ public class TutorJpaDao implements TutorDao {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * The CAST and the FROM are for HSQLDB (tests), which cannot type a bare
+     * bound parameter in a SELECT list nor run a SELECT without FROM;
+     * Postgres accepts both forms.
+     */
+    @Override
+    public void addFavorite(final User student, final Tutor tutor) {
+        em.createNativeQuery("INSERT INTO favorite_tutors (student_id, tutor_id)"
+                + " SELECT CAST(:studentId AS BIGINT), CAST(:tutorId AS BIGINT) FROM (VALUES (0)) AS dummy (x)"
+                + " WHERE NOT EXISTS (SELECT 1 FROM favorite_tutors f"
+                + " WHERE f.student_id = :studentId AND f.tutor_id = :tutorId)")
+                .setParameter("studentId", student.getUserId())
+                .setParameter("tutorId", tutor.getId())
+                .executeUpdate();
+    }
+
+    @Override
+    public void removeFavorite(final User student, final Tutor tutor) {
+        em.createNativeQuery("DELETE FROM favorite_tutors WHERE student_id = :studentId AND tutor_id = :tutorId")
+                .setParameter("studentId", student.getUserId())
+                .setParameter("tutorId", tutor.getId())
+                .executeUpdate();
+    }
+
+    @Override
+    public boolean isFavorite(final User student, final Tutor tutor) {
+        final Number count = (Number) em.createNativeQuery("SELECT COUNT(*) FROM favorite_tutors"
+                + " WHERE student_id = :studentId AND tutor_id = :tutorId")
+                .setParameter("studentId", student.getUserId())
+                .setParameter("tutorId", tutor.getId())
+                .getSingleResult();
+        return count.intValue() > 0;
+    }
+
     private static Query bind(final Query query, final Map<String, Object> params) {
         params.forEach(query::setParameter);
         return query;

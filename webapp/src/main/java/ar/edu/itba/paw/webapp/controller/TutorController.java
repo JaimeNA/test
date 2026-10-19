@@ -166,6 +166,26 @@ public class TutorController {
         return new ModelAndView("redirect:/tutors/" + id);
     }
 
+    /**
+     * Idempotent, so a stale tab or a double click cannot flip the state the
+     * way a toggle would. The student is always the authenticated principal.
+     */
+    @RequestMapping(value = "/tutors/{id:\\d+}/favorite", method = RequestMethod.POST)
+    public ModelAndView favorite(
+            @PathVariable("id") final long id,
+            @ModelAttribute("currentUser") final User currentUser) {
+        tutorService.addFavorite(currentUser, tutorService.getPublishedById(id));
+        return new ModelAndView("redirect:/tutors/" + id);
+    }
+
+    @RequestMapping(value = "/tutors/{id:\\d+}/unfavorite", method = RequestMethod.POST)
+    public ModelAndView unfavorite(
+            @PathVariable("id") final long id,
+            @ModelAttribute("currentUser") final User currentUser) {
+        tutorService.removeFavorite(currentUser, tutorService.getPublishedById(id));
+        return new ModelAndView("redirect:/tutors/" + id);
+    }
+
     @RequestMapping(value = "/new-tutor", method = RequestMethod.GET)
     public ModelAndView newTutor(@ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form) {
         return withCatalogs(new ModelAndView(NEW_VIEW));

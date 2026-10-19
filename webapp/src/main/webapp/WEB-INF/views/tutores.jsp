@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
+<%@ taglib prefix="sec" uri="http://www.springframework.org/security/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 
 <ui:pageHead />
@@ -68,6 +69,13 @@
                                 <spring:message code="tutors.forYouBtn" />
                             </button>
                         </c:if>
+                        <sec:authorize access="isAuthenticated()">
+                            <label class="paw-checkbox-pill">
+                                <input type="checkbox" name="favorites" value="true"
+                                       <c:if test="${searchForm.favorites}">checked</c:if>>
+                                <span><spring:message code="tutors.filterFavorites" /></span>
+                            </label>
+                        </sec:authorize>
                         <spring:message var="filterLangLabel" code="tutors.filterLanguage" htmlEscape="false" />
                         <ui:selectField id="filter-language" name="language" label="${filterLangLabel}">
                             <option value=""><spring:message code="tutors.filterAll" /></option>
@@ -242,7 +250,13 @@
                                 <ui:button text="${goToFirstPageText}" type="ghost" size="md" href="${firstPageUrl}" />
                             </c:when>
                             <c:when test="${searchForm.filtered}">
-                                <p><spring:message code="tutors.noMatchingFilters" /></p>
+                                <p>
+                                    <sec:authorize access="isAuthenticated()">
+                                        <c:if test="${searchForm.favorites}"><spring:message code="tutors.noFavoritesMatching" /></c:if>
+                                        <c:if test="${not searchForm.favorites}"><spring:message code="tutors.noMatchingFilters" /></c:if>
+                                    </sec:authorize>
+                                    <sec:authorize access="isAnonymous()"><spring:message code="tutors.noMatchingFilters" /></sec:authorize>
+                                </p>
                                 <spring:message var="clearFiltersText" code="tutors.btnClearFilters" htmlEscape="false" />
                                 <ui:button text="${clearFiltersText}" type="ghost" size="md" href="${pageContext.request.contextPath}/" />
                             </c:when>

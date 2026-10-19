@@ -47,6 +47,8 @@ public class TutorSearchForm {
     private int page;
     /** "Tutors for you": when set, overrides {@link #language}/{@link #level} with the caller's own languages. */
     private boolean forYou;
+    /** "My favorites": only the tutors the caller marked as favorite. */
+    private boolean favorites;
 
     public String getQ() { return q == null ? "" : q.trim(); }
     public void setQ(final String q) { this.q = q; }
@@ -88,6 +90,9 @@ public class TutorSearchForm {
     public boolean isForYou() { return forYou; }
     public void setForYou(final boolean forYou) { this.forYou = forYou; }
 
+    public boolean isFavorites() { return favorites; }
+    public void setFavorites(final boolean favorites) { this.favorites = favorites; }
+
     /** A page out of range or unreadable shows the first one, never an error. */
     public int getPage() { return Math.max(page, 1); }
     public void setPage(final int page) { this.page = page; }
@@ -114,7 +119,7 @@ public class TutorSearchForm {
     public boolean isFiltered() {
         return !getQ().isEmpty() || language != null || level != null || neighborhood != null
                 || !effectiveModalities().isEmpty() || !categories.isEmpty() || getDay() != null || band != null
-                || isPriceCapped() || forYou;
+                || isPriceCapped() || forYou || favorites;
     }
 
     /** Neither or both modalities checked are equivalent to not filtering. */
@@ -125,7 +130,7 @@ public class TutorSearchForm {
     /**
      * @param userId the caller, or null if anonymous; it travels in the criteria
      *               only when {@link #isForYou()}, and the service decides what
-     *               "tutors for you" means for that user.
+     *               "tutors for you" means for that user. Same for {@link #isFavorites()}.
      */
     public TutorSearchCriteriaDTO toCriteria(final Long userId) {
         return TutorSearchCriteriaDTO.builder()
@@ -133,6 +138,7 @@ public class TutorSearchForm {
                 .language(language)
                 .minLevel(level)
                 .forYouUserId(forYou ? userId : null)
+                .favoritesOfUserId(favorites ? userId : null)
                 .neighborhoodId(neighborhood)
                 .modalities(effectiveModalities())
                 .categories(categories)

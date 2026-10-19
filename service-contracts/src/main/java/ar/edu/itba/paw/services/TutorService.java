@@ -10,6 +10,7 @@ import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
 import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
+import ar.edu.itba.paw.model.User;
 
 public interface TutorService {
 
@@ -171,4 +172,21 @@ public interface TutorService {
      *         if the tutor does not teach that language or has no certificate for it.
      */
     Certificate getCertificate(long tutorId, Language language);
+
+    /**
+     * Marks the tutor as one of the student's favorites. Idempotent: marking
+     * an already favorite tutor changes nothing.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.SelfFavoriteException
+     *         if the student is the tutor.
+     * @throws ar.edu.itba.paw.model.exceptions.FavoriteAlreadyExistsException
+     *         if a concurrent request marked it first.
+     */
+    void addFavorite(User student, Tutor tutor);
+
+    /** The tutor stops being one of the student's favorites; a no-op if it was not. */
+    void removeFavorite(User student, Tutor tutor);
+
+    /** Whether the student marked the tutor as favorite. */
+    boolean isFavorite(User student, Tutor tutor);
 }

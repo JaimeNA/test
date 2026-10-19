@@ -19,6 +19,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
 
 import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
@@ -44,6 +45,8 @@ import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
 import ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException;
 import ar.edu.itba.paw.model.exceptions.CertificateNotFoundException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
+import ar.edu.itba.paw.model.exceptions.FavoriteAlreadyExistsException;
+import ar.edu.itba.paw.model.exceptions.SelfFavoriteException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
@@ -61,6 +64,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
 /**
@@ -780,5 +784,37 @@ class TutorServiceImplTest {
         // Assert
         assertEquals(USER_ID, thrown.getTutorId());
         assertEquals(Language.EN, thrown.getLanguage());
+    }
+
+    // ---- addFavorite -----------------------------------------------------
+
+    @Test
+    void addFavoriteOfTheStudentsOwnProfileThrowsSelfFavorite() {
+        // Arrange
+        final User student = user();
+        final Tutor own = Tutor.builder(USER_ID).published(true).build();
+
+        // Act
+        final SelfFavoriteException thrown = assertThrows(SelfFavoriteException.class,
+                () -> tutorService.addFavorite(student, own));
+
+        // Assert
+        assertEquals(USER_ID, thrown.getTutorId());
+    }
+
+    @Test
+    void addFavoriteTranslatesADuplicateKeyRaceIntoADomainException() {
+        // Arrange
+        final User student = user();
+        final Tutor tutor = Tutor.builder(USER_ID + 1).published(true).build();
+        doThrow(new DuplicateKeyException("duplicate")).when(tutorDao).addFavorite(student, tutor);
+
+        // Act
+        final FavoriteAlreadyExistsException thrown = assertThrows(FavoriteAlreadyExistsException.class,
+                () -> tutorService.addFavorite(student, tutor));
+
+        // Assert
+        assertEquals(USER_ID + 1, thrown.getTutorId());
+        assertEquals(USER_ID, thrown.getStudentId());
     }
 }

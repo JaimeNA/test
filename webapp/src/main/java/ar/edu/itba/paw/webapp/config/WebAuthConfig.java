@@ -62,6 +62,7 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
                     ).authenticated()
                 // No method filter: the GET form and its POST share the rule.
                 .antMatchers("/new-tutor").authenticated()
+                .antMatchers(HttpMethod.POST, "/tutors/*/favorite", "/tutors/*/unfavorite").authenticated()
                 .anyRequest().authenticated()
             .and().formLogin()
                 .loginPage("/login")

@@ -21,7 +21,8 @@ import ar.edu.itba.paw.model.WeeklyTimeRange;
 /**
  * Owner of the tables of the tutor aggregate: {@code tutor_profiles},
  * {@code tutor_modalities}, {@code tutor_languages},
- * {@code tutor_categories} and {@code availability_rules}. It reads them
+ * {@code tutor_categories}, {@code availability_rules} and
+ * {@code favorite_tutors} (its search filters on it). It reads them
  * joining {@code users}, which belongs to {@code UserDao}, to avoid one query
  * per listed tutor.
  */
@@ -109,4 +110,12 @@ public interface TutorDao {
      * {@link #search}.
      */
     List<TutorMatchDTO> recommend(TutorRecommendationCriteriaDTO criteria);
+
+    /** Stores the favorite; idempotent: the pair already stored is left as it is. */
+    void addFavorite(User student, Tutor tutor);
+
+    /** Deletes the favorite; a pair that was not stored changes nothing. */
+    void removeFavorite(User student, Tutor tutor);
+
+    boolean isFavorite(User student, Tutor tutor);
 }

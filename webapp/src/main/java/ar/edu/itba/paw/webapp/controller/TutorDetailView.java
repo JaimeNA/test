@@ -10,6 +10,7 @@ import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.ReviewService;
+import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.webapp.form.ReviewForm;
 
 /**
@@ -44,6 +45,9 @@ class TutorDetailView {
     /** Whether the viewer is a student who can leave (or edit) a review for this tutor. */
     static final String CAN_REVIEW_ATTRIBUTE = "canReview";
 
+    /** Whether the viewer marked this tutor as favorite (never true on one's own page). */
+    static final String FAVORITE_ATTRIBUTE = "favorite";
+
     /** Small on purpose: the page shows the section, not a browsing experience of it. */
     private static final int REVIEWS_PAGE_SIZE = 3;
 
@@ -51,11 +55,14 @@ class TutorDetailView {
 
     private final ReservationService reservationService;
     private final ReviewService reviewService;
+    private final TutorService tutorService;
 
     @Autowired
-    TutorDetailView(final ReservationService reservationService, final ReviewService reviewService) {
+    TutorDetailView(final ReservationService reservationService, final ReviewService reviewService,
+                    final TutorService tutorService) {
         this.reservationService = reservationService;
         this.reviewService = reviewService;
+        this.tutorService = tutorService;
     }
 
     /** The GET: the review form (if any) is loaded fresh, prefilled from the viewer's own review. */
@@ -75,7 +82,7 @@ class TutorDetailView {
      * viewer's clock, for the seven days that start tomorrow (the viewer's
      * tomorrow), and hands back the tutor it resolved along with them — the
      * same {@code Tutor} instance the rating summary is already composed
-     * onto, so this view never needs a direct dependency on {@code TutorService}.
+     * onto, which is also what the favorite check receives.
      */
     ModelAndView of(final long tutorId, final ZoneId viewerZone, final User viewer, final int reviewPage,
                     final ReviewForm boundForm) {
@@ -85,8 +92,12 @@ class TutorDetailView {
 
         final ReviewForm reviewForm = boundForm != null ? boundForm : ownReviewForm(viewer, tutorId);
 
+        final boolean favorite = viewer != null && viewer.getUserId() != tutorId
+                && tutorService.isFavorite(viewer, calendar.getTutor());
+
         return new ModelAndView(VIEW_NAME)
                 .addObject("tutor", calendar.getTutor())
+                .addObject(FAVORITE_ATTRIBUTE, favorite)
                 .addObject(AVAILABILITY_ATTRIBUTE, calendar.getAvailability())
                 .addObject(BOOKED_ATTRIBUTE, calendar.getBooked())
                 .addObject(RECURRING_BOOKED_ATTRIBUTE, calendar.getRecurringBooked())

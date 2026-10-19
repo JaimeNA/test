@@ -37,6 +37,8 @@ public class TutorSearchCriteriaDTO {
     private final List<StudentLanguage> studentLanguages;
     /** The student who asked for "tutors for you", or null if nobody did. */
     private final Long forYouUserId;
+    /** When set, only the tutors this student marked as favorite; null means no favorites filter. */
+    private final Long favoritesOfUserId;
     private final Long neighborhoodId;
     private final BigDecimal maxHourlyRate;
     private final Short weekday;
@@ -55,6 +57,7 @@ public class TutorSearchCriteriaDTO {
         this.categories = Collections.unmodifiableSet(b.categories);
         this.studentLanguages = Collections.unmodifiableList(b.studentLanguages);
         this.forYouUserId = b.forYouUserId;
+        this.favoritesOfUserId = b.favoritesOfUserId;
         this.neighborhoodId = b.neighborhoodId;
         this.maxHourlyRate = b.maxHourlyRate;
         this.weekday = b.weekday;
@@ -76,6 +79,7 @@ public class TutorSearchCriteriaDTO {
                 .categories(categories)
                 .studentLanguages(studentLanguages)
                 .forYouUserId(forYouUserId)
+                .favoritesOfUserId(favoritesOfUserId)
                 .neighborhoodId(neighborhoodId)
                 .maxHourlyRate(maxHourlyRate)
                 .weekday(weekday)
@@ -101,6 +105,7 @@ public class TutorSearchCriteriaDTO {
     public Set<TutorCategory> getCategories() { return categories; }
     public List<StudentLanguage> getStudentLanguages() { return studentLanguages; }
     public Long getForYouUserId() { return forYouUserId; }
+    public Long getFavoritesOfUserId() { return favoritesOfUserId; }
     /** Id of the chosen neighborhood, or null when not filtering by neighborhood. */
     public Long getNeighborhoodId() { return neighborhoodId; }
     public BigDecimal getMaxHourlyRate() { return maxHourlyRate; }
@@ -124,6 +129,7 @@ public class TutorSearchCriteriaDTO {
         private Set<TutorCategory> categories = Collections.emptySet();
         private List<StudentLanguage> studentLanguages = Collections.emptyList();
         private Long forYouUserId;
+        private Long favoritesOfUserId;
         private Long neighborhoodId;
         private BigDecimal maxHourlyRate;
         private Short weekday;
@@ -142,6 +148,7 @@ public class TutorSearchCriteriaDTO {
         public Builder modalities(Set<Modality> modalities) { this.modalities = modalities; return this; }
         public Builder studentLanguages(List<StudentLanguage> studentLanguages) { this.studentLanguages = studentLanguages; return this; }
         public Builder forYouUserId(Long forYouUserId) { this.forYouUserId = forYouUserId; return this; }
+        public Builder favoritesOfUserId(Long favoritesOfUserId) { this.favoritesOfUserId = favoritesOfUserId; return this; }
         public Builder neighborhoodId(Long neighborhoodId) { this.neighborhoodId = neighborhoodId; return this; }
         public Builder categories(Set<TutorCategory> categories) { this.categories = categories; return this; }
         public Builder maxHourlyRate(BigDecimal maxHourlyRate) { this.maxHourlyRate = maxHourlyRate; return this; }

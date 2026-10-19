@@ -39,6 +39,7 @@ final class TutorSearchQuery {
         appendProfileFilters();
         appendAvailabilityFilter();
         appendExcludeSelfFilter();
+        appendFavoritesFilter();
     }
 
     String whereClause() {
@@ -187,6 +188,16 @@ final class TutorSearchQuery {
         }
         where.append(" AND p.tutor_id <> :forYouUserId");
         params.put("forYouUserId", criteria.getForYouUserId());
+    }
+
+    /** EXISTS, not a join: a favorite pair is unique, but a join would still add a table to the grouped id query. */
+    private void appendFavoritesFilter() {
+        if (criteria.getFavoritesOfUserId() == null) {
+            return;
+        }
+        where.append(" AND EXISTS (SELECT 1 FROM favorite_tutors f"
+                + " WHERE f.tutor_id = p.tutor_id AND f.student_id = :favoritesUserId)");
+        params.put("favoritesUserId", criteria.getFavoritesOfUserId());
     }
 
     private static String escapeLike(final String value) {

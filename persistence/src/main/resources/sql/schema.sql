@@ -110,6 +110,20 @@ CREATE TABLE IF NOT EXISTS tutor_categories (
 	FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
+-- Tutors a student marked as favorite: any number per student, one row per
+-- pair. A tutor cannot favorite themselves. Owned by TutorDao: the listing
+-- filter lives in the tutor search. Added after the tables above: a database
+-- created before gets it from migration-018-favorite-tutors.sql.
+CREATE TABLE IF NOT EXISTS favorite_tutors (
+    student_id BIGINT NOT NULL,
+    tutor_id BIGINT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (student_id, tutor_id),
+    CONSTRAINT favorite_tutors_not_self CHECK (student_id <> tutor_id),
+    FOREIGN KEY(student_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+
 -- min_level/max_level bound the range of levels the tutor teaches for that
 -- language (not the level the student is after). CEFR codes ('A1'..'C2')
 -- sort lexicographically the same as their actual level, so the filter

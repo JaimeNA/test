@@ -31,7 +31,9 @@ import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationRejectedException;
+import ar.edu.itba.paw.model.exceptions.FavoriteAlreadyExistsException;
 import ar.edu.itba.paw.model.exceptions.ReviewAlreadyExistsException;
+import ar.edu.itba.paw.model.exceptions.SelfFavoriteException;
 import ar.edu.itba.paw.model.exceptions.ReviewNotAllowedException;
 import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
@@ -128,6 +130,8 @@ public class GlobalExceptionHandler {
      *   {@code canReview} is true, so tampering or a stale tab.</li>
      *   <li>{@code ReviewAlreadyExistsException}: two near-simultaneous first
      *   reviews; UNIQUE(tutor_id, student_id) lets only one insert through.</li>
+     *   <li>{@code SelfFavoriteException}: a tutor favoriting their own profile;
+     *   tutor-detail.jsp does not render the star on one's own page.</li>
      *   <li>{@code ReservationAlreadyPastException}: a cancel on a class that
      *   already happened; classesList.tag does not render the button for it.</li>
      * </ul>
@@ -141,9 +145,19 @@ public class GlobalExceptionHandler {
             CertificateLanguageNotOfferedException.class,
             ReviewNotAllowedException.class,
             ReviewAlreadyExistsException.class,
+            SelfFavoriteException.class,
             ReservationAlreadyPastException.class })
     public void badRequest(final HttpServletResponse response) throws IOException {
         response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+    }
+
+    /**
+     * Two near-simultaneous favorites of the same tutor (a double click): the
+     * other one already did it, so the student just lands on the tutor page.
+     */
+    @ExceptionHandler(FavoriteAlreadyExistsException.class)
+    public ModelAndView favoriteAlreadyExists(final FavoriteAlreadyExistsException e) {
+        return new ModelAndView("redirect:/tutors/" + e.getTutorId());
     }
 
     /**

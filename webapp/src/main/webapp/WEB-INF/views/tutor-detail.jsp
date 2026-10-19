@@ -89,8 +89,17 @@
 
     <div id="detail-view">
         <header class="paw-header">
-            <span class="paw-eyebrow"><spring:message code="tutor.detail.eyebrow" /></span>
-            <ui:heading level="1" text="${tutor.user.name}" />
+            <div class="paw-header-row">
+                <div class="paw-header-title">
+                    <span class="paw-eyebrow"><spring:message code="tutor.detail.eyebrow" /></span>
+                    <ui:heading level="1" text="${tutor.user.name}" />
+                </div>
+                <c:if test="${!isOwnProfile}">
+                    <div class="paw-header-action">
+                        <ui:favoriteButton tutorId="${tutor.id}" favorite="${favorite}" />
+                    </div>
+                </c:if>
+            </div>
         </header>
 
         <section class="paw-detail-hero">
