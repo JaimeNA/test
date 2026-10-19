@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.User;
@@ -54,11 +55,11 @@ public class ClassesController {
         final PageDTO<Reservation> tutorClasses = reservationService.getByTutorId(
                 currentUser.getUserId(), pageForm.getTutorPage(), pageForm.getTutorPageSize(), state);
 
-        final PageDTO<ar.edu.itba.paw.model.RecurringReservationWithCounterpart> studentRecurringClasses =
-                recurringReservationService.getByStudentIdWithTutorName(
+        final PageDTO<RecurringReservation> studentRecurringClasses =
+                recurringReservationService.getByStudentId(
                         currentUser.getUserId(), 1, 50);
-        final PageDTO<ar.edu.itba.paw.model.RecurringReservationWithCounterpart> tutorRecurringClasses =
-                recurringReservationService.getByTutorIdWithStudentName(
+        final PageDTO<RecurringReservation> tutorRecurringClasses =
+                recurringReservationService.getByTutorId(
                         currentUser.getUserId(), 1, 50);
 
         return new ModelAndView(VIEW)

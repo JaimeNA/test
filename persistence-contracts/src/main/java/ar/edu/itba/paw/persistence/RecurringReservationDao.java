@@ -6,15 +6,17 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
+import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
-import ar.edu.itba.paw.model.RecurringReservationWithCounterpart;
 
 public interface RecurringReservationDao {
 
     RecurringReservation create(
-            long tutorId,
-            long studentId,
+            Tutor tutor,
+            User student,
             Language language,
             short weekday,
             LocalTime timeStart,
@@ -45,10 +47,10 @@ public interface RecurringReservationDao {
     int countPendingByTutorAndStudent(long tutorId, long studentId);
 
     /** Paged recurring classes for the student tab, joined with tutor name and email. */
-    List<RecurringReservationWithCounterpart> findByStudentIdWithTutorName(long studentId, int page, int pageSize);
+    PageDTO<RecurringReservation> findByStudentId(long studentId, int page, int pageSize);
 
     /** Paged recurring classes for the tutor tab, joined with student name and email. */
-    List<RecurringReservationWithCounterpart> findByTutorIdWithStudentName(long tutorId, int page, int pageSize);
+    PageDTO<RecurringReservation> findByTutorId(long tutorId, int page, int pageSize);
 
     /** Total count of recurring reservations for a student. */
     int countByStudentId(long studentId);

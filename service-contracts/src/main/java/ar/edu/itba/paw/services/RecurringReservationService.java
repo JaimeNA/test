@@ -5,10 +5,11 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 
+import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
-import ar.edu.itba.paw.model.RecurringReservationWithCounterpart;
 import ar.edu.itba.paw.model.WeeklyGrid;
 
 public interface RecurringReservationService {
@@ -47,9 +48,9 @@ public interface RecurringReservationService {
      */
     LocalDate calculateNextFreeClassDate(long tutorId, short weekday, LocalTime timeStart, LocalTime timeEnd, ZoneId zone);
 
-    PageDTO<RecurringReservationWithCounterpart> getByStudentIdWithTutorName(long studentId, int page, int pageSize);
+    PageDTO<RecurringReservation> getByStudentId(long studentId, int page, int pageSize);
 
-    PageDTO<RecurringReservationWithCounterpart> getByTutorIdWithStudentName(long tutorId, int page, int pageSize);
+    PageDTO<RecurringReservation> getByTutorId(long tutorId, int page, int pageSize);
 
     RecurringReservation confirmReservation(long recurringReservationId);
 

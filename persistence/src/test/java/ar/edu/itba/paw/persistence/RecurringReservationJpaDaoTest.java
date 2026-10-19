@@ -22,8 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.RecurringReservation;
-import ar.edu.itba.paw.model.RecurringReservationWithCounterpart;
 import ar.edu.itba.paw.model.ReservationState;
+import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.dto.PageDTO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -53,11 +55,16 @@ class RecurringReservationJpaDaoTest {
 
     private long tutorId;
     private long studentId;
+    private Tutor tutor;
+    private User student;
 
     @BeforeEach
     void insertParticipants() {
         tutorId = insertUser("tutor@example.com", "Bruno Diaz");
         studentId = insertUser("student@example.com", "Ana Perez");
+        insertTutorProfile(tutorId);
+        tutor = em.find(Tutor.class, tutorId);
+        student = em.find(User.class, studentId);
     }
 
     @Test
@@ -69,13 +76,13 @@ class RecurringReservationJpaDaoTest {
 
         // Act
         final RecurringReservation created = recurringReservationDao.create(
-                tutorId, studentId, Language.EN, MONDAY, start, end, firstClassDate, PRICE, CURRENCY);
+                tutor, student, Language.EN, MONDAY, start, end, firstClassDate, PRICE, CURRENCY);
 
         // Assert
         em.flush();
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
                 "SELECT tutor_id, student_id, language_code, weekday, time_start, time_end, first_class_date, state, price, currency "
-                + "FROM recurring_reservations WHERE recurring_reservation_id = ?",
+                        + "FROM recurring_reservations WHERE recurring_reservation_id = ?",
                 created.getRecurringReservationId());
         assertEquals(tutorId, ((Number) row.get("tutor_id")).longValue());
         assertEquals(studentId, ((Number) row.get("student_id")).longValue());
@@ -103,8 +110,8 @@ class RecurringReservationJpaDaoTest {
         assertTrue(found.isPresent());
         final RecurringReservation r = found.get();
         assertEquals(id, r.getRecurringReservationId());
-        assertEquals(tutorId, r.getTutorId());
-        assertEquals(studentId, r.getStudentId());
+        assertEquals(tutorId, r.getTutor().getId());
+        assertEquals(studentId, r.getStudent().getUserId());
         assertEquals(Language.EN, r.getLanguage());
         assertEquals(MONDAY, r.getWeekday());
         assertEquals(LocalTime.of(14, 0), r.getTimeStart());
@@ -144,6 +151,7 @@ class RecurringReservationJpaDaoTest {
         assertEquals(1, mondays.size());
         assertEquals(MONDAY, mondays.get(0).getWeekday());
     }
+
 
     @Test
     void hasOverlappingReservationIsTrueWhenStartingInside() {
@@ -224,33 +232,31 @@ class RecurringReservationJpaDaoTest {
     }
 
     @Test
-    void findByStudentIdWithTutorNameJoinsTutorInfo() {
+    void findByStudentIdJoinsTutorInfo() {
         // Arrange
         insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
 
         // Act
-        final List<RecurringReservationWithCounterpart> list =
-                recurringReservationDao.findByStudentIdWithTutorName(studentId, 1, 10);
+        final PageDTO<RecurringReservation> page = recurringReservationDao.findByStudentId(studentId, 1, 10);
 
         // Assert
-        assertEquals(1, list.size());
-        assertEquals("Bruno Diaz", list.get(0).getCounterpartName());
-        assertEquals("tutor@example.com", list.get(0).getCounterpartEmail());
+        assertEquals(1, page.getItems().size());
+        assertEquals("Bruno Diaz", page.getItems().get(0).getTutor().getUser().getName());
+        assertEquals("tutor@example.com", page.getItems().get(0).getTutor().getUser().getEmail());
     }
 
     @Test
-    void findByTutorIdWithStudentNameJoinsStudentInfo() {
+    void findByTutorIdJoinsStudentInfo() {
         // Arrange
         insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
 
         // Act
-        final List<RecurringReservationWithCounterpart> list =
-                recurringReservationDao.findByTutorIdWithStudentName(tutorId, 1, 10);
+        final PageDTO<RecurringReservation> page = recurringReservationDao.findByTutorId(tutorId, 1, 10);
 
         // Assert
-        assertEquals(1, list.size());
-        assertEquals("Ana Perez", list.get(0).getCounterpartName());
-        assertEquals("student@example.com", list.get(0).getCounterpartEmail());
+        assertEquals(1, page.getItems().size());
+        assertEquals("Ana Perez", page.getItems().get(0).getStudent().getName());
+        assertEquals("student@example.com", page.getItems().get(0).getStudent().getEmail());
     }
 
     @Test
@@ -333,6 +339,11 @@ class RecurringReservationJpaDaoTest {
                 "SELECT user_id FROM users WHERE email = ?", Long.class, email);
     }
 
+    private void insertTutorProfile(final long id) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO tutor_profiles (tutor_id, published, minutes_per_class) VALUES (?, TRUE, 60)", id);
+    }
+
     private long insertRecurringReservation(final long forTutorId, final long forStudentId,
                                             final short weekday, final LocalTime start, final LocalTime end,
                                             final String state) {
@@ -344,8 +355,8 @@ class RecurringReservationJpaDaoTest {
                                             final LocalDate firstClassDate, final String state) {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO recurring_reservations "
-                + "(tutor_id, student_id, language_code, weekday, time_start, time_end, first_class_date, state, price, currency) "
-                + "VALUES (?, ?, 'en', ?, ?, ?, ?, ?, ?, ?)",
+                        + "(tutor_id, student_id, language_code, weekday, time_start, time_end, first_class_date, state, price, currency) "
+                        + "VALUES (?, ?, 'en', ?, ?, ?, ?, ?, ?, ?)",
                 forTutorId, forStudentId, weekday, Time.valueOf(start), Time.valueOf(end),
                 java.sql.Date.valueOf(firstClassDate), state, PRICE, CURRENCY);
         return jdbcTemplate.getJdbcOperations().queryForObject(

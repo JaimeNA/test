@@ -11,8 +11,8 @@
 
 <div class="paw-myclasses-list">
     <c:forEach var="row" items="${rows}">
-        <c:set var="res" value="${row.recurringReservation}" />
-        <c:set var="counterpartId" value="${tutorSide ? res.studentId : res.tutorId}" />
+        <c:set var="res" value="${row}" />
+        <c:set var="counterpartId" value="${tutorSide ? row.student.userId : row.tutor.id}" />
         <div class="paw-myclasses-row">
             <div class="paw-myclasses-main">
                 <span class="paw-myclasses-with">
@@ -20,14 +20,21 @@
                         <spring:message code="myclasses.withLabel" />
                         <c:choose>
                             <c:when test="${tutorSide}">
-                                <c:out value="${row.counterpartName}" />
+                                <c:out value="${row.student.name}" />
                             </c:when>
                             <c:otherwise>
-                                <a href="<c:url value='/tutors/${counterpartId}'/>"><c:out value="${row.counterpartName}" /></a>
+                                <a href="<c:url value='/tutors/${counterpartId}'/>"><c:out value="${row.tutor.user.name}" /></a>
                             </c:otherwise>
                         </c:choose>
                     </span>
-                    <a class="paw-myclasses-email" href="mailto:<c:out value='${row.counterpartEmail}' />"><c:out value="${row.counterpartEmail}" /></a>
+                    <c:choose>
+                        <c:when test="${tutorSide}">
+                        <a class="paw-myclasses-email" href="mailto:<c:out value='${row.student.email}' />"><c:out value="${row.student.email}" /></a>
+                        </c:when>
+                        <c:otherwise>
+                        <a class="paw-myclasses-email" href="mailto:<c:out value='${row.tutor.user.email}' />"><c:out value="${row.tutor.user.email}" /></a>
+                        </c:otherwise>
+                    </c:choose>
                 </span>
                 <span class="paw-myclasses-when">
                     <span class="paw-myclasses-schedule">

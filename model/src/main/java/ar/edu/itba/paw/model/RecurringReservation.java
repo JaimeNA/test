@@ -17,6 +17,9 @@ import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
 import javax.persistence.Table;
+import javax.persistence.JoinColumn;
+import javax.persistence.FetchType;
+import javax.persistence.ManyToOne;
 
 import ar.edu.itba.paw.model.converter.LanguageCodeConverter;
 
@@ -31,11 +34,13 @@ public class RecurringReservation {
     @Column(name = "recurring_reservation_id")
     private Long recurringReservationId;
 
-    @Column(name = "tutor_id", nullable = false)
-    private long tutorId;
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "tutor_id", nullable = false)
+    private Tutor tutor;
 
-    @Column(name = "student_id", nullable = false)
-    private long studentId;
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "student_id", nullable = false)
+    private User student;
 
     @Convert(converter = LanguageCodeConverter.class)
     @Column(name = "language_code", length = 8, nullable = false)
@@ -70,13 +75,13 @@ public class RecurringReservation {
     private OffsetDateTime cancelledAt;
 
     protected RecurringReservation() {
-        // For Hibernate.
+        // For Hibernate. We love you!
     }
 
     public RecurringReservation(
             final Long recurringReservationId,
-            final long tutorId,
-            final long studentId,
+            final Tutor tutor,
+            final User student,
             final Language language,
             final short weekday,
             final LocalTime timeStart,
@@ -89,8 +94,8 @@ public class RecurringReservation {
             final OffsetDateTime cancelledAt
     ) {
         this.recurringReservationId = recurringReservationId;
-        this.tutorId = tutorId;
-        this.studentId = studentId;
+        this.tutor = tutor;
+        this.student = student;
         this.language = language;
         this.weekday = weekday;
         this.timeStart = timeStart;
@@ -105,8 +110,8 @@ public class RecurringReservation {
 
     /** A new recurring reservation, before it is stored: PENDING, created now, never cancelled yet. */
     public RecurringReservation(
-            final long tutorId,
-            final long studentId,
+            final Tutor tutor,
+            final User student,
             final Language language,
             final short weekday,
             final LocalTime timeStart,
@@ -115,7 +120,7 @@ public class RecurringReservation {
             final BigDecimal price,
             final String currency
     ) {
-        this(null, tutorId, studentId, language, weekday, timeStart, timeEnd, firstClassDate,
+        this(null, tutor, student, language, weekday, timeStart, timeEnd, firstClassDate,
                 ReservationState.PENDING, price, currency, OffsetDateTime.now(), null);
     }
 
@@ -123,12 +128,12 @@ public class RecurringReservation {
         return recurringReservationId;
     }
 
-    public long getTutorId() {
-        return tutorId;
+    public Tutor getTutor() {
+        return tutor;
     }
 
-    public long getStudentId() {
-        return studentId;
+    public User getStudent() {
+        return student;
     }
 
     public Language getLanguage() {
@@ -204,10 +209,4 @@ public class RecurringReservation {
         return Objects.hash(getRecurringReservationId());
     }
 
-    @Override
-    public String toString() {
-        return "RecurringReservation{id=" + recurringReservationId + ", tutorId=" + tutorId
-                + ", studentId=" + studentId + ", weekday=" + weekday + ", " + timeStart + "-" + timeEnd
-                + ", state=" + state + "}";
-    }
 }

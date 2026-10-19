@@ -17,12 +17,13 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
-import ar.edu.itba.paw.model.RecurringReservationWithCounterpart;
 import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
+import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.RecurringReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
@@ -99,8 +100,11 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         final LocalDate firstClassDate = calculateNextFreeClassDate(
                 tutorId, weekday, timeStart, timeEnd, tutor.getTimezone());
 
+        final User student = userService.findById(studentId)
+                .orElseThrow(() -> new UserNotFoundException(studentId));
+
         final RecurringReservation recurringReservation = recurringReservationDao.create(
-                tutorId, studentId, language, weekday, timeStart, timeEnd, firstClassDate, price, currency);
+                tutor, student, language, weekday, timeStart, timeEnd, firstClassDate, price, currency);
 
         LOGGER.info("Recurring reservation booked: id={}, tutorId={}, studentId={}, firstClassDate={}",
                 recurringReservation.getRecurringReservationId(), tutorId, studentId, firstClassDate);
@@ -187,23 +191,18 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     }
 
     @Override
-    public PageDTO<RecurringReservationWithCounterpart> getByStudentIdWithTutorName(final long studentId,
-                                                                                final int page,
-                                                                                final int pageSize) {
-        final int total = recurringReservationDao.countByStudentId(studentId);
-        final List<RecurringReservationWithCounterpart> items =
-                recurringReservationDao.findByStudentIdWithTutorName(studentId, page, pageSize);
-        return new PageDTO<>(items, page, pageSize, total);
+    public PageDTO<RecurringReservation> getByStudentId(final long studentId,
+                                                            final int page,
+                                                            final int pageSize) {
+        return recurringReservationDao.findByStudentId(studentId, page, pageSize);
     }
 
     @Override
-    public PageDTO<RecurringReservationWithCounterpart> getByTutorIdWithStudentName(final long tutorId,
-                                                                              final int page,
-                                                                              final int pageSize) {
-        final int total = recurringReservationDao.countByTutorId(tutorId);
-        final List<RecurringReservationWithCounterpart> items =
-                recurringReservationDao.findByTutorIdWithStudentName(tutorId, page, pageSize);
-        return new PageDTO<>(items, page, pageSize, total);
+    public PageDTO<RecurringReservation> getByTutorId(final long tutorId,
+                                                            final int page,
+                                                            final int pageSize) {
+
+        return recurringReservationDao.findByTutorId(tutorId, page, pageSize);
     }
 
     @Transactional

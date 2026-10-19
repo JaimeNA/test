@@ -129,36 +129,36 @@ class ReservationServiceImplTest {
         return ZonedDateTime.of(year, month, day, hour, minute, 0, 0, TUTOR_ZONE).toOffsetDateTime();
     }
 
-        private static Tutor tutor() {
-        return Tutor.builder(TUTOR_ID)
-                .published(true)
-                .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, "es", TUTOR_ZONE,
-                        OffsetDateTime.now(), true))
-                .languages(Collections.singletonList(new TutorLanguage(
-                        1L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
-                        new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY)))
-                .availability(Arrays.asList(
-                        new WeeklyTimeRange(MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0)),
-                        new WeeklyTimeRange(MONDAY, LocalTime.of(14, 0), LocalTime.of(15, 0))))
-                .build();
-        }
+	private static Tutor tutor() {
+		return Tutor.builder(TUTOR_ID)
+			.published(true)
+			.user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, "es", TUTOR_ZONE,
+					OffsetDateTime.now(), true))
+			.languages(Collections.singletonList(new TutorLanguage(
+					1L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
+					new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY)))
+			.availability(Arrays.asList(
+					new WeeklyTimeRange(MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0)),
+					new WeeklyTimeRange(MONDAY, LocalTime.of(14, 0), LocalTime.of(15, 0))))
+			.build();
+	}
 
-        private static User student() {
-        return new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", TUTOR_ZONE,
-                OffsetDateTime.now(), true);
-        }
+	private static User student() {
+		return new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", TUTOR_ZONE,
+			OffsetDateTime.now(), true);
+	}
 
-        private static Reservation persisted() {
-        return new Reservation(RESERVATION_ID, tutor(), student(), Language.EN, null,
-                OffsetDateTime.now(), OffsetDateTime.now(), ReservationState.PENDING,
-                new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
-        }
+	private static Reservation persisted() {
+	return new Reservation(RESERVATION_ID, tutor(), student(), Language.EN, null,
+			OffsetDateTime.now(), OffsetDateTime.now(), ReservationState.PENDING,
+			new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
+	}
 
-        private static Reservation reservationEnding(final OffsetDateTime timeEnd, final ReservationState state) {
-        return new Reservation(RESERVATION_ID, tutor(), student(), Language.EN, null,
-                timeEnd.minusHours(1), timeEnd, state,
-                new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
-        }
+	private static Reservation reservationEnding(final OffsetDateTime timeEnd, final ReservationState state) {
+	return new Reservation(RESERVATION_ID, tutor(), student(), Language.EN, null,
+			timeEnd.minusHours(1), timeEnd, state,
+			new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
+	}
 
 	/**
 	 * Every case reaches the tutor lookup, but only the ones that get past the
