@@ -89,6 +89,9 @@ public class RecurringReservationServiceImplTest {
     @Mock
     private ReservationService reservationService;
 
+    @Mock
+    private EmailService emailService;
+
     @InjectMocks
     private RecurringReservationServiceImpl recurringReservationService;
 
@@ -369,6 +372,8 @@ public class RecurringReservationServiceImplTest {
                 new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
         when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(pending), Optional.of(confirmed));
         when(recurringReservationDao.confirm(100L)).thenReturn(1);
+        when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(mockStudent));
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(mockTutor);
 
         // Act
         final RecurringReservation result = recurringReservationService.confirmReservation(100L);
@@ -400,6 +405,8 @@ public class RecurringReservationServiceImplTest {
                 LocalDate.now(), ReservationState.CONFIRMED,
                 new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
         when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(r));
+        when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(mockStudent));
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(mockTutor);
 
         // Act
         final RecurringReservation result = recurringReservationService.cancelByStudent(100L);
@@ -416,12 +423,35 @@ public class RecurringReservationServiceImplTest {
                 LocalDate.now(), ReservationState.CONFIRMED,
                 new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
         when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(r));
+        when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(mockStudent));
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(mockTutor);
 
         // Act
         final RecurringReservation result = recurringReservationService.cancelByTutor(100L);
 
         // Assert
         assertEquals(100L, result.getRecurringReservationId());
+    }
+
+    @Test
+    void notifyNextDayReservationsReturnsCountOfNotifiedReservations() {
+        // Arrange
+        final LocalDate tomorrow = LocalDate.now(ZoneOffset.UTC).plusDays(1);
+        final short weekday = (short) (tomorrow.getDayOfWeek().getValue() - 1);
+        final RecurringReservation r = new RecurringReservation(
+                100L, mockTutor, mockStudent, Language.EN, weekday, TIME_START_UTC, TIME_END_UTC,
+                tomorrow, ReservationState.CONFIRMED,
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+
+        final PageDTO<RecurringReservation> page = new PageDTO<>(Collections.singletonList(r), 1, 50, 1);
+        when(recurringReservationDao.findConfirmedInWeekday(weekday, tomorrow, 1, 50))
+                .thenReturn(page);
+
+        // Act
+        final int notified = recurringReservationService.notifyNextDayReservations();
+
+        // Assert
+        assertEquals(1, notified);
     }
 
 }

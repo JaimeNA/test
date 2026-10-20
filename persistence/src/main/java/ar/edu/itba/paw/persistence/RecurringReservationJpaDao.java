@@ -85,8 +85,81 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
 
     @Override
     public PageDTO<RecurringReservation> findConfirmedInWeekday(short weekday, final int page, final int pageSize) {
-        // TODO: Implement
-        return new PageDTO<>(List.of(), page, pageSize, 0);
+        return findConfirmedInWeekday(weekday, null, page, pageSize);
+    }
+
+    @Override
+    public PageDTO<RecurringReservation> findConfirmedInWeekday(short weekday, final LocalDate date, final int page, final int pageSize) {
+        final String countSql = date != null
+                ? """
+                SELECT COUNT(*)
+                FROM recurring_reservations
+                WHERE state = 'CONFIRMED'
+                  AND weekday = :weekday
+                  AND first_class_date <= :date
+                """
+                : """
+                SELECT COUNT(*)
+                FROM recurring_reservations
+                WHERE state = 'CONFIRMED'
+                  AND weekday = :weekday
+                """;
+
+        final String idsSql = date != null
+                ? """
+                SELECT recurring_reservation_id
+                FROM recurring_reservations
+                WHERE state = 'CONFIRMED'
+                  AND weekday = :weekday
+                  AND first_class_date <= :date
+                ORDER BY time_start ASC, recurring_reservation_id ASC
+                """
+                : """
+                SELECT recurring_reservation_id
+                FROM recurring_reservations
+                WHERE state = 'CONFIRMED'
+                  AND weekday = :weekday
+                ORDER BY time_start ASC, recurring_reservation_id ASC
+                """;
+
+        final javax.persistence.Query countQuery = em.createNativeQuery(countSql).setParameter("weekday", weekday);
+        final javax.persistence.Query idsQuery = em.createNativeQuery(idsSql).setParameter("weekday", weekday);
+        if (date != null) {
+            countQuery.setParameter("date", date);
+            idsQuery.setParameter("date", date);
+        }
+
+        final Number total = (Number) countQuery.getSingleResult();
+
+        @SuppressWarnings("unchecked")
+        final List<Number> rawIds = idsQuery
+                .setFirstResult((page - 1) * pageSize)
+                .setMaxResults(pageSize)
+                .getResultList();
+
+        if (rawIds.isEmpty()) {
+            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
+        }
+
+        final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
+
+        final Map<Long, RecurringReservation> byId = em.createQuery("""
+                SELECT r FROM RecurringReservation r
+                JOIN FETCH r.tutor t
+                JOIN FETCH t.user
+                JOIN FETCH r.student
+                WHERE r.recurringReservationId IN :ids
+                """, RecurringReservation.class)
+                .setParameter("ids", ids)
+                .getResultStream()
+                .collect(Collectors.toMap(RecurringReservation::getRecurringReservationId, Function.identity()));
+
+        final List<RecurringReservation> items = ids.stream()
+                .map(byId::get)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+
+        return new PageDTO<>(items, page, pageSize, total.intValue());
     }
 
     @Override

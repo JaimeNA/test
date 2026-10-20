@@ -23,6 +23,7 @@ import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
@@ -41,23 +42,27 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RecurringReservationServiceImpl.class);
     private static final int MAX_PENDING_PER_STUDENT_TUTOR = 3;
+    private static final int NOTIFICATION_PAGE_SIZE = 50;
 
     private final RecurringReservationDao recurringReservationDao;
     private final TutorService tutorService;
     private final UserService userService;
     private final ReservationService reservationService;
+    private final EmailService emailService;
 
     @Autowired
     public RecurringReservationServiceImpl(
             final RecurringReservationDao recurringReservationDao,
             final TutorService tutorService,
             final UserService userService,
-            @Lazy final ReservationService reservationService
+            @Lazy final ReservationService reservationService,
+            final EmailService emailService
     ) {
         this.recurringReservationDao = recurringReservationDao;
         this.tutorService = tutorService;
         this.userService = userService;
         this.reservationService = reservationService;
+        this.emailService = emailService;
     }
 
     @Transactional
@@ -129,6 +134,14 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
         LOGGER.info("Recurring reservation booked: id={}, tutorId={}, studentId={}, firstClassDate={}",
                 recurringReservation.getRecurringReservationId(), tutorId, studentId, firstClassDateUtc);
+
+        final String goal = userService.getLanguages(studentId).stream()
+                .filter(l -> l.getLanguage() == language)
+                .findFirst()
+                .map(StudentLanguage::getGoal)
+                .orElse(null);
+
+        emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), recurringReservation, goal);
 
         return recurringReservation;
     }
@@ -233,6 +246,11 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
                 throw new RecurringReservationNotFoundException(recurringReservationId);
             }
             LOGGER.info("Recurring reservation confirmed: id={}", recurringReservationId);
+
+            final User student = userService.findById(r.getStudent().getUserId())
+                    .orElseThrow(() -> new RecurringReservationNotFoundException(recurringReservationId));
+            final Tutor tutor = tutorService.getPublishedById(r.getTutor().getId());
+            emailService.sendReservationConfirmedStudentEmail(student, tutor.getUser(), r);
         }
         return getById(recurringReservationId);
     }
@@ -243,6 +261,12 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         final RecurringReservation r = getById(recurringReservationId);
         recurringReservationDao.delete(recurringReservationId);
         LOGGER.info("Recurring reservation cancelled by student: id={}", recurringReservationId);
+
+        final User student = userService.findById(r.getStudent().getUserId())
+                .orElseThrow(() -> new RecurringReservationNotFoundException(recurringReservationId));
+        final Tutor tutor = tutorService.getPublishedById(r.getTutor().getId());
+        emailService.sendReservationCancelledTutorEmail(student, tutor.getUser(), r);
+
         return r;
     }
 
@@ -252,6 +276,12 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         final RecurringReservation r = getById(recurringReservationId);
         recurringReservationDao.delete(recurringReservationId);
         LOGGER.info("Recurring reservation cancelled by tutor: id={}", recurringReservationId);
+
+        final User student = userService.findById(r.getStudent().getUserId())
+                .orElseThrow(() -> new RecurringReservationNotFoundException(recurringReservationId));
+        final Tutor tutor = tutorService.getPublishedById(r.getTutor().getId());
+        emailService.sendReservationCancelledStudentEmail(student, tutor.getUser(), r);
+
         return r;
     }
 
@@ -259,7 +289,25 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     @Transactional(readOnly = true)
     @Override
     public int notifyNextDayReservations() {    
-        // TODO: Implement
-        return 0;
+        final LocalDate tomorrow = LocalDate.now(ZoneOffset.UTC).plusDays(1);
+        final short weekday = (short) (tomorrow.getDayOfWeek().getValue() - 1);
+
+        int notified = 0;
+        int page = 1;
+        PageDTO<RecurringReservation> result;
+
+        do {
+            result = recurringReservationDao.findConfirmedInWeekday(weekday, tomorrow, page, NOTIFICATION_PAGE_SIZE);
+
+            for (final RecurringReservation reservation : result.getItems()) {
+                emailService.sendReminderEmail(reservation, reservation.getStudent(), reservation.getTutor().getUser());
+                emailService.sendReminderEmail(reservation, reservation.getTutor().getUser(), reservation.getStudent());
+                notified++;
+            }
+            page++;
+        } while (result.isHasNext());
+
+        LOGGER.info("Queued next-day reminders for {} recurring reservations", notified);
+        return notified;
     }
 }

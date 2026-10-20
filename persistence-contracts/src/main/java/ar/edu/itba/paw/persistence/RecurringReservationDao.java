@@ -38,7 +38,12 @@ public interface RecurringReservationDao {
     List<RecurringReservation> findActiveByStudentId(long studentId);
 
     /**
-     * The confirmed reservations of a user that is scheduled for the date
+     * The confirmed reservations of a user that is scheduled for the weekday on or before the given date.
+     */
+    PageDTO<RecurringReservation> findConfirmedInWeekday(short weekday, LocalDate date, final int page, final int pageSize);
+
+    /**
+     * The confirmed reservations of a user that is scheduled for the weekday.
      */
     PageDTO<RecurringReservation> findConfirmedInWeekday(short weekday, final int page, final int pageSize);
 

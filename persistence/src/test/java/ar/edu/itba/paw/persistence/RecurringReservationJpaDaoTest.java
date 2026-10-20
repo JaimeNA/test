@@ -404,4 +404,29 @@ class RecurringReservationJpaDaoTest {
         // Assert
         assertFalse(overlaps);
     }
+
+    @Test
+    void findConfirmedInWeekdayReturnsOnlyConfirmedOnWeekdayOnOrBeforeDate() {
+        // Arrange
+        final LocalDate targetDate = LocalDate.of(2026, 10, 27); // A Tuesday
+        // 1. Confirmed on Tuesday, first class on or before targetDate -> Should match
+        final long idMatch = insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), targetDate, CONFIRMED);
+        // 2. Confirmed on Tuesday, but first class is in the future (after targetDate) -> Should NOT match
+        insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(14, 0), LocalTime.of(15, 0), targetDate.plusWeeks(1), CONFIRMED);
+        // 3. Pending on Tuesday -> Should NOT match
+        insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(16, 0), LocalTime.of(17, 0), targetDate, PENDING);
+        // 4. Confirmed on Monday -> Should NOT match
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), targetDate, CONFIRMED);
+
+        // Act
+        final PageDTO<RecurringReservation> result = recurringReservationDao.findConfirmedInWeekday(TUESDAY, targetDate, 1, 10);
+
+        // Assert
+        assertEquals(1, result.getTotalItems());
+        assertEquals(1, result.getItems().size());
+        assertEquals(idMatch, result.getItems().get(0).getRecurringReservationId());
+        // Verify joined entities are fetched
+        assertEquals(tutorId, result.getItems().get(0).getTutor().getId());
+        assertEquals(studentId, result.getItems().get(0).getStudent().getUserId());
+    }
 }
