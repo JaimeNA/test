@@ -73,7 +73,7 @@
     </c:if>
     <c:if test="${recurringSuccess}">
         <spring:message var="recSuccessTitle" code="reservation.success.recurring.title" htmlEscape="false" />
-        <fmt:formatDate var="firstClassDateFormatted" value="${paw:asDate(recurringFirstClassDate)}" dateStyle="long" type="date" />
+        <fmt:formatDate var="firstClassDateFormatted" value="${paw:asDate(recurringFirstClassDate)}" timeZone="${viewerZone.id}" dateStyle="long" type="date" />
         <spring:message var="recSuccessText" code="reservation.success.recurring.text" arguments="${firstClassDateFormatted}" htmlEscape="false" />
         <ui:alert id="alert-recurring-success" title="${recSuccessTitle}"
                   text="${recSuccessText}" show="${true}"

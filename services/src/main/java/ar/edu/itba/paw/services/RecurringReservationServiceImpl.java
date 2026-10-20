@@ -5,6 +5,8 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -64,9 +66,8 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
             final long tutorId,
             final long studentId,
             final Language language,
-            final short weekday,
-            final LocalTime timeStart,
-            final LocalTime timeEnd
+            final OffsetDateTime timeStart,
+            final OffsetDateTime timeEnd
     ) {
         if (tutorId == studentId) {
             throw new ReservationSelfBookingException(tutorId);
@@ -79,10 +80,20 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
                 .findFirst()
                 .orElseThrow(() -> new TutorLanguageNotOfferedException(tutorId, language));
 
+        final ZoneId tutorZone = tutor.getTimezone();
+        final ZonedDateTime startInTutorZone = timeStart.atZoneSameInstant(tutorZone);
+        final ZonedDateTime endInTutorZone = timeEnd.atZoneSameInstant(tutorZone);
+        final short weekdayTutor = (short) (startInTutorZone.getDayOfWeek().getValue() - 1);
+        final LocalTime slotStartTutor = startInTutorZone.toLocalTime();
+        final LocalTime slotEndTutor = endInTutorZone.toLocalTime().equals(LocalTime.MIDNIGHT)
+                && endInTutorZone.toLocalDate().isAfter(startInTutorZone.toLocalDate())
+                ? LocalTime.of(23, 59, 59)
+                : endInTutorZone.toLocalTime();
+
         final boolean covered = tutor.getAvailability().stream().anyMatch(rule ->
-                rule.getWeekday() == weekday &&
-                !timeStart.isBefore(rule.getTimeStart()) &&
-                !timeEnd.isAfter(rule.getTimeEnd()));
+                rule.getWeekday() == weekdayTutor &&
+                !slotStartTutor.isBefore(rule.getTimeStart()) &&
+                !slotEndTutor.isAfter(rule.getTimeEnd()));
         if (!covered) {
             throw new ReservationOutsideAvailabilityException(tutorId);
         }
@@ -91,24 +102,33 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
             throw new ReservationTooManyPendingRequestsException(tutorId);
         }
 
-        if (recurringReservationDao.hasOverlappingReservation(tutorId, weekday, timeStart, timeEnd)) {
+        final ZonedDateTime startInUtc = timeStart.atZoneSameInstant(ZoneOffset.UTC);
+        final ZonedDateTime endInUtc = timeEnd.atZoneSameInstant(ZoneOffset.UTC);
+        final short weekdayUtc = (short) (startInUtc.getDayOfWeek().getValue() - 1);
+        final LocalTime slotStartUtc = startInUtc.toLocalTime();
+        final LocalTime slotEndUtc = endInUtc.toLocalTime().equals(LocalTime.MIDNIGHT)
+                && endInUtc.toLocalDate().isAfter(startInUtc.toLocalDate())
+                ? LocalTime.of(23, 59, 59)
+                : endInUtc.toLocalTime();
+
+        if (recurringReservationDao.hasOverlappingReservation(tutorId, weekdayUtc, slotStartUtc, slotEndUtc)) {
             throw new ReservationConflictException(tutorId);
         }
 
         final BigDecimal price = offer.getHourlyRate();
         final String currency = offer.getCurrency();
 
-        final LocalDate firstClassDate = calculateNextFreeClassDate(
-                tutorId, weekday, timeStart, timeEnd, tutor.getTimezone());
+        final LocalDate firstClassDateUtc = calculateNextFreeClassDate(
+                tutorId, weekdayUtc, slotStartUtc, slotEndUtc, ZoneOffset.UTC);
 
         final User student = userService.findById(studentId)
                 .orElseThrow(() -> new UserNotFoundException(studentId));
 
         final RecurringReservation recurringReservation = recurringReservationDao.create(
-                tutor, student, language, weekday, timeStart, timeEnd, firstClassDate, price, currency);
+                tutor, student, language, weekdayUtc, slotStartUtc, slotEndUtc, firstClassDateUtc, price, currency);
 
         LOGGER.info("Recurring reservation booked: id={}, tutorId={}, studentId={}, firstClassDate={}",
-                recurringReservation.getRecurringReservationId(), tutorId, studentId, firstClassDate);
+                recurringReservation.getRecurringReservationId(), tutorId, studentId, firstClassDateUtc);
 
         return recurringReservation;
     }
@@ -122,11 +142,10 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     @Transactional(readOnly = true)
     @Override
     public WeeklyGrid getRecurringBookedGrid(final long tutorId, final ZoneId zone, final LocalDate firstDay) {
-        final Tutor tutor = tutorService.getPublishedById(tutorId);
         final WeeklyGrid grid = new WeeklyGrid(zone, firstDay);
         final List<RecurringReservation> active = recurringReservationDao.findActiveByTutorId(tutorId);
         for (final RecurringReservation r : active) {
-            grid.mark(r.toWeeklyTimeRange(), tutor.getTimezone());
+            grid.mark(r.toWeeklyTimeRange(), ZoneOffset.UTC);
         }
         return grid;
     }
@@ -134,7 +153,6 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     @Transactional(readOnly = true)
     @Override
     public WeeklyGrid getEffectiveRecurringBookedGrid(final long tutorId, final ZoneId zone, final LocalDate firstDay) {
-        final Tutor tutor = tutorService.getPublishedById(tutorId);
         final WeeklyGrid grid = new WeeklyGrid(zone, firstDay);
         final List<RecurringReservation> active = recurringReservationDao.findActiveByTutorId(tutorId);
         final LocalDate eve = firstDay.minusDays(1);
@@ -144,7 +162,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
             final LocalDate firstClassDate = r.getFirstClassDate();
             for (LocalDate date = eve; !date.isAfter(dayAfter); date = date.plusDays(1)) {
                 if (range.fallsOn(date) && !date.isBefore(firstClassDate)) {
-                    grid.mark(range.startOn(date, tutor.getTimezone()), range.endOn(date, tutor.getTimezone()));
+                    grid.mark(range.startOn(date, ZoneOffset.UTC), range.endOn(date, ZoneOffset.UTC));
                 }
             }
         }

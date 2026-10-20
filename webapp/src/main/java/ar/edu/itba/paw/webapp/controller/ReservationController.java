@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.RecurringReservationService;
 import ar.edu.itba.paw.services.ReservationService;
@@ -73,25 +74,15 @@ public class ReservationController {
         final OffsetDateTime endAt = form.endAt(viewerZone);
 
         if (form.isRecurring()) {
-            final short weekday = (short) (startAt.getDayOfWeek().getValue() - 1);
-            recurringReservationService.bookRecurringClass(
+            final RecurringReservation recurring = recurringReservationService.bookRecurringClass(
                     id,
                     currentUser.getUserId(),
                     form.getLanguage(),
-                    weekday,
-                    startAt.toLocalTime(),
-                    endAt.toLocalTime()
+                    startAt,
+                    endAt
             );
-            final LocalDate firstClassDate = recurringReservationService.calculateNextFreeClassDate(
-                    id,
-                    weekday,
-                    startAt.toLocalTime(),
-                    endAt.toLocalTime(),
-                    viewerZone
-            );
-            final OffsetDateTime firstClassInstant = firstClassDate.atTime(startAt.toLocalTime()).atZone(viewerZone).toOffsetDateTime();
             redirectAttributes.addFlashAttribute("recurringSuccess", true);
-            redirectAttributes.addFlashAttribute("recurringFirstClassDate", firstClassInstant);
+            redirectAttributes.addFlashAttribute("recurringFirstClassDate", recurring.getFirstClassStartInstant());
         } else {
             reservationService.createReservation(
                     id,

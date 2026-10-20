@@ -2,6 +2,7 @@ package ar.edu.itba.paw.services;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 
@@ -18,15 +19,14 @@ public interface RecurringReservationService {
 
     /**
      * Books a weekly recurring class for a student with a tutor.
-     * Evaluates availability only against the tutor's weekly recurring calendar.
+     * Evaluates availability against the tutor's weekly recurring calendar.
      */
     RecurringReservation bookRecurringClass(
             long tutorId,
             long studentId,
             Language language,
-            short weekday,
-            LocalTime timeStart,
-            LocalTime timeEnd
+            OffsetDateTime timeStart,
+            OffsetDateTime timeEnd
     );
 
     RecurringReservation getById(long recurringReservationId);

@@ -8,6 +8,11 @@
              description="the recurring classes to list, each a RecurringReservationWithCounterpart" %>
 <%@ attribute name="tutorSide" required="false" rtexprvalue="true" type="java.lang.Boolean"
              description="true for the tutor's side (accepts/declines), false/absent for the student's" %>
+<%@ attribute name="zone" required="false" rtexprvalue="true" type="java.time.ZoneId"
+             description="viewer zone; defaults to currentUser.timezone" %>
+
+<c:set var="userZone" value="${not empty zone ? zone : currentUser.timezone}" />
+<c:set var="userZoneId" value="${userZone.id}" />
 
 <div class="paw-myclasses-list">
     <c:forEach var="row" items="${rows}">
@@ -38,10 +43,10 @@
                 </span>
                 <span class="paw-myclasses-when">
                     <span class="paw-myclasses-schedule">
-                        <spring:message code="weekday.every.${res.weekday}" />, ${res.formattedTimeStart} - ${res.formattedTimeEnd}
+                        <spring:message code="weekday.every.${res.getWeekday(userZone)}" />, <fmt:formatDate value="${paw:asDate(res.firstClassStartInstant)}" timeZone="${userZoneId}" type="time" timeStyle="short" /> - <fmt:formatDate value="${paw:asDate(res.firstClassEndInstant)}" timeZone="${userZoneId}" type="time" timeStyle="short" />
                     </span>
                     <span class="paw-myclasses-date-hint">
-                        <fmt:formatDate var="formattedFirstClass" value="${paw:asDateFromLocalDate(res.firstClassDate)}" type="date" dateStyle="medium" />
+                        <fmt:formatDate var="formattedFirstClass" value="${paw:asDate(res.firstClassStartInstant)}" timeZone="${userZoneId}" type="date" dateStyle="medium" />
                         <spring:message code="myclasses.recurring.firstClassDate" arguments="${formattedFirstClass}" />
                     </span>
                 </span>

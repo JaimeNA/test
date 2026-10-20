@@ -6,6 +6,9 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.Objects;
 
 import javax.persistence.Column;
@@ -164,6 +167,46 @@ public class RecurringReservation {
         return firstClassDate;
     }
 
+    public OffsetDateTime getFirstClassStartInstant() {
+        return firstClassDate.atTime(timeStart).atOffset(ZoneOffset.UTC);
+    }
+
+    public OffsetDateTime getFirstClassEndInstant() {
+        return timeEnd.getSecond() > 0
+                ? firstClassDate.plusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC)
+                : firstClassDate.atTime(timeEnd).atOffset(ZoneOffset.UTC);
+    }
+
+    public short getWeekday(final ZoneId zone) {
+        return (short) (getFirstClassStartInstant().atZoneSameInstant(zone).getDayOfWeek().getValue() - 1);
+    }
+
+    public LocalTime getTimeStart(final ZoneId zone) {
+        return getFirstClassStartInstant().atZoneSameInstant(zone).toLocalTime();
+    }
+
+    public LocalTime getTimeEnd(final ZoneId zone) {
+        return getFirstClassEndInstant().atZoneSameInstant(zone).toLocalTime();
+    }
+
+    public LocalDate getFirstClassDate(final ZoneId zone) {
+        return getFirstClassStartInstant().atZoneSameInstant(zone).toLocalDate();
+    }
+
+    public String getFormattedTimeStart(final ZoneId zone) {
+        final LocalTime local = getTimeStart(zone);
+        return String.format("%02d:%02d", local.getHour(), local.getMinute());
+    }
+
+    public String getFormattedTimeEnd(final ZoneId zone) {
+        final ZonedDateTime endZoned = getFirstClassEndInstant().atZoneSameInstant(zone);
+        final ZonedDateTime startZoned = getFirstClassStartInstant().atZoneSameInstant(zone);
+        if (endZoned.toLocalDate().isAfter(startZoned.toLocalDate()) && endZoned.toLocalTime().equals(LocalTime.MIDNIGHT)) {
+            return "24:00";
+        }
+        return String.format("%02d:%02d", endZoned.getHour(), endZoned.getMinute());
+    }
+
     public ReservationState getState() {
         return state;
     }
@@ -173,7 +216,7 @@ public class RecurringReservation {
     }
 
     public BigDecimal getHours() {
-        final long minutes = Duration.between(timeStart, timeEnd).toMinutes();
+        final long minutes = Duration.between(getFirstClassStartInstant(), getFirstClassEndInstant()).toMinutes();
         return BigDecimal.valueOf(minutes).divide(BigDecimal.valueOf(MINUTES_PER_HOUR), 2, RoundingMode.HALF_UP);
     }
 

@@ -131,13 +131,17 @@ public class ReservationServiceImpl implements ReservationService {
             throw new ReservationConflictException(tutorId);
         }
 
-        final ZoneId tutorZone = tutor.getTimezone();
-        final java.time.ZonedDateTime startInTutorZone = timeStart.atZoneSameInstant(tutorZone);
-        final java.time.ZonedDateTime endInTutorZone = timeEnd.atZoneSameInstant(tutorZone);
-        final short weekday = (short) (startInTutorZone.getDayOfWeek().getValue() - 1);
-        final LocalDate dateInTutorZone = startInTutorZone.toLocalDate();
-        if (recurringReservationService.hasOverlappingRecurringReservationOnDate(tutorId, dateInTutorZone, weekday,
-                startInTutorZone.toLocalTime(), endInTutorZone.toLocalTime())) {
+        final ZonedDateTime startInUtc = timeStart.atZoneSameInstant(ZoneOffset.UTC);
+        final ZonedDateTime endInUtc = timeEnd.atZoneSameInstant(ZoneOffset.UTC);
+        final short weekdayUtc = (short) (startInUtc.getDayOfWeek().getValue() - 1);
+        final LocalDate dateInUtc = startInUtc.toLocalDate();
+        final LocalTime slotStartUtc = startInUtc.toLocalTime();
+        final LocalTime slotEndUtc = endInUtc.toLocalTime().equals(LocalTime.MIDNIGHT)
+                && endInUtc.toLocalDate().isAfter(startInUtc.toLocalDate())
+                ? LocalTime.of(23, 59, 59)
+                : endInUtc.toLocalTime();
+        if (recurringReservationService.hasOverlappingRecurringReservationOnDate(tutorId, dateInUtc, weekdayUtc,
+                slotStartUtc, slotEndUtc)) {
             throw new ReservationConflictException(tutorId);
         }
 
