@@ -8,6 +8,7 @@
 <c:url value="/">
   <c:if test="${not empty form.q}"><c:param name="q" value="${form.q}" /></c:if>
   <c:if test="${form.forYou}"><c:param name="forYou" value="true" /></c:if>
+  <c:if test="${form.favorites}"><c:param name="favorites" value="true" /></c:if>
   <c:if test="${not empty form.language}"><c:param name="language" value="${form.language}" /></c:if>
   <c:if test="${not empty form.level}"><c:param name="level" value="${form.level}" /></c:if>
   <c:if test="${not empty form.neighborhood}"><c:param name="neighborhood" value="${form.neighborhood}" /></c:if>

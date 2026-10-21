@@ -19,7 +19,7 @@ import java.util.List;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
-import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TimeBand;
@@ -86,7 +86,7 @@ public class TutorController {
             @ModelAttribute("currentUser") final User currentUser) {
 
         final Long userId = currentUser == null ? null : currentUser.getUserId();
-        final Page<Tutor> tutors = tutorService.search(searchForm.toCriteria(userId));
+        final PageDTO<Tutor> tutors = tutorService.search(searchForm.toCriteria(userId));
 
         // Only to decide whether the "tutors for you" button is shown: what that
         // button means is the service's business, resolved from the user id.
@@ -163,6 +163,26 @@ public class TutorController {
 
         reviewService.saveReview(currentUser.getUserId(), id, form.getRating(), form.getComment());
 
+        return new ModelAndView("redirect:/tutors/" + id);
+    }
+
+    /**
+     * Idempotent, so a stale tab or a double click cannot flip the state the
+     * way a toggle would. The student is always the authenticated principal.
+     */
+    @RequestMapping(value = "/tutors/{id:\\d+}/favorite", method = RequestMethod.POST)
+    public ModelAndView favorite(
+            @PathVariable("id") final long id,
+            @ModelAttribute("currentUser") final User currentUser) {
+        tutorService.addFavorite(currentUser, tutorService.getPublishedById(id));
+        return new ModelAndView("redirect:/tutors/" + id);
+    }
+
+    @RequestMapping(value = "/tutors/{id:\\d+}/unfavorite", method = RequestMethod.POST)
+    public ModelAndView unfavorite(
+            @PathVariable("id") final long id,
+            @ModelAttribute("currentUser") final User currentUser) {
+        tutorService.removeFavorite(currentUser, tutorService.getPublishedById(id));
         return new ModelAndView("redirect:/tutors/" + id);
     }
 

@@ -4,7 +4,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
-import ar.edu.itba.paw.model.ImageContent;
+import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
@@ -22,7 +22,7 @@ public interface UserService {
      * @throws ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException
      *         if there is already an account with that email.
      */
-    User create(String email, String name, String password, String locale, ZoneId timezone, ImageContent profilePhoto);
+    User create(String email, String name, String password, String locale, ZoneId timezone, FileContentDTO profilePhoto);
 
     /**
      * The account with that email, roles included: every {@link User} this
@@ -40,7 +40,7 @@ public interface UserService {
      * {@code profilePhoto} is non-null; the existing one is kept
      * otherwise — a blank file input never means "remove the photo"),
      * the native language, and the languages being learned (an atomic
-     * replace via {@code StudentLanguageDao.replaceAll}). Returns the user
+     * replace via {@code UserDao.replaceLanguages}). Returns the user
      * as it now reads.
      *
      * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
@@ -48,7 +48,7 @@ public interface UserService {
      *         if the same language appears more than once in {@code languages}.
      */
     User updateProfile(long userId, String name, String locale, ZoneId timezone,
-                        ImageContent profilePhoto, Language nativeLanguage, List<StudentLanguage> languages);
+                        FileContentDTO profilePhoto, Language nativeLanguage, List<StudentLanguage> languages);
 
     /**
      * Stores {@code profilePhoto} and makes it the user's one profile photo,
@@ -57,7 +57,7 @@ public interface UserService {
      *
      * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
      */
-    User updateProfilePhoto(long userId, ImageContent profilePhoto);
+    User updateProfilePhoto(long userId, FileContentDTO profilePhoto);
 
     /** The languages the given user is learning, in no particular order. */
     List<StudentLanguage> getLanguages(long userId);
@@ -83,7 +83,13 @@ public interface UserService {
      */
     User assignRole(long userId, Role role);
 
-    void verify(final String token);
+    /**
+     * Enables the account and returns the user as it now reads, roles
+     * included, so the caller can log it in without a second read.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException if the token is unknown or expired.
+     */
+    User verify(final String token);
 
     /**
      * Sends the user a new verification email. The state is read from the DB:

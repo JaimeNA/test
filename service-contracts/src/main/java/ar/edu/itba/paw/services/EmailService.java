@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services;
 
 
+import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.User;
 
@@ -17,6 +18,22 @@ public interface EmailService {
             Reservation reservation,
             String studentGoal);
 
+    void sendReservationMadeTutorEmail(
+            User student,
+            User tutor,
+            RecurringReservation recurringReservation,
+            String studentGoal);
+
+    void sendReminderEmail(
+        Reservation reservation,
+        User recipient, 
+        User otherParty);
+
+    void sendReminderEmail(
+        RecurringReservation recurringReservation,
+        User recipient, 
+        User otherParty);
+
     /**
      * Tells the student their booking request was accepted, with the
      * tutor's contact details so they can coordinate the class. The only
@@ -29,7 +46,22 @@ public interface EmailService {
             User tutor,
             Reservation reservation);
 
+    void sendReservationConfirmedStudentEmail(
+            User student,
+            User tutor,
+            RecurringReservation recurringReservation);
+
     void sendReservationCancelledStudentEmail(
+            User student,
+            User tutor,
+            Reservation reservation);
+
+    void sendReservationCancelledStudentEmail(
+            User student,
+            User tutor,
+            RecurringReservation recurringReservation);
+
+    void sendReservationCancelledTutorEmail(
             User student,
             User tutor,
             Reservation reservation);
@@ -37,7 +69,7 @@ public interface EmailService {
     void sendReservationCancelledTutorEmail(
             User student,
             User tutor,
-            Reservation reservation);
+            RecurringReservation recurringReservation);
 
     void sendChangePasswordEmail(User user, String resetToken);
     

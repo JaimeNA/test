@@ -13,8 +13,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DuplicateKeyException;
 
-import ar.edu.itba.paw.model.Page;
-import ar.edu.itba.paw.model.RatingSummary;
+import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
 import ar.edu.itba.paw.model.Review;
 import ar.edu.itba.paw.model.exceptions.ReviewAlreadyExistsException;
 import ar.edu.itba.paw.model.exceptions.ReviewNotAllowedException;
@@ -105,7 +105,7 @@ class ReviewServiceImplTest {
         when(reviewDao.countByTutor(TUTOR_ID)).thenReturn(0);
 
         // Act
-        final Page<Review> page = reviewService.getReviews(TUTOR_ID, 1, 5);
+        final PageDTO<Review> page = reviewService.getReviews(TUTOR_ID, 1, 5);
 
         // Assert
         assertTrue(page.isEmpty());
@@ -120,7 +120,7 @@ class ReviewServiceImplTest {
         when(reviewDao.findByTutor(TUTOR_ID, 2, 2)).thenReturn(found);
 
         // Act
-        final Page<Review> page = reviewService.getReviews(TUTOR_ID, 2, 2);
+        final PageDTO<Review> page = reviewService.getReviews(TUTOR_ID, 2, 2);
 
         // Assert
         assertEquals(found, page.getItems());
@@ -135,20 +135,20 @@ class ReviewServiceImplTest {
         when(reviewDao.getSummaries(eq(List.of(TUTOR_ID)))).thenReturn(Map.of());
 
         // Act
-        final RatingSummary summary = reviewService.getSummary(TUTOR_ID);
+        final RatingSummaryDTO summary = reviewService.getSummary(TUTOR_ID);
 
         // Assert
-        assertEquals(RatingSummary.EMPTY, summary);
+        assertEquals(RatingSummaryDTO.EMPTY, summary);
     }
 
     @Test
     void getSummaryReturnsWhatTheDaoComputedForThatTutor() {
         // Arrange
-        final RatingSummary summary = new RatingSummary(new BigDecimal("4.5"), 8);
+        final RatingSummaryDTO summary = new RatingSummaryDTO(new BigDecimal("4.5"), 8);
         when(reviewDao.getSummaries(eq(List.of(TUTOR_ID)))).thenReturn(Map.of(TUTOR_ID, summary));
 
         // Act
-        final RatingSummary found = reviewService.getSummary(TUTOR_ID);
+        final RatingSummaryDTO found = reviewService.getSummary(TUTOR_ID);
 
         // Assert
         assertEquals(summary, found);

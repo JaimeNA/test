@@ -12,6 +12,21 @@ CREATE TABLE IF NOT EXISTS images (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- A tutor's proof of level for one language they teach (a PDF or an image).
+-- Its own table, like images: tutor listings load tutor_languages and must
+-- never load the bytes. Goes before tutor_languages, which references it.
+-- Added after the first deploy: migration-017-tutor-language-certificates.sql
+-- creates it on an existing database.
+CREATE TABLE IF NOT EXISTS certificates (
+    certificate_id BIGSERIAL PRIMARY KEY,
+    content_type VARCHAR(100) NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    bytes BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- timezone, profile_image_id and native_language_code came after the table:
+-- migration-011-users-added-columns.sql adds them to a database created before.
 CREATE TABLE IF NOT EXISTS users (
     user_id BIGSERIAL PRIMARY KEY,
     email VARCHAR(254) NOT NULL UNIQUE,
@@ -31,20 +46,6 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 	enabled BOOLEAN NOT NULL DEFAULT false
 );
-
--- H2.1: idempotent structural migration for databases created before this
--- column existed. Pure DDL (no data copy), safe to run on every startup
--- like the CREATE TABLE IF NOT EXISTS above it.
-ALTER TABLE users ADD COLUMN IF NOT EXISTS timezone VARCHAR(50) NOT NULL DEFAULT 'America/Argentina/Buenos_Aires';
-
--- H7.1: same idempotent-migration pattern as timezone above. The whole
--- clause (constraint included) is a no-op once the column exists, which is
--- what keeps this safe to run on every startup: there is no separate
--- ADD CONSTRAINT statement to fail with "already exists" on a second run.
-ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image_id BIGINT REFERENCES images(image_id) ON DELETE SET NULL;
-
--- H7.2: same idempotent-migration pattern as the two columns above.
-ALTER TABLE users ADD COLUMN IF NOT EXISTS native_language_code VARCHAR(8);
 
 CREATE TABLE IF NOT EXISTS roles (
     role_id BIGSERIAL PRIMARY KEY,
@@ -109,11 +110,29 @@ CREATE TABLE IF NOT EXISTS tutor_categories (
 	FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
+-- Tutors a student marked as favorite: any number per student, one row per
+-- pair. A tutor cannot favorite themselves. Owned by TutorDao: the listing
+-- filter lives in the tutor search. Added after the tables above: a database
+-- created before gets it from migration-018-favorite-tutors.sql.
+CREATE TABLE IF NOT EXISTS favorite_tutors (
+    student_id BIGINT NOT NULL,
+    tutor_id BIGINT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (student_id, tutor_id),
+    CONSTRAINT favorite_tutors_not_self CHECK (student_id <> tutor_id),
+    FOREIGN KEY(student_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+
 -- min_level/max_level bound the range of levels the tutor teaches for that
 -- language (not the level the student is after). CEFR codes ('A1'..'C2')
 -- sort lexicographically the same as their actual level, so the filter
 -- "tutors that reach at least X" is "WHERE max_level >= :level", with no
--- auxiliary ordering column or table.
+-- auxiliary ordering column or table. currency is VARCHAR, not CHAR, because
+-- Hibernate's schema validation rejects CHAR for a String: a database created
+-- with CHAR(3) is converted by migration-012-tutor-languages-currency-varchar.sql.
+-- certificate_id/certificate_verified came after the table: a database created
+-- before gets them from migration-017-tutor-language-certificates.sql.
 CREATE TABLE IF NOT EXISTS tutor_languages (
     tutor_language_id BIGSERIAL PRIMARY KEY,
     tutor_id BIGINT NOT NULL,
@@ -121,9 +140,14 @@ CREATE TABLE IF NOT EXISTS tutor_languages (
     min_level VARCHAR(2) NOT NULL CHECK (min_level IN ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')),
     max_level VARCHAR(2) NOT NULL CHECK (max_level IN ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')),
     hourly_rate NUMERIC(10,2) NOT NULL CHECK (hourly_rate >= 0),
-    currency CHAR(3) NOT NULL,
+    currency VARCHAR(3) NOT NULL,
+    certificate_id BIGINT REFERENCES certificates(certificate_id) ON DELETE SET NULL,
+    certificate_verified BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (tutor_id, language_code),
     CONSTRAINT tutor_languages_level_range_check CHECK (max_level >= min_level),
+    -- Only a stored certificate can be verified.
+    CONSTRAINT tutor_languages_verified_needs_certificate
+        CHECK (certificate_id IS NOT NULL OR certificate_verified = FALSE),
 	FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
@@ -170,6 +194,10 @@ CREATE TABLE IF NOT EXISTS tutor_availabilty_exceptions (
     )
 );
 
+-- currency is VARCHAR, not CHAR, same reason as tutor_languages.currency
+-- above: Hibernate's schema validation rejects CHAR for a String field. A
+-- database created with CHAR(3) is converted by
+-- migration-013-reservations-currency-varchar.sql.
 CREATE TABLE IF NOT EXISTS reservations (
     reservation_id BIGSERIAL PRIMARY KEY,
     tutor_id BIGINT NOT NULL REFERENCES users (user_id),
@@ -180,13 +208,32 @@ CREATE TABLE IF NOT EXISTS reservations (
     time_end TIMESTAMPTZ NOT NULL,
     state VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     price NUMERIC(10,2) NOT NULL,
-    currency CHAR(3) NOT NULL,
+    currency VARCHAR(3) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     cancelled_at TIMESTAMPTZ,
     FOREIGN KEY(availability_id) REFERENCES availability_rules(availability_id) ON DELETE RESTRICT,
     CHECK (state IN ('PENDING', 'CONFIRMED', 'CANCELLED')),
     CHECK (time_end > time_start),
     CHECK (price IS NULL OR price >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS recurring_reservations (
+    recurring_reservation_id BIGSERIAL PRIMARY KEY,
+    tutor_id BIGINT NOT NULL REFERENCES users (user_id),
+    student_id BIGINT NOT NULL REFERENCES users (user_id),
+    language_code VARCHAR(8) NOT NULL,
+    weekday SMALLINT NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+    time_start TIME NOT NULL,
+    time_end TIME NOT NULL,
+    first_class_date DATE NOT NULL,
+    state VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    price NUMERIC(10,2) NOT NULL,
+    currency VARCHAR(3) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    cancelled_at TIMESTAMPTZ,
+    CHECK (state IN ('PENDING', 'CONFIRMED', 'CANCELLED')),
+    CHECK (time_end > time_start),
+    CHECK (price >= 0)
 );
 
 -- H8.1: a CONFIRMED class that actually happened, recorded independently of
@@ -204,26 +251,23 @@ CREATE TABLE IF NOT EXISTS reviews (
     review_id BIGSERIAL PRIMARY KEY,
     tutor_id BIGINT NOT NULL REFERENCES tutor_profiles(tutor_id) ON DELETE CASCADE,
     student_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-    rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
     comment VARCHAR(1000),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (tutor_id, student_id)
 );
 
-CREATE TABLE IF NOT EXISTS password_tokens (
-	token_id SERIAL PRIMARY KEY,
-	user_id INTEGER NOT NULL,
+-- BIGINT like every other id: user_id references users.user_id, a BIGINT.
+-- Databases created with the old INTEGER columns are widened by
+-- migration-010-tokens-bigint.sql (run once, by hand).
+CREATE TABLE IF NOT EXISTS tokens (
+	token_id BIGSERIAL PRIMARY KEY,
+	user_id BIGINT NOT NULL,
 	token VARCHAR(255) NOT NULL UNIQUE,
+    type VARCHAR(20) NOT NULL DEFAULT 'RESET_PASSWORD',
 	expiration_date TIMESTAMP NOT NULL,
-	FOREIGN KEY(user_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS verification_tokens (
-	token_id SERIAL PRIMARY KEY,
-	user_id INTEGER NOT NULL,
-	token VARCHAR(255) NOT NULL UNIQUE,
-	expiration_date TIMESTAMP NOT NULL,
+    CONSTRAINT token_type_check CHECK (type IN ('RESET_PASSWORD', 'VERIFICATION')),
 	FOREIGN KEY(user_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
@@ -259,6 +303,15 @@ CREATE INDEX IF NOT EXISTS idx_class_records_student_tutor
 
 CREATE INDEX IF NOT EXISTS idx_reviews_tutor_updated
     ON reviews (tutor_id, updated_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_recurring_reservations_tutor_id
+    ON recurring_reservations (tutor_id);
+
+CREATE INDEX IF NOT EXISTS idx_recurring_reservations_student_id
+    ON recurring_reservations (student_id);
+
+CREATE INDEX IF NOT EXISTS idx_recurring_reservations_tutor_weekday
+    ON recurring_reservations (tutor_id, weekday);
 
 -- Role catalog: without these two rows the app does not start in a working
 -- state. Catalog data, not test data, which is why it lives in the schema.

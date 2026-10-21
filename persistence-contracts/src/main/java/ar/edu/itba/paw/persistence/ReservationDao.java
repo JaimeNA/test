@@ -6,14 +6,17 @@ import java.util.List;
 import java.util.Optional;
 
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Reservation;
-import ar.edu.itba.paw.model.ReservationWithCounterpart;
+import ar.edu.itba.paw.model.ReservationState;
 
 public interface ReservationDao {
 
     Reservation create(
-            long tutorId,
-            long studentId,
+            Tutor tutor,
+            User student,
             Language language,
             Long availabilityId,
             OffsetDateTime timeStart,
@@ -23,17 +26,17 @@ public interface ReservationDao {
 
     Optional<Reservation> findById(long reservationId);
 
-    /** The student's "my classes" tab: joins the tutor's name in one query, no N+1. */
-    List<ReservationWithCounterpart> findByStudentIdWithTutorName(long studentId, int page, int pageSize);
 
-    /** The tutor's "my classes" tab: joins the student's name in one query, no N+1. */
-    List<ReservationWithCounterpart> findByTutorIdWithStudentName(long tutorId, int page, int pageSize);
+    PageDTO<Reservation> findByStudentId(long studentId, int page, int pageSize);
+    
+    PageDTO<Reservation> findByTutorId(long tutorId, int page, int pageSize,
+                                                                    ReservationState stateFilter);
 
-    /** How many reservations the student has, for {@link Page}: same 2-query rule as any listing. */
+    /** How many reservations the student has, for {@link PageDTO}: same 2-query rule as any listing. */
     int countByStudentId(long studentId);
 
-    /** How many reservations the tutor has, for {@link Page}. */
-    int countByTutorId(long tutorId);
+    /** How many reservations the tutor has, for {@link PageDTO}, under the same {@code stateFilter} as the listing. */
+    int countByTutorId(long tutorId, ReservationState stateFilter);
 
     /** Cancelling a reservation deletes it: a cancelled class is not kept around. */
     void delete(long reservationId);
@@ -55,6 +58,11 @@ public interface ReservationDao {
      * days it shows.
      */
     List<Reservation> findActiveByTutorIdBetween(long tutorId, OffsetDateTime from, OffsetDateTime to);
+
+    /**
+     * The confirmed reservations of a user that is scheduled for the date
+     */
+    PageDTO<Reservation> findConfirmedBetween(OffsetDateTime from, OffsetDateTime to, final int page, final int pageSize);
 
     /**
      * Takes a row lock on the tutor for the rest of the current transaction, so

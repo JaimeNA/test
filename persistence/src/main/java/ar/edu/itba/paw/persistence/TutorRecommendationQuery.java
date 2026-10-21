@@ -5,17 +5,17 @@ import java.sql.Time;
 import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.TutorCategory;
-import ar.edu.itba.paw.model.TutorRecommendationCriteria;
+import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 
 /**
  * Translates the assistant's answers into the ranked id query: the language
@@ -34,13 +34,13 @@ final class TutorRecommendationQuery {
     private static final String TEACHES_LANGUAGE = "SELECT 1 FROM tutor_languages tl"
             + " WHERE tl.tutor_id = p.tutor_id AND tl.language_code = :language";
 
-    private final MapSqlParameterSource params = new MapSqlParameterSource();
+    private final Map<String, Object> params = new HashMap<>();
     private final List<String> scoreTerms = new ArrayList<>();
     private String excludeTutorClause = "";
 
-    TutorRecommendationQuery(final TutorRecommendationCriteria criteria) {
-        params.addValue("language", criteria.getLanguage().getCode());
-        params.addValue("limit", criteria.getLimit());
+    TutorRecommendationQuery(final TutorRecommendationCriteriaDTO criteria) {
+        params.put("language", criteria.getLanguage().getCode());
+        params.put("limit", criteria.getLimit());
         addCategoryTerm(criteria.getCategories());
         addLevelTerm(criteria.getLevel());
         addModalityTerm(criteria.getModality());
@@ -61,7 +61,7 @@ final class TutorRecommendationQuery {
                 + " LIMIT :limit";
     }
 
-    MapSqlParameterSource params() {
+    Map<String, Object> params() {
         return params;
     }
 
@@ -87,7 +87,7 @@ final class TutorRecommendationQuery {
             return;
         }
         addTerm("SELECT 1 FROM tutor_categories tc WHERE tc.tutor_id = p.tutor_id AND tc.category IN (:categories)");
-        params.addValue("categories", categories.stream().map(TutorCategory::name).collect(Collectors.toList()));
+        params.put("categories", categories.stream().map(TutorCategory::name).collect(Collectors.toList()));
     }
 
     /** The tutor teaches the language at the student's level. */
@@ -97,7 +97,7 @@ final class TutorRecommendationQuery {
         }
         // CEFR codes sort lexicographically the same as their actual level.
         addTerm(TEACHES_LANGUAGE + " AND tl.min_level <= :level AND tl.max_level >= :level");
-        params.addValue("level", level.name());
+        params.put("level", level.name());
     }
 
     private void addModalityTerm(final Modality modality) {
@@ -105,7 +105,7 @@ final class TutorRecommendationQuery {
             return;
         }
         addTerm("SELECT 1 FROM tutor_modalities tm WHERE tm.tutor_id = p.tutor_id AND tm.modality = :modality");
-        params.addValue("modality", modality.name());
+        params.put("modality", modality.name());
     }
 
     /** The tutor has a current slot overlapping any of the bands, or any slot on a weekend. */
@@ -119,16 +119,16 @@ final class TutorRecommendationQuery {
             final String startParam = "bandStart" + bandIndex;
             final String endParam = "bandEnd" + bandIndex;
             slotClauses.add("(a.time_start < :" + endParam + " AND a.time_end > :" + startParam + ")");
-            params.addValue(startParam, Time.valueOf(band.getStart()));
-            params.addValue(endParam, Time.valueOf(band.getEnd()));
+            params.put(startParam, Time.valueOf(band.getStart()));
+            params.put(endParam, Time.valueOf(band.getEnd()));
             bandIndex++;
         }
         if (weekend) {
             slotClauses.add("a.weekday IN (:weekendDays)");
-            params.addValue("weekendDays", WEEKEND_DAYS);
+            params.put("weekendDays", WEEKEND_DAYS);
         }
         addTerm("SELECT 1 FROM availability_rules a WHERE a.tutor_id = p.tutor_id AND"
-                + TutorJdbcDao.CURRENT_AVAILABILITY
+                + TutorJpaDao.CURRENT_AVAILABILITY
                 + " AND (" + String.join(" OR ", slotClauses) + ")");
     }
 
@@ -138,7 +138,7 @@ final class TutorRecommendationQuery {
             return;
         }
         addTerm(TEACHES_LANGUAGE + " AND tl.hourly_rate <= :maxHourlyRate");
-        params.addValue("maxHourlyRate", maxHourlyRate);
+        params.put("maxHourlyRate", maxHourlyRate);
     }
 
     /** Keeps the caller's own tutor profile out of their own recommendations. */
@@ -147,6 +147,6 @@ final class TutorRecommendationQuery {
             return;
         }
         excludeTutorClause = " AND p.tutor_id <> :excludeTutorId";
-        params.addValue("excludeTutorId", excludeTutorId);
+        params.put("excludeTutorId", excludeTutorId);
     }
 }

@@ -13,8 +13,8 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import ar.edu.itba.paw.model.Page;
-import ar.edu.itba.paw.model.RatingSummary;
+import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
 import ar.edu.itba.paw.model.Review;
 import ar.edu.itba.paw.model.exceptions.ReviewAlreadyExistsException;
 import ar.edu.itba.paw.model.exceptions.ReviewNotAllowedException;
@@ -72,23 +72,23 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Transactional(readOnly = true)
     @Override
-    public Page<Review> getReviews(final long tutorId, final int page, final int pageSize) {
+    public PageDTO<Review> getReviews(final long tutorId, final int page, final int pageSize) {
         final int totalItems = reviewDao.countByTutor(tutorId);
         final List<Review> items = totalItems == 0
                 ? Collections.emptyList()
                 : reviewDao.findByTutor(tutorId, page, pageSize);
-        return new Page<>(items, page, pageSize, totalItems);
+        return new PageDTO<>(items, page, pageSize, totalItems);
     }
 
     @Transactional(readOnly = true)
     @Override
-    public RatingSummary getSummary(final long tutorId) {
-        return getSummaries(List.of(tutorId)).getOrDefault(tutorId, RatingSummary.EMPTY);
+    public RatingSummaryDTO getSummary(final long tutorId) {
+        return getSummaries(List.of(tutorId)).getOrDefault(tutorId, RatingSummaryDTO.EMPTY);
     }
 
     @Transactional(readOnly = true)
     @Override
-    public Map<Long, RatingSummary> getSummaries(final List<Long> tutorIds) {
+    public Map<Long, RatingSummaryDTO> getSummaries(final List<Long> tutorIds) {
         return reviewDao.getSummaries(tutorIds);
     }
 }

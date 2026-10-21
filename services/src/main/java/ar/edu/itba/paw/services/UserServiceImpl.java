@@ -15,19 +15,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import ar.edu.itba.paw.model.ImageContent;
+import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Token;
-import ar.edu.itba.paw.persistence.StudentLanguageDao;
+import ar.edu.itba.paw.model.TokenType;
 import ar.edu.itba.paw.persistence.UserDao;
 import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.model.exceptions.UserAlreadyVerifiedException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
+import ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException;
+import ar.edu.itba.paw.model.exceptions.InvalidPasswordTokenException;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -42,11 +44,7 @@ public class UserServiceImpl implements UserService {
 
     private final ImageService imageService;
 
-    private final VerificationTokenService verificationTokenService;
-
-    private final PasswordTokenService passwordTokenService;
-
-    private final StudentLanguageDao studentLanguageDao;
+    private final TokenService tokenService;
 
     @Autowired
     public UserServiceImpl(
@@ -54,16 +52,12 @@ public class UserServiceImpl implements UserService {
         final PasswordEncoder passwordEncoder,
         final RoleService roleService,
         final ImageService imageService,
-        final StudentLanguageDao studentLanguageDao, 
-        final VerificationTokenService verificationTokenService,
-        @Lazy final PasswordTokenService passwordTokenService) {
+        @Lazy final TokenService tokenService) {
         this.userDao = userDao;
         this.passwordEncoder = passwordEncoder;
         this.roleService = roleService;
         this.imageService = imageService;
-        this.studentLanguageDao = studentLanguageDao;
-        this.verificationTokenService = verificationTokenService;
-        this.passwordTokenService = passwordTokenService;
+        this.tokenService = tokenService;
     }
 
     /**
@@ -83,7 +77,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public User create(final String email, final String name, final String password, final String locale,
-                       final ZoneId timezone, final ImageContent profilePhoto) {
+                       final ZoneId timezone, final FileContentDTO profilePhoto) {
         // Stored first so the user row is born pointing at its photo: no
         // second UPDATE, and a duplicate email below rolls the orphan image
         // back with the rest of the transaction.
@@ -97,7 +91,7 @@ public class UserServiceImpl implements UserService {
             final User user = withRoles(created);
 
             // Create token and send email for email verification
-            verificationTokenService.createVerificationTokenForUser(user);
+            tokenService.createTokenForUser(user, TokenType.VERIFICATION);
 
             LOGGER.info("User created: id={}", user.getUserId());
             return user;
@@ -125,7 +119,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public User updateProfile(final long userId, final String name, final String locale,
-                               final ZoneId timezone, final ImageContent profilePhoto, final Language nativeLanguage,
+                               final ZoneId timezone, final FileContentDTO profilePhoto, final Language nativeLanguage,
                                final List<StudentLanguage> languages) {
         final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
         requireNoRepeatedLanguage(languages);
@@ -141,7 +135,7 @@ public class UserServiceImpl implements UserService {
 
         userDao.update(userId, name, locale, timezone, profileImageId,
                 nativeLanguage == null ? null : nativeLanguage.getCode());
-        studentLanguageDao.replaceAll(userId, languages);
+        userDao.replaceLanguages(userId, languages);
 
         if (hasNewPhoto && oldProfileImageId != null) {
             imageService.delete(oldProfileImageId);
@@ -153,7 +147,7 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public User updateProfilePhoto(final long userId, final ImageContent profilePhoto) {
+    public User updateProfilePhoto(final long userId, final FileContentDTO profilePhoto) {
         final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
         final Long oldProfileImageId = current.getProfileImageId();
 
@@ -173,7 +167,7 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     @Override
     public List<StudentLanguage> getLanguages(final long userId) {
-        return studentLanguageDao.findByStudentId(userId);
+        return userDao.findLanguages(userId);
     }
 
     /** A language repeated in the list would violate the (student_id, language_code) PK as a raw database error. */
@@ -201,7 +195,8 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public User changePasswordBytToken(String token, String newPassword) {
-        final Token passwordToken = passwordTokenService.findByToken(token);
+        final Token passwordToken = tokenService.findByToken(token)
+            .orElseThrow(() -> new InvalidPasswordTokenException(token));
 
         final Long userId = passwordToken.getUserId();
 
@@ -211,7 +206,7 @@ public class UserServiceImpl implements UserService {
         LOGGER.info("Password changed: userId={}", userId);
 
         // Token is one time use only
-        passwordTokenService.delete(passwordToken.getTokenId());
+        tokenService.delete(passwordToken.getTokenId());
 
         return user;
     }
@@ -235,15 +230,19 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public void verify(final String token) {
-        final Token verificationToken = verificationTokenService.findByToken(token);
+    public User verify(final String token) {
+        final Token verificationToken = tokenService.findByToken(token)
+            .orElseThrow(() -> new InvalidVerificationTokenException(token));
 
         final Long userId = verificationToken.getUserId();
 
         userDao.enable(userId);
 
         // Remove token once we are done
-        verificationTokenService.delete(verificationToken.getTokenId());
+        tokenService.delete(verificationToken.getTokenId());
+
+        LOGGER.info("Account verified: userId={}", userId);
+        return reload(userId);
     }
 
     @Transactional
@@ -255,7 +254,7 @@ public class UserServiceImpl implements UserService {
             throw new UserAlreadyVerifiedException(userId);
         }
 
-        verificationTokenService.createVerificationTokenForUser(user);
+        tokenService.createTokenForUser(user, TokenType.VERIFICATION);
         LOGGER.info("Verification email resent: userId={}", userId);
     }
 }

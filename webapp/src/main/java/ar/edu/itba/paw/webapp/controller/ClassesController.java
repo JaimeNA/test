@@ -8,8 +8,10 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 
-import ar.edu.itba.paw.model.Page;
-import ar.edu.itba.paw.model.ReservationWithCounterpart;
+import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.RecurringReservation;
+import ar.edu.itba.paw.model.ReservationState;
+import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.webapp.form.ClassesPageForm;
@@ -32,27 +34,41 @@ public class ClassesController {
     private static final String VIEW = "classes";
 
     private final ReservationService reservationService;
+    private final ar.edu.itba.paw.services.RecurringReservationService recurringReservationService;
 
     @Autowired
-    public ClassesController(final ReservationService reservationService) {
+    public ClassesController(final ReservationService reservationService,
+                             final ar.edu.itba.paw.services.RecurringReservationService recurringReservationService) {
         this.reservationService = reservationService;
+        this.recurringReservationService = recurringReservationService;
     }
 
     @RequestMapping(method = RequestMethod.GET)
     public ModelAndView classes(
             @RequestParam(name = "tab", defaultValue = "STUDENT") final ClassesTab tab,
+            @RequestParam(name = "state", required = false) final ReservationState state,
             @ModelAttribute("pageForm") final ClassesPageForm pageForm,
             @ModelAttribute("currentUser") final User currentUser
     ) {
-        final Page<ReservationWithCounterpart> studentClasses = reservationService.getByStudentIdWithTutorName(
+        final PageDTO<Reservation> studentClasses = reservationService.getByStudentId(
                 currentUser.getUserId(), pageForm.getStudentPage(), pageForm.getStudentPageSize());
-        final Page<ReservationWithCounterpart> tutorClasses = reservationService.getByTutorIdWithStudentName(
-                currentUser.getUserId(), pageForm.getTutorPage(), pageForm.getTutorPageSize());
+        final PageDTO<Reservation> tutorClasses = reservationService.getByTutorId(
+                currentUser.getUserId(), pageForm.getTutorPage(), pageForm.getTutorPageSize(), state);
+
+        final PageDTO<RecurringReservation> studentRecurringClasses =
+                recurringReservationService.getByStudentId(
+                        currentUser.getUserId(), 1, 50);
+        final PageDTO<RecurringReservation> tutorRecurringClasses =
+                recurringReservationService.getByTutorId(
+                        currentUser.getUserId(), 1, 50);
 
         return new ModelAndView(VIEW)
                 .addObject("tab", tab)
+                .addObject("tutorState", state)
                 .addObject("pageForm", pageForm)
                 .addObject("studentClasses", studentClasses)
-                .addObject("tutorClasses", tutorClasses);
+                .addObject("tutorClasses", tutorClasses)
+                .addObject("studentRecurringClasses", studentRecurringClasses)
+                .addObject("tutorRecurringClasses", tutorRecurringClasses);
     }
 }

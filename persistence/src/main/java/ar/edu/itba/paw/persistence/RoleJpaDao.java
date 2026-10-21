@@ -1,0 +1,63 @@
+package ar.edu.itba.paw.persistence;
+
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+import javax.persistence.EntityManager;
+import javax.persistence.PersistenceContext;
+
+import org.springframework.stereotype.Repository;
+
+import ar.edu.itba.paw.model.Role;
+
+/**
+ * Sole owner of {@code roles} and {@code user_roles}: reads and writes the
+ * bridge table. Native SQL because neither table is an entity: a role is the
+ * {@link Role} enum, and {@code user_roles} stores the catalog's generated
+ * {@code role_id}, which differs between databases, so it can only be reached
+ * by joining on {@code role_name}.
+ */
+@Repository
+public class RoleJpaDao implements RoleDao {
+
+    private static final String SELECT_BY_USER =
+            "SELECT r.role_name FROM roles r "
+                    + "JOIN user_roles ur ON ur.role_id = r.role_id "
+                    + "WHERE ur.user_id = :userId";
+
+    // No ON CONFLICT: HSQLDB (used in tests, sql.syntax_pgs=true) doesn't
+    // support it even in Postgres syntax mode. WHERE NOT EXISTS is idempotent
+    // in both engines, same pattern as the catalog seeds in schema.sql.
+    private static final String ASSIGN =
+            "INSERT INTO user_roles (user_id, role_id) "
+                    + "SELECT :userId, r.role_id FROM roles r "
+                    + "WHERE r.role_name = :roleName "
+                    + "AND NOT EXISTS ("
+                    + "  SELECT 1 FROM user_roles ur "
+                    + "  WHERE ur.user_id = :userId AND ur.role_id = r.role_id"
+                    + ")";
+
+    @PersistenceContext
+    private EntityManager em;
+
+    @Override
+    public Set<Role> findByUser(final long userId) {
+        @SuppressWarnings("unchecked")
+        final List<String> authorities = em.createNativeQuery(SELECT_BY_USER)
+                .setParameter("userId", userId)
+                .getResultList();
+
+        final Set<Role> roles = EnumSet.noneOf(Role.class);
+        authorities.forEach(authority -> roles.add(Role.fromAuthority(authority)));
+        return roles;
+    }
+
+    @Override
+    public void assign(final long userId, final Role role) {
+        em.createNativeQuery(ASSIGN)
+                .setParameter("userId", userId)
+                .setParameter("roleName", role.authority())
+                .executeUpdate();
+    }
+}

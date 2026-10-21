@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.EnumSet;
@@ -17,18 +18,21 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import ar.edu.itba.paw.model.Image;
-import ar.edu.itba.paw.model.ImageContent;
+import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
+import ar.edu.itba.paw.model.Token;
+import ar.edu.itba.paw.model.TokenType;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException;
 import ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
+import ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException;
+import ar.edu.itba.paw.model.exceptions.InvalidPasswordTokenException;
 import ar.edu.itba.paw.model.exceptions.UserAlreadyVerifiedException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
-import ar.edu.itba.paw.persistence.StudentLanguageDao;
 import ar.edu.itba.paw.persistence.UserDao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,6 +50,8 @@ class UserServiceImplTest {
     private static final String LOCALE = "es";
     private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
     private static final long PHOTO_ID = 7L;
+    private static final String VERIFICATION_TOKEN = "verification-token-value";
+    private static final long VERIFICATION_TOKEN_ID = 9L;
 
     @Mock
     private UserDao userDao;
@@ -60,13 +66,7 @@ class UserServiceImplTest {
     private ImageService imageService;
 
     @Mock
-    private PasswordTokenService passwordTokenService;
-
-    @Mock
-    private StudentLanguageDao studentLanguageDao;
-
-    @Mock
-    private VerificationTokenService verificationTokenService;
+    private TokenService tokenService;
 
     @InjectMocks
     private UserServiceImpl userService;
@@ -173,7 +173,7 @@ class UserServiceImplTest {
     @Test
     void updateProfilePhotoStoresThePhotoAndReturnsTheReloadedUser() {
         // Arrange
-        final ImageContent photo = new ImageContent(new byte[] {1, 2, 3}, "image/png");
+        final FileContentDTO photo = new FileContentDTO(new byte[] {1, 2, 3}, "image/png");
         final User current = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
                 OffsetDateTime.now(), null, null, true);
         final User reloaded = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
@@ -194,7 +194,7 @@ class UserServiceImplTest {
     @Test
     void updateProfilePhotoThrowsWhenTheUserDoesNotExist() {
         // Arrange
-        final ImageContent photo = new ImageContent(new byte[] {1, 2, 3}, "image/png");
+        final FileContentDTO photo = new FileContentDTO(new byte[] {1, 2, 3}, "image/png");
         when(userDao.findById(USER_ID)).thenReturn(Optional.empty());
 
         // Act
@@ -389,5 +389,45 @@ class UserServiceImplTest {
 
         // Assert
         assertEquals(USER_ID, thrown.getUserId().longValue());
+    }
+
+    /**
+     * verify() now returns the user (not void), reloaded with roles, so the
+     * caller can log it in without a second DB read.
+     */
+    @Test
+    void verifyReturnsTheReloadedUserWithRoles() {
+        // Arrange
+        final Token verificationToken = new Token(USER_ID, VERIFICATION_TOKEN, 
+            TokenType.VERIFICATION, Instant.now().plusSeconds(3600));
+        when(tokenService.findByToken(VERIFICATION_TOKEN)).thenReturn(Optional.of(verificationToken));
+        when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()));
+        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
+
+        // Act
+        final User verified = userService.verify(VERIFICATION_TOKEN);
+
+        // Assert
+        assertEquals(persistedUser(), verified);
+        assertEquals(EnumSet.of(Role.STUDENT), verified.getRoles());
+    }
+
+    /**
+     * Regression: a bad/expired token must make verify() fail with the
+     * domain exception, not swallow it — no caller ever receives a User to
+     * sign in with.
+     */
+    @Test
+    void verifyPropagatesInvalidVerificationTokenExceptionForABadToken() {
+        // Arrange
+        when(tokenService.findByToken(VERIFICATION_TOKEN))
+                .thenReturn(Optional.empty());
+
+        // Act
+        final InvalidVerificationTokenException thrown = assertThrows(InvalidVerificationTokenException.class,
+                () -> userService.verify(VERIFICATION_TOKEN));
+
+        // Assert
+        assertEquals(VERIFICATION_TOKEN, thrown.getToken());
     }
 }

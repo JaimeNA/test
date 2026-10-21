@@ -22,7 +22,7 @@ public class ProfilePhotoValidator implements ConstraintValidator<ProfilePhoto, 
         }
         try {
             // The format comes from the bytes, not from the Content-Type the browser declares.
-            return ImageFormat.detect(file.getBytes()).isPresent();
+            return FileFormat.detect(file.getBytes(), FileFormat.IMAGES).isPresent();
         } catch (final IOException e) {
             return false;
         }

@@ -1,0 +1,432 @@
+package ar.edu.itba.paw.persistence;
+
+import java.math.BigDecimal;
+import java.sql.Time;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import javax.persistence.EntityManager;
+import javax.persistence.PersistenceContext;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.transaction.annotation.Transactional;
+
+import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.RecurringReservation;
+import ar.edu.itba.paw.model.ReservationState;
+import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.dto.PageDTO;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@ExtendWith(SpringExtension.class)
+@ContextConfiguration(classes = TestPersistenceConfig.class)
+@Transactional
+class RecurringReservationJpaDaoTest {
+
+    private static final String CURRENCY = "ARS";
+    private static final BigDecimal PRICE = new BigDecimal("8000.00");
+    private static final String PENDING = "PENDING";
+    private static final String CONFIRMED = "CONFIRMED";
+    private static final String CANCELLED = "CANCELLED";
+    private static final short MONDAY = 0;
+    private static final short TUESDAY = 1;
+
+    @Autowired
+    private RecurringReservationJpaDao recurringReservationDao;
+
+    @Autowired
+    private NamedParameterJdbcTemplate jdbcTemplate;
+
+    @PersistenceContext
+    private EntityManager em;
+
+    private long tutorId;
+    private long studentId;
+    private Tutor tutor;
+    private User student;
+
+    @BeforeEach
+    void insertParticipants() {
+        tutorId = insertUser("tutor@example.com", "Bruno Diaz");
+        studentId = insertUser("student@example.com", "Ana Perez");
+        insertTutorProfile(tutorId);
+        tutor = em.find(Tutor.class, tutorId);
+        student = em.find(User.class, studentId);
+    }
+
+    @Test
+    void createInsertsAPendingRecurringReservation() {
+        // Arrange
+        final LocalTime start = LocalTime.of(10, 0);
+        final LocalTime end = LocalTime.of(11, 0);
+        final LocalDate firstClassDate = LocalDate.now();
+
+        // Act
+        final RecurringReservation created = recurringReservationDao.create(
+                tutor, student, Language.EN, MONDAY, start, end, firstClassDate, PRICE, CURRENCY);
+
+        // Assert
+        em.flush();
+        final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
+                "SELECT tutor_id, student_id, language_code, weekday, time_start, time_end, first_class_date, state, price, currency "
+                        + "FROM recurring_reservations WHERE recurring_reservation_id = ?",
+                created.getRecurringReservationId());
+        assertEquals(tutorId, ((Number) row.get("tutor_id")).longValue());
+        assertEquals(studentId, ((Number) row.get("student_id")).longValue());
+        assertEquals("en", row.get("language_code"));
+        assertEquals(MONDAY, ((Number) row.get("weekday")).shortValue());
+        assertEquals(Time.valueOf(start), row.get("time_start"));
+        assertEquals(Time.valueOf(end), row.get("time_end"));
+        assertEquals(java.sql.Date.valueOf(firstClassDate), row.get("first_class_date"));
+        assertEquals(PENDING, row.get("state"));
+        assertEquals(0, PRICE.compareTo((BigDecimal) row.get("price")));
+        assertEquals(CURRENCY, row.get("currency"));
+    }
+
+    @Test
+    void findByIdMapsEveryColumn() {
+        // Arrange
+        final LocalDate firstClassDate = LocalDate.of(2026, 11, 2);
+        final long id = insertRecurringReservation(tutorId, studentId, MONDAY,
+                LocalTime.of(14, 0), LocalTime.of(15, 30), firstClassDate, CONFIRMED);
+
+        // Act
+        final Optional<RecurringReservation> found = recurringReservationDao.findById(id);
+
+        // Assert
+        assertTrue(found.isPresent());
+        final RecurringReservation r = found.get();
+        assertEquals(id, r.getRecurringReservationId());
+        assertEquals(tutorId, r.getTutor().getId());
+        assertEquals(studentId, r.getStudent().getUserId());
+        assertEquals(Language.EN, r.getLanguage());
+        assertEquals(MONDAY, r.getWeekday());
+        assertEquals(LocalTime.of(14, 0), r.getTimeStart());
+        assertEquals(LocalTime.of(15, 30), r.getTimeEnd());
+        assertEquals(firstClassDate, r.getFirstClassDate());
+        assertEquals(ReservationState.CONFIRMED, r.getState());
+        assertEquals(0, PRICE.compareTo(r.getPrice()));
+        assertEquals(CURRENCY, r.getCurrency());
+    }
+
+    @Test
+    void findActiveByTutorIdIncludesPendingAndConfirmedExcludesCancelled() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+        insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(14, 0), LocalTime.of(15, 0), CONFIRMED);
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(16, 0), LocalTime.of(17, 0), CANCELLED);
+
+        // Act
+        final List<RecurringReservation> active = recurringReservationDao.findActiveByTutorId(tutorId);
+
+        // Assert
+        assertEquals(2, active.size());
+        assertEquals(ReservationState.PENDING, active.get(0).getState());
+        assertEquals(ReservationState.CONFIRMED, active.get(1).getState());
+    }
+
+    @Test
+    void findActiveByTutorIdAndWeekdayFiltersByDay() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+        insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
+
+        // Act
+        final List<RecurringReservation> mondays = recurringReservationDao.findActiveByTutorIdAndWeekday(tutorId, MONDAY);
+
+        // Assert
+        assertEquals(1, mondays.size());
+        assertEquals(MONDAY, mondays.get(0).getWeekday());
+    }
+
+
+    @Test
+    void hasOverlappingReservationIsTrueWhenStartingInside() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(12, 0), CONFIRMED);
+
+        // Act
+        final boolean overlaps = recurringReservationDao.hasOverlappingReservation(
+                tutorId, MONDAY, LocalTime.of(11, 0), LocalTime.of(13, 0));
+
+        // Assert
+        assertTrue(overlaps);
+    }
+
+    @Test
+    void hasOverlappingReservationIsTrueWhenEndingInside() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(12, 0), CONFIRMED);
+
+        // Act
+        final boolean overlaps = recurringReservationDao.hasOverlappingReservation(
+                tutorId, MONDAY, LocalTime.of(9, 0), LocalTime.of(11, 0));
+
+        // Assert
+        assertTrue(overlaps);
+    }
+
+    @Test
+    void hasOverlappingReservationIsTrueWhenCompletelyWithin() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(12, 0), CONFIRMED);
+
+        // Act
+        final boolean overlaps = recurringReservationDao.hasOverlappingReservation(
+                tutorId, MONDAY, LocalTime.of(10, 30), LocalTime.of(11, 30));
+
+        // Assert
+        assertTrue(overlaps);
+    }
+
+    @Test
+    void hasOverlappingReservationIsFalseWhenTouchingBoundaries() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(12, 0), CONFIRMED);
+
+        // Act
+        final boolean overlaps = recurringReservationDao.hasOverlappingReservation(
+                tutorId, MONDAY, LocalTime.of(12, 0), LocalTime.of(13, 0));
+
+        // Assert
+        assertFalse(overlaps);
+    }
+
+    @Test
+    void hasOverlappingReservationIsFalseForDifferentWeekday() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(12, 0), CONFIRMED);
+
+        // Act
+        final boolean overlaps = recurringReservationDao.hasOverlappingReservation(
+                tutorId, TUESDAY, LocalTime.of(10, 0), LocalTime.of(12, 0));
+
+        // Assert
+        assertFalse(overlaps);
+    }
+
+    @Test
+    void countPendingByTutorAndStudentCountsOnlyPending() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+        insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
+
+        // Act
+        final int count = recurringReservationDao.countPendingByTutorAndStudent(tutorId, studentId);
+
+        // Assert
+        assertEquals(1, count);
+    }
+
+    @Test
+    void findByStudentIdJoinsTutorInfo() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
+
+        // Act
+        final PageDTO<RecurringReservation> page = recurringReservationDao.findByStudentId(studentId, 1, 10);
+
+        // Assert
+        assertEquals(1, page.getItems().size());
+        assertEquals("Bruno Diaz", page.getItems().get(0).getTutor().getUser().getName());
+        assertEquals("tutor@example.com", page.getItems().get(0).getTutor().getUser().getEmail());
+    }
+
+    @Test
+    void findByTutorIdJoinsStudentInfo() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
+
+        // Act
+        final PageDTO<RecurringReservation> page = recurringReservationDao.findByTutorId(tutorId, 1, 10);
+
+        // Assert
+        assertEquals(1, page.getItems().size());
+        assertEquals("Ana Perez", page.getItems().get(0).getStudent().getName());
+        assertEquals("student@example.com", page.getItems().get(0).getStudent().getEmail());
+    }
+
+    @Test
+    void countByStudentIdReturnsCorrectCount() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
+        insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(14, 0), LocalTime.of(15, 0), PENDING);
+
+        // Act
+        final int count = recurringReservationDao.countByStudentId(studentId);
+
+        // Assert
+        assertEquals(2, count);
+    }
+
+    @Test
+    void countByTutorIdReturnsCorrectCount() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
+
+        // Act
+        final int count = recurringReservationDao.countByTutorId(tutorId);
+
+        // Assert
+        assertEquals(1, count);
+    }
+
+    @Test
+    void confirmUpdatesPendingToConfirmed() {
+        // Arrange
+        final long id = insertRecurringReservation(tutorId, studentId, MONDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+
+        // Act
+        final int updated = recurringReservationDao.confirm(id);
+
+        // Assert
+        assertEquals(1, updated);
+        final String state = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT state FROM recurring_reservations WHERE recurring_reservation_id = ?",
+                String.class, id);
+        assertEquals(CONFIRMED, state);
+    }
+
+    @Test
+    void confirmWhenAlreadyConfirmedReturnsZero() {
+        // Arrange
+        final long id = insertRecurringReservation(tutorId, studentId, MONDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
+
+        // Act
+        final int updated = recurringReservationDao.confirm(id);
+
+        // Assert
+        assertEquals(0, updated);
+    }
+
+    @Test
+    void deleteRemovesRow() {
+        // Arrange
+        final long id = insertRecurringReservation(tutorId, studentId, MONDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+
+        // Act
+        recurringReservationDao.delete(id);
+
+        // Assert
+        final Integer count = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM recurring_reservations WHERE recurring_reservation_id = ?",
+                Integer.class, id);
+        assertEquals(0, count);
+    }
+
+    // --- fixture helpers (raw SQL only) ---
+
+    private long insertUser(final String email, final String name) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO users (email, name, locale) VALUES (?, ?, ?)", email, name, "es");
+        return jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT user_id FROM users WHERE email = ?", Long.class, email);
+    }
+
+    private void insertTutorProfile(final long id) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO tutor_profiles (tutor_id, published, minutes_per_class) VALUES (?, TRUE, 60)", id);
+    }
+
+    private long insertRecurringReservation(final long forTutorId, final long forStudentId,
+                                            final short weekday, final LocalTime start, final LocalTime end,
+                                            final String state) {
+        return insertRecurringReservation(forTutorId, forStudentId, weekday, start, end, LocalDate.now(), state);
+    }
+
+    private long insertRecurringReservation(final long forTutorId, final long forStudentId,
+                                            final short weekday, final LocalTime start, final LocalTime end,
+                                            final LocalDate firstClassDate, final String state) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO recurring_reservations "
+                        + "(tutor_id, student_id, language_code, weekday, time_start, time_end, first_class_date, state, price, currency) "
+                        + "VALUES (?, ?, 'en', ?, ?, ?, ?, ?, ?, ?)",
+                forTutorId, forStudentId, weekday, Time.valueOf(start), Time.valueOf(end),
+                java.sql.Date.valueOf(firstClassDate), state, PRICE, CURRENCY);
+        return jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT MAX(recurring_reservation_id) FROM recurring_reservations", Long.class);
+    }
+
+    @Test
+    void hasOverlappingReservationOnDateReturnsTrueWhenOnFirstClassDate() {
+        // Arrange
+        final LocalDate firstClass = LocalDate.of(2026, 10, 27);
+        insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), firstClass, CONFIRMED);
+
+        // Act
+        final boolean overlaps = recurringReservationDao.hasOverlappingReservationOnDate(
+                tutorId, firstClass, TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0));
+
+        // Assert
+        assertTrue(overlaps);
+    }
+
+    @Test
+    void hasOverlappingReservationOnDateReturnsTrueWhenAfterFirstClassDate() {
+        // Arrange
+        final LocalDate firstClass = LocalDate.of(2026, 10, 27);
+        insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), firstClass, CONFIRMED);
+
+        // Act
+        final boolean overlaps = recurringReservationDao.hasOverlappingReservationOnDate(
+                tutorId, firstClass.plusWeeks(1), TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0));
+
+        // Assert
+        assertTrue(overlaps);
+    }
+
+    @Test
+    void hasOverlappingReservationOnDateReturnsFalseWhenBeforeFirstClassDate() {
+        // Arrange
+        final LocalDate firstClass = LocalDate.of(2026, 10, 27);
+        insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), firstClass, CONFIRMED);
+
+        // Act
+        final boolean overlaps = recurringReservationDao.hasOverlappingReservationOnDate(
+                tutorId, LocalDate.of(2026, 10, 20), TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0));
+
+        // Assert
+        assertFalse(overlaps);
+    }
+
+    @Test
+    void findConfirmedInWeekdayReturnsOnlyConfirmedOnWeekdayOnOrBeforeDate() {
+        // Arrange
+        final LocalDate targetDate = LocalDate.of(2026, 10, 27); // A Tuesday
+        // 1. Confirmed on Tuesday, first class on or before targetDate -> Should match
+        final long idMatch = insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), targetDate, CONFIRMED);
+        // 2. Confirmed on Tuesday, but first class is in the future (after targetDate) -> Should NOT match
+        insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(14, 0), LocalTime.of(15, 0), targetDate.plusWeeks(1), CONFIRMED);
+        // 3. Pending on Tuesday -> Should NOT match
+        insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(16, 0), LocalTime.of(17, 0), targetDate, PENDING);
+        // 4. Confirmed on Monday -> Should NOT match
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), targetDate, CONFIRMED);
+
+        // Act
+        final PageDTO<RecurringReservation> result = recurringReservationDao.findConfirmedInWeekday(TUESDAY, targetDate, 1, 10);
+
+        // Assert
+        assertEquals(1, result.getTotalItems());
+        assertEquals(1, result.getItems().size());
+        assertEquals(idMatch, result.getItems().get(0).getRecurringReservationId());
+        // Verify joined entities are fetched
+        assertEquals(tutorId, result.getItems().get(0).getTutor().getId());
+        assertEquals(studentId, result.getItems().get(0).getStudent().getUserId());
+    }
+}

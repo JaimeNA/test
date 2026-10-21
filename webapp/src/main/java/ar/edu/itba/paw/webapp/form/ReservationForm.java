@@ -60,6 +60,8 @@ public class ReservationForm {
     @Max(SLOTS_PER_DAY)
     private Integer toSlot;
 
+    private boolean recurring;
+
     public Language getLanguage() {
         return language;
     }
@@ -90,6 +92,14 @@ public class ReservationForm {
 
     public void setToSlot(final Integer toSlot) {
         this.toSlot = toSlot;
+    }
+
+    public boolean isRecurring() {
+        return recurring;
+    }
+
+    public void setRecurring(final boolean recurring) {
+        this.recurring = recurring;
     }
 
     /** The instant the run starts at, read on the clock the grid was painted in. */

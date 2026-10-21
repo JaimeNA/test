@@ -1,11 +1,13 @@
 package ar.edu.itba.paw.persistence;
 
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 
+import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 
-/** Owner of the {@code users} table. */
+/** Owner of the {@code users} table and of the languages each user is learning ({@code student_languages}). */
 public interface UserDao {
 
     /**
@@ -40,4 +42,10 @@ public interface UserDao {
     void updatePassword(long userId, String passwordHash);
 
     void enable(final long userId);
+
+    /** The languages the user is learning; empty if none. */
+    List<StudentLanguage> findLanguages(long userId);
+
+    /** Replaces every language the user is learning with the given ones; an empty list clears them. */
+    void replaceLanguages(long userId, List<StudentLanguage> languages);
 }

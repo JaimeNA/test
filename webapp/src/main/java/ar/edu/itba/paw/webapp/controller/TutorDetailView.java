@@ -6,10 +6,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.ModelAndView;
 
-import ar.edu.itba.paw.model.BookingCalendar;
+import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.ReviewService;
+import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.webapp.form.ReviewForm;
 
 /**
@@ -29,6 +30,12 @@ class TutorDetailView {
     /** The hours already taken on those same days, in the viewer's zone. */
     static final String BOOKED_ATTRIBUTE = "booked";
 
+    /** The weekly recurring hours already taken on those same days. */
+    static final String RECURRING_BOOKED_ATTRIBUTE = "recurringBooked";
+
+    /** The weekly recurring hours that have started on or before those days. */
+    static final String EFFECTIVE_RECURRING_BOOKED_ATTRIBUTE = "effectiveRecurringBooked";
+
     /** Model attribute the review form on the page binds to. */
     static final String REVIEW_FORM_ATTRIBUTE = "reviewForm";
 
@@ -38,6 +45,9 @@ class TutorDetailView {
     /** Whether the viewer is a student who can leave (or edit) a review for this tutor. */
     static final String CAN_REVIEW_ATTRIBUTE = "canReview";
 
+    /** Whether the viewer marked this tutor as favorite (never true on one's own page). */
+    static final String FAVORITE_ATTRIBUTE = "favorite";
+
     /** Small on purpose: the page shows the section, not a browsing experience of it. */
     private static final int REVIEWS_PAGE_SIZE = 3;
 
@@ -45,11 +55,14 @@ class TutorDetailView {
 
     private final ReservationService reservationService;
     private final ReviewService reviewService;
+    private final TutorService tutorService;
 
     @Autowired
-    TutorDetailView(final ReservationService reservationService, final ReviewService reviewService) {
+    TutorDetailView(final ReservationService reservationService, final ReviewService reviewService,
+                    final TutorService tutorService) {
         this.reservationService = reservationService;
         this.reviewService = reviewService;
+        this.tutorService = tutorService;
     }
 
     /** The GET: the review form (if any) is loaded fresh, prefilled from the viewer's own review. */
@@ -69,20 +82,26 @@ class TutorDetailView {
      * viewer's clock, for the seven days that start tomorrow (the viewer's
      * tomorrow), and hands back the tutor it resolved along with them — the
      * same {@code Tutor} instance the rating summary is already composed
-     * onto, so this view never needs a direct dependency on {@code TutorService}.
+     * onto, which is also what the favorite check receives.
      */
     ModelAndView of(final long tutorId, final ZoneId viewerZone, final User viewer, final int reviewPage,
                     final ReviewForm boundForm) {
-        final BookingCalendar calendar = reservationService.getBookingCalendar(tutorId, viewerZone);
+        final BookingCalendarDTO calendar = reservationService.getBookingCalendar(tutorId, viewerZone);
 
         final boolean canReview = viewer != null && reviewService.canReview(viewer.getUserId(), tutorId);
 
         final ReviewForm reviewForm = boundForm != null ? boundForm : ownReviewForm(viewer, tutorId);
 
+        final boolean favorite = viewer != null && viewer.getUserId() != tutorId
+                && tutorService.isFavorite(viewer, calendar.getTutor());
+
         return new ModelAndView(VIEW_NAME)
                 .addObject("tutor", calendar.getTutor())
+                .addObject(FAVORITE_ATTRIBUTE, favorite)
                 .addObject(AVAILABILITY_ATTRIBUTE, calendar.getAvailability())
                 .addObject(BOOKED_ATTRIBUTE, calendar.getBooked())
+                .addObject(RECURRING_BOOKED_ATTRIBUTE, calendar.getRecurringBooked())
+                .addObject(EFFECTIVE_RECURRING_BOOKED_ATTRIBUTE, calendar.getEffectiveRecurringBooked())
                 .addObject(REVIEWS_ATTRIBUTE, reviewService.getReviews(tutorId, reviewPage, REVIEWS_PAGE_SIZE))
                 .addObject(CAN_REVIEW_ATTRIBUTE, canReview)
                 .addObject(REVIEW_FORM_ATTRIBUTE, reviewForm);

@@ -27,7 +27,7 @@
     </header>
 
     <form:form method="post" modelAttribute="tutorProfileForm"
-                id="new-tutor-form" cssClass="paw-newtutor-form">
+                id="new-tutor-form" cssClass="paw-newtutor-form" enctype="multipart/form-data">
 
         <div class="paw-field">
             <label class="paw-field-label" for="nt-price"><spring:message code="tutor.new.priceLabel" /></label>
@@ -58,6 +58,17 @@
                                         data-level="${lvl}">${lvl}</button>
                             </c:forEach>
                         </div>
+                        <%-- The saved certificate comes from the stored profile, not from the
+                             form: a language deselected and selected again keeps showing it. --%>
+                        <c:set var="storedCertificate" value="${false}" />
+                        <c:forEach var="offered" items="${tutor.languages}">
+                            <c:if test="${offered.language == lang and not empty offered.certificateId}">
+                                <c:set var="storedCertificate" value="${true}" />
+                            </c:if>
+                        </c:forEach>
+                        <ui:certificateField language="${lang}" tutorId="${tutor.id}"
+                                             storedCertificate="${storedCertificate}"
+                                             submittedFile="${tutorProfileForm.certificates[lang]}" />
                     </div>
                 </c:forEach>
             </div>
@@ -161,6 +172,9 @@
                 <input type="hidden" name="languages[${s.index}].language" value="<c:out value='${lang.language}'/>">
                 <input type="hidden" name="languages[${s.index}].minLevel" value="<c:out value='${lang.minLevel}'/>">
                 <input type="hidden" name="languages[${s.index}].maxLevel" value="<c:out value='${lang.maxLevel}'/>">
+            </c:forEach>
+            <c:forEach var="removed" items="${tutorProfileForm.removedCertificates}">
+                <input type="hidden" name="removedCertificates" value="<c:out value='${removed}'/>">
             </c:forEach>
         </div>
 

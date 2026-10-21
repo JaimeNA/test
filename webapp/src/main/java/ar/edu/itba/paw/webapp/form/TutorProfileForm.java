@@ -2,11 +2,13 @@ package ar.edu.itba.paw.webapp.form;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Collection;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -20,13 +22,17 @@ import javax.validation.constraints.Size;
 
 import org.springframework.web.multipart.MultipartFile;
 
+import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
-import ar.edu.itba.paw.model.TutorPublication;
+import ar.edu.itba.paw.model.dto.FileContentDTO;
+import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
+import ar.edu.itba.paw.webapp.form.validation.FileFormat;
+import ar.edu.itba.paw.webapp.form.validation.CertificateFile;
 import ar.edu.itba.paw.webapp.form.validation.NeighborhoodRequiredWhenPresencial;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhoto;
 import ar.edu.itba.paw.webapp.form.validation.AvailabilityGrid;
@@ -77,6 +83,15 @@ public class TutorProfileForm {
     @ProfilePhoto
     private MultipartFile profilePhoto;
 
+    // One optional file per language row, posted as certificates[EN]. Every
+    // row has its input, hidden or not, so the rows the tutor deselected send
+    // theirs too (empty or not): getCertificateContents leaves them out.
+    private Map<Language, @CertificateFile MultipartFile> certificates = new EnumMap<>(Language.class);
+
+    // The languages whose stored certificate the tutor removed with the X,
+    // posted as removedCertificates=EN.
+    private Set<Language> removedCertificates = EnumSet.noneOf(Language.class);
+
     /** Pre-filled with the current values of the already published profile. */
     public static TutorProfileForm of(final Tutor tutor) {
         final TutorProfileForm form = new TutorProfileForm();
@@ -124,12 +139,37 @@ public class TutorProfileForm {
     public MultipartFile getProfilePhoto() { return profilePhoto; }
     public void setProfilePhoto(final MultipartFile profilePhoto) { this.profilePhoto = profilePhoto; }
 
-    public TutorPublication toPublication() {
+    public Map<Language, MultipartFile> getCertificates() { return certificates; }
+    public void setCertificates(final Map<Language, MultipartFile> certificates) { this.certificates = certificates; }
+
+    public Set<Language> getRemovedCertificates() { return removedCertificates; }
+    public void setRemovedCertificates(final Set<Language> removedCertificates) {
+        this.removedCertificates = removedCertificates;
+    }
+
+    /**
+     * The files uploaded for the languages being offered, with the content
+     * type detected from their bytes. A file chosen on a row the tutor then
+     * deselected is left out: the row is only hidden, so its input still posts.
+     */
+    public Map<Language, FileContentDTO> getCertificateContents() {
+        final Map<Language, FileContentDTO> contents = new EnumMap<>(Language.class);
+        for (final TutorLanguageForm language : languages) {
+            final FileContentDTO content = FormValues.fileOf(certificates.get(language.getLanguage()),
+                    FileFormat.DOCUMENTS);
+            if (content != null) {
+                contents.put(language.getLanguage(), content);
+            }
+        }
+        return contents;
+    }
+
+    public TutorPublicationDTO toPublication() {
         final List<LanguageOffer> offers = languages.stream()
                 .map(TutorLanguageForm::toOffer)
                 .collect(Collectors.toList());
 
-        return TutorPublication.builder()
+        return TutorPublicationDTO.builder()
                 .presentation(getPresentation())
                 .modalities(getModalities())
                 .categories(getCategories())
@@ -137,7 +177,9 @@ public class TutorProfileForm {
                 .hourlyRate(getHourlyRate())
                 .languages(offers)
                 .availability(fromSlotGrid(availability))
-                .profilePhoto(FormValues.imageOf(profilePhoto))
+                .profilePhoto(FormValues.fileOf(profilePhoto, FileFormat.IMAGES))
+                .certificates(getCertificateContents())
+                .removedCertificates(getRemovedCertificates())
                 .build();
     }
     

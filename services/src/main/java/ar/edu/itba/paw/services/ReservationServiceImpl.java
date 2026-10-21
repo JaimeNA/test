@@ -6,24 +6,25 @@ import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.WeeklyTimeRange;
-import ar.edu.itba.paw.model.BookingCalendar;
+import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
-import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
-import ar.edu.itba.paw.model.ReservationWithCounterpart;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
@@ -44,25 +45,29 @@ import ar.edu.itba.paw.persistence.ReservationDao;
 public class ReservationServiceImpl implements ReservationService {
         
     private static final int MINUTES_PER_DAY = 24 * 60;
-
+    
+    private static final int NOTIFICATION_PAGE_SIZE = 200;
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservationServiceImpl.class);
 
     private final ReservationDao reservationDao;
     private final UserService userService;
     private final TutorService tutorService;
     private final EmailService emailService;
+    private final RecurringReservationService recurringReservationService;
 
     @Autowired
     public ReservationServiceImpl(
             final ReservationDao reservationDao,
             final UserService userService,
             final TutorService tutorService,
-            final EmailService emailService
+            final EmailService emailService,
+            @Lazy final RecurringReservationService recurringReservationService
     ) {
         this.reservationDao = reservationDao;
         this.userService = userService;
         this.tutorService = tutorService;
         this.emailService = emailService;
+        this.recurringReservationService = recurringReservationService;
     }
 
     /**
@@ -126,6 +131,20 @@ public class ReservationServiceImpl implements ReservationService {
             throw new ReservationConflictException(tutorId);
         }
 
+        final ZonedDateTime startInUtc = timeStart.atZoneSameInstant(ZoneOffset.UTC);
+        final ZonedDateTime endInUtc = timeEnd.atZoneSameInstant(ZoneOffset.UTC);
+        final short weekdayUtc = (short) (startInUtc.getDayOfWeek().getValue() - 1);
+        final LocalDate dateInUtc = startInUtc.toLocalDate();
+        final LocalTime slotStartUtc = startInUtc.toLocalTime();
+        final LocalTime slotEndUtc = endInUtc.toLocalTime().equals(LocalTime.MIDNIGHT)
+                && endInUtc.toLocalDate().isAfter(startInUtc.toLocalDate())
+                ? LocalTime.of(23, 59, 59)
+                : endInUtc.toLocalTime();
+        if (recurringReservationService.hasOverlappingRecurringReservationOnDate(tutorId, dateInUtc, weekdayUtc,
+                slotStartUtc, slotEndUtc)) {
+            throw new ReservationConflictException(tutorId);
+        }
+
         // Nothing beyond the window the calendar actually shows may be
         // booked, even if it matches the weekly pattern: the agenda is
         // recurring, so a far-future date always "covers" the span above.
@@ -144,8 +163,8 @@ public class ReservationServiceImpl implements ReservationService {
         // goes out here: the tutor accepts or declines it from their "my
         // classes" tab, and that is what triggers the first notification.
         final Reservation reservation = reservationDao.create(
-                tutorId,
-                student.getUserId(),
+                tutor,
+                student,
                 language,
                 availabilityId,
                 timeStart,
@@ -182,6 +201,34 @@ public class ReservationServiceImpl implements ReservationService {
         return expired;
     }
 
+    @Scheduled(cron = NOTIFICATION_SCHEDULE, zone = "UTC")
+    @Transactional(readOnly = true)
+    @Override
+    public int notifyNextDayReservations() {    
+        final OffsetDateTime from = LocalDate.now(ZoneOffset.UTC).plusDays(1)
+            .atStartOfDay().atOffset(ZoneOffset.UTC);
+        final OffsetDateTime to = from.plusDays(1);
+
+        int notified = 0;
+        int page = 1;
+        PageDTO<Reservation> result;
+
+        do {
+            result = reservationDao.findConfirmedBetween(from, to, page, NOTIFICATION_PAGE_SIZE);
+
+            for (final Reservation reservation : result.getItems()) {
+                // Send a mail to each of them
+                emailService.sendReminderEmail(reservation, reservation.getStudent(), reservation.getTutor().getUser());
+                emailService.sendReminderEmail(reservation, reservation.getTutor().getUser(), reservation.getStudent());
+                notified++;
+            }
+            page++;
+        } while (result.isHasNext());
+
+        LOGGER.info("Queued next-day reminders for {} reservations", notified);
+        return notified;
+    }
+
     @Transactional(readOnly = true)
     @Override
     public Reservation getById(final long reservationId) {
@@ -206,37 +253,39 @@ public class ReservationServiceImpl implements ReservationService {
         return grid;
     }
 
+    @Transactional(readOnly = true)
+    @Override
+    public boolean hasOverlappingReservation(final long tutorId, final OffsetDateTime timeStart, final OffsetDateTime timeEnd) {
+        return reservationDao.hasOverlappingReservation(tutorId, timeStart, timeEnd);
+    }
+
     /**
      * getBookedGrid is called on this, so it skips the proxy: it runs inside
      * this method's own read-only transaction, which is what both reads need.
      */
     @Transactional(readOnly = true)
     @Override
-    public BookingCalendar getBookingCalendar(final long tutorId, final ZoneId zone) {
+    public BookingCalendarDTO getBookingCalendar(final long tutorId, final ZoneId zone) {
         final Tutor tutor = tutorService.getPublishedById(tutorId);
         final LocalDate firstDay = LocalDate.now(zone).plusDays(1);
-        return new BookingCalendar(tutor, tutor.agendaFor(zone, firstDay), getBookedGrid(tutorId, zone, firstDay));
+        final WeeklyGrid singleBooked = getBookedGrid(tutorId, zone, firstDay);
+        final WeeklyGrid recurringBooked = recurringReservationService.getRecurringBookedGrid(tutorId, zone, firstDay);
+        final WeeklyGrid effectiveRecurringBooked = recurringReservationService.getEffectiveRecurringBookedGrid(tutorId, zone, firstDay);
+        return new BookingCalendarDTO(tutor, tutor.agendaFor(zone, firstDay), singleBooked, recurringBooked, effectiveRecurringBooked);
     }
 
     @Transactional(readOnly = true)
     @Override
-    public Page<ReservationWithCounterpart> getByStudentIdWithTutorName(final long studentId, final int page, final int pageSize) {
-        final int totalItems = reservationDao.countByStudentId(studentId);
-        final List<ReservationWithCounterpart> items = totalItems == 0
-                ? Collections.emptyList()
-                : reservationDao.findByStudentIdWithTutorName(studentId, page, pageSize);
-        return new Page<>(items, page, pageSize, totalItems);
+    public PageDTO<Reservation> getByStudentId(final long studentId, final int page, final int pageSize) {
+        return reservationDao.findByStudentId(studentId, page, pageSize);
     }
 
-    /** Same as {@link #getByStudentIdWithTutorName(long, int, int)}, from the tutor's side. */
     @Transactional(readOnly = true)
     @Override
-    public Page<ReservationWithCounterpart> getByTutorIdWithStudentName(final long tutorId, final int page, final int pageSize) {
-        final int totalItems = reservationDao.countByTutorId(tutorId);
-        final List<ReservationWithCounterpart> items = totalItems == 0
-                ? Collections.emptyList()
-                : reservationDao.findByTutorIdWithStudentName(tutorId, page, pageSize);
-        return new Page<>(items, page, pageSize, totalItems);
+    public PageDTO<Reservation> getByTutorId(final long tutorId, final int page,
+                                                                          final int pageSize,
+                                                                          final ReservationState stateFilter) {
+        return reservationDao.findByTutorId(tutorId, page, pageSize, stateFilter);
     }
 
     /**
@@ -256,9 +305,9 @@ public class ReservationServiceImpl implements ReservationService {
         reservationDao.deleteClassRecordIfUpcoming(reservationId, OffsetDateTime.now());
         LOGGER.info("Reservation cancelled by tutor: id={}", reservationId);
 
-        final User student = userService.findById(reservation.getStudentId())
+        final User student = userService.findById(reservation.getStudent().getUserId())
                 .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-        final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
+        final Tutor tutor = tutorService.getPublishedById(reservation.getTutor().getId());
         emailService.sendReservationCancelledStudentEmail(student, tutor.getUser(), reservation);
 
         return reservation;
@@ -275,9 +324,9 @@ public class ReservationServiceImpl implements ReservationService {
         reservationDao.deleteClassRecordIfUpcoming(reservationId, OffsetDateTime.now());
         LOGGER.info("Reservation cancelled by student: id={}", reservationId);
 
-        final User student = userService.findById(reservation.getStudentId())
+        final User student = userService.findById(reservation.getStudent().getUserId())
                 .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-        final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
+        final Tutor tutor = tutorService.getPublishedById(reservation.getTutor().getId());
         emailService.sendReservationCancelledTutorEmail(student, tutor.getUser(), reservation);
 
         return reservation;
@@ -296,15 +345,15 @@ public class ReservationServiceImpl implements ReservationService {
             if (reservationDao.confirm(reservationId) == 0) {
                 throw new ReservationNotFoundException(reservationId);
             }
-            reservationDao.recordClass(reservationId, reservation.getTutorId(), reservation.getStudentId(),
+            reservationDao.recordClass(reservationId, reservation.getTutor().getId(), reservation.getStudent().getUserId(),
                     reservation.getTimeEnd());
             LOGGER.info("Reservation confirmed: id={}", reservationId);
 
             // Notify the student only on initial confirmation, with the
             // tutor's contact details so they can coordinate the class.
-            final User student = userService.findById(reservation.getStudentId())
+            final User student = userService.findById(reservation.getStudent().getUserId())
                     .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-            final Tutor tutor = tutorService.getPublishedById(reservation.getTutorId());
+            final Tutor tutor = tutorService.getPublishedById(reservation.getTutor().getId());
             emailService.sendReservationConfirmedStudentEmail(student, tutor.getUser(), reservation);
         }
 

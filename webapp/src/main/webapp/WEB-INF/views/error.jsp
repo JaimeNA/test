@@ -2,7 +2,7 @@
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 
-<spring:message var="pageTitle" code="tutor.notfound.pageTitle" htmlEscape="false" />
+<spring:message var="pageTitle" code="error.${errorCode}.pageTitle" htmlEscape="false" />
 <ui:pageHead title="${pageTitle}" />
 <body class="paw-page">
 <ui:navbar/>

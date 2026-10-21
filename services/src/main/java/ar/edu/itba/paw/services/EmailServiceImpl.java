@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.spring5.SpringTemplateEngine;
 
+import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.User;
 
@@ -74,6 +75,22 @@ public class EmailServiceImpl implements EmailService {
 
     @Async
     @Override
+    public void sendReminderEmail(
+        Reservation reservation,
+        User recipient, 
+        User other) {
+        final Context context = reservationContext(recipient, other, reservation);
+        final String htmlBody = thymeleafTemplateEngine.process("reservation-reminder", context);
+        final String subject = messageSource.getMessage("email.reservationReminder.title", null, context.getLocale());
+        try {
+            sendHtmlMessage(recipient.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send reservation reminder email to {}", recipient.getEmail(), e);
+        }
+    }
+
+    @Async
+    @Override
     public void sendReservationConfirmedStudentEmail(User student, User tutor, Reservation reservation) {
         final Context context = reservationContext(student, tutor, reservation);
         // The one piece of contact information the domain has for a
@@ -115,6 +132,80 @@ public class EmailServiceImpl implements EmailService {
             sendHtmlMessage(tutor.getEmail(), subject, htmlBody);
         } catch (MessagingException e) {
             LOGGER.error("Failed to send cancellation notification to tutor {}", tutor.getEmail(), e);
+        }
+    }
+
+    @Async
+    @Override
+    public void sendReservationMadeTutorEmail(User student, User tutor, RecurringReservation recurringReservation, String studentGoal) {
+        final Context context = reservationContext(tutor, student, recurringReservation);
+        context.setVariable("goal", studentGoal);
+        final String htmlBody = thymeleafTemplateEngine.process("tutor-reservation-notify", context);
+        final String subject = messageSource.getMessage("email.reservation.made.tutor.title", null,
+                context.getLocale());
+        try {
+            sendHtmlMessage(tutor.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send new recurring reservation notification to tutor {}", tutor.getEmail(), e);
+        }
+    }
+
+    @Async
+    @Override
+    public void sendReminderEmail(
+            RecurringReservation recurringReservation,
+            User recipient,
+            User other) {
+        final Context context = reservationContext(recipient, other, recurringReservation);
+        final String htmlBody = thymeleafTemplateEngine.process("reservation-reminder", context);
+        final String subject = messageSource.getMessage("email.reservationReminder.title", null, context.getLocale());
+        try {
+            sendHtmlMessage(recipient.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send recurring reservation reminder email to {}", recipient.getEmail(), e);
+        }
+    }
+
+    @Async
+    @Override
+    public void sendReservationConfirmedStudentEmail(User student, User tutor, RecurringReservation recurringReservation) {
+        final Context context = reservationContext(student, tutor, recurringReservation);
+        context.setVariable("tutorEmail", tutor.getEmail());
+        final String htmlBody = thymeleafTemplateEngine.process("student-confirmed", context);
+        final String subject = messageSource.getMessage("email.reservation.confirmed.student.title", null,
+                context.getLocale());
+        try {
+            sendHtmlMessage(student.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send recurring confirmation notification to student {}", student.getEmail(), e);
+        }
+    }
+
+    @Async
+    @Override
+    public void sendReservationCancelledStudentEmail(User student, User tutor, RecurringReservation recurringReservation) {
+        final Context context = reservationContext(student, tutor, recurringReservation);
+        final String htmlBody = thymeleafTemplateEngine.process("student-cancelled", context);
+        final String subject = messageSource.getMessage("email.reservation.cancelled.student.title", null,
+                context.getLocale());
+        try {
+            sendHtmlMessage(student.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send recurring cancellation notification to student {}", student.getEmail(), e);
+        }
+    }
+
+    @Async
+    @Override
+    public void sendReservationCancelledTutorEmail(User student, User tutor, RecurringReservation recurringReservation) {
+        final Context context = reservationContext(tutor, student, recurringReservation);
+        final String htmlBody = thymeleafTemplateEngine.process("tutor-cancelled", context);
+        final String subject = messageSource.getMessage("email.reservation.cancelled.tutor.title", null,
+                context.getLocale());
+        try {
+            sendHtmlMessage(tutor.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send recurring cancellation notification to tutor {}", tutor.getEmail(), e);
         }
     }
 
@@ -168,6 +259,29 @@ public class EmailServiceImpl implements EmailService {
         context.setVariable("price", formatPrice(reservation.getPrice(), reservation.getCurrency(), locale));
         context.setVariable("totalPrice", formatPrice(reservation.getTotalPrice(), reservation.getCurrency(), locale));
         return context;
+    }
+
+    private Context reservationContext(User recipient, User otherParty, RecurringReservation recurringReservation) {
+        final Locale locale = localeOf(recipient);
+        final Context context = new Context(locale);
+        context.setVariable("baseUrl", baseUrl);
+        context.setVariable("recipientName", recipient.getName());
+        context.setVariable("otherPartyName", otherParty.getName());
+        context.setVariable("otherPartyContact", otherParty.getEmail());
+        context.setVariable("language", messageSource.getMessage("language." + recurringReservation.getLanguage().name(), null, locale));
+        context.setVariable("when", formatRecurringWhen(recurringReservation, locale, recipient.getTimezone()));
+        context.setVariable("price", formatPrice(recurringReservation.getPrice(), recurringReservation.getCurrency(), locale));
+        context.setVariable("totalPrice", formatPrice(recurringReservation.getTotalPrice(), recurringReservation.getCurrency(), locale));
+        return context;
+    }
+
+    private String formatRecurringWhen(RecurringReservation recurringReservation, Locale locale, ZoneId zone) {
+        final short weekday = recurringReservation.getWeekday(zone);
+        final String weekdayName = messageSource.getMessage("weekday.plural." + weekday, null, locale);
+        final String startTime = recurringReservation.getFormattedTimeStart(zone);
+        final String endTime = recurringReservation.getFormattedTimeEnd(zone);
+        return messageSource.getMessage("email.reservation.recurring.when",
+                new Object[]{weekdayName, startTime, endTime, zone.getId()}, locale);
     }
 
     private static Locale localeOf(User user) {

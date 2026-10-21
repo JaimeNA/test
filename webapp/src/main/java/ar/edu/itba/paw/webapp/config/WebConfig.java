@@ -5,13 +5,18 @@ import java.util.Arrays;
 import java.util.Locale;
 import javax.sql.DataSource;
 import java.util.Properties;
+import javax.persistence.EntityManagerFactory;
 
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.DataSourceInitializer;
 import org.springframework.jdbc.datasource.init.DatabasePopulator;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.support.SQLErrorCodeSQLExceptionTranslator;
+import org.springframework.dao.annotation.PersistenceExceptionTranslationPostProcessor;
+import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
+import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.ViewResolver;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
@@ -32,6 +37,7 @@ import org.springframework.context.annotation.PropertySource;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.context.MessageSource;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
@@ -42,6 +48,8 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import org.thymeleaf.templateresolver.ITemplateResolver;
 
 import ar.edu.itba.paw.model.AppLocale;
+import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.webapp.form.validation.CertificateFileValidator;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import ar.edu.itba.paw.webapp.i18n.ViewerLocaleContextResolver;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -165,9 +173,56 @@ public class WebConfig implements WebMvcConfigurer {
         return dataSource;
     }
 
+    /**
+     * Created after {@code schema.sql} runs: {@code validate} checks the
+     * mappings against tables that must already exist, and never creates or
+     * alters them.
+     */
     @Bean
-    public PlatformTransactionManager transactionManager(final DataSource dataSource) {
-        return new DataSourceTransactionManager(dataSource);
+    @DependsOn("dataSourceInitializer")
+    public LocalContainerEntityManagerFactoryBean entityManagerFactory() {
+        final LocalContainerEntityManagerFactoryBean factoryBean = new LocalContainerEntityManagerFactoryBean();
+        factoryBean.setPackagesToScan("ar.edu.itba.paw.model");
+
+        factoryBean.setDataSource(dataSource());
+        final HibernateJpaVendorAdapter vendorAdapter = new HibernateJpaVendorAdapter();
+        // The translator JdbcTemplate uses: a unique violation becomes the same
+        // DuplicateKeyException whichever kind of DAO hit it.
+        vendorAdapter.getJpaDialect().setJdbcExceptionTranslator(new SQLErrorCodeSQLExceptionTranslator(dataSource()));
+        factoryBean.setJpaVendorAdapter(vendorAdapter);
+
+        final Properties properties = new Properties();
+        properties.setProperty("hibernate.hbm2ddl.auto", "validate");
+        properties.setProperty("hibernate.dialect", "org.hibernate.dialect.PostgreSQL92Dialect");
+
+        // Si ponen esto en prod, hay tabla!!!
+        // properties.setProperty("hibernate.show_sql", "true");
+        // properties.setProperty("format_sql", "true");
+
+        factoryBean.setJpaProperties(properties);
+
+        return factoryBean;
+    }
+    /**
+     * Also binds the JDBC connection of each transaction, so the DAOs still on
+     * JdbcTemplate join the same transaction as the JPA ones.
+     */
+    @Bean
+    public PlatformTransactionManager transactionManager(final EntityManagerFactory entityManagerFactory) {
+        return new JpaTransactionManager(entityManagerFactory);
+    }
+
+    /**
+     * Translates what a {@code @Repository} throws into Spring's
+     * DataAccessException hierarchy, as JdbcTemplate already does on its own:
+     * without it a JPA DAO lets Hibernate's exceptions out raw. Class-based
+     * proxies keep each DAO injectable by its concrete class.
+     */
+    @Bean
+    public static PersistenceExceptionTranslationPostProcessor persistenceExceptionTranslationPostProcessor() {
+        final PersistenceExceptionTranslationPostProcessor postProcessor = new PersistenceExceptionTranslationPostProcessor();
+        postProcessor.setProxyTargetClass(true);
+        return postProcessor;
     }
 
     @Bean
@@ -179,13 +234,28 @@ public class WebConfig implements WebMvcConfigurer {
     }
 
     /**
-     * Hard upload limit, the same one the form validates: without it a huge
-     * request is read whole into memory before any validation runs.
+     * How far above the forms' own limits the MultipartResolver cuts. Below
+     * this, a file that is too big still reaches its validator and comes back
+     * as an error on its field, with the rest of the form kept; only a request
+     * far beyond anything the forms offer is cut before validation.
+     */
+    private static final long UPLOAD_LIMIT_MARGIN = 2;
+
+    /**
+     * Hard upload limits: without them a huge request is read whole before any
+     * validation runs. They sit UPLOAD_LIMIT_MARGIN times above what the forms
+     * validate, so an oversized file is a validation error, not this cut. Per
+     * file, the largest kind of upload; per request, the most a
+     * form can carry: the tutor profile, with a photo and one certificate per
+     * language.
      */
     @Bean
     public MultipartResolver multipartResolver() {
         final CommonsMultipartResolver resolver = new CommonsMultipartResolver();
-        resolver.setMaxUploadSizePerFile(ProfilePhotoValidator.MAX_BYTES);
+        resolver.setMaxUploadSizePerFile(UPLOAD_LIMIT_MARGIN
+                * Math.max(ProfilePhotoValidator.MAX_BYTES, CertificateFileValidator.MAX_BYTES));
+        resolver.setMaxUploadSize(UPLOAD_LIMIT_MARGIN
+                * (ProfilePhotoValidator.MAX_BYTES + Language.values().length * CertificateFileValidator.MAX_BYTES));
         return resolver;
     }
 

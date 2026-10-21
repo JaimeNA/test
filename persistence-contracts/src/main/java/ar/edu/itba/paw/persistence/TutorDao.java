@@ -5,23 +5,26 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Tutor;
-import ar.edu.itba.paw.model.TutorMatch;
-import ar.edu.itba.paw.model.TutorRecommendationCriteria;
-import ar.edu.itba.paw.model.TutorSearchCriteria;
+import ar.edu.itba.paw.model.TutorCategory;
+import ar.edu.itba.paw.model.TutorLanguage;
+import ar.edu.itba.paw.model.dto.TutorMatchDTO;
+import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
+import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 
 /**
  * Owner of the tables of the tutor aggregate: {@code tutor_profiles},
- * {@code tutor_modalities}, {@code tutor_languages} and
- * {@code availability_rules}. It reads them joining {@code users}, which
- * belongs to {@code UserDao}, to avoid one query per listed tutor. It also
- * joins {@code tutor_categories} to complete the {@code Tutor} entity, but
- * never writes it: that table's sole owner is {@code TutorCategoryDao}.
+ * {@code tutor_modalities}, {@code tutor_languages},
+ * {@code tutor_categories}, {@code availability_rules} and
+ * {@code favorite_tutors} (its search filters on it). It reads them
+ * joining {@code users}, which belongs to {@code UserDao}, to avoid one query
+ * per listed tutor.
  */
 public interface TutorDao {
 
@@ -34,28 +37,46 @@ public interface TutorDao {
     Tutor createProfile(User user, String headline, String presentation, boolean published,
             short minutesPerClass, Set<Modality> modalities, Neighborhood neighborhood);
 
-    /** Inserts all of the tutor's languages in a single batch statement. */
+    /** Stores the languages the tutor offers, all at the same rate. */
     void createLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
 
-    /** Inserts all the availability slots in a single batch statement. */
+    /** Stores the tutor's categories; an empty set stores nothing. */
+    void createCategories(long tutorId, Set<TutorCategory> categories);
+
+    /** Stores the weekly availability slots, valid from today. */
     void createAvailability(long tutorId, List<WeeklyTimeRange> ranges);
 
     /**
      * Replaces presentation, modalities and neighborhood of an already
-     * published profile. Modalities are replaced atomically (DELETE + INSERT
-     * batch of {@code tutor_modalities}): nothing references them from
-     * outside, so deleting them is safe.
+     * published profile. The previous modalities are deleted: nothing
+     * references {@code tutor_modalities} from outside, so that is safe.
      */
     void updateProfile(long tutorId, String headline, String presentation, Set<Modality> modalities,
             Neighborhood neighborhood);
 
     /**
-     * Atomic replacement (DELETE + INSERT batch) of the offered languages.
-     * Same as {@link #createLanguages}, but over a profile that already had
-     * languages: nothing references {@code tutor_languages} from outside, so
-     * deleting them is safe.
+     * Replaces the offered languages. Same as {@link #createLanguages}, but
+     * over a profile that already had languages: the ones it no longer offers
+     * are deleted (nothing references {@code tutor_languages} from outside, so
+     * that is safe) and the ones it keeps are updated in place.
      */
     void updateLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
+
+    /**
+     * Replaces the tutor's categories; an empty set leaves the tutor with
+     * none. Nothing references {@code tutor_categories} from outside, so
+     * deleting them is safe.
+     */
+    void updateCategories(long tutorId, Set<TutorCategory> categories);
+
+    /**
+     * The language now has this certificate, unverified. Only the reference
+     * is stored here: the certificate itself belongs to {@code CertificateDao}.
+     */
+    void replaceCertificate(TutorLanguage language, Certificate certificate);
+
+    /** The language stays offered, without a certificate. */
+    void removeCertificate(TutorLanguage language);
 
     /**
      * Replaces the current weekly availability with the given slots. Unlike
@@ -72,21 +93,29 @@ public interface TutorDao {
      * SQL. Each tutor comes with its user, all its languages and its
      * categories; the availability does not (the listing does not show it).
      */
-    List<Tutor> search(TutorSearchCriteria criteria);
+    List<Tutor> search(TutorSearchCriteriaDTO criteria);
 
     /** How many tutors match the criteria, ignoring page and order. */
-    int count(TutorSearchCriteria criteria);
+    int count(TutorSearchCriteriaDTO criteria);
 
     /** The published profile with that id, with its user, languages, categories and availability. */
     Optional<Tutor> findPublishedById(long tutorId);
 
     /**
      * The published tutors teaching the criteria's language, best affinity
-     * first and at most {@link TutorRecommendationCriteria#getLimit()} of them.
+     * first and at most {@link TutorRecommendationCriteriaDTO#getLimit()} of them.
      * The affinity (0–100) is the share of the other preferences each tutor
      * meets, computed in SQL; a tutor meeting none is still eligible. Each
      * tutor comes with its user, all its languages and its categories, as in
      * {@link #search}.
      */
-    List<TutorMatch> recommend(TutorRecommendationCriteria criteria);
+    List<TutorMatchDTO> recommend(TutorRecommendationCriteriaDTO criteria);
+
+    /** Stores the favorite; idempotent: the pair already stored is left as it is. */
+    void addFavorite(User student, Tutor tutor);
+
+    /** Deletes the favorite; a pair that was not stored changes nothing. */
+    void removeFavorite(User student, Tutor tutor);
+
+    boolean isFavorite(User student, Tutor tutor);
 }

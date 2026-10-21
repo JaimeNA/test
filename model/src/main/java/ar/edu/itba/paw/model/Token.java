@@ -2,25 +2,55 @@ package ar.edu.itba.paw.model;
 
 import java.time.Instant;
 
+import java.util.Objects;
+
+import javax.persistence.Column;
+import javax.persistence.Entity;
+import javax.persistence.EnumType;
+import javax.persistence.Enumerated;
+import javax.persistence.GeneratedValue;
+import javax.persistence.GenerationType;
+import javax.persistence.Id;
+import javax.persistence.Table;
+
+@Entity
+@Table(name = "tokens")
 public class Token {
  
-    private Long tokenId;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "token_id")
+    private long tokenId;
+
+    @Column(nullable = false, unique = true)
     private String token;
-    private Long userId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type", nullable = false)
+    private TokenType type;
+
+    @Column(name = "user_id", nullable = false)
+    private long userId;
+
+    @Column(name = "expiration_date", nullable = false)
     private Instant expirationDate;
 
-    public Token(final Long tokenId, final Long userId, final String token, final Instant expirationDate) {
-        this.tokenId = tokenId;
+    Token() {
+        // Just for Hibernate, we love you!
+    }
+
+    public Token(final long userId, final String token, final TokenType type, final Instant expirationDate) {
         this.userId = userId;
         this.token = token;
+        this.type = type;
         this.expirationDate = expirationDate;
     }
 
-    public Long getTokenId() {
+    public long getTokenId() {
         return tokenId;
     }
 
-    public Long getUserId() {
+    public long getUserId() {
         return userId;
     }
 
@@ -28,8 +58,25 @@ public class Token {
         return token;
     }
 
+    public TokenType getType() {
+        return type;
+    }
+
     public Instant getExpirationDate() {
         return expirationDate;
+    }
+
+    // Through the getter: on a lazy proxy only the getter answers with the id.
+    @Override
+    public boolean equals(final Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Token)) return false;
+        return getTokenId() == ((Token) o).getTokenId();
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(getTokenId());
     }
 
 }

@@ -4,11 +4,11 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 
-import ar.edu.itba.paw.model.BookingCalendar;
+import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
-import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Reservation;
-import ar.edu.itba.paw.model.ReservationWithCounterpart;
+import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.WeeklyGrid;
 
 public interface ReservationService {
@@ -34,6 +34,8 @@ public interface ReservationService {
 
     /** How often the expiration sweep runs: every hour. */
     long EXPIRE_PENDING_SWEEP_FIXED_RATE_MS = 60 * 60 * 1000L;
+
+    String NOTIFICATION_SCHEDULE = "0 0 12 * * ?";
 
     /**
      * Creates a reservation for a class with the given tutor, on behalf of
@@ -76,6 +78,9 @@ public interface ReservationService {
      */
     WeeklyGrid getBookedGrid(long tutorId, ZoneId zone, LocalDate firstDay);
 
+    /** True if an active single reservation overlaps with the slot. */
+    boolean hasOverlappingReservation(long tutorId, OffsetDateTime timeStart, OffsetDateTime timeEnd);
+
     /**
      * The tutor page's booking grid: the tutor, their agenda and the hours
      * already taken, for the seven days starting tomorrow in the viewer's
@@ -84,13 +89,12 @@ public interface ReservationService {
      *
      * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException if the tutor does not exist or is not published.
      */
-    BookingCalendar getBookingCalendar(long tutorId, ZoneId zone);
+    BookingCalendarDTO getBookingCalendar(long tutorId, ZoneId zone);
 
-    /** The student's "my classes" tab, each row carrying the tutor's name, paginated. */
-    Page<ReservationWithCounterpart> getByStudentIdWithTutorName(long studentId, int page, int pageSize);
+    PageDTO<Reservation> getByStudentId(long studentId, int page, int pageSize);
 
-    /** The tutor's "my classes" tab, each row carrying the student's name, paginated. */
-    Page<ReservationWithCounterpart> getByTutorIdWithStudentName(long tutorId, int page, int pageSize);
+    PageDTO<Reservation> getByTutorId(long tutorId, int page, int pageSize,
+                                                                   ReservationState stateFilter);
 
     /**
      * Cancels (deletes) a reservation on behalf of the tutor, pending or
@@ -129,4 +133,11 @@ public interface ReservationService {
      * @return how many requests were expired.
      */
     int expireStalePendingReservations();
+
+    /**
+     * Notifies the users that have a reserved class the next day.
+     *
+     * @return how many requests were notified.
+     */
+    int notifyNextDayReservations();
 }

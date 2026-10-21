@@ -17,18 +17,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import ar.edu.itba.paw.model.BookingCalendar;
+import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
-import ar.edu.itba.paw.model.Page;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationRejection;
 import ar.edu.itba.paw.model.ReservationState;
-import ar.edu.itba.paw.model.ReservationWithCounterpart;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
@@ -52,6 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
@@ -111,6 +112,9 @@ class ReservationServiceImplTest {
     @Mock
     private EmailService emailService;
 
+    @Mock
+    private RecurringReservationService recurringReservationService;
+
     @InjectMocks
     private ReservationServiceImpl reservationService;
 
@@ -125,44 +129,51 @@ class ReservationServiceImplTest {
         return ZonedDateTime.of(year, month, day, hour, minute, 0, 0, TUTOR_ZONE).toOffsetDateTime();
     }
 
-    private static Tutor tutor() {
-        return Tutor.builder(TUTOR_ID)
-                .published(true)
-                .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, "es", TUTOR_ZONE,
-                        OffsetDateTime.now(), true))
-                .languages(Collections.singletonList(new TutorLanguage(
-                        1L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
-                        new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY)))
-                .availability(Arrays.asList(
-                        new WeeklyTimeRange(MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0)),
-                        new WeeklyTimeRange(MONDAY, LocalTime.of(14, 0), LocalTime.of(15, 0))))
-                .build();
-    }
+	private static Tutor tutor() {
+		return Tutor.builder(TUTOR_ID)
+			.published(true)
+			.user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, "es", TUTOR_ZONE,
+					OffsetDateTime.now(), true))
+			.languages(Collections.singletonList(new TutorLanguage(
+					1L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
+					new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY)))
+			.availability(Arrays.asList(
+					new WeeklyTimeRange(MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0)),
+					new WeeklyTimeRange(MONDAY, LocalTime.of(14, 0), LocalTime.of(15, 0))))
+			.build();
+	}
 
-    private static Reservation persisted() {
-        return new Reservation(RESERVATION_ID, TUTOR_ID, STUDENT_ID, Language.EN, null,
-                OffsetDateTime.now(), OffsetDateTime.now(), ReservationState.PENDING,
-                new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
-    }
+	private static User student() {
+		return new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", TUTOR_ZONE,
+			OffsetDateTime.now(), true);
+	}
 
-    private static Reservation reservationEnding(final OffsetDateTime timeEnd, final ReservationState state) {
-        return new Reservation(RESERVATION_ID, TUTOR_ID, STUDENT_ID, Language.EN, null,
-                timeEnd.minusHours(1), timeEnd, state,
-                new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
-    }
+	private static Reservation persisted() {
+	return new Reservation(RESERVATION_ID, tutor(), student(), Language.EN, null,
+			OffsetDateTime.now(), OffsetDateTime.now(), ReservationState.PENDING,
+			new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
+	}
 
-    /**
-     * Every case reaches the tutor lookup, but only the ones that get past the
-     * agenda check touch the DAO or the collaborators behind it.
-     */
-    private void givenTutorWithGapInAgenda() {
-        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
-        lenient().when(userService.findById(STUDENT_ID))
-                .thenReturn(Optional.of(new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es",
-                        User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
-        lenient().when(reservationDao.create(anyLong(), anyLong(), any(), any(), any(), any(), any(), anyString()))
-                .thenReturn(persisted());
-    }
+	private static Reservation reservationEnding(final OffsetDateTime timeEnd, final ReservationState state) {
+	return new Reservation(RESERVATION_ID, tutor(), student(), Language.EN, null,
+			timeEnd.minusHours(1), timeEnd, state,
+			new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
+	}
+
+	/**
+	 * Every case reaches the tutor lookup, but only the ones that get past the
+	 * agenda check touch the DAO or the collaborators behind it.
+	 */
+	private void givenTutorWithGapInAgenda() {
+		when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+		lenient().when(userService.findById(STUDENT_ID))
+				.thenReturn(Optional.of(new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es",
+						User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
+		lenient().when(reservationDao.create(any(Tutor.class), any(User.class), any(), any(), any(), any(), any(), anyString()))
+				.thenReturn(persisted());
+		lenient().when(recurringReservationService.hasOverlappingRecurringReservationOnDate(anyLong(), any(), anyShort(), any(), any()))
+				.thenReturn(false);
+	}
 
     private Reservation book(final OffsetDateTime start, final OffsetDateTime end) {
         return reservationService.createReservation(TUTOR_ID, STUDENT_ID, Language.EN, start, end);
@@ -349,6 +360,23 @@ class ReservationServiceImplTest {
     }
 
     @Test
+    void aSpanAlreadyTakenByARecurringReservationIsRefused() {
+        // Arrange
+        givenTutorWithGapInAgenda();
+        when(reservationDao.hasOverlappingReservation(anyLong(), any(), any())).thenReturn(false);
+        when(recurringReservationService.hasOverlappingRecurringReservationOnDate(anyLong(), any(), anyShort(), any(), any()))
+                .thenReturn(true);
+
+        // Act
+        final ReservationRejectedException rejected = assertThrows(
+                ReservationConflictException.class,
+                () -> book(MONDAY_MORNING, MONDAY_MORNING.plusHours(1)));
+
+        // Assert
+        assertEquals(ReservationRejection.CONFLICT, rejected.getRejection());
+    }
+
+    @Test
     void aTutorCannotBookAClassWithThemselves() {
         // Arrange
         givenTutorWithGapInAgenda();
@@ -443,84 +471,24 @@ class ReservationServiceImplTest {
         when(reservationDao.findActiveByTutorIdBetween(anyLong(), any(), any()))
                 .thenReturn(Collections.emptyList());
         final LocalDate viewersTomorrow = LocalDate.now(MADRID).plusDays(1);
+        when(recurringReservationService.getRecurringBookedGrid(anyLong(), any(), any()))
+                .thenReturn(new WeeklyGrid(MADRID, viewersTomorrow));
+        when(recurringReservationService.getEffectiveRecurringBookedGrid(anyLong(), any(), any()))
+                .thenReturn(new WeeklyGrid(MADRID, viewersTomorrow));
 
         // Act
-        final BookingCalendar calendar = reservationService.getBookingCalendar(TUTOR_ID, MADRID);
+        final BookingCalendarDTO calendar = reservationService.getBookingCalendar(TUTOR_ID, MADRID);
 
         // Assert
         assertEquals(viewersTomorrow, calendar.getAvailability().getFirstDay());
         assertEquals(viewersTomorrow, calendar.getBooked().getFirstDay());
+        assertEquals(viewersTomorrow, calendar.getRecurringBooked().getFirstDay());
+        assertEquals(viewersTomorrow, calendar.getEffectiveRecurringBooked().getFirstDay());
     }
 
     private static Reservation reservation(final OffsetDateTime start, final OffsetDateTime end) {
-        return new Reservation(1L, TUTOR_ID, STUDENT_ID, Language.EN, null, start, end, ReservationState.PENDING,
+        return new Reservation(1L, tutor(), student(), Language.EN, null, start, end, ReservationState.PENDING,
                 new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
-    }
-
-    @Test
-    void getByStudentIdWithTutorNameReturnsThePageWithTheTotalCount() {
-        // Arrange
-        final List<ReservationWithCounterpart> found = List.of(
-                new ReservationWithCounterpart(persisted(), "Bruno Diaz", "tutor@example.com"));
-        when(reservationDao.countByStudentId(STUDENT_ID)).thenReturn(5);
-        when(reservationDao.findByStudentIdWithTutorName(STUDENT_ID, 2, 1)).thenReturn(found);
-
-        // Act
-        final Page<ReservationWithCounterpart> page = reservationService.getByStudentIdWithTutorName(STUDENT_ID, 2, 1);
-
-        // Assert
-        assertEquals(found, page.getItems());
-        assertEquals(5, page.getTotalItems());
-        assertEquals(2, page.getPage());
-        assertEquals(1, page.getPageSize());
-    }
-
-    /** With a zero count the page query is skipped altogether (findByStudentIdWithTutorName is not stubbed). */
-    @Test
-    void getByStudentIdWithTutorNameReturnsAnEmptyPageWhenTheStudentHasNoReservations() {
-        // Arrange
-        when(reservationDao.countByStudentId(STUDENT_ID)).thenReturn(0);
-
-        // Act
-        final Page<ReservationWithCounterpart> page =
-                reservationService.getByStudentIdWithTutorName(STUDENT_ID, 1, Page.DEFAULT_PAGE_SIZE);
-
-        // Assert
-        assertTrue(page.isEmpty());
-        assertEquals(0, page.getTotalItems());
-    }
-
-    @Test
-    void getByTutorIdWithStudentNameReturnsThePageWithTheTotalCount() {
-        // Arrange
-        final List<ReservationWithCounterpart> found = List.of(
-                new ReservationWithCounterpart(persisted(), "Ana Perez", "student@example.com"));
-        when(reservationDao.countByTutorId(TUTOR_ID)).thenReturn(3);
-        when(reservationDao.findByTutorIdWithStudentName(TUTOR_ID, 1, 2)).thenReturn(found);
-
-        // Act
-        final Page<ReservationWithCounterpart> page = reservationService.getByTutorIdWithStudentName(TUTOR_ID, 1, 2);
-
-        // Assert
-        assertEquals(found, page.getItems());
-        assertEquals(3, page.getTotalItems());
-        assertEquals(1, page.getPage());
-        assertEquals(2, page.getPageSize());
-    }
-
-    /** With a zero count the page query is skipped altogether (findByTutorIdWithStudentName is not stubbed). */
-    @Test
-    void getByTutorIdWithStudentNameReturnsAnEmptyPageWhenTheTutorHasNoReservations() {
-        // Arrange
-        when(reservationDao.countByTutorId(TUTOR_ID)).thenReturn(0);
-
-        // Act
-        final Page<ReservationWithCounterpart> page =
-                reservationService.getByTutorIdWithStudentName(TUTOR_ID, 1, Page.DEFAULT_PAGE_SIZE);
-
-        // Assert
-        assertTrue(page.isEmpty());
-        assertEquals(0, page.getTotalItems());
     }
 
     @Test

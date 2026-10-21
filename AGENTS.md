@@ -31,13 +31,12 @@ estudiante y tutor a la vez.
 
 - **Java 21**, arquitectura en capas según **DDD**, inyección de dependencias con **Spring**.
 - Web: **Spring Web MVC** (Front Controller) con vistas **JSP + JSTL**, y **Spring Security**.
-- Persistencia: **JDBC** con `JdbcTemplate` sobre **PostgreSQL**. **Thymeleaf** sólo para los templates
-  de mail.
+- Persistencia: **JPA/Hibernate** sobre **PostgreSQL**. **Thymeleaf** sólo para los templates de mail.
 - Build: **Maven** multi-módulo. `mvn clean package` produce un WAR que, deployado contra una base vacía
   con permisos, crea sus tablas y funciona.
 
-El stack es una decisión fija: no se introducen frameworks alternativos (Spring Boot, JPA/Hibernate, otro
-motor de vistas) sin una decisión explícita del equipo, porque todas las convenciones de este documento
+El stack es una decisión fija: no se introducen frameworks alternativos (Spring Boot, otro motor de
+vistas) sin una decisión explícita del equipo, porque todas las convenciones de este documento
 lo asumen.
 
 Hay capacidades transversales que todo cambio tiene que preservar, cada una explicada en su sección:
@@ -60,18 +59,23 @@ al tocar el archivo.
 ## Capas y módulos
 
 ```
-model                       (Java puro, cero dependencias)
+model                       → javax.persistence-api (sólo las anotaciones)
  ├─ persistence-contracts   → model
- │   └─ persistence         → persistence-contracts, spring-jdbc, postgresql (runtime)
+ │   └─ persistence         → persistence-contracts, hibernate-core, spring-orm, spring-jdbc,
+ │                            postgresql (runtime)
  ├─ service-contracts       → model
  │   └─ services            → service-contracts, persistence-contracts, persistence (runtime)
  └─ webapp (war)            → service-contracts, model, services (runtime)
 ```
 
-- `model`: el dominio (entidades, value objects, excepciones de dominio). Java puro, sin Spring, servlet
-  ni serialización: todas las capas lo comparten, así que no puede arrastrar dependencias de ninguna.
-- `persistence-contracts` / `persistence`: interfaces de DAO / implementación JDBC. Único lugar del
-  proyecto donde existe SQL.
+- `model`: el dominio (entidades, value objects, excepciones de dominio). Los objetos sin identidad que
+  sólo transportan datos entre capas (criterios, páginas, resultados compuestos) viven en `model.dto` y
+  llevan el sufijo `DTO`, para distinguirlos de las entidades a simple vista. Todas las capas lo comparten,
+  así que no puede arrastrar dependencias de ninguna: sin Spring, servlet, serialización ni Hibernate.
+  Su única dependencia es la API de JPA, para que cada entidad lleve su mapeo como anotaciones; sin
+  una implementación en el classpath son sólo metadatos, y fuera de `persistence` nadie las usa.
+- `persistence-contracts` / `persistence`: interfaces de DAO / implementación JPA. Único lugar del
+  proyecto donde existen SQL, JPQL y el `EntityManager`.
 - `service-contracts` / `services`: la API de la aplicación. Cada método público es una operación de
   negocio completa, con sus reglas, su transacción y sus efectos.
 - `webapp`: todo lo que es HTTP: controllers, forms, validadores, configuración (incluida la de
@@ -88,7 +92,8 @@ configuración de seguridad necesitan datos, consumen un service. Por lo mismo, 
 `WebConfig` es el punto de composición: el único lugar que conoce el entorno, y por eso donde se definen
 el `DataSource`, el transaction manager, el mail sender y el resto de la infraestructura (no puede vivir
 en `persistence`, cuyos tests arman su propio `DataSource`). Es la única razón por la que `webapp` ve
-`spring-jdbc`: ninguna clase de la web ejecuta SQL. El nombre de cada paquete se corresponde con su path
+`spring-jdbc`, `spring-orm` y la API de JPA (no Hibernate): ninguna clase de la web ejecuta SQL ni usa un
+`EntityManager`. El nombre de cada paquete se corresponde con su path
 en disco.
 
 ## Controllers (capa web)
@@ -186,9 +191,18 @@ una clase completada con el tutor" son reglas del dominio (service, con su excep
   Tras un reset, la sesión que resulta es la de la cuenta dueña del token, aunque en ese browser hubiera
   otro usuario logueado: el token prueba el control de ese mail, es de un solo uso y vence, así que es el
   comportamiento esperado y no un cambio de cuenta indebido.
-- Verificar la cuenta no inicia sesión: cierra la de ese browser, para que el próximo login lea la
-  cuenta ya verificada. Una sesión abierta en otro browser sigue tratándola como no verificada hasta su
-  próximo login; por eso, reenviar el mail con la cuenta ya verificada también cierra la sesión.
+- Verificar la cuenta inicia sesión automáticamente, con el mismo mecanismo que el login automático tras
+  resetear el password (`SessionPrincipalRefresher.signIn`, que rota el id de sesión si ya había una),
+  aunque no es el mismo caso: `/reset-password` es `.anonymous()` y nunca pisa una sesión ajena, mientras
+  que `/verify-email` es `permitAll()`, así que si en ese browser había otra cuenta logueada, la sesión
+  pasa a ser la de la cuenta recién verificada. Es una decisión consciente, no un descuido: entrar al link
+  prueba el control del mail, no de la password de esa cuenta (quien registró la cuenta elige esa
+  password), así que alguien que verifica una cuenta registrada por otra persona con su mail queda
+  logueado con una password que no conoce y que esa otra persona sí conoce. Se acepta ese costo a cambio
+  de no pedir un login aparte después de ya haber probado el mail.
+- Reenviar el mail de verificación a una cuenta ya verificada (por ejemplo, volviendo atrás a una página
+  vieja) cierra la sesión: lo que el browser tenía cargado no es el estado real, y forzar un login nuevo
+  hace que lea la cuenta como corresponde.
 - Se acepta que la app revele si un email tiene cuenta: en Parla eso no es un dato sensible, y ocultarlo
   en el registro obligaría a resolver por mail un flujo que hoy responde en la pantalla. El registro
   rechaza un email ya usado con un mensaje genérico y traducido ("Intenta con otro email"), sin nombrar
@@ -212,7 +226,8 @@ logging de las acciones.
   entera o no se aplica nada.
 - `@Transactional` en toda escritura y `@Transactional(readOnly = true)` en toda lectura (declara la
   intención y le permite al driver y a la base optimizar). Se habilita con `@EnableTransactionManagement`
-  y un `DataSourceTransactionManager` en `WebConfig`, el único lugar donde se configura.
+  y un `JpaTransactionManager` en `WebConfig`, el único lugar donde se configura. También enlaza la
+  conexión JDBC de la transacción, así que un DAO en `JdbcTemplate` participa de la misma.
 - Las reglas se rompen con **excepciones de dominio propias** que llevan los datos del caso como campos
   (`ReservationNotFoundException(id)`), no con `IllegalArgumentException`/`IllegalStateException`: la
   web necesita distinguirlas para responder 404, 400 o un mensaje traducido, y una excepción genérica es
@@ -220,6 +235,12 @@ logging de las acciones.
 - **Cada service usa sólo su DAO**; para otras entidades depende de otros services, nunca de DAOs
   ajenos. El service dueño de una entidad es donde viven sus reglas (por ejemplo, qué es un tutor
   "publicado"), e ir directo a su DAO se las saltea. Por lo mismo, un DAO no es usado por dos services.
+- **Los ids sólo en la entrada del service.** Un id es un `long` que no dice qué representa: dos ids del
+  mismo tipo se pasan en el orden equivocado y el código compila igual. Por eso los ids entran sólo por el
+  método público que invoca la web (vienen del request): ese método busca las entidades una sola vez al
+  principio, dentro de su transacción, y de ahí en adelante los métodos internos y los DAOs reciben
+  entidades (`saveReview(User student, Tutor tutor)`), no ids. Con JPA, además, Hibernate asocia una
+  entidad con otra a partir de la referencia, sin consultas extra.
 - **AOP vía proxy.** `@Transactional`, `@Async` y compañía funcionan porque Spring envuelve el bean en un
   proxy, y eso tiene dos límites silenciosos (no dan error: simplemente no aplican). (1) El proxy sólo
   intercepta los métodos públicos de la interfaz: una anotación en otro método se ignora. (2) Sólo
@@ -243,7 +264,7 @@ logging de las acciones.
   dependan de la transacción que los cargó: el código async corre fuera de esa transacción, y si necesita
   algo de la base, lo relee.
 
-## Persistencia (JDBC)
+## Persistencia
 
 Un DAO encapsula el acceso a la tabla de una entidad (y a sus tablas dependientes): conoce su SQL y cómo
 mapear filas a objetos del dominio.
@@ -251,13 +272,18 @@ mapear filas a objetos del dominio.
 - **Cada tabla tiene un único DAO dueño**, que concentra sus escrituras; una tabla puente tiene un único
   dueño para lecturas y escrituras. Si una tabla se escribe desde varios lugares, sus invariantes y cada
   cambio de schema hay que rastrearlos en todos.
+- **Una tabla que sólo existe como parte de otra entidad no tiene DAO propio**: la maneja el DAO de esa
+  entidad (las categorías de un tutor las maneja `TutorDao`; los idiomas que estudia un usuario,
+  `UserDao`). Con un DAO aparte, el service dueño de la entidad necesitaría dos DAOs para una sola
+  operación, y las reglas de esa parte quedarían repartidas.
 - **Un DAO no invoca a otro DAO** y nunca crea ni modifica filas de una tabla ajena. Su query toca una
   tabla ajena sólo para un JOIN que completa la entidad que construye (si `Tutor` tiene un `User`,
   `TutorDao` hace JOIN con `users` para armar el `Tutor`). Cualquier otra necesidad de datos ajenos (un
   filtro, un chequeo de existencia) se resuelve en el service, que es quien conoce el caso de uso.
-- `RowMapper`s `private static final` (no tienen estado), uno por entidad y compartido: una columna nueva
-  se mapea en un solo lugar. Nunca una query dentro de un `RowMapper`, que es un N+1 escondido: las
-  relaciones se traen con JOIN y se agrupan con un `ResultSetExtractor`.
+- El mapeo manual de fila a entidad de una native query (lo que hacen `toReservation`/`toReview` y
+  análogos) vive en un único método por entidad, compartido entre quienes la necesitan: una columna nueva
+  se mapea en un solo lugar. Nunca se emite esa query dentro de un loop, que es el mismo N+1 con otro
+  mecanismo: las relaciones se traen con JOIN en la query y se mapean juntas.
 - Un campo de la tabla = un dato: varios valores empaquetados en un string no se pueden filtrar, indexar
   ni restringir con constraints.
 - Parámetros siempre bindeados, incluidas las listas (`NamedParameterJdbcTemplate` expande
@@ -265,32 +291,47 @@ mapear filas a objetos del dominio.
 - En un `LIKE`, el input del usuario se escapa (`%`, `_`): si no, un `%` tipeado funciona como comodín.
 - Columnas nullable se leen con `getObject`/`wasNull`, no con `rs.getLong()`, que convierte `NULL` en `0`
   y hace pasar "sin valor" por un id válido.
+- Un service atrapa la misma excepción de Spring (`DuplicateKeyException`, por ejemplo) sea cual sea la
+  implementación del DAO: el `PersistenceExceptionTranslationPostProcessor` traduce lo que tira un DAO JPA,
+  y el dialecto de Hibernate usa el mismo traductor que `JdbcTemplate`. Sin eso, una violación de unique
+  llega como `DataIntegrityViolationException` (o como la excepción cruda de Hibernate) y el service no la
+  reconoce.
 - **Schema y migraciones.** `schema.sql` crea todas las tablas sobre una base vacía, con sus FKs y
   constraints (la última defensa de los invariantes, y lo que hace seguras las escrituras concurrentes);
-  es idempotente y corre en cada arranque. Las migraciones de datos van en scripts aparte y se corren una
-  vez, a mano: la lógica de arranque se ejecuta en cada deploy, y una migración tiene que ser deliberada y
-  revisable. **Ninguna migración pierde datos**: son de los usuarios, y perderlos es irreversible.
+  es idempotente y corre en cada arranque. Sólo crea (`CREATE ... IF NOT EXISTS`, seeds de catálogo):
+  describe la base vacía, nunca la cambia. Todo cambio sobre una base existente (transformar datos, pero
+  también agregar, cambiar o borrar columnas y constraints) es una migración en un script aparte, que se
+  corre una vez, a mano: la lógica de arranque se ejecuta en cada deploy, y una migración tiene que ser
+  deliberada y revisable. Que un `ALTER` sea idempotente no lo vuelve lógica de arranque: igual corre en
+  cada deploy, toma locks sobre la tabla y puede reescribirla. **Ninguna migración pierde datos**: son de
+  los usuarios, y perderlos es irreversible.
+- No poner configuracion de logging en los tests persistence, deberia ser agnostico 
+  a eso.
 
 ## Listados, búsqueda y paginación
 
 - Un listado paginado necesita el total (`COUNT`, para saber cuántas páginas hay) y la página. Las dos
   queries se arman con el **mismo** constructor de `WHERE` (como `TutorSearchQuery`), para que no puedan
   filtrar distinto.
-- Una entidad armada con JOINs a relaciones 1-N (un tutor con sus idiomas, categorías y disponibilidad)
-  ocupa varias filas, así que un `LIMIT/OFFSET` sobre esa query corta filas y no entidades: páginas con
-  menos elementos, o con entidades incompletas. Por eso esos listados paginan con la técnica **1 + 1**:
+- Cuando se pagina, se usa `PageDTO`, hecho específicamente para eso.
+- **Todo listado paginado usa la técnica 1 + 1, tenga o no JOINs.** Un `LIMIT/OFFSET` sobre una query
+  con JOINs a relaciones 1-N (un tutor con sus idiomas, categorías y disponibilidad) corta filas y no
+  entidades: páginas con menos elementos, o con entidades incompletas, y la única salida sería paginar en
+  memoria. La técnica evita eso por construcción:
   1. Una query sin esos JOINs trae sólo los `id` que cumplen los filtros, con `ORDER BY` +
      `LIMIT/OFFSET`.
-  2. Una segunda query `WHERE id IN (:ids)` (lista bindeada) trae las entidades completas con sus JOINs y
-     el extractor compartido, y el resultado se reordena según los ids del paso 1. Eso no es ordenar en
-     memoria: es preservar, sobre una página ya acotada, el orden que el paso 1 resolvió en SQL.
+  2. Una segunda query `WHERE id IN (:ids)` (lista bindeada) trae las entidades completas con sus JOINs
+     y el extractor compartido, y el resultado se reordena según los ids del paso 1 (con un `Map` por
+     id, no con un segundo `ORDER BY`). Eso no es ordenar en memoria: es preservar, sobre una página ya
+     acotada, el orden que el paso 1 resolvió en SQL.
 
-  Cuando cada elemento del listado es una sola fila (JOINs 1-1 o ninguno), `LIMIT/OFFSET` sobre la query
-  completa ya pagina entidades, y el segundo paso no hace falta.
+  Se aplica aunque hoy la entidad no tenga JOINs: es un único patrón para todos los listados, así que
+  agregar un JOIN 1-N más adelante no rompe la paginación en silencio, y quien revisa no tiene que
+  analizar caso por caso si "este sí se puede paginar directo". No existe una variante "sin 1 + 1".
 - El `ORDER BY` termina con una columna única (el id) como desempate: con empates, `LIMIT/OFFSET` no es
   determinista, y un elemento puede aparecer en dos páginas o en ninguna.
 - Los filtros opcionales se arman como SQL dinámico dentro del DAO, a partir de un objeto de criterios
-  tipado (`TutorSearchCriteria`); la web no sabe nada de SQL.
+  tipado (`TutorSearchCriteriaDTO`); la web no sabe nada de SQL.
 - El campo de orden sale de un enum (`TutorSortField`), nunca de un string del request: un nombre de
   columna no se puede bindear como parámetro, así que interpolarlo es inyección.
 - Búsqueda y filtros van en un único `<form method="get">`: la URL queda compartible y navegable con
@@ -306,19 +347,27 @@ mapear filas a objetos del dominio.
 - Tipo y tamaño se validan en el form con un custom validator, para que el error se muestre como
   cualquier otro error de validación. El formato real se detecta por los bytes (el `Content-Type` que
   manda el cliente no es confiable), y eso es trabajo técnico de la web: lo hace una única
-  implementación en `webapp` (`ImageFormat`), que usan el validator y los getters del form. Así el
-  archivo se rechaza apenas llega el request, y el service recibe la imagen con su content type ya
-  resuelto (`ImageContent`) y lo guarda tal cual. Todo flujo que suba imágenes pasa por ese mismo
-  validator.
+  implementación en `webapp` (`FileFormat`), que usan los validators y los getters del form; cada
+  validator declara qué formatos acepta (la foto de perfil, sólo imágenes; un certificado, también
+  PDF). Así el archivo se rechaza apenas llega el request, y el service recibe el archivo con su
+  content type ya resuelto (`FileContentDTO`) y lo guarda tal cual. Todo flujo que suba archivos pasa
+  por uno de esos validators.
 - El límite de upload también se configura en el `MultipartResolver`: sin él, un request enorme se lee
   entero a memoria antes de que corra cualquier validación. Excederlo se informa como un error de
-  validación, no como un 500.
+  validación, no como un 500. Por eso el límite del resolver queda con margen por encima del de los
+  validators: si fueran iguales, el resolver cortaría el request antes de que exista el form, y un
+  archivo apenas más grande de lo permitido terminaría en una página de error, con todo lo cargado
+  perdido, en vez de volver como error de su campo.
 
 ## Modelo de dominio
 
 - `equals`/`hashCode` sólo por id: la identidad de una entidad es su id, no el estado que tenga cargado.
 - Primitivas para columnas `NOT NULL` y tipos boxed sólo para las nullable, así el tipo dice si el dato
-  puede faltar. Los campos inmutables son `final`.
+  puede faltar. Los campos inmutables son `final`, salvo los mapeados de una entidad JPA, que Hibernate
+  setea por reflection.
+- Los métodos que modifican una entidad JPA son para su DAO: sobre una instancia managed, Hibernate
+  escribe cualquier cambio al hacer flush (dirty checking), así que modificarla en otro lado dentro de una
+  transacción también termina en la base.
 - `toString` nunca incluye passwords, hashes ni datos sensibles: termina en los logs.
 - **Instantes: siempre `OffsetDateTime`, nunca `LocalDateTime`.** Tutores y estudiantes viven en zonas
   horarias distintas, y un `LocalDateTime` no es un instante: se interpreta con la zona de la JVM, así que
@@ -389,8 +438,8 @@ La vista sólo presenta: recibe el modelo y lo renderiza.
   quien hizo la acción, no el de quien recibe el mail.
 - Los links apuntan a la acción concreta (no al home) y se arman con la property `app.base-url`, nunca
   desde `HttpServletRequest`: el header `Host` lo controla el cliente (Host header injection). No llevan
-  tokens que den sesión, salvo el login automático que resulta de resetear el password (ver Spring
-  Security).
+  tokens que den sesión, salvo el login automático que resulta de resetear el password o de verificar la
+  cuenta (ver Spring Security).
 - El executor de `@Async` tiene que ser un `ThreadPoolTaskExecutor` acotado, con
   `setWaitForTasksToCompleteOnShutdown(true)` (un redeploy no descarta los mails en cola) y un
   `RejectedExecutionHandler` explícito (qué pasa cuando la cola se llena). Sin uno configurado, Spring usa
