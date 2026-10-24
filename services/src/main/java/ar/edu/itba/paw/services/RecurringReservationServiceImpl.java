@@ -42,13 +42,13 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RecurringReservationServiceImpl.class);
     private static final int MAX_PENDING_PER_STUDENT_TUTOR = 3;
-    private static final int NOTIFICATION_PAGE_SIZE = 50;
 
     private final RecurringReservationDao recurringReservationDao;
     private final TutorService tutorService;
     private final UserService userService;
     private final ReservationService reservationService;
     private final EmailService emailService;
+    private final NotificationService notificationService;
 
     @Autowired
     public RecurringReservationServiceImpl(
@@ -56,13 +56,15 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
             final TutorService tutorService,
             final UserService userService,
             @Lazy final ReservationService reservationService,
-            final EmailService emailService
+            final EmailService emailService,
+            final NotificationService notificationService
     ) {
         this.recurringReservationDao = recurringReservationDao;
         this.tutorService = tutorService;
         this.userService = userService;
         this.reservationService = reservationService;
         this.emailService = emailService;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -142,6 +144,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
                 .orElse(null);
 
         emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), recurringReservation, goal);
+        notificationService.notifyReservationRequested(recurringReservation);
 
         return recurringReservation;
     }
@@ -251,6 +254,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
                     .orElseThrow(() -> new RecurringReservationNotFoundException(recurringReservationId));
             final Tutor tutor = tutorService.getPublishedById(r.getTutor().getId());
             emailService.sendReservationConfirmedStudentEmail(student, tutor.getUser(), r);
+            notificationService.notifyReservationConfirmed(r);
         }
         return getById(recurringReservationId);
     }
@@ -259,6 +263,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     @Override
     public RecurringReservation cancelByStudent(final long recurringReservationId) {
         final RecurringReservation r = getById(recurringReservationId);
+        notificationService.notifyReservationCancelledByStudent(r);
         recurringReservationDao.delete(recurringReservationId);
         LOGGER.info("Recurring reservation cancelled by student: id={}", recurringReservationId);
 
@@ -274,6 +279,8 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     @Override
     public RecurringReservation cancelByTutor(final long recurringReservationId) {
         final RecurringReservation r = getById(recurringReservationId);
+        // Before the delete: the type (declined vs cancelled) depends on the state it has now.
+        notificationService.notifyReservationCancelledByTutor(r);
         recurringReservationDao.delete(recurringReservationId);
         LOGGER.info("Recurring reservation cancelled by tutor: id={}", recurringReservationId);
 
@@ -286,7 +293,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     }
 
     @Scheduled(cron = NOTIFICATION_SCHEDULE, zone = "UTC")
-    @Transactional(readOnly = true)
+    @Transactional
     @Override
     public int notifyNextDayReservations() {    
         final LocalDate tomorrow = LocalDate.now(ZoneOffset.UTC).plusDays(1);
@@ -297,13 +304,15 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         PageDTO<RecurringReservation> result;
 
         do {
-            result = recurringReservationDao.findConfirmedInWeekday(weekday, tomorrow, page, NOTIFICATION_PAGE_SIZE);
+            result = recurringReservationDao.findConfirmedInWeekday(weekday, tomorrow, page,
+                    NotificationService.NOTIFICATION_PAGE_SIZE);
 
             for (final RecurringReservation reservation : result.getItems()) {
                 emailService.sendReminderEmail(reservation, reservation.getStudent(), reservation.getTutor().getUser());
                 emailService.sendReminderEmail(reservation, reservation.getTutor().getUser(), reservation.getStudent());
                 notified++;
             }
+            notificationService.notifyRecurringReminders(result.getItems(), tomorrow);
             page++;
         } while (result.isHasNext());
 

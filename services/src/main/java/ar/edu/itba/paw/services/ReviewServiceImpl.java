@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
 import ar.edu.itba.paw.model.Review;
+import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReviewAlreadyExistsException;
 import ar.edu.itba.paw.model.exceptions.ReviewNotAllowedException;
 import ar.edu.itba.paw.persistence.ReviewDao;
@@ -27,11 +29,20 @@ public class ReviewServiceImpl implements ReviewService {
 
     private final ReviewDao reviewDao;
     private final ReservationService reservationService;
+    private final UserService userService;
+    private final NotificationService notificationService;
 
     @Autowired
-    public ReviewServiceImpl(final ReviewDao reviewDao, @Lazy final ReservationService reservationService) {
+    public ReviewServiceImpl(
+            final ReviewDao reviewDao,
+            @Lazy final ReservationService reservationService,
+            final UserService userService,
+            final NotificationService notificationService
+    ) {
         this.reviewDao = reviewDao;
         this.reservationService = reservationService;
+        this.userService = userService;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -56,6 +67,11 @@ public class ReviewServiceImpl implements ReviewService {
             throw new ReviewAlreadyExistsException(tutorId, studentId);
         }
         LOGGER.info("Review created: tutorId={}, studentId={}", tutorId, studentId);
+
+        // A tutor id is the id of their user, and TutorService is not available here (it depends on this service).
+        final User tutorUser = userService.findById(tutorId).orElseThrow(() -> new UserNotFoundException(tutorId));
+        final User student = userService.findById(studentId).orElseThrow(() -> new UserNotFoundException(studentId));
+        notificationService.notifyReviewReceived(tutorUser, student);
     }
 
     @Transactional(readOnly = true)

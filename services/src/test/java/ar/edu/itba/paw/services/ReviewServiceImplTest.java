@@ -40,6 +40,12 @@ class ReviewServiceImplTest {
     @Mock
     private ReservationService reservationService;
 
+    @Mock
+    private UserService userService;
+
+    @Mock
+    private NotificationService notificationService;
+
     @InjectMocks
     private ReviewServiceImpl reviewService;
 

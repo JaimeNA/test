@@ -92,6 +92,9 @@ public class RecurringReservationServiceImplTest {
     @Mock
     private EmailService emailService;
 
+    @Mock
+    private NotificationService notificationService;
+
     @InjectMocks
     private RecurringReservationServiceImpl recurringReservationService;
 
@@ -443,8 +446,8 @@ public class RecurringReservationServiceImplTest {
                 tomorrow, ReservationState.CONFIRMED,
                 new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
 
-        final PageDTO<RecurringReservation> page = new PageDTO<>(Collections.singletonList(r), 1, 50, 1);
-        when(recurringReservationDao.findConfirmedInWeekday(weekday, tomorrow, 1, 50))
+        final PageDTO<RecurringReservation> page = new PageDTO<>(Collections.singletonList(r), 1, NotificationService.NOTIFICATION_PAGE_SIZE, 1);
+        when(recurringReservationDao.findConfirmedInWeekday(weekday, tomorrow, 1, NotificationService.NOTIFICATION_PAGE_SIZE))
                 .thenReturn(page);
 
         // Act

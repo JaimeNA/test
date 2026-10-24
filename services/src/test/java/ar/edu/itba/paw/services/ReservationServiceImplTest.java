@@ -22,6 +22,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
@@ -51,10 +52,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
@@ -111,6 +114,9 @@ class ReservationServiceImplTest {
 
     @Mock
     private EmailService emailService;
+
+    @Mock
+    private NotificationService notificationService;
 
     @Mock
     private RecurringReservationService recurringReservationService;
@@ -269,6 +275,31 @@ class ReservationServiceImplTest {
 
         // Assert
         assertEquals(4, expired);
+    }
+
+    @Test
+    void notifyCompletedClassesReturnsHowManyFinishedClassesWereHandled() {
+        // Arrange
+        final ClassRecord first = mock(ClassRecord.class);
+        final ClassRecord second = mock(ClassRecord.class);
+        when(reservationDao.findCompletedAwaitingReviewPrompt(any(), anyInt())).thenReturn(List.of(first, second));
+
+        // Act
+        final int handled = reservationService.notifyCompletedClasses();
+
+        // Assert
+        assertEquals(2, handled);
+    }
+
+    @Test
+    void notifyCompletedClassesReturnsZeroWhenNoClassIsAwaitingTheInvitation() {
+        // Arrange: the DAO is not stubbed, so it finds no class awaiting the invitation
+
+        // Act
+        final int handled = reservationService.notifyCompletedClasses();
+
+        // Assert
+        assertEquals(0, handled);
     }
 
     /**

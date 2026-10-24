@@ -28,6 +28,7 @@ import ar.edu.itba.paw.model.exceptions.UserAlreadyVerifiedException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
+import ar.edu.itba.paw.model.exceptions.NotificationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationRejectedException;
@@ -98,6 +99,12 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(CertificateNotFoundException.class)
     public void certificateNotFound(final HttpServletResponse response) throws IOException {
+        response.sendError(HttpServletResponse.SC_NOT_FOUND);
+    }
+
+    /** A notification that is gone (purged, or never existed): sendError for the same reason as above. */
+    @ExceptionHandler(NotificationNotFoundException.class)
+    public void notificationNotFound(final HttpServletResponse response) throws IOException {
         response.sendError(HttpServletResponse.SC_NOT_FOUND);
     }
 

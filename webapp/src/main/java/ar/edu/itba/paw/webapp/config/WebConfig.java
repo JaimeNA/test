@@ -53,6 +53,7 @@ import ar.edu.itba.paw.webapp.form.validation.CertificateFileValidator;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import ar.edu.itba.paw.webapp.i18n.ViewerLocaleContextResolver;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import ar.edu.itba.paw.webapp.interceptor.NotificationsInterceptor;
 import ar.edu.itba.paw.webapp.interceptor.VerificationInterceptor;
 
 /**
@@ -100,6 +101,22 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Autowired
     private VerificationInterceptor verificationInterceptor;
+
+    @Autowired
+    private NotificationsInterceptor notificationsInterceptor;
+
+    /** The pages an unverified or signed-out visitor can reach: no verification redirect, no bell. */
+    private static final String[] PUBLIC_PAGES = {
+        "/not-verified",
+        "/login",
+        "/register",
+        "/forgot-password",
+        "/reset-password",
+        "/send-verification-email",
+        "/verification-status",
+        "/verify-email",
+        "/assets/**"
+    };
 
     /**
      * Static assets, served with {@code Cache-Control: no-cache}: the browser
@@ -311,16 +328,9 @@ public class WebConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(verificationInterceptor)
                 .addPathPatterns("/**")
-                .excludePathPatterns(
-                    "/not-verified",
-                    "/login",
-                    "/register",
-                    "/forgot-password",
-                    "/reset-password",
-                    "/send-verification-email",
-                    "/verification-status",
-                    "/verify-email",
-                    "/assets/**"
-                );
+                .excludePathPatterns(PUBLIC_PAGES);
+        registry.addInterceptor(notificationsInterceptor)
+                .addPathPatterns("/**")
+                .excludePathPatterns(PUBLIC_PAGES);
     }
 }

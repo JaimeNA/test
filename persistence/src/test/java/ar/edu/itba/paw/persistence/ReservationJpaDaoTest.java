@@ -7,6 +7,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -20,6 +21,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
@@ -29,6 +31,7 @@ import ar.edu.itba.paw.model.dto.PageDTO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -465,13 +468,96 @@ class ReservationJpaDaoTest {
     void recordClassInsertsAClassRecord() {
         // Arrange
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
+        final Reservation reservation = em.find(Reservation.class, reservationId);
 
         // Act
-        reservationDao.recordClass(reservationId, tutorId, studentId, utc(11, 0));
+        reservationDao.recordClass(reservation);
 
         // Assert
         em.flush();
-        assertEquals(1, countClassRecords(reservationId));
+        final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
+                "SELECT tutor_id, student_id, review_prompted_at FROM class_records WHERE reservation_id = ?",
+                reservationId);
+        assertEquals(tutorId, ((Number) row.get("tutor_id")).longValue());
+        assertEquals(studentId, ((Number) row.get("student_id")).longValue());
+        assertNull(row.get("review_prompted_at"));
+    }
+
+    @Test
+    void findStalePendingReturnsOnlyOldPendingReservationsWithTheirPeople() {
+        // Arrange
+        final OffsetDateTime cutoff = utc(12, 0);
+        final long stale = insertReservationCreatedAt(
+                tutorId, studentId, utc(10, 0), utc(11, 0), PENDING, cutoff.minusHours(1));
+        insertReservationCreatedAt(tutorId, studentId, utc(13, 0), utc(14, 0), PENDING, cutoff.plusHours(1));
+        insertReservationCreatedAt(tutorId, studentId, utc(15, 0), utc(16, 0), CONFIRMED, cutoff.minusHours(1));
+
+        // Act
+        final List<Reservation> found = reservationDao.findStalePending(cutoff);
+
+        // Assert
+        assertEquals(1, found.size());
+        assertEquals(stale, found.get(0).getReservationId());
+        assertEquals("Bruno Diaz", found.get(0).getTutor().getUser().getName());
+        assertEquals("Ana Perez", found.get(0).getStudent().getName());
+    }
+
+    @Test
+    void findCompletedAwaitingReviewPromptReturnsOnlyEndedUnpromptedClassesOldestFirst() {
+        // Arrange
+        final long later = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
+        insertClassRecord(later, tutorId, studentId, utc(11, 0));
+        final long earlier = insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), CONFIRMED);
+        insertClassRecord(earlier, tutorId, studentId, utc(9, 0));
+        final long alreadyPrompted = insertReservation(tutorId, studentId, utc(6, 0), utc(7, 0), CONFIRMED);
+        insertClassRecord(alreadyPrompted, tutorId, studentId, utc(7, 0));
+        jdbcTemplate.getJdbcOperations().update(
+                "UPDATE class_records SET review_prompted_at = ? WHERE reservation_id = ?",
+                Timestamp.from(utc(7, 30).toInstant()), alreadyPrompted);
+        final long notEnded = insertReservation(tutorId, studentId, utc(20, 0), utc(21, 0), CONFIRMED);
+        insertClassRecord(notEnded, tutorId, studentId, utc(21, 0));
+
+        // Act
+        final List<ClassRecord> found = reservationDao.findCompletedAwaitingReviewPrompt(utc(12, 0), 10);
+
+        // Assert
+        assertEquals(List.of(earlier, later),
+                found.stream().map(ClassRecord::getReservationId).collect(Collectors.toList()));
+        assertEquals("Bruno Diaz", found.get(0).getTutor().getName());
+        assertEquals("Ana Perez", found.get(0).getStudent().getName());
+    }
+
+    @Test
+    void findCompletedAwaitingReviewPromptRespectsTheLimit() {
+        // Arrange
+        final long first = insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), CONFIRMED);
+        insertClassRecord(first, tutorId, studentId, utc(9, 0));
+        final long second = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
+        insertClassRecord(second, tutorId, studentId, utc(11, 0));
+
+        // Act
+        final List<ClassRecord> found = reservationDao.findCompletedAwaitingReviewPrompt(utc(12, 0), 1);
+
+        // Assert
+        assertEquals(1, found.size());
+        assertEquals(first, found.get(0).getReservationId());
+    }
+
+    @Test
+    void markReviewPromptedMarksOnlyTheGivenRecords() {
+        // Arrange
+        final long marked = insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), CONFIRMED);
+        insertClassRecord(marked, tutorId, studentId, utc(9, 0));
+        final long untouched = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
+        insertClassRecord(untouched, tutorId, studentId, utc(11, 0));
+        final ClassRecord record = em.find(ClassRecord.class, marked);
+
+        // Act
+        reservationDao.markReviewPrompted(List.of(record), utc(12, 0));
+
+        // Assert
+        assertEquals(1, countPromptedClassRecords(marked));
+        assertEquals(0, countPromptedClassRecords(untouched));
     }
 
     @Test
@@ -578,6 +664,12 @@ class ReservationJpaDaoTest {
     private int countReservations(final long reservationId) {
         return jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT COUNT(*) FROM reservations WHERE reservation_id = ?", Integer.class, reservationId);
+    }
+
+    private int countPromptedClassRecords(final long reservationId) {
+        return jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM class_records WHERE reservation_id = ? AND review_prompted_at IS NOT NULL",
+                Integer.class, reservationId);
     }
 
     private int countClassRecords(final long reservationId) {

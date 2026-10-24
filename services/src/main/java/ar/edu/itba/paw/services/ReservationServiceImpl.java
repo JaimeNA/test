@@ -18,6 +18,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
@@ -46,13 +47,13 @@ public class ReservationServiceImpl implements ReservationService {
         
     private static final int MINUTES_PER_DAY = 24 * 60;
     
-    private static final int NOTIFICATION_PAGE_SIZE = 200;
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservationServiceImpl.class);
 
     private final ReservationDao reservationDao;
     private final UserService userService;
     private final TutorService tutorService;
     private final EmailService emailService;
+    private final NotificationService notificationService;
     private final RecurringReservationService recurringReservationService;
 
     @Autowired
@@ -61,12 +62,14 @@ public class ReservationServiceImpl implements ReservationService {
             final UserService userService,
             final TutorService tutorService,
             final EmailService emailService,
+            final NotificationService notificationService,
             @Lazy final RecurringReservationService recurringReservationService
     ) {
         this.reservationDao = reservationDao;
         this.userService = userService;
         this.tutorService = tutorService;
         this.emailService = emailService;
+        this.notificationService = notificationService;
         this.recurringReservationService = recurringReservationService;
     }
 
@@ -185,6 +188,7 @@ public class ReservationServiceImpl implements ReservationService {
 
         // sending it right here would still fire the mail on a rollback.
         emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), reservation, goal);
+        notificationService.notifyReservationRequested(reservation);
         
         return reservation;
     }
@@ -194,6 +198,8 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public int expireStalePendingReservations() {
         final OffsetDateTime cutoff = OffsetDateTime.now().minusHours(PENDING_EXPIRATION_HOURS);
+        // Read (and locked) first: the requests told about are exactly the ones deleted below.
+        notificationService.notifyRequestsExpired(reservationDao.findStalePending(cutoff));
         final int expired = reservationDao.expireStalePendingReservations(cutoff);
         if (expired > 0) {
             LOGGER.info("Expired {} stale pending reservation(s) older than {}h", expired, PENDING_EXPIRATION_HOURS);
@@ -202,7 +208,7 @@ public class ReservationServiceImpl implements ReservationService {
     }
 
     @Scheduled(cron = NOTIFICATION_SCHEDULE, zone = "UTC")
-    @Transactional(readOnly = true)
+    @Transactional
     @Override
     public int notifyNextDayReservations() {    
         final OffsetDateTime from = LocalDate.now(ZoneOffset.UTC).plusDays(1)
@@ -214,7 +220,7 @@ public class ReservationServiceImpl implements ReservationService {
         PageDTO<Reservation> result;
 
         do {
-            result = reservationDao.findConfirmedBetween(from, to, page, NOTIFICATION_PAGE_SIZE);
+            result = reservationDao.findConfirmedBetween(from, to, page, NotificationService.NOTIFICATION_PAGE_SIZE);
 
             for (final Reservation reservation : result.getItems()) {
                 // Send a mail to each of them
@@ -222,11 +228,33 @@ public class ReservationServiceImpl implements ReservationService {
                 emailService.sendReminderEmail(reservation, reservation.getTutor().getUser(), reservation.getStudent());
                 notified++;
             }
+            notificationService.notifyReminders(result.getItems());
             page++;
         } while (result.isHasNext());
 
         LOGGER.info("Queued next-day reminders for {} reservations", notified);
         return notified;
+    }
+
+    @Scheduled(fixedRate = REVIEW_PROMPT_SWEEP_FIXED_RATE_MS)
+    @Transactional
+    @Override
+    public int notifyCompletedClasses() {
+        final OffsetDateTime now = OffsetDateTime.now();
+        int invited = 0;
+        List<ClassRecord> batch;
+
+        do {
+            batch = reservationDao.findCompletedAwaitingReviewPrompt(now, NotificationService.NOTIFICATION_PAGE_SIZE);
+            notificationService.notifyClassesCompleted(batch);
+            reservationDao.markReviewPrompted(batch, now);
+            invited += batch.size();
+        } while (batch.size() == NotificationService.NOTIFICATION_PAGE_SIZE);
+
+        if (invited > 0) {
+            LOGGER.info("Invited students to review {} completed class(es)", invited);
+        }
+        return invited;
     }
 
     @Transactional(readOnly = true)
@@ -301,6 +329,8 @@ public class ReservationServiceImpl implements ReservationService {
         if (reservation.getState() == ReservationState.CONFIRMED) {
             requireNotAlreadyPast(reservation);
         }
+        // Before the delete: the type (declined vs cancelled) depends on the state it has now.
+        notificationService.notifyReservationCancelledByTutor(reservation);
         reservationDao.delete(reservationId);
         reservationDao.deleteClassRecordIfUpcoming(reservationId, OffsetDateTime.now());
         LOGGER.info("Reservation cancelled by tutor: id={}", reservationId);
@@ -320,6 +350,7 @@ public class ReservationServiceImpl implements ReservationService {
         if (reservation.getState() == ReservationState.CONFIRMED) {
             requireNotAlreadyPast(reservation);
         }
+        notificationService.notifyReservationCancelledByStudent(reservation);
         reservationDao.delete(reservationId);
         reservationDao.deleteClassRecordIfUpcoming(reservationId, OffsetDateTime.now());
         LOGGER.info("Reservation cancelled by student: id={}", reservationId);
@@ -345,8 +376,7 @@ public class ReservationServiceImpl implements ReservationService {
             if (reservationDao.confirm(reservationId) == 0) {
                 throw new ReservationNotFoundException(reservationId);
             }
-            reservationDao.recordClass(reservationId, reservation.getTutor().getId(), reservation.getStudent().getUserId(),
-                    reservation.getTimeEnd());
+            reservationDao.recordClass(reservation);
             LOGGER.info("Reservation confirmed: id={}", reservationId);
 
             // Notify the student only on initial confirmation, with the
@@ -355,6 +385,7 @@ public class ReservationServiceImpl implements ReservationService {
                     .orElseThrow(() -> new ReservationNotFoundException(reservationId));
             final Tutor tutor = tutorService.getPublishedById(reservation.getTutor().getId());
             emailService.sendReservationConfirmedStudentEmail(student, tutor.getUser(), reservation);
+            notificationService.notifyReservationConfirmed(reservation);
         }
 
         return reservation;

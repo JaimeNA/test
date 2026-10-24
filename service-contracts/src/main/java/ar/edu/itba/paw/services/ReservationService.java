@@ -35,6 +35,9 @@ public interface ReservationService {
     /** How often the expiration sweep runs: every hour. */
     long EXPIRE_PENDING_SWEEP_FIXED_RATE_MS = 60 * 60 * 1000L;
 
+    /** How often the sweep that invites students to review finished classes runs: every ten minutes. */
+    long REVIEW_PROMPT_SWEEP_FIXED_RATE_MS = 10 * 60 * 1000L;
+
     String NOTIFICATION_SCHEDULE = "0 0 12 * * ?";
 
     /**
@@ -133,6 +136,15 @@ public interface ReservationService {
      * @return how many requests were expired.
      */
     int expireStalePendingReservations();
+
+    /**
+     * Invites the students whose class already ended to review the tutor
+     * (an in-app notification, once per class record, per student and tutor
+     * within a sweep). Runs on a fixed schedule.
+     *
+     * @return how many finished classes were handled.
+     */
+    int notifyCompletedClasses();
 
     /**
      * Notifies the users that have a reserved class the next day.

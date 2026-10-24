@@ -2155,3 +2155,55 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     border-width: 0;
 }
 
+
+/* ---------- Notification bell ---------- */
+/* The toggle reuses .paw-navbar-avatar-toggle; its overflow is lifted so the badge can sit on the corner. */
+.paw-notification-toggle { position: relative; overflow: visible; color: var(--paw-teal-dark); }
+
+.paw-badge-unread {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 18px;
+    padding: 1px 5px;
+    font-size: 11px;
+    line-height: 1.4;
+    background: var(--paw-orange);
+    color: #fff;
+}
+
+.paw-notification-menu { width: 360px; max-width: calc(100vw - 32px); max-height: 70vh; overflow-y: auto; padding: 0; }
+
+.paw-notification-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--paw-line);
+}
+.paw-notification-header form { margin: 0; }
+
+.paw-notification-form { margin: 0; }
+
+.paw-notification-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    padding: 10px 14px;
+    border: 0;
+    border-bottom: 1px solid var(--paw-line);
+    border-left: 3px solid transparent;
+    background: var(--paw-surface);
+    color: var(--paw-ink-soft);
+    font-family: var(--paw-font-sans);
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+.paw-notification-card:hover { background: var(--paw-cream); }
+.paw-notification-card-unread { border-left-color: var(--paw-orange); color: var(--paw-ink); font-weight: 600; }
+.paw-notification-time { font-size: 12px; font-weight: 400; color: var(--paw-muted); }
+
+.paw-tutor-empty-compact { padding: 24px 16px; border: 0; }

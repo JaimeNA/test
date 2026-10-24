@@ -244,7 +244,33 @@ CREATE TABLE IF NOT EXISTS class_records (
     reservation_id BIGINT PRIMARY KEY,
     tutor_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
     student_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-    time_end TIMESTAMPTZ NOT NULL
+    time_end TIMESTAMPTZ NOT NULL,
+    -- When the student was invited to review this class (see ReservationDao);
+    -- NULL until the invitation went out. A database created before this
+    -- column gets it from migration-019-notifications.sql.
+    review_prompted_at TIMESTAMPTZ
+);
+
+-- In-app notifications (the bell). reservation_id / recurring_reservation_id
+-- have no foreign key on purpose: cancelling or expiring a reservation
+-- deletes its row and the notification about it has to survive. Owned by
+-- NotificationDao.
+CREATE TABLE IF NOT EXISTS notifications (
+    notification_id BIGSERIAL PRIMARY KEY,
+    recipient_id BIGINT NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+    actor_id BIGINT NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+    type VARCHAR(40) NOT NULL,
+    reservation_id BIGINT,
+    recurring_reservation_id BIGINT,
+    class_time TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    read_at TIMESTAMPTZ,
+    CHECK (type IN ('RESERVATION_REQUESTED', 'RESERVATION_CONFIRMED', 'RESERVATION_REJECTED',
+                    'RESERVATION_CANCELLED_BY_TUTOR', 'RESERVATION_CANCELLED_BY_STUDENT',
+                    'RESERVATION_REMINDER_STUDENT', 'RESERVATION_REMINDER_TUTOR',
+                    'REQUEST_EXPIRED_STUDENT', 'REQUEST_EXPIRED_TUTOR',
+                    'CLASS_COMPLETED_REVIEW', 'REVIEW_RECEIVED')),
+    CHECK (reservation_id IS NULL OR recurring_reservation_id IS NULL)
 );
 
 CREATE TABLE IF NOT EXISTS reviews (
@@ -300,6 +326,9 @@ CREATE INDEX IF NOT EXISTS idx_reservations_availability_id
 
 CREATE INDEX IF NOT EXISTS idx_class_records_student_tutor
     ON class_records (student_id, tutor_id);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_recipient_created
+    ON notifications (recipient_id, created_at DESC, notification_id DESC);
 
 CREATE INDEX IF NOT EXISTS idx_reviews_tutor_updated
     ON reviews (tutor_id, updated_at DESC);
