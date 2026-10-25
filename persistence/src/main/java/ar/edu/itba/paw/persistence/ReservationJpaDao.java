@@ -120,14 +120,17 @@ public class ReservationJpaDao implements ReservationDao {
 
         final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
 
-        // +1: load the entities with the tutor fetched, restore order via map
+        // +1: load the entities with the tutor, its user and its languages fetched, restore order via map
         final Map<Long, Reservation> byId = em.createQuery("""
-                SELECT r FROM Reservation r
-                JOIN FETCH r.tutor
+                SELECT DISTINCT r FROM Reservation r
+                JOIN FETCH r.tutor t
+                JOIN FETCH t.user
+                LEFT JOIN FETCH t.languages
                 WHERE r.reservationId IN :ids
                 """, Reservation.class)
             .setParameter("ids", ids)
-            .getResultStream()
+            .getResultList()
+            .stream()
             .collect(Collectors.toMap(Reservation::getReservationId, Function.identity()));
 
         final List<Reservation> items = ids.stream()
@@ -170,14 +173,16 @@ public class ReservationJpaDao implements ReservationDao {
 
         final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
 
-        // +1: load the entities with the student fetched, restore order via map
+        // +1: load the entities with the student and the languages they study fetched, restore order via map
         final Map<Long, Reservation> byId = em.createQuery("""
-                SELECT r FROM Reservation r
-                JOIN FETCH r.student
+                SELECT DISTINCT r FROM Reservation r
+                JOIN FETCH r.student s
+                LEFT JOIN FETCH s.languages
                 WHERE r.reservationId IN :ids
                 """, Reservation.class)
             .setParameter("ids", ids)
-            .getResultStream()
+            .getResultList()
+            .stream()
             .collect(Collectors.toMap(Reservation::getReservationId, Function.identity()));
 
         final List<Reservation> items = ids.stream()

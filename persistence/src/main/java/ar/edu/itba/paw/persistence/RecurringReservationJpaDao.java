@@ -236,15 +236,17 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
 
 		final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
 
-		// +1: load the entities with the tutor and its user fetched, restore order via map
+		// +1: load the entities with the tutor, its user and its languages fetched, restore order via map
 		final Map<Long, RecurringReservation> byId = em.createQuery("""
-				SELECT r FROM RecurringReservation r
+				SELECT DISTINCT r FROM RecurringReservation r
 				JOIN FETCH r.tutor t
 				JOIN FETCH t.user
+				LEFT JOIN FETCH t.languages
 				WHERE r.recurringReservationId IN :ids
 				""", RecurringReservation.class)
 			.setParameter("ids", ids)
-			.getResultStream()
+			.getResultList()
+			.stream()
 			.collect(Collectors.toMap(RecurringReservation::getRecurringReservationId, Function.identity()));
 
 		final List<RecurringReservation> items = ids.stream()
@@ -286,14 +288,16 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
 
 		final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
 
-		// +1: load the entities with the student fetched, restore order via map
+		// +1: load the entities with the student and the languages they study fetched, restore order via map
 		final Map<Long, RecurringReservation> byId = em.createQuery("""
-				SELECT r FROM RecurringReservation r
-				JOIN FETCH r.student
+				SELECT DISTINCT r FROM RecurringReservation r
+				JOIN FETCH r.student s
+				LEFT JOIN FETCH s.languages
 				WHERE r.recurringReservationId IN :ids
 				""", RecurringReservation.class)
 			.setParameter("ids", ids)
-			.getResultStream()
+			.getResultList()
+			.stream()
 			.collect(Collectors.toMap(RecurringReservation::getRecurringReservationId, Function.identity()));
 
 		final List<RecurringReservation> items = ids.stream()

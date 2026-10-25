@@ -2,17 +2,23 @@ package ar.edu.itba.paw.model;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import javax.persistence.Column;
 import javax.persistence.Convert;
 import javax.persistence.Entity;
+import javax.persistence.FetchType;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
+import javax.persistence.JoinColumn;
+import javax.persistence.OneToMany;
 import javax.persistence.Table;
 import javax.persistence.Transient;
 
@@ -86,6 +92,15 @@ public class User {
 
     @Column(nullable = false)
     private Boolean enabled;
+
+    /**
+     * The languages this user studies, read-only: {@code UserDao} owns
+     * {@code student_languages} and writes it with bulk statements. Lazy, so it
+     * only comes loaded where a query fetches it.
+     */
+    @OneToMany(fetch = FetchType.LAZY)
+    @JoinColumn(name = "student_id", insertable = false, updatable = false)
+    private List<StudentLanguage> languages = new ArrayList<>();
 
     protected User() {
         // For Hibernate.
@@ -189,6 +204,14 @@ public class User {
     public Language getNativeLanguage() { return nativeLanguage; }
     public Set<Role> getRoles() { return roles; }
     public Boolean getEnabled() { return enabled; }
+
+    /** The level this user has in {@code language}; empty when they do not study it. */
+    public Optional<ProficiencyLevel> findLevel(final Language language) {
+        return languages.stream()
+                .filter(studied -> studied.getLanguage() == language)
+                .map(StudentLanguage::getLevel)
+                .findFirst();
+    }
 
     /** The same user with {@code roles} attached; every other field is kept. */
     public User withRoles(final Set<Role> roles) {

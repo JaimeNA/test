@@ -15,6 +15,13 @@ final class NotificationRedirect {
     private static final String AS_TUTOR = "redirect:/classes?tab=TUTOR";
     private static final String AS_STUDENT = "redirect:/classes?tab=STUDENT";
 
+    /**
+     * DOM ids of the contact cards on /classes (built by the list tags from
+     * the reservation id): a confirmation lands on the tutor's card, unfolded.
+     */
+    private static final String RESERVATION_CARD = "counterpart-res-";
+    private static final String RECURRING_RESERVATION_CARD = "counterpart-rec-";
+
     private NotificationRedirect() {
     }
 
@@ -24,8 +31,8 @@ final class NotificationRedirect {
                  RESERVATION_CANCELLED_BY_STUDENT,
                  RESERVATION_REMINDER_TUTOR,
                  REQUEST_EXPIRED_TUTOR -> AS_TUTOR;
-            case RESERVATION_CONFIRMED,
-                 RESERVATION_REJECTED,
+            case RESERVATION_CONFIRMED -> AS_STUDENT + "#" + contactCard(notification);
+            case RESERVATION_REJECTED,
                  RESERVATION_CANCELLED_BY_TUTOR,
                  RESERVATION_REMINDER_STUDENT -> AS_STUDENT;
             // The request is gone: the useful next step is finding another tutor.
@@ -33,5 +40,11 @@ final class NotificationRedirect {
             case CLASS_COMPLETED_REVIEW -> "redirect:/tutors/" + notification.getActor().getUserId();
             case REVIEW_RECEIVED -> "redirect:/tutors/" + notification.getRecipient().getUserId();
         });
+    }
+
+    private static String contactCard(final Notification notification) {
+        return notification.getRecurringReservationId() != null
+                ? RECURRING_RESERVATION_CARD + notification.getRecurringReservationId()
+                : RESERVATION_CARD + notification.getReservationId();
     }
 }

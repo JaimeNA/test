@@ -5,7 +5,7 @@
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="paw" uri="http://paw.itba.edu.ar/tags/functions" %>
 <%@ attribute name="rows" required="true" rtexprvalue="true" type="java.util.List"
-             description="the recurring classes to list, each a RecurringReservationWithCounterpart" %>
+             description="the recurring classes to list, each a RecurringReservation" %>
 <%@ attribute name="tutorSide" required="false" rtexprvalue="true" type="java.lang.Boolean"
              description="true for the tutor's side (accepts/declines), false/absent for the student's" %>
 <%@ attribute name="zone" required="false" rtexprvalue="true" type="java.time.ZoneId"
@@ -17,30 +17,12 @@
 <div class="paw-myclasses-list">
     <c:forEach var="row" items="${rows}">
         <c:set var="res" value="${row}" />
-        <c:set var="counterpartId" value="${tutorSide ? row.student.userId : row.tutor.id}" />
         <div class="paw-myclasses-row">
             <div class="paw-myclasses-main">
-                <span class="paw-myclasses-with">
-                    <span class="paw-myclasses-name">
-                        <spring:message code="myclasses.withLabel" />
-                        <c:choose>
-                            <c:when test="${tutorSide}">
-                                <c:out value="${row.student.name}" />
-                            </c:when>
-                            <c:otherwise>
-                                <a href="<c:url value='/tutors/${counterpartId}'/>"><c:out value="${row.tutor.user.name}" /></a>
-                            </c:otherwise>
-                        </c:choose>
-                    </span>
-                    <c:choose>
-                        <c:when test="${tutorSide}">
-                        <a class="paw-myclasses-email" href="mailto:<c:out value='${row.student.email}' />"><c:out value="${row.student.email}" /></a>
-                        </c:when>
-                        <c:otherwise>
-                        <a class="paw-myclasses-email" href="mailto:<c:out value='${row.tutor.user.email}' />"><c:out value="${row.tutor.user.email}" /></a>
-                        </c:otherwise>
-                    </c:choose>
-                </span>
+                <div class="paw-myclasses-with">
+                    <ui:counterpartToggle id="counterpart-rec-${row.recurringReservationId}"
+                                          user="${tutorSide ? row.student : row.tutor.user}" />
+                </div>
                 <span class="paw-myclasses-when">
                     <span class="paw-myclasses-schedule">
                         <spring:message code="weekday.every.${res.getWeekday(userZone)}" />, <fmt:formatDate value="${paw:asDate(res.firstClassStartInstant)}" timeZone="${userZoneId}" type="time" timeStyle="short" /> - <fmt:formatDate value="${paw:asDate(res.firstClassEndInstant)}" timeZone="${userZoneId}" type="time" timeStyle="short" />
@@ -102,6 +84,12 @@
                     </c:otherwise>
                 </c:choose>
             </div>
+            <ui:counterpartCard id="counterpart-rec-${row.recurringReservationId}"
+                                user="${tutorSide ? row.student : row.tutor.user}"
+                                tutor="${tutorSide ? null : row.tutor}"
+                                language="${res.language}">
+                <spring:message code="weekday.every.${res.getWeekday(userZone)}" />, <fmt:formatDate value="${paw:asDate(res.firstClassStartInstant)}" timeZone="${userZoneId}" type="time" timeStyle="short" /> - <fmt:formatDate value="${paw:asDate(res.firstClassEndInstant)}" timeZone="${userZoneId}" type="time" timeStyle="short" />
+            </ui:counterpartCard>
         </div>
     </c:forEach>
 </div>

@@ -105,4 +105,5 @@
 </div>
 
 <script src="<c:url value='/assets/js/confirm-submit.js'/>"></script>
+<script src="<c:url value='/assets/js/open-card.js'/>"></script>
 <ui:footer/>

@@ -23,9 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.PageDTO;
 
@@ -255,6 +257,97 @@ class ReservationJpaDaoTest {
         assertEquals("Ana Perez", page.getItems().get(0).getStudent().getName());
         assertEquals("student@example.com", page.getItems().get(0).getStudent().getEmail());
         assertEquals(tutorId, page.getItems().get(0).getTutor().getId());
+    }
+
+    @Test
+    void findByTutorIdLoadsTheLevelTheStudentHasInTheClassLanguage() {
+        // Arrange
+        insertStudentLanguage(studentId, "en", "B1");
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        em.flush();
+        em.clear();
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.findByTutorId(tutorId, 1, 10, null);
+
+        // Assert
+        em.clear(); // detach, so lazy loading cannot mask a missing fetch
+        assertEquals(Optional.of(ProficiencyLevel.B1),
+                page.getItems().get(0).getStudent().findLevel(Language.EN));
+    }
+
+    @Test
+    void findByTutorIdLoadsNoLevelWhenTheStudentDoesNotStudyTheClassLanguage() {
+        // Arrange
+        insertStudentLanguage(studentId, "fr", "A2");
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        em.flush();
+        em.clear();
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.findByTutorId(tutorId, 1, 10, null);
+
+        // Assert
+        em.clear(); // detach, so lazy loading cannot mask a missing fetch
+        assertTrue(page.getItems().get(0).getStudent().findLevel(Language.EN).isEmpty());
+    }
+
+    @Test
+    void findByStudentIdLoadsTheTutorWithItsUserAndTheLevelsItTeaches() {
+        // Arrange
+        insertTutorLanguage(tutorId, "en", "A1", "B2");
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        em.flush();
+        em.clear();
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.findByStudentId(studentId, 1, 10);
+
+        // Assert
+        em.clear(); // detach, so lazy loading cannot mask a missing fetch
+        final Tutor loaded = page.getItems().get(0).getTutor();
+        assertEquals("Bruno Diaz", loaded.getUser().getName());
+        final TutorLanguage offered = loaded.findLanguage(Language.EN).orElseThrow(AssertionError::new);
+        assertEquals(ProficiencyLevel.A1, offered.getMinLevel());
+        assertEquals(ProficiencyLevel.B2, offered.getMaxLevel());
+    }
+
+    @Test
+    void findByTutorIdReturnsOneItemPerReservationWhenTheStudentStudiesSeveralLanguages() {
+        // Arrange
+        insertStudentLanguage(studentId, "en", "B1");
+        insertStudentLanguage(studentId, "fr", "A2");
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(12, 0), utc(13, 0), PENDING);
+
+        em.flush();
+        em.clear();
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.findByTutorId(tutorId, 1, 10, null);
+
+        // Assert
+        assertEquals(2, page.getItems().size());
+        assertEquals(2, page.getTotalItems());
+    }
+
+    @Test
+    void findByStudentIdReturnsOneItemPerReservationWhenTheTutorOffersSeveralLanguages() {
+        // Arrange
+        insertTutorLanguage(tutorId, "en", "A1", "B2");
+        insertTutorLanguage(tutorId, "fr", "A1", "B1");
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(12, 0), utc(13, 0), PENDING);
+
+        em.flush();
+        em.clear();
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.findByStudentId(studentId, 1, 10);
+
+        // Assert
+        assertEquals(2, page.getItems().size());
+        assertEquals(2, page.getTotalItems());
     }
 
     @Test
@@ -635,6 +728,20 @@ class ReservationJpaDaoTest {
     private void insertTutorProfile(final long id) {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO tutor_profiles (tutor_id, published, minutes_per_class) VALUES (?, TRUE, 60)", id);
+    }
+
+    private void insertStudentLanguage(final long forStudentId, final String languageCode, final String level) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO student_languages (student_id, language_code, level) VALUES (?, ?, ?)",
+                forStudentId, languageCode, level);
+    }
+
+    private void insertTutorLanguage(final long forTutorId, final String languageCode, final String minLevel,
+                                     final String maxLevel) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO tutor_languages (tutor_id, language_code, min_level, max_level, hourly_rate, currency) "
+                        + "VALUES (?, ?, ?, ?, ?, ?)",
+                forTutorId, languageCode, minLevel, maxLevel, PRICE, CURRENCY);
     }
 
     private long insertReservation(final long forTutorId, final long forStudentId, final OffsetDateTime start,

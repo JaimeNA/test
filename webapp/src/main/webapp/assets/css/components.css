@@ -1466,6 +1466,7 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 }
 
 .paw-myclasses-row {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1509,23 +1510,70 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     color: var(--paw-ink);
     font-weight: 600;
 }
-.paw-myclasses-with a { color: inherit; }
 .paw-myclasses-name {
     display: block;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
-/* The other party's email under their name, on both sides of a booking. */
-.paw-myclasses-email {
-    display: block;
-    font-size: 13px;
-    font-weight: 400;
-    color: var(--paw-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+/* The other party's name opens their contact dialog, on both sides of a booking. */
+.paw-myclasses-contact {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
 }
+.paw-myclasses-contact:hover { color: var(--paw-orange); }
+/* Stretched link: the name's button covers the whole row, so clicking anywhere on it unfolds the card. */
+.paw-myclasses-contact::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    cursor: pointer;
+}
+/* Above the stretched layer, so the row's actions and the card's links stay clickable. */
+.paw-myclasses-actions,
+.paw-myclasses-card {
+    position: relative;
+    z-index: 1;
+}
+.paw-myclasses-card {
+    flex-basis: 100%;
+    grid-column: 1 / -1;
+    padding-top: 12px;
+    border-top: 1px solid var(--paw-line);
+    cursor: default;
+}
+/* Contact data as caption/value pairs in a responsive grid, no box of its own. */
+.paw-myclasses-card-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px 16px;
+    margin: 0 0 12px;
+    font-size: 14px;
+    color: var(--paw-ink);
+}
+.paw-myclasses-card-item {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow-wrap: anywhere;
+}
+.paw-myclasses-card-item dt {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--paw-ink-soft);
+}
+.paw-myclasses-card-item dd { margin: 0; }
+.paw-myclasses-card-item a { color: inherit; text-decoration: underline; }
+.paw-myclasses-card-item a:hover { color: var(--paw-orange); }
 
 .paw-myclasses-when {
     min-width: 0;
