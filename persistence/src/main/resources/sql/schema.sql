@@ -200,8 +200,8 @@ CREATE TABLE IF NOT EXISTS tutor_availabilty_exceptions (
 -- migration-013-reservations-currency-varchar.sql.
 CREATE TABLE IF NOT EXISTS reservations (
     reservation_id BIGSERIAL PRIMARY KEY,
-    tutor_id BIGINT NOT NULL REFERENCES users (user_id),
-    student_id BIGINT NOT NULL REFERENCES users (user_id),
+    tutor_id BIGINT NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+    student_id BIGINT NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
     language_code VARCHAR(8) NOT NULL,
     availability_id BIGINT,
     time_start TIMESTAMPTZ NOT NULL,
@@ -357,6 +357,10 @@ WHERE NOT EXISTS (SELECT 1 FROM roles WHERE role_name = 'ROLE_STUDENT');
 INSERT INTO roles (role_name)
 SELECT 'ROLE_TUTOR' FROM (VALUES (0)) AS dummy (x)
 WHERE NOT EXISTS (SELECT 1 FROM roles WHERE role_name = 'ROLE_TUTOR');
+
+INSERT INTO roles (role_name)
+SELECT 'ROLE_ADMIN' FROM (VALUES (0)) AS dummy (x)
+WHERE NOT EXISTS (SELECT 1 FROM roles WHERE role_name = 'ROLE_ADMIN');
 
 -- Neighborhood catalog for CABA (48, alphabetical order = id order). Same
 -- criterion as roles: catalog data in the schema, idempotent insert. Seeded

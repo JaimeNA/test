@@ -161,4 +161,14 @@ public class ReviewJpaDao implements ReviewDao {
         }
         return summaries;
     }
+
+    @Override
+    public boolean delete(final long reviewId) {
+        final Review review = em.find(Review.class, reviewId);
+        if (review == null) {
+            return false;
+        }
+        em.remove(review);
+        return true;
+    }
 }

@@ -336,4 +336,14 @@
   sel = selectionFrom($date.value, $from.value, $to.value);
   paintGrid();
   if (sel) showEnrollModal();
+
+  // For the review modal
+  document.addEventListener("DOMContentLoaded", function () {
+      var modal = document.getElementById("modal-delete-review");
+      if (!modal) { return; }
+      modal.addEventListener("show.bs.modal", function (event) {
+          var form = document.getElementById("delete-review-form");
+          form.action = form.dataset.actionBase + event.relatedTarget.dataset.reviewId + "/delete";
+      });
+  });
 })();

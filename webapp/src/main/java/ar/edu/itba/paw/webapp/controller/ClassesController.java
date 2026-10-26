@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.ClassesTabDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.Reservation;
@@ -30,7 +31,7 @@ import ar.edu.itba.paw.webapp.form.ClassesPageForm;
 @Controller
 @RequestMapping("/classes")
 public class ClassesController {
-
+    
     private static final String VIEW = "classes";
 
     private final ReservationService reservationService;
@@ -45,7 +46,7 @@ public class ClassesController {
 
     @RequestMapping(method = RequestMethod.GET)
     public ModelAndView classes(
-            @RequestParam(name = "tab", defaultValue = "STUDENT") final ClassesTab tab,
+            @RequestParam(name = "tab", defaultValue = "STUDENT") final ClassesTabDTO tab,
             @RequestParam(name = "state", required = false) final ReservationState state,
             @ModelAttribute("pageForm") final ClassesPageForm pageForm,
             @ModelAttribute("currentUser") final User currentUser

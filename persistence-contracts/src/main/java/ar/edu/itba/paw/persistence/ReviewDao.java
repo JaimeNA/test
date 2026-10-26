@@ -22,4 +22,6 @@ public interface ReviewDao {
 
     /** One entry per id that has at least one review; an id with none is simply absent. */
     Map<Long, RatingSummaryDTO> getSummaries(List<Long> tutorIds);
+
+    boolean delete(final long reviewId);
 }

@@ -166,6 +166,15 @@ public class TutorController {
         return new ModelAndView("redirect:/tutors/" + id);
     }
 
+    @RequestMapping(value = "/tutors/{id:\\d+}/reviews/{reviewId:\\d+}/delete", method = RequestMethod.POST)
+    @PreAuthorize("hasPermission(#reviewId, 'review', 'admin')")
+    public ModelAndView deleteReview(
+            @PathVariable("id") final long id,
+            @PathVariable("reviewId") final long reviewId) {
+        reviewService.deleteReview(reviewId);
+        return new ModelAndView("redirect:/tutors/" + id + "#reviews");
+    }
+    
     /**
      * Idempotent, so a stale tab or a double click cannot flip the state the
      * way a toggle would. The student is always the authenticated principal.
@@ -250,6 +259,13 @@ public class TutorController {
         return new ModelAndView("redirect:/tutors/" + currentUser.getUserId());
     }
 
+    @RequestMapping(value = "/tutors/{id:\\d+}/delete", method = RequestMethod.POST)
+    @PreAuthorize("hasPermission(#id, 'tutorProfile', 'admin')")
+    public ModelAndView deleteTutor(@PathVariable("id") final long id) {
+        tutorService.delete(id);
+        return new ModelAndView("redirect:/");
+    }
+    
     /**
      * tutor-edit.jsp needs the raw {@link Tutor} too (e.g. its existing photo
      * id: {@code profilePhoto} is an upload-only {@code MultipartFile} and

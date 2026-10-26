@@ -30,4 +30,10 @@ public class RoleServiceImpl implements RoleService {
     public void assign(final long userId, final Role role) {
         roleDao.assign(userId, role);
     }
+
+    @Transactional
+    @Override
+    public void remove(long userId, Role role) {
+        roleDao.remove(userId, role);
+    }
 }

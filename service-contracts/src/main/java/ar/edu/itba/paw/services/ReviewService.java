@@ -38,4 +38,6 @@ public interface ReviewService {
 
     /** One summary per id that has at least one review; the rest are simply absent. */
     Map<Long, RatingSummaryDTO> getSummaries(List<Long> tutorIds);
+
+    void deleteReview(final long reviewId);
 }

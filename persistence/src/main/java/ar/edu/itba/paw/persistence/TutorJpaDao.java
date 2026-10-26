@@ -328,6 +328,16 @@ public class TutorJpaDao implements TutorDao {
         return count.intValue() > 0;
     }
 
+    @Override
+    public boolean delete(final long tutorId) {
+        final Tutor tutor = em.find(Tutor.class, tutorId);
+        if (tutor == null) {
+            return false;
+        }
+        em.remove(tutor);
+        return true;
+    }
+    
     private static Query bind(final Query query, final Map<String, Object> params) {
         params.forEach(query::setParameter);
         return query;

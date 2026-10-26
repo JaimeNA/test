@@ -1377,6 +1377,22 @@ class TutorJpaDaoTest {
         assertEquals(Collections.singletonList(other), ids);
     }
 
+    @Test
+    void deleteProfileOfExistingTutor() {
+        // Arrange
+        final long carla = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(carla, null, "First", true, Modality.VIRTUAL, null, JANUARY);
+
+        // Act
+        final boolean deleted = tutorDao.delete(carla);
+
+        // Assert
+        em.flush();
+        assertTrue(deleted);
+        assertEquals(0, jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM tutor_profiles WHERE tutor_id = ?", Integer.class, carla));
+    }
+
     // ---- fixture helpers (raw SQL only) ----------------------------------
 
     private static int affinityOf(final List<TutorMatchDTO> matches, final long tutorId) {

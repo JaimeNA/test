@@ -20,6 +20,7 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReviewAlreadyExistsException;
 import ar.edu.itba.paw.model.exceptions.ReviewNotAllowedException;
+import ar.edu.itba.paw.model.exceptions.ReviewNotFoundException;
 import ar.edu.itba.paw.persistence.ReviewDao;
 
 @Service
@@ -106,5 +107,12 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     public Map<Long, RatingSummaryDTO> getSummaries(final List<Long> tutorIds) {
         return reviewDao.getSummaries(tutorIds);
+    }
+    @Override
+    @Transactional
+    public void deleteReview(final long reviewId) {
+        if (!reviewDao.delete(reviewId)) {
+            throw new ReviewNotFoundException(reviewId);
+        }
     }
 }

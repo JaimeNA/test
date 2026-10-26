@@ -26,6 +26,11 @@ public class RoleJpaDao implements RoleDao {
                     + "JOIN user_roles ur ON ur.role_id = r.role_id "
                     + "WHERE ur.user_id = :userId";
 
+    private static final String REMOVE =
+        "DELETE FROM user_roles "
+        + "WHERE user_id = :userId "
+        + "AND role_id = (SELECT r.role_id FROM roles r WHERE r.role_name = :roleName)";
+
     // No ON CONFLICT: HSQLDB (used in tests, sql.syntax_pgs=true) doesn't
     // support it even in Postgres syntax mode. WHERE NOT EXISTS is idempotent
     // in both engines, same pattern as the catalog seeds in schema.sql.
@@ -60,4 +65,12 @@ public class RoleJpaDao implements RoleDao {
                 .setParameter("roleName", role.authority())
                 .executeUpdate();
     }
+	
+	@Override
+	public void remove(final long userId, final Role role) {
+		em.createNativeQuery(REMOVE)
+				.setParameter("userId", userId)
+				.setParameter("roleName", role.authority())
+				.executeUpdate();
+	}
 }
