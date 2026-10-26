@@ -260,7 +260,7 @@
                                 <p class="paw-review-text"><c:out value="${review.comment}" /></p>
                             </c:if>
                             <sec:authorize access="hasRole('ROLE_ADMIN')">
-                                <button type="button" class="paw-btn paw-btn-ghost paw-btn-sm"
+                                <button type="button" class="paw-btn paw-btn-oncolor paw-btn-sm"
                                         data-bs-toggle="modal" data-bs-target="#modal-delete-review"
                                         data-review-id="${review.reviewId}"
                                         data-review-author="<c:out value='${review.authorName}'/>">
