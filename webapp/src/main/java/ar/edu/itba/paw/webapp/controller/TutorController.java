@@ -166,6 +166,15 @@ public class TutorController {
         return new ModelAndView("redirect:/tutors/" + id);
     }
 
+    @RequestMapping(value = "/tutors/{id:\\d+}/reviews/{reviewId:\\d+}/delete", method = RequestMethod.POST)
+    @PreAuthorize("hasPermission(#reviewId, 'review', 'admin')")
+    public ModelAndView deleteReview(
+            @PathVariable("id") final long id,
+            @PathVariable("reviewId") final long reviewId) {
+        reviewService.deleteReview(reviewId);
+        return new ModelAndView("redirect:/tutors/" + id + "#reviews");
+    }
+    
     /**
      * Idempotent, so a stale tab or a double click cannot flip the state the
      * way a toggle would. The student is always the authenticated principal.

@@ -219,6 +219,22 @@ class ReviewJpaDaoTest {
         assertTrue(summaries.isEmpty());
     }
 
+    @Test
+    void deleteReview() {
+        // Arrange
+        insertReview(tutorId, studentId, 4, null);
+        final long reviewId = reviewIdFor(tutorId, studentId);
+
+        // Act
+        final boolean deleted = reviewDao.delete(reviewId);
+
+        // Assert
+        em.flush();
+        assertTrue(deleted);
+        assertEquals(0, jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM reviews WHERE review_id = ?", Integer.class, reviewId));
+    }
+
     // --- fixture helpers (raw SQL only) ---
 
     private long insertUser(final String email, final String name) {

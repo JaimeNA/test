@@ -259,6 +259,14 @@
                             <c:if test="${not empty review.comment}">
                                 <p class="paw-review-text"><c:out value="${review.comment}" /></p>
                             </c:if>
+                            <sec:authorize access="hasRole('ROLE_ADMIN')">
+                                <button type="button" class="paw-btn paw-btn-ghost paw-btn-sm"
+                                        data-bs-toggle="modal" data-bs-target="#modal-delete-review"
+                                        data-review-id="${review.reviewId}"
+                                        data-review-author="<c:out value='${review.authorName}'/>">
+                                    <spring:message code="tutor.detail.reviewDelete" />
+                                </button>
+                            </sec:authorize>
                         </div>
                     </c:forEach>
 
@@ -459,7 +467,7 @@
         </div>
     </div>
     </c:if>
-
+    <!-- TODO: Move these into a tag to avoid repeating code -->
     <sec:authorize access="hasRole('ROLE_ADMIN')">
         <div class="modal fade" id="modal-delete-tutor" tabindex="-1" aria-labelledby="modal-delete-tutor-label" aria-hidden="true">
             <div class="modal-dialog">
@@ -484,6 +492,39 @@
                             </button>
                             <button type="submit" class="paw-btn paw-btn-primary paw-btn-md">
                                 <spring:message code="tutor.detail.delete" />
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </sec:authorize>
+
+    <sec:authorize access="hasRole('ROLE_ADMIN')">
+        <div class="modal fade" id="modal-delete-review" tabindex="-1" aria-labelledby="modal-delete-review-label" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content paw-modal-content">
+                    <form id="delete-review-form" method="post"
+                        data-action-base="${pageContext.request.contextPath}/tutors/${tutor.id}/reviews/">
+                        <c:if test="${not empty _csrf}">
+                            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                        </c:if>
+                        <div class="modal-header">
+                            <h3 class="modal-title paw-modal-title" id="modal-delete-review-label">
+                                <spring:message code="tutor.detail.reviewDeleteTitle" />
+                            </h3>
+                            <spring:message var="closeText" code="tutor.detail.close" htmlEscape="false" />
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<c:out value='${closeText}'/>"></button>
+                        </div>
+                        <div class="modal-body paw-modal-body">
+                            <p><spring:message code="tutor.detail.reviewDeleteConfirm" /></p>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="paw-btn paw-btn-ghost paw-btn-md" data-bs-dismiss="modal">
+                                <spring:message code="tutor.detail.deleteCancel" />
+                            </button>
+                            <button type="submit" class="paw-btn paw-btn-primary paw-btn-md">
+                                <spring:message code="tutor.detail.reviewDelete" />
                             </button>
                         </div>
                     </form>
