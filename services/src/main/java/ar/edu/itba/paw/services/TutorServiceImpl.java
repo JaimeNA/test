@@ -63,6 +63,7 @@ public class TutorServiceImpl implements TutorService {
 
     private final TutorDao tutorDao;
     private final UserService userService;
+    private final RoleService roleService;
     private final NeighborhoodService neighborhoodService;
     private final LanguageNameMatcher languageNameMatcher;
     private final ReviewService reviewService;
@@ -71,12 +72,14 @@ public class TutorServiceImpl implements TutorService {
     @Autowired
     public TutorServiceImpl(final TutorDao tutorDao,
             final UserService userService,
+            final RoleService roleService,
             final NeighborhoodService neighborhoodService,
             final LanguageNameMatcher languageNameMatcher,
             final ReviewService reviewService,
             final CertificateService certificateService) {
         this.tutorDao = tutorDao;
         this.userService = userService;
+        this.roleService = roleService;
         this.neighborhoodService = neighborhoodService;
         this.languageNameMatcher = languageNameMatcher;
         this.reviewService = reviewService;
@@ -396,6 +399,17 @@ public class TutorServiceImpl implements TutorService {
     public void removeFavorite(final User student, final Tutor tutor) {
         tutorDao.removeFavorite(student, tutor);
         LOGGER.info("Tutor unfavorited: studentId={}, tutorId={}", student.getUserId(), tutor.getId());
+    }
+    
+    @Transactional
+    @Override
+    public void delete(long tutorId) {
+        if (!tutorDao.delete(tutorId)) {
+            throw new TutorNotFoundException(tutorId); 
+        }
+
+        // Remove the TUTOR role from the user
+        roleService.remove(tutorId, Role.TUTOR);
     }
 
     @Transactional(readOnly = true)

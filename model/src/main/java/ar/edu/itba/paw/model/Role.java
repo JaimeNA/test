@@ -8,7 +8,8 @@ package ar.edu.itba.paw.model;
 public enum Role {
 
     STUDENT,
-    TUTOR;
+    TUTOR,
+    ADMIN;
 
     public String authority() {
         return "ROLE_" + name();

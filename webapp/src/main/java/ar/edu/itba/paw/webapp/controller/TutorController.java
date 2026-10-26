@@ -250,6 +250,13 @@ public class TutorController {
         return new ModelAndView("redirect:/tutors/" + currentUser.getUserId());
     }
 
+    @RequestMapping(value = "/tutors/{id:\\d+}/delete", method = RequestMethod.POST)
+    @PreAuthorize("hasPermission(#id, 'tutorProfile', 'admin')")
+    public ModelAndView deleteTutor(@PathVariable("id") final long id) {
+        tutorService.delete(id);
+        return new ModelAndView("redirect:/");
+    }
+    
     /**
      * tutor-edit.jsp needs the raw {@link Tutor} too (e.g. its existing photo
      * id: {@code profilePhoto} is an upload-only {@code MultipartFile} and

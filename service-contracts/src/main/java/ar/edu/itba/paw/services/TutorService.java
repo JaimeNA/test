@@ -189,4 +189,6 @@ public interface TutorService {
 
     /** Whether the student marked the tutor as favorite. */
     boolean isFavorite(User student, Tutor tutor);
+
+    void delete(long tutorId);
 }

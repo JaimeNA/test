@@ -117,5 +117,7 @@ public interface TutorDao {
     /** Deletes the favorite; a pair that was not stored changes nothing. */
     void removeFavorite(User student, Tutor tutor);
 
+    boolean delete(final long tutorId);
+
     boolean isFavorite(User student, Tutor tutor);
 }

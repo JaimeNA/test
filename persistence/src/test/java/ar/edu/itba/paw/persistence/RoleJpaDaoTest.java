@@ -113,6 +113,20 @@ class RoleJpaDaoTest {
         assertEquals(List.of(Role.STUDENT.authority(), Role.TUTOR.authority()), storedRoles());
     }
 
+    @Test
+    void removeRoleFromUser() {
+        // Arrange
+        insertRole(Role.STUDENT);
+        insertRole(Role.TUTOR);
+
+        // Act
+        roleDao.remove(userId, Role.TUTOR);
+
+        // Assert
+        em.flush();
+        assertEquals(List.of(Role.STUDENT.authority()), storedRoles());
+    }
+
     private void insertRole(final Role role) {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO user_roles (user_id, role_id) SELECT ?, role_id FROM roles WHERE role_name = ?",

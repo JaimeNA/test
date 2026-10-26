@@ -1,4 +1,4 @@
-package ar.edu.itba.paw.webapp.controller;
+package ar.edu.itba.paw.model.dto;
 
 /**
  * Which side of their classes a user is looking at: the ones they booked from
@@ -6,7 +6,7 @@ package ar.edu.itba.paw.webapp.controller;
  * Spring converts, so an unknown tab answers 400 instead of silently opening
  * some default one.
  */
-public enum ClassesTab {
+public enum ClassesTabDTO {
     STUDENT,
     TUTOR
 }

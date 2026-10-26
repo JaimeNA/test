@@ -99,6 +99,15 @@
                         <ui:favoriteButton tutorId="${tutor.id}" favorite="${favorite}" />
                     </div>
                 </c:if>
+                <sec:authorize access="hasRole('ROLE_ADMIN')">
+                    <spring:message var="deleteTutorText" code="tutor.detail.delete" htmlEscape="false" />
+                    <div class="paw-header-action">
+                        <button type="button" class="paw-btn paw-btn-ghost paw-btn-md"
+                                data-bs-toggle="modal" data-bs-target="#modal-delete-tutor">
+                            <c:out value="${deleteTutorText}" />
+                        </button>
+                    </div>
+                </sec:authorize>
             </div>
         </header>
 
@@ -450,6 +459,38 @@
         </div>
     </div>
     </c:if>
+
+    <sec:authorize access="hasRole('ROLE_ADMIN')">
+        <div class="modal fade" id="modal-delete-tutor" tabindex="-1" aria-labelledby="modal-delete-tutor-label" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content paw-modal-content">
+                    <form method="post" action="${pageContext.request.contextPath}/tutors/${tutor.id}/delete">
+                        <c:if test="${not empty _csrf}">
+                            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                        </c:if>
+                        <div class="modal-header">
+                            <h3 class="modal-title paw-modal-title" id="modal-delete-tutor-label">
+                                <spring:message code="tutor.detail.deleteTitle" />
+                            </h3>
+                            <spring:message var="closeText" code="tutor.detail.close" htmlEscape="false" />
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<c:out value='${closeText}'/>"></button>
+                        </div>
+                        <div class="modal-body paw-modal-body">
+                            <p><spring:message code="tutor.detail.deleteConfirm" arguments="${tutor.user.name}" /></p>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="paw-btn paw-btn-ghost paw-btn-md" data-bs-dismiss="modal">
+                                <spring:message code="tutor.detail.deleteCancel" />
+                            </button>
+                            <button type="submit" class="paw-btn paw-btn-primary paw-btn-md">
+                                <spring:message code="tutor.detail.delete" />
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </sec:authorize>
 </div>
 
 <script src="<c:url value='/assets/js/select.js'/>"></script>
