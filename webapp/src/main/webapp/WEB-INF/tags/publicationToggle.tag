@@ -18,36 +18,15 @@
             <spring:message code="tutor.pause.action" />
         </button>
 
-        <div class="modal fade" id="modal-pause-publication" tabindex="-1" aria-labelledby="modal-pause-publication-label" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content paw-modal-content">
-                    <form method="post" action="<c:url value='/tutor/profile/pause'/>">
-                        <c:if test="${not empty _csrf}">
-                            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
-                        </c:if>
-                        <div class="modal-header">
-                            <h3 class="modal-title paw-modal-title" id="modal-pause-publication-label">
-                                <spring:message code="tutor.pause.confirmTitle" />
-                            </h3>
-                            <spring:message var="closeText" code="tutor.detail.close" htmlEscape="false" />
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<c:out value='${closeText}'/>"></button>
-                        </div>
-                        <div class="modal-body paw-modal-body">
-                            <p><spring:message code="tutor.pause.confirmText" /></p>
-                            <p><spring:message code="tutor.pause.confirmKeeps" /></p>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="paw-btn paw-btn-ghost paw-btn-md" data-bs-dismiss="modal">
-                                <spring:message code="tutor.pause.cancel" />
-                            </button>
-                            <button type="submit" class="paw-btn paw-btn-primary paw-btn-md">
-                                <spring:message code="tutor.pause.action" />
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
+        <spring:message var="pauseTitleText" code="tutor.pause.confirmTitle" htmlEscape="false" />
+        <spring:message var="pauseText" code="tutor.pause.action" htmlEscape="false" />
+        <spring:message var="pauseCancelText" code="tutor.pause.cancel" htmlEscape="false" />
+        <c:url var="pauseUrl" value="/tutor/profile/pause" />
+        <ui:confirmModal id="modal-pause-publication" title="${pauseTitleText}" action="${pauseUrl}"
+                         confirmText="${pauseText}" cancelText="${pauseCancelText}">
+            <p><spring:message code="tutor.pause.confirmText" /></p>
+            <p><spring:message code="tutor.pause.confirmKeeps" /></p>
+        </ui:confirmModal>
     </c:when>
     <c:otherwise>
         <div class="paw-paused-notice" role="status">

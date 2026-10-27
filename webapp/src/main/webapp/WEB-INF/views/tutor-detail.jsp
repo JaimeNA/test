@@ -484,70 +484,28 @@
         </div>
     </div>
     </c:if>
-    <!-- TODO: Move these into a tag to avoid repeating code -->
     <sec:authorize access="hasRole('ROLE_ADMIN')">
-        <div class="modal fade" id="modal-delete-tutor" tabindex="-1" aria-labelledby="modal-delete-tutor-label" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content paw-modal-content">
-                    <form method="post" action="${pageContext.request.contextPath}/tutors/${tutor.id}/delete">
-                        <c:if test="${not empty _csrf}">
-                            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
-                        </c:if>
-                        <div class="modal-header">
-                            <h3 class="modal-title paw-modal-title" id="modal-delete-tutor-label">
-                                <spring:message code="tutor.detail.deleteTitle" />
-                            </h3>
-                            <spring:message var="closeText" code="tutor.detail.close" htmlEscape="false" />
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<c:out value='${closeText}'/>"></button>
-                        </div>
-                        <div class="modal-body paw-modal-body">
-                            <p><spring:message code="tutor.detail.deleteConfirm" arguments="${tutor.user.name}" /></p>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="paw-btn paw-btn-ghost paw-btn-md" data-bs-dismiss="modal">
-                                <spring:message code="tutor.detail.deleteCancel" />
-                            </button>
-                            <button type="submit" class="paw-btn paw-btn-primary paw-btn-md">
-                                <spring:message code="tutor.detail.delete" />
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </sec:authorize>
+        <spring:message var="deleteCancelText" code="tutor.detail.deleteCancel" htmlEscape="false" />
 
-    <sec:authorize access="hasRole('ROLE_ADMIN')">
-        <div class="modal fade" id="modal-delete-review" tabindex="-1" aria-labelledby="modal-delete-review-label" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content paw-modal-content">
-                    <form id="delete-review-form" method="post"
-                        data-action-base="${pageContext.request.contextPath}/tutors/${tutor.id}/reviews/">
-                        <c:if test="${not empty _csrf}">
-                            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
-                        </c:if>
-                        <div class="modal-header">
-                            <h3 class="modal-title paw-modal-title" id="modal-delete-review-label">
-                                <spring:message code="tutor.detail.reviewDeleteTitle" />
-                            </h3>
-                            <spring:message var="closeText" code="tutor.detail.close" htmlEscape="false" />
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<c:out value='${closeText}'/>"></button>
-                        </div>
-                        <div class="modal-body paw-modal-body">
-                            <p><spring:message code="tutor.detail.reviewDeleteConfirm" /></p>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="paw-btn paw-btn-ghost paw-btn-md" data-bs-dismiss="modal">
-                                <spring:message code="tutor.detail.deleteCancel" />
-                            </button>
-                            <button type="submit" class="paw-btn paw-btn-primary paw-btn-md">
-                                <spring:message code="tutor.detail.reviewDelete" />
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
+        <spring:message var="deleteTutorTitleText" code="tutor.detail.deleteTitle" htmlEscape="false" />
+        <c:url var="deleteTutorUrl" value="/tutors/${tutor.id}/delete" />
+        <ui:confirmModal id="modal-delete-tutor" title="${deleteTutorTitleText}" action="${deleteTutorUrl}"
+                         confirmText="${deleteTutorText}" cancelText="${deleteCancelText}">
+            <p><spring:message code="tutor.detail.deleteConfirm" arguments="${tutor.user.name}" /></p>
+        </ui:confirmModal>
+
+        <%-- No fixed action: tutor-detail.js completes data-action-base with the
+             id of the review whose button opened it. Not c:url: on a session
+             without its cookie yet it appends ;jsessionid=..., and the id would
+             land after it. --%>
+        <spring:message var="deleteReviewTitleText" code="tutor.detail.reviewDeleteTitle" htmlEscape="false" />
+        <spring:message var="deleteReviewText" code="tutor.detail.reviewDelete" htmlEscape="false" />
+        <ui:confirmModal id="modal-delete-review" formId="delete-review-form"
+                         actionBase="${pageContext.request.contextPath}/tutors/${tutor.id}/reviews/"
+                         title="${deleteReviewTitleText}" confirmText="${deleteReviewText}"
+                         cancelText="${deleteCancelText}">
+            <p><spring:message code="tutor.detail.reviewDeleteConfirm" /></p>
+        </ui:confirmModal>
     </sec:authorize>
 </div>
 
