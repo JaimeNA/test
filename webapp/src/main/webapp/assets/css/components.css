@@ -436,21 +436,25 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
     flex-shrink: 0;
 }
 
-.paw-layout { display: grid; grid-template-columns: 280px 1fr; gap: 26px; align-items: start; }
+.paw-layout { display: grid; grid-template-columns: 300px 1fr; gap: 26px; align-items: start; }
 .paw-results { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
 
-/* Sticky, but never taller than the viewport: otherwise the footer with the
-   "apply" button only comes into view once the results column has ended. */
-.paw-filters { background: var(--paw-surface); border: 1px solid var(--paw-line); overflow: hidden; position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow-y: auto; }
-.paw-filters-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; }
+.paw-filters { background: var(--paw-surface); border: 1px solid var(--paw-line); position: sticky; top: 20px; }
+.paw-filters-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; }
 .paw-filters-bar .paw-btn { flex-shrink: 0; }
 .paw-filters-body { transition: max-height 0.32s ease, opacity 0.2s ease; overflow: hidden; max-height: 900px; opacity: 1; }
 .paw-filters-body[data-collapsed="true"] { max-height: 0; opacity: 0; }
-.paw-filters-grid { display: grid; grid-template-columns: 1fr; gap: 18px; align-items: start; border-top: 1px dashed var(--paw-line); padding: 18px 20px 0; }
-.paw-filters-day-band { display: flex; flex-direction: column; gap: 8px; }
-.paw-filters-day-band select { width: 100%; padding: 10px 8px; font-size: 14px; }
+.paw-filters-grid { display: grid; grid-template-columns: 1fr; gap: 14px; align-items: start; border-top: 1px dashed var(--paw-line); padding: 16px 20px 0; }
+/* Short controls share a row (language + level, day + time of day) so the whole
+   panel fits in the viewport without scrolling. */
+.paw-filters-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.paw-filters-pair-lang { grid-template-columns: 3fr 2fr; }
+/* Half-width columns would make the option list as narrow as the column: let it
+   grow to its content, and open the right-hand one towards the left so it stays
+   inside the panel. */
+.paw-filters-pair .paw-select-panel { width: max-content; min-width: 100%; max-width: 240px; }
+.paw-filters-pair > :last-child .paw-select-panel { left: auto; right: 0; }
 .paw-filters-grid .paw-field-label { font-family: var(--paw-font-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--paw-muted); font-weight: normal; }
-.paw-btn-for-you { width: 100%; justify-content: center; }
 
 .paw-filters-modality { display: flex; flex-wrap: wrap; gap: 8px; }
 .paw-checkbox-pill {
@@ -496,17 +500,20 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 /* Same footprint as the chip it replaces while the ceiling is being typed. */
 #filter-price-input { width: 100%; }
 .paw-range { width: 100%; accent-color: var(--paw-teal); }
-.paw-filters-footer { display: flex; flex-direction: column; gap: 10px; border-top: 1px dashed var(--paw-line); padding: 16px 20px; margin: 0; }
+.paw-filters-footer { display: flex; flex-direction: column; gap: 10px; border-top: 1px dashed var(--paw-line); padding: 14px 20px; margin: 0; }
 .paw-filters-footer span { font-size: 14px; color: var(--paw-ink-soft); }
 .paw-filters-footer .paw-btn { width: 100%; justify-content: center; }
+.paw-filters-actions { display: flex; gap: 8px; }
+.paw-filters-actions .paw-btn { flex: 1; width: auto; }
 
 @media (max-width: 900px) {
     .paw-layout { grid-template-columns: 1fr; }
-    .paw-filters { position: static; max-height: none; overflow-y: visible; }
+    .paw-filters { position: static; }
 }
 @media (max-width: 600px) {
-    .paw-search-bar { gap: 8px; }
-    .paw-search-btn { padding: 14px 16px; }
+    .paw-search-bar { gap: 8px; flex-wrap: wrap; }
+    .paw-filters-search { flex-basis: 100%; }
+    .paw-search-btn { padding: 14px 16px; flex: 1; justify-content: center; }
 }
 
 /* ---------- Modals (booking, tutor sign-up) ---------- */
@@ -626,7 +633,27 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-category-toggles { flex-wrap: wrap; }
 .paw-category-toggles .paw-mode-toggle { flex: 0 1 auto; padding: 9px 14px; font-size: 13px; }
 .paw-category-toggles .paw-mode-toggle:disabled { opacity: 0.45; cursor: not-allowed; }
-.paw-filters-grid summary { cursor: pointer; }
+/* Categories: a <details> styled as the select buttons, whose panel floats. */
+.paw-popover { position: relative; }
+.paw-popover > summary { list-style: none; }
+.paw-popover > summary::-webkit-details-marker { display: none; }
+.paw-popover[open] > summary { border-color: var(--paw-teal); box-shadow: 0 0 0 3px rgba(31,77,70,0.12); }
+.paw-popover[open] .paw-select-caret { transform: rotate(180deg); }
+/* Wider than the sidebar on purpose: category names are long, so in the sidebar's
+   own width they would stack one per row. It opens over the results instead. */
+.paw-popover .paw-popover-panel { padding: 12px; max-height: none; overflow: visible; right: auto; width: 520px; }
+.paw-popover .paw-filters-modality { gap: 6px; }
+.paw-popover .paw-checkbox-pill { padding: 5px 11px; font-size: 13px; }
+@media (max-width: 900px) {
+    .paw-popover .paw-popover-panel { right: 0; width: auto; }
+}
+.paw-popover-count {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 20px; height: 20px; padding: 0 6px; margin-left: 8px;
+    font-size: 12px; font-weight: 600; line-height: 1;
+    color: var(--paw-surface); background: var(--paw-teal); border-radius: 999px;
+}
+.paw-popover-count[hidden] { display: none; }
 
 .paw-newtutor-avail-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-bottom: 8px; }
 .paw-newtutor-hours { display: flex; align-items: center; gap: 10px; }
@@ -1107,7 +1134,6 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
    animation */
 .paw-filters-body { overflow: visible; }
 .paw-filters-body[data-collapsed="true"] { overflow: hidden; }
-.paw-filters-day-band > .paw-select { width: 100%; }
 .paw-range {
     -webkit-appearance: none;
     appearance: none;

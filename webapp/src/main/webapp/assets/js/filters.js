@@ -97,6 +97,29 @@
   }
 
   // -------------------------------------------------------------------
+  // Categories popover: the count of checked boxes shows on the closed
+  // button, and it closes on an outside click or Escape like the selects.
+  // -------------------------------------------------------------------
+  var $categories = document.getElementById("filter-categories");
+  var $categoriesCount = document.getElementById("filter-categories-count");
+  if ($categories && $categoriesCount) {
+    $categories.addEventListener("change", function () {
+      var checked = $categories.querySelectorAll("input:checked").length;
+      $categoriesCount.textContent = checked;
+      $categoriesCount.hidden = checked === 0;
+    });
+    document.addEventListener("click", function (e) {
+      if (!$categories.contains(e.target)) $categories.open = false;
+    });
+    $categories.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") {
+        $categories.open = false;
+        $categories.querySelector("summary").focus();
+      }
+    });
+  }
+
+  // -------------------------------------------------------------------
   // Tutor quiz / assistant banner dismiss & restore
   // -------------------------------------------------------------------
   var $quizBanner = document.getElementById("quiz-banner");
