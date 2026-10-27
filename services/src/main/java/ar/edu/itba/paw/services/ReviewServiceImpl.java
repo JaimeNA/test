@@ -89,6 +89,12 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Transactional(readOnly = true)
     @Override
+    public Optional<Review> findById(long reviewId) {
+        return reviewDao.findById(reviewId);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
     public PageDTO<Review> getReviews(final long tutorId, final int page, final int pageSize) {
         final int totalItems = reviewDao.countByTutor(tutorId);
         final List<Review> items = totalItems == 0

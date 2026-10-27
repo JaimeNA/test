@@ -90,6 +90,10 @@ public class ReviewJpaDao implements ReviewDao {
     }
 
     @Override
+    public Optional<Review> findById(long reviewId) {
+        return Optional.ofNullable(em.find(Review.class, reviewId));
+    }
+    @Override
     public List<Review> findByTutor(final long tutorId, final int page, final int pageSize) {
         return rows(scalarQuery(SELECT_BY_TUTOR)
                 .setParameter("tutorId", tutorId)
