@@ -63,6 +63,18 @@
         <spring:message var="publishedSuccessText" code="tutor.detail.publishedSuccess" arguments="${tutor.user.name}" htmlEscape="false" />
         <div class="paw-form-success" role="status"><c:out value="${publishedSuccessText}" /></div>
     </c:if>
+    <c:if test="${publicationPaused}">
+        <div class="paw-form-success" role="status"><spring:message code="tutor.pause.pausedSuccess" /></div>
+    </c:if>
+    <c:if test="${publicationResumed}">
+        <div class="paw-form-success" role="status"><spring:message code="tutor.pause.resumedSuccess" /></div>
+    </c:if>
+
+    <%-- Only the tutor ever sees a paused profile (TutorService#getVisibleById):
+         say why students do not, what it keeps, and how to undo it. --%>
+    <c:if test="${isOwnProfile and not tutor.published}">
+        <ui:publicationToggle published="${false}" />
+    </c:if>
 
     <c:if test="${reservationSuccess}">
         <spring:message var="resSuccessTitle" code="reservation.success.title" htmlEscape="false" />
@@ -97,6 +109,11 @@
                 <c:if test="${!isOwnProfile}">
                     <div class="paw-header-action">
                         <ui:favoriteButton tutorId="${tutor.id}" favorite="${favorite}" />
+                    </div>
+                </c:if>
+                <c:if test="${isOwnProfile and tutor.published}">
+                    <div class="paw-header-action">
+                        <ui:publicationToggle published="${true}" />
                     </div>
                 </c:if>
                 <sec:authorize access="hasRole('ROLE_ADMIN')">

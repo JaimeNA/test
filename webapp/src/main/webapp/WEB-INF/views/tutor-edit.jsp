@@ -21,10 +21,25 @@
     <a class="paw-back-link" href="<c:url value='/tutors/${currentUser.userId}'/>"><spring:message code="tutor.edit.back" /></a>
 
     <header class="paw-header">
-        <span class="paw-eyebrow"><spring:message code="tutor.edit.eyebrow" /></span>
-        <spring:message var="editTutorHeadingText" code="tutor.edit.heading" htmlEscape="false" />
-        <ui:heading level="1" text="${editTutorHeadingText}" />
+        <div class="paw-header-row">
+            <div class="paw-header-title">
+                <span class="paw-eyebrow"><spring:message code="tutor.edit.eyebrow" /></span>
+                <spring:message var="editTutorHeadingText" code="tutor.edit.heading" htmlEscape="false" />
+                <ui:heading level="1" text="${editTutorHeadingText}" />
+            </div>
+            <c:if test="${tutor.published}">
+                <div class="paw-header-action">
+                    <ui:publicationToggle published="${true}" />
+                </div>
+            </c:if>
+        </div>
     </header>
+
+    <%-- Outside the profile form: pausing or resuming is its own action, and a
+         form cannot be nested in another. --%>
+    <c:if test="${not tutor.published}">
+        <ui:publicationToggle published="${false}" />
+    </c:if>
 
     <form:form method="post" modelAttribute="tutorProfileForm"
                 id="new-tutor-form" cssClass="paw-newtutor-form" enctype="multipart/form-data">

@@ -5,6 +5,7 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -92,7 +93,8 @@ public class TutorServiceImpl implements TutorService {
         // tutor_profiles.tutor_id is the user's own id (1:1, no surrogate),
         // so a second publish would otherwise reach the DAO and blow up on
         // the primary key: catch it here as the domain rule it actually is.
-        if (tutorDao.findPublishedById(userId).isPresent()) {
+        // A paused profile still holds that key, so it counts as well.
+        if (tutorDao.findById(userId).isPresent()) {
             throw new AlreadyTutorException(userId);
         }
         requireNoRepeatedLanguage(publication.getLanguages());
@@ -251,16 +253,56 @@ public class TutorServiceImpl implements TutorService {
     public Tutor getPublishedById(final long tutorId) {
         final Tutor tutor = tutorDao.findPublishedById(tutorId)
                 .orElseThrow(() -> new TutorNotFoundException(tutorId));
+        return withRating(tutor);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Tutor getById(final long tutorId) {
+        return withRating(requireProfile(tutorId));
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Tutor getVisibleById(final long tutorId, final Long viewerId) {
+        return withRating(requireVisible(tutorId, viewerId));
+    }
+
+    /** A paused profile is hidden from everyone but its own tutor. */
+    private Tutor requireVisible(final long tutorId, final Long viewerId) {
+        return tutorDao.findById(tutorId)
+                .filter(tutor -> tutor.isPublished() || Objects.equals(viewerId, tutorId))
+                .orElseThrow(() -> new TutorNotFoundException(tutorId));
+    }
+
+    private Tutor requireProfile(final long tutorId) {
+        return tutorDao.findById(tutorId).orElseThrow(() -> new TutorNotFoundException(tutorId));
+    }
+
+    private Tutor withRating(final Tutor tutor) {
         return tutor.toBuilder()
-                .rating(reviewService.getSummary(tutorId))
+                .rating(reviewService.getSummary(tutor.getId()))
                 .build();
     }
 
     @Transactional
     @Override
+    public void pausePublication(final long tutorId) {
+        tutorDao.updatePublished(requireProfile(tutorId), false);
+        LOGGER.info("Tutor publication paused: tutorId={}", tutorId);
+    }
+
+    @Transactional
+    @Override
+    public void resumePublication(final long tutorId) {
+        tutorDao.updatePublished(requireProfile(tutorId), true);
+        LOGGER.info("Tutor publication resumed: tutorId={}", tutorId);
+    }
+
+    @Transactional
+    @Override
     public Tutor updateProfile(final long tutorId, final TutorPublicationDTO publication) {
-        final Tutor current = tutorDao.findPublishedById(tutorId)
-                .orElseThrow(() -> new TutorNotFoundException(tutorId));
+        final Tutor current = requireProfile(tutorId);
         requireNoRepeatedLanguage(publication.getLanguages());
         requireAtMostMaxCategories(publication.getCategories());
         requireCertificatesOfOfferedLanguages(publication);
@@ -287,8 +329,7 @@ public class TutorServiceImpl implements TutorService {
                 + "certificatesDeleted={}, ranges={}", tutorId, publication.getLanguages().size(),
                 publication.getCertificates().size(), deletedCertificates, availability.size());
 
-        return tutorDao.findPublishedById(tutorId)
-                .orElseThrow(() -> new TutorNotFoundException(tutorId))
+        return requireProfile(tutorId)
                 .toBuilder()
                 .user(account)
                 .build();
@@ -355,9 +396,8 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional(readOnly = true)
     @Override
-    public Certificate getCertificate(final long tutorId, final Language language) {
-        final Tutor tutor = tutorDao.findPublishedById(tutorId)
-                .orElseThrow(() -> new TutorNotFoundException(tutorId));
+    public Certificate getCertificate(final long tutorId, final Language language, final Long viewerId) {
+        final Tutor tutor = requireVisible(tutorId, viewerId);
         final TutorLanguage certified = tutor.findLanguage(language)
                 .filter(TutorLanguage::hasCertificate)
                 .orElseThrow(() -> new CertificateNotFoundException(tutorId, language));

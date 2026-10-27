@@ -498,7 +498,7 @@ class ReservationServiceImplTest {
     @Test
     void theBookingCalendarStartsTomorrowInTheViewersZone() {
         // Arrange
-        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+        when(tutorService.getVisibleById(TUTOR_ID, STUDENT_ID)).thenReturn(tutor());
         when(reservationDao.findActiveByTutorIdBetween(anyLong(), any(), any()))
                 .thenReturn(Collections.emptyList());
         final LocalDate viewersTomorrow = LocalDate.now(MADRID).plusDays(1);
@@ -508,7 +508,7 @@ class ReservationServiceImplTest {
                 .thenReturn(new WeeklyGrid(MADRID, viewersTomorrow));
 
         // Act
-        final BookingCalendarDTO calendar = reservationService.getBookingCalendar(TUTOR_ID, MADRID);
+        final BookingCalendarDTO calendar = reservationService.getBookingCalendar(TUTOR_ID, STUDENT_ID, MADRID);
 
         // Assert
         assertEquals(viewersTomorrow, calendar.getAvailability().getFirstDay());
@@ -548,7 +548,7 @@ class ReservationServiceImplTest {
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pastPending));
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
                 new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
-        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+        when(tutorService.getById(TUTOR_ID)).thenReturn(tutor());
 
         // Act
         final Reservation cancelled = reservationService.cancelByTutor(RESERVATION_ID);
@@ -584,7 +584,7 @@ class ReservationServiceImplTest {
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pastPending));
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
                 new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
-        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+        when(tutorService.getById(TUTOR_ID)).thenReturn(tutor());
 
         // Act
         final Reservation cancelled = reservationService.cancelByStudent(RESERVATION_ID);
@@ -600,7 +600,7 @@ class ReservationServiceImplTest {
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(future));
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
                 new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
-        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+        when(tutorService.getById(TUTOR_ID)).thenReturn(tutor());
 
         // Act
         final Reservation cancelled = reservationService.cancelByTutor(RESERVATION_ID);
@@ -627,7 +627,7 @@ class ReservationServiceImplTest {
         // exception comes from that check, not from these being unstubbed.
         lenient().when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
                 new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
-        lenient().when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+        lenient().when(tutorService.getById(TUTOR_ID)).thenReturn(tutor());
 
         // Act
         final ReservationNotFoundException thrown = assertThrows(ReservationNotFoundException.class,

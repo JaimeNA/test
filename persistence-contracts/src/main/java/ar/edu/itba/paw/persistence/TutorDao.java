@@ -102,6 +102,15 @@ public interface TutorDao {
     Optional<Tutor> findPublishedById(long tutorId);
 
     /**
+     * The profile with that id whether it is published or paused, loaded like
+     * {@link #findPublishedById}.
+     */
+    Optional<Tutor> findById(long tutorId);
+
+    /** Pauses ({@code false}) or resumes ({@code true}) the tutor's publication. */
+    void updatePublished(Tutor tutor, boolean published);
+
+    /**
      * The published tutors teaching the criteria's language, best affinity
      * first and at most {@link TutorRecommendationCriteriaDTO#getLimit()} of them.
      * The affinity (0–100) is the share of the other preferences each tutor

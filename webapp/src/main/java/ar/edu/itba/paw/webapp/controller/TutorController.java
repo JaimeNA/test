@@ -231,7 +231,7 @@ public class TutorController {
     @RequestMapping(value = "/tutor/profile/edit", method = RequestMethod.GET)
     @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
     public ModelAndView editTutorProfile(@ModelAttribute("currentUser") final User currentUser) {
-        final Tutor tutor = tutorService.getPublishedById(currentUser.getUserId());
+        final Tutor tutor = tutorService.getById(currentUser.getUserId());
         return editView(tutor)
                 .addObject(PROFILE_FORM_ATTRIBUTE, TutorProfileForm.of(tutor));
     }
@@ -245,7 +245,7 @@ public class TutorController {
         if (errors.hasErrors()) {
             // Same reason as editTutorProfile: the view reads tutor.profileImageId
             // for the existing photo, which the resubmitted form never carries.
-            final Tutor current = tutorService.getPublishedById(currentUser.getUserId());
+            final Tutor current = tutorService.getById(currentUser.getUserId());
             return editView(current);
         }
 
@@ -256,6 +256,28 @@ public class TutorController {
         // one until re-login.
         sessionPrincipalRefresher.refresh(tutor.getUser());
 
+        return new ModelAndView("redirect:/tutors/" + currentUser.getUserId());
+    }
+
+    /**
+     * Back to the tutor's own page, which is where the publication's state
+     * shows: a paused one is still visible to them, with a notice.
+     */
+    @RequestMapping(value = "/tutor/profile/pause", method = RequestMethod.POST)
+    @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
+    public ModelAndView pausePublication(final RedirectAttributes redirectAttributes,
+            @ModelAttribute("currentUser") final User currentUser) {
+        tutorService.pausePublication(currentUser.getUserId());
+        redirectAttributes.addFlashAttribute("publicationPaused", true);
+        return new ModelAndView("redirect:/tutors/" + currentUser.getUserId());
+    }
+
+    @RequestMapping(value = "/tutor/profile/resume", method = RequestMethod.POST)
+    @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
+    public ModelAndView resumePublication(final RedirectAttributes redirectAttributes,
+            @ModelAttribute("currentUser") final User currentUser) {
+        tutorService.resumePublication(currentUser.getUserId());
+        redirectAttributes.addFlashAttribute("publicationResumed", true);
         return new ModelAndView("redirect:/tutors/" + currentUser.getUserId());
     }
 

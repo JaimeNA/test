@@ -293,8 +293,8 @@ public class ReservationServiceImpl implements ReservationService {
      */
     @Transactional(readOnly = true)
     @Override
-    public BookingCalendarDTO getBookingCalendar(final long tutorId, final ZoneId zone) {
-        final Tutor tutor = tutorService.getPublishedById(tutorId);
+    public BookingCalendarDTO getBookingCalendar(final long tutorId, final Long viewerId, final ZoneId zone) {
+        final Tutor tutor = tutorService.getVisibleById(tutorId, viewerId);
         final LocalDate firstDay = LocalDate.now(zone).plusDays(1);
         final WeeklyGrid singleBooked = getBookedGrid(tutorId, zone, firstDay);
         final WeeklyGrid recurringBooked = recurringReservationService.getRecurringBookedGrid(tutorId, zone, firstDay);
@@ -337,7 +337,7 @@ public class ReservationServiceImpl implements ReservationService {
 
         final User student = userService.findById(reservation.getStudent().getUserId())
                 .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-        final Tutor tutor = tutorService.getPublishedById(reservation.getTutor().getId());
+        final Tutor tutor = tutorService.getById(reservation.getTutor().getId());
         emailService.sendReservationCancelledStudentEmail(student, tutor.getUser(), reservation);
 
         return reservation;
@@ -357,7 +357,7 @@ public class ReservationServiceImpl implements ReservationService {
 
         final User student = userService.findById(reservation.getStudent().getUserId())
                 .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-        final Tutor tutor = tutorService.getPublishedById(reservation.getTutor().getId());
+        final Tutor tutor = tutorService.getById(reservation.getTutor().getId());
         emailService.sendReservationCancelledTutorEmail(student, tutor.getUser(), reservation);
 
         return reservation;
@@ -383,7 +383,7 @@ public class ReservationServiceImpl implements ReservationService {
             // tutor's contact details so they can coordinate the class.
             final User student = userService.findById(reservation.getStudent().getUserId())
                     .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-            final Tutor tutor = tutorService.getPublishedById(reservation.getTutor().getId());
+            final Tutor tutor = tutorService.getById(reservation.getTutor().getId());
             emailService.sendReservationConfirmedStudentEmail(student, tutor.getUser(), reservation);
             notificationService.notifyReservationConfirmed(reservation);
         }

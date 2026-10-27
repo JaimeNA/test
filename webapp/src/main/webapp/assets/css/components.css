@@ -1142,6 +1142,23 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 
 .paw-form-success { background: #eef4f2; border-left: 4px solid var(--paw-teal); padding: 14px 18px; font-size: 14px; color: var(--paw-teal-dark); }
 
+/* The tutor's own page while their publication is paused. */
+.paw-paused-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    margin-bottom: 24px;
+    padding: 14px 18px;
+    background: var(--paw-cream);
+    border-left: 4px solid var(--paw-gold);
+    font-size: 14px;
+    color: var(--paw-ink-soft);
+}
+.paw-paused-notice-text { display: flex; flex-direction: column; gap: 4px; max-width: var(--paw-prose-max); }
+.paw-paused-notice-text strong { color: var(--paw-ink); }
+
 /* Auth pages (login/register): a centered card inside the normal-width
    .paw-container. .paw-auth-wrap centers the back-link/card/footer as a
    unit; .paw-auth-card is the surface the form sits on. */

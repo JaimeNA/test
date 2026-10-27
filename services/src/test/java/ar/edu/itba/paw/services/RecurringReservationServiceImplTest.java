@@ -376,7 +376,7 @@ public class RecurringReservationServiceImplTest {
         when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(pending), Optional.of(confirmed));
         when(recurringReservationDao.confirm(100L)).thenReturn(1);
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(mockStudent));
-        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(mockTutor);
+        when(tutorService.getById(TUTOR_ID)).thenReturn(mockTutor);
 
         // Act
         final RecurringReservation result = recurringReservationService.confirmReservation(100L);
@@ -409,7 +409,7 @@ public class RecurringReservationServiceImplTest {
                 new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
         when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(r));
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(mockStudent));
-        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(mockTutor);
+        when(tutorService.getById(TUTOR_ID)).thenReturn(mockTutor);
 
         // Act
         final RecurringReservation result = recurringReservationService.cancelByStudent(100L);
@@ -427,7 +427,7 @@ public class RecurringReservationServiceImplTest {
                 new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
         when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(r));
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(mockStudent));
-        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(mockTutor);
+        when(tutorService.getById(TUTOR_ID)).thenReturn(mockTutor);
 
         // Act
         final RecurringReservation result = recurringReservationService.cancelByTutor(100L);

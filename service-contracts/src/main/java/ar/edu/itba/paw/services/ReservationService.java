@@ -49,7 +49,7 @@ public interface ReservationService {
      * agenda it lands on is read in the tutor's zone, the one that agenda is
      * wall clock in.</p>
      *
-     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException if the tutor does not exist or is not published.
+     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException if the tutor does not exist or has paused their publication.
      * @throws ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException if the span is malformed or
      *         is not fully covered by the agenda the tutor published.
      * @throws ar.edu.itba.paw.model.exceptions.ReservationConflictException if the span overlaps an active reservation.
@@ -88,11 +88,13 @@ public interface ReservationService {
      * The tutor page's booking grid: the tutor, their agenda and the hours
      * already taken, for the seven days starting tomorrow in the viewer's
      * zone. Nothing of today is offered, so no block on the page has already
-     * gone by.
+     * gone by. A paused tutor still sees their own page ({@code viewerId} is
+     * null for a visitor).
      *
-     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException if the tutor does not exist or is not published.
+     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException if the tutor does not exist, or is
+     *         paused and the viewer is not that tutor.
      */
-    BookingCalendarDTO getBookingCalendar(long tutorId, ZoneId zone);
+    BookingCalendarDTO getBookingCalendar(long tutorId, Long viewerId, ZoneId zone);
 
     PageDTO<Reservation> getByStudentId(long studentId, int page, int pageSize);
 

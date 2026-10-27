@@ -89,8 +89,47 @@ public interface TutorService {
     Tutor getPublishedById(long tutorId);
 
     /**
+     * The profile with that id whether it is published or paused, with its
+     * languages, availability and rating: for what keeps working while the
+     * publication is paused (editing it, the classes already requested).
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
+     *         if there is no tutor profile with that id.
+     */
+    Tutor getById(long tutorId);
+
+    /**
+     * The profile as the viewer may see it: a published one to anyone, a
+     * paused one only to its own tutor ({@code viewerId} null for a visitor).
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
+     *         if there is no profile with that id, or it is paused and the
+     *         viewer is not its tutor.
+     */
+    Tutor getVisibleById(long tutorId, Long viewerId);
+
+    /**
+     * Pauses the tutor's publication: students stop finding the profile and
+     * cannot send it new class requests. The classes already confirmed or
+     * still pending are kept as they are, and the tutor can still answer the
+     * pending ones. Idempotent: pausing a paused profile changes nothing.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
+     *         if there is no tutor profile with that id.
+     */
+    void pausePublication(long tutorId);
+
+    /**
+     * Publishes a paused profile again, as it was left. Idempotent.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
+     *         if there is no tutor profile with that id.
+     */
+    void resumePublication(long tutorId);
+
+    /**
      * Replaces presentation, modalities, neighborhood, languages+prices,
-     * availability, photo and certificates of an already published profile,
+     * availability, photo and certificates of a tutor profile (published or paused),
      * in a single transaction. A new certificate replaces the stored one of its
      * language, the removed ones and those of the languages no longer offered
      * are deleted, and the others are kept. The photo: if {@code publication} does not carry a new
@@ -164,14 +203,16 @@ public interface TutorService {
     List<TutorMatchDTO> recommend(TutorRecommendationCriteriaDTO criteria);
 
     /**
-     * The certificate the tutor uploaded for that language.
+     * The certificate the tutor uploaded for that language. Visible as the
+     * profile is (see {@link #getVisibleById}): the tutor still reaches their
+     * own while the publication is paused.
      *
      * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
-     *         if there is no published tutor with that id.
+     *         if the profile is not visible to the viewer.
      * @throws ar.edu.itba.paw.model.exceptions.CertificateNotFoundException
      *         if the tutor does not teach that language or has no certificate for it.
      */
-    Certificate getCertificate(long tutorId, Language language);
+    Certificate getCertificate(long tutorId, Language language, Long viewerId);
 
     /**
      * Marks the tutor as one of the student's favorites. Idempotent: marking

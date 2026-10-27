@@ -252,7 +252,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
             final User student = userService.findById(r.getStudent().getUserId())
                     .orElseThrow(() -> new RecurringReservationNotFoundException(recurringReservationId));
-            final Tutor tutor = tutorService.getPublishedById(r.getTutor().getId());
+            final Tutor tutor = tutorService.getById(r.getTutor().getId());
             emailService.sendReservationConfirmedStudentEmail(student, tutor.getUser(), r);
             notificationService.notifyReservationConfirmed(r);
         }
@@ -269,7 +269,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
         final User student = userService.findById(r.getStudent().getUserId())
                 .orElseThrow(() -> new RecurringReservationNotFoundException(recurringReservationId));
-        final Tutor tutor = tutorService.getPublishedById(r.getTutor().getId());
+        final Tutor tutor = tutorService.getById(r.getTutor().getId());
         emailService.sendReservationCancelledTutorEmail(student, tutor.getUser(), r);
 
         return r;
@@ -286,7 +286,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
         final User student = userService.findById(r.getStudent().getUserId())
                 .orElseThrow(() -> new RecurringReservationNotFoundException(recurringReservationId));
-        final Tutor tutor = tutorService.getPublishedById(r.getTutor().getId());
+        final Tutor tutor = tutorService.getById(r.getTutor().getId());
         emailService.sendReservationCancelledStudentEmail(student, tutor.getUser(), r);
 
         return r;

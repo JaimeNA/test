@@ -78,6 +78,11 @@ public class Tutor {
     @Column(columnDefinition = "TEXT")
     private String presentation;
 
+    /**
+     * Whether students see the profile. False while the tutor has paused their
+     * publication: the profile and its classes are kept, it only stops being
+     * listed and taking new requests.
+     */
     @Column(nullable = false)
     private boolean published;
 
@@ -320,6 +325,11 @@ public class Tutor {
      */
     public void replaceCategories(final Set<TutorCategory> categories) {
         this.categories = new HashSet<>(categories);
+    }
+
+    /** For {@code TutorDao}: pauses ({@code false}) or resumes ({@code true}) the publication. */
+    public void changePublished(final boolean published) {
+        this.published = published;
     }
 
     // Through the getter: on a lazy proxy only the getter answers with the id.
