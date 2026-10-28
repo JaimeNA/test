@@ -15,6 +15,7 @@
         <c:set var="photoUrl" value="/assets/images/tutors/placeholder.svg" />
     </c:otherwise>
 </c:choose>
+
 <%-- htmlEscape="false" here so the bundle text is not entity-encoded twice:
      the only sink, data-place below, escapes ${placeLabel} (neighborhood name
      included) once via <c:out>, and the script reads it with textContent. --%>
@@ -70,6 +71,10 @@
         <div class="paw-form-success" role="status"><spring:message code="tutor.pause.resumedSuccess" /></div>
     </c:if>
 
+    <c:if test="${reviewReported}">
+        <div class="paw-form-success" role="status"><spring:message code="tutor.reviewReported" /></div>
+    </c:if>
+    
     <%-- Only the tutor ever sees a paused profile (TutorService#getVisibleById):
          say why students do not, what it keeps, and how to undo it. --%>
     <c:if test="${isOwnProfile and not tutor.published}">
@@ -276,6 +281,18 @@
                             <c:if test="${not empty review.comment}">
                                 <p class="paw-review-text"><c:out value="${review.comment}" /></p>
                             </c:if>
+                            <c:if test="${currentUser.userId != review.student.userId}">
+                                <form method="post" class="paw-review-report-form"
+                                    action="${pageContext.request.contextPath}/tutors/${tutor.id}/reviews/${review.reviewId}/report">
+                                    <c:if test="${not empty _csrf}">
+                                        <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                                    </c:if>
+                                    <button type="submit" class="paw-btn paw-btn-link paw-btn-link-oncolor paw-btn-sm">
+                                        <spring:message code="tutor.detail.reviewReport" />
+                                    </button>
+                                </form>
+                            </c:if>
+                            <br/>
                             <sec:authorize access="hasRole('ROLE_ADMIN')">
                                 <button type="button" class="paw-btn paw-btn-oncolor paw-btn-sm"
                                         data-bs-toggle="modal" data-bs-target="#modal-delete-review"

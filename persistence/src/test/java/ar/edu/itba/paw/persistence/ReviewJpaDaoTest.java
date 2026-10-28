@@ -20,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
 import ar.edu.itba.paw.model.Review;
+import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.User;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -78,12 +80,16 @@ class ReviewJpaDaoTest {
         insertReview(tutorId, studentId, 4, "Muy buena tutora.");
 
         // Act
-        final Optional<Review> found = reviewDao.findByTutorAndStudent(tutorId, studentId);
+        final Optional<Review> found =
+                reviewDao.findByTutorAndStudent(tutorId, studentId);
 
         // Assert
         final Review review = found.orElseThrow(AssertionError::new);
-        assertEquals(tutorId, review.getTutorId());
-        assertEquals(studentId, review.getStudentId());
+
+        assertNotNull(review.getTutor());
+        assertNotNull(review.getStudent());
+        assertEquals(tutorId, review.getTutor().getId());
+        assertEquals(studentId, review.getStudent().getUserId());
         assertEquals("Ana Perez", review.getAuthorName());
         assertEquals(4, review.getRating());
         assertEquals("Muy buena tutora.", review.getComment());

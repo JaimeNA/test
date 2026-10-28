@@ -297,6 +297,15 @@ CREATE TABLE IF NOT EXISTS tokens (
 	FOREIGN KEY(user_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS review_reports (
+	review_report_id BIGSERIAL PRIMARY KEY,
+	review_id BIGINT NOT NULL,
+	reporter_user_id BIGINT NOT NULL,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	FOREIGN KEY(review_id) REFERENCES reviews(review_id) ON UPDATE CASCADE ON DELETE CASCADE,
+	FOREIGN KEY(reporter_user_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+
 CREATE INDEX IF NOT EXISTS idx_tutor_profiles_published
     ON tutor_profiles (published);
 

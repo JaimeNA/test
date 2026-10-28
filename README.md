@@ -17,6 +17,11 @@ Contraseña: Tutorparla02$
 Email: user_parla@proton.me
 Contraseña: Userparlag02$
 
+### Administrador
+
+Email: admin_parla@proton.me
+Contraseña: Adminparla02$
+
 ## Entorno local
 
 ### Requerimientos

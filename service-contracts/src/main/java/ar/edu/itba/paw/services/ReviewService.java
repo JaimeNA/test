@@ -30,6 +30,8 @@ public interface ReviewService {
     /** The student's own review of this tutor, to prefill the edit form. */
     Optional<Review> findOwnReview(long studentId, long tutorId);
 
+    Optional<Review> findById(long reviewId);
+
     /** A tutor's reviews, most recently edited first. */
     PageDTO<Review> getReviews(long tutorId, int page, int pageSize);
 

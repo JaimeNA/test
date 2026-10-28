@@ -15,6 +15,8 @@ public interface ReviewDao {
 
     Optional<Review> findByTutorAndStudent(long tutorId, long studentId);
 
+    Optional<Review> findById(long reviewId);
+
     /** A tutor's reviews, most recently edited first. */
     List<Review> findByTutor(long tutorId, int page, int pageSize);
 
