@@ -80,8 +80,8 @@ public class UserController {
                 viewerLocale.getLanguage(),
                 viewerZone,
                 form.getProfilePhotoContent());
-        
-        sessionPrincipalRefresher.refresh(user);
+
+        sessionPrincipalRefresher.signIn(user, request);
 
         return new ModelAndView("redirect:/");
     }
