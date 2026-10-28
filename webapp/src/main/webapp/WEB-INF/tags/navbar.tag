@@ -43,6 +43,11 @@
                            <c:if test="${section == '/new-tutor'}">aria-current="page"</c:if>
                            href="<c:url value='/new-tutor'/>"><spring:message code="nav.becomeTutor" /></a>
                     </sec:authorize>
+                    <sec:authorize access="hasRole('ROLE_ADMIN')">
+                        <a class="paw-navbar-link <c:if test="${section == '/review-reports'}">paw-navbar-link-active</c:if>"
+                        <c:if test="${section == '/review-reports'}">aria-current="page"</c:if>
+                        href="<c:url value='/review-reports'/>"><spring:message code="nav.adminReviewReports" /></a>
+                    </sec:authorize>
                 </sec:authorize>
             </div>
             <sec:authorize access="isAnonymous()">

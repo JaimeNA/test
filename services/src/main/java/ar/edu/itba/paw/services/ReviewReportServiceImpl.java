@@ -63,6 +63,12 @@ public class ReviewReportServiceImpl implements ReviewReportService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public PageDTO<ReviewReport> findAll(int page, int pageSize) {
+        return reviewReportDao.findAll(page, pageSize);
+    }
+
+    @Override
     @Transactional
     public void deleteByReviewId(long reviewId) {
         reviewReportDao.deleteByReviewId(reviewId);

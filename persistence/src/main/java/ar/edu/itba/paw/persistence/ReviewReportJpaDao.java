@@ -33,6 +33,51 @@ public class ReviewReportJpaDao implements ReviewReportDao {
     }
 
     @Override
+    public PageDTO<ReviewReport> findAll(int page, int pageSize) {
+        final Number total = (Number) em.createNativeQuery("""
+                    SELECT COUNT(*)
+                    FROM review_reports
+                    """)
+                .getSingleResult();
+
+        // 1: only the ids for this page (page is 1-based)
+        @SuppressWarnings("unchecked")
+        final List<Number> rawIds = em.createNativeQuery("""
+                    SELECT review_report_id
+                    FROM review_reports
+                    ORDER BY created_at DESC, review_report_id DESC
+                    """)
+                .setFirstResult((page - 1) * pageSize)
+                .setMaxResults(pageSize)
+                .getResultList();
+
+        if (rawIds.isEmpty()) {
+            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
+        }
+
+        final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
+
+        // +1: load the entities with their review and reporter fetched, restore order via map
+        final Map<Long, ReviewReport> byId = em.createQuery("""
+                    SELECT DISTINCT r FROM ReviewReport r
+                    JOIN FETCH r.review
+                    JOIN FETCH r.reporterUser
+                    WHERE r.reviewReportId IN :ids
+                    """, ReviewReport.class)
+                .setParameter("ids", ids)
+                .getResultList()
+                .stream()
+                .collect(Collectors.toMap(ReviewReport::getReviewReportId, Function.identity()));
+
+        final List<ReviewReport> items = ids.stream()
+                .map(byId::get)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+
+        return new PageDTO<>(items, page, pageSize, total.intValue());
+    }
+
+    @Override
     public PageDTO<ReviewReport> findByReporterUserId(long reporterUserId, int page, int pageSize) {
         final Number total = (Number) em.createNativeQuery("""
                 SELECT COUNT(*)

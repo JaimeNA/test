@@ -19,6 +19,8 @@ import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
 import ar.edu.itba.paw.model.Review;
+import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.User;
 
 /**
  * {@code findByTutorAndStudent} and {@code findByTutor} stay native SQL: both
@@ -65,8 +67,12 @@ public class ReviewJpaDao implements ReviewDao {
     private EntityManager em;
 
     @Override
-    public void create(final long tutorId, final long studentId, final int rating, final String comment) {
-        em.persist(new Review(tutorId, studentId, rating, comment));
+    public void create(final long tutorId, final long studentId,
+                   final int rating, final String comment) {
+        final Tutor tutor = em.getReference(Tutor.class, tutorId);
+        final User student = em.getReference(User.class, studentId);
+
+        em.persist(new Review(tutor, student, rating, comment));
     }
 
     @Override
@@ -75,10 +81,15 @@ public class ReviewJpaDao implements ReviewDao {
     }
 
     private Optional<Review> findManaged(final long tutorId, final long studentId) {
-        return em.createQuery("FROM Review r WHERE r.tutorId = :tutorId AND r.studentId = :studentId", Review.class)
+        return em.createQuery(
+                "SELECT r FROM Review r " +
+                "WHERE r.tutor.id = :tutorId AND r.student.userId = :studentId",
+                Review.class)
                 .setParameter("tutorId", tutorId)
                 .setParameter("studentId", studentId)
-                .getResultList().stream().findFirst();
+                .getResultList()
+                .stream()
+                .findFirst();
     }
 
     @Override
@@ -126,14 +137,19 @@ public class ReviewJpaDao implements ReviewDao {
 
     private List<Review> rows(final NativeQuery<Object[]> query) {
         final List<Object[]> rows = query.getResultList();
-        return rows.stream().map(ReviewJpaDao::toReview).collect(Collectors.toList());
+        return rows.stream()
+                .map(this::toReview)
+                .collect(Collectors.toList());
     }
 
-    private static Review toReview(final Object[] row) {
+    private Review toReview(final Object[] row) {
+        final Tutor tutor = em.getReference(Tutor.class, ((Number) row[1]).longValue());
+        final User student = em.getReference(User.class, ((Number) row[2]).longValue());
+
         return new Review(
                 ((Number) row[0]).longValue(),
-                ((Number) row[1]).longValue(),
-                ((Number) row[2]).longValue(),
+                tutor,
+                student,
                 (String) row[3],
                 ((Number) row[4]).intValue(),
                 (String) row[5],
@@ -143,7 +159,8 @@ public class ReviewJpaDao implements ReviewDao {
 
     @Override
     public int countByTutor(final long tutorId) {
-        return ((Long) em.createQuery("SELECT COUNT(r) FROM Review r WHERE r.tutorId = :tutorId")
+        return ((Long) em.createQuery(
+                "SELECT COUNT(r) FROM Review r WHERE r.tutor.id = :tutorId")
                 .setParameter("tutorId", tutorId)
                 .getSingleResult()).intValue();
     }

@@ -276,6 +276,18 @@
                             <c:if test="${not empty review.comment}">
                                 <p class="paw-review-text"><c:out value="${review.comment}" /></p>
                             </c:if>
+                            <c:if test="${currentUser.userId != review.student.userId}">
+                                <form method="post" class="paw-review-report-form"
+                                    action="${pageContext.request.contextPath}/tutors/${tutor.id}/reviews/${review.reviewId}/report">
+                                    <c:if test="${not empty _csrf}">
+                                        <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                                    </c:if>
+                                    <button type="submit" class="paw-btn paw-btn-link paw-btn-link-oncolor paw-btn-sm">
+                                        <spring:message code="tutor.detail.reviewReport" />
+                                    </button>
+                                </form>
+                            </c:if>
+                            <br/>
                             <sec:authorize access="hasRole('ROLE_ADMIN')">
                                 <button type="button" class="paw-btn paw-btn-oncolor paw-btn-sm"
                                         data-bs-toggle="modal" data-bs-target="#modal-delete-review"

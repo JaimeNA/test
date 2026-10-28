@@ -165,6 +165,25 @@ a.paw-btn { display: inline-block; text-decoration: none; text-align: center; }
     border-color: transparent;
 }
 
+/* link-style button on a colored background (teal panels, review cards):
+   .paw-btn-link's muted brown is unreadable there. */
+.paw-btn-link-oncolor {
+    color: var(--paw-cream);
+    opacity: 0.7;
+}
+.paw-btn-link-oncolor:hover:not(:disabled),
+.paw-btn-link-oncolor:focus-visible {
+    color: var(--paw-gold);
+    opacity: 1;
+}
+.paw-btn-link-oncolor:focus-visible {
+    outline: 2px solid var(--paw-gold);
+    outline-offset: 2px;
+}
+
+.paw-review-report-form { margin: 8px 0 0; }
+.paw-review-report-form .paw-btn { padding: 0; }
+
 /* ---------- Input ---------- */
 .paw-field {
     display: flex;
@@ -2272,3 +2291,36 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 .paw-notification-time { font-size: 12px; font-weight: 400; color: var(--paw-muted); }
 
 .paw-tutor-empty-compact { padding: 24px 16px; border: 0; }
+
+/* ---------- Admin: reported reviews ---------- */
+.paw-report-list { display: flex; flex-direction: column; gap: 12px; }
+.paw-report-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 24px;
+    align-items: start;
+    background: var(--paw-surface);
+    border: 1px solid var(--paw-line);
+    border-radius: 12px;
+    padding: 16px 20px;
+}
+.paw-report-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.paw-report-review-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.paw-report-author { font-weight: 600; font-size: 15px; }
+.paw-report-text {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--paw-ink-soft);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+.paw-report-tutor { font-size: 13px; color: var(--paw-muted); }
+.paw-report-actions { display: flex; gap: 8px; align-items: center; }
+.paw-report-actions form { margin: 0; }
+/* the star rating is styled for teal; unfilled stars vanish on a light card */
+.paw-report-card .paw-rating-star { color: var(--paw-line); }
+.paw-report-card .paw-rating-star.filled { color: var(--paw-gold); }
+@media (max-width: 700px) {
+    .paw-report-card { grid-template-columns: 1fr; }
+}

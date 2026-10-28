@@ -1,6 +1,6 @@
 package ar.edu.itba.paw.model;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
 import javax.persistence.Entity;
 import javax.persistence.Table;
@@ -33,7 +33,7 @@ public class ReviewReport {
     private User reporterUser;
 
     @Column(name = "created_at")
-    private LocalDateTime createdAt;
+    private OffsetDateTime createdAt;
 
     ReviewReport() {
         // Just for Hibernate, we love you!
@@ -43,7 +43,7 @@ public class ReviewReport {
             final long reviewReportId,
             final Review review,
             final User reporterUser,
-            final LocalDateTime createdAt) {
+            final OffsetDateTime createdAt) {
         this.reviewReportId = reviewReportId;
         this.review = review;
         this.reporterUser = reporterUser;
@@ -60,7 +60,7 @@ public class ReviewReport {
     @PrePersist
     protected void onCreate() {
         if (this.createdAt == null) {
-            this.createdAt = LocalDateTime.now();
+            this.createdAt = OffsetDateTime.now();
         }
     }
 
@@ -76,7 +76,7 @@ public class ReviewReport {
         return reporterUser;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public OffsetDateTime getCreatedAt() {
         return createdAt;
     }
 }

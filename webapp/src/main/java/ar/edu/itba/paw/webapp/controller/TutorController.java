@@ -29,6 +29,7 @@ import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.NeighborhoodService;
 import ar.edu.itba.paw.services.ReviewService;
+import ar.edu.itba.paw.services.ReviewReportService;
 import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
@@ -54,19 +55,22 @@ public class TutorController {
     private final NeighborhoodService neighborhoodService;
     private final SessionPrincipalRefresher sessionPrincipalRefresher;
     private final ReviewService reviewService;
+    private final ReviewReportService reviewReportService;
 
     @Autowired
     public TutorController(final TutorService tutorService, final TutorDetailView tutorDetailView,
             final NeighborhoodService neighborhoodService,
             final UserService userService,
             final SessionPrincipalRefresher sessionPrincipalRefresher,
-            final ReviewService reviewService) {
+            final ReviewService reviewService,
+            final ReviewReportService reviewReportService) {
         this.tutorService = tutorService;
         this.userService = userService;
         this.tutorDetailView = tutorDetailView;
         this.neighborhoodService = neighborhoodService;
         this.sessionPrincipalRefresher = sessionPrincipalRefresher;
         this.reviewService = reviewService;
+        this.reviewReportService = reviewReportService;
     }
 
     // Added per view branch, not as class-level @ModelAttribute: those run on
@@ -172,6 +176,15 @@ public class TutorController {
             @PathVariable("id") final long id,
             @PathVariable("reviewId") final long reviewId) {
         reviewService.deleteReview(reviewId);
+        return new ModelAndView("redirect:/tutors/" + id + "#reviews");
+    }
+
+    @RequestMapping(value = "/tutors/{id:\\d+}/reviews/{reviewId:\\d+}/report", method = RequestMethod.POST)
+    public ModelAndView deleteReview(
+            @PathVariable("id") final long id,
+            @PathVariable("reviewId") final long reviewId,
+            @ModelAttribute("currentUser") final User currentUser) {
+        reviewReportService.reportReview(reviewId, currentUser.getUserId());
         return new ModelAndView("redirect:/tutors/" + id + "#reviews");
     }
     
