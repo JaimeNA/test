@@ -92,10 +92,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         final ZonedDateTime endInTutorZone = timeEnd.atZoneSameInstant(tutorZone);
         final short weekdayTutor = (short) (startInTutorZone.getDayOfWeek().getValue() - 1);
         final LocalTime slotStartTutor = startInTutorZone.toLocalTime();
-        final LocalTime slotEndTutor = endInTutorZone.toLocalTime().equals(LocalTime.MIDNIGHT)
-                && endInTutorZone.toLocalDate().isAfter(startInTutorZone.toLocalDate())
-                ? LocalTime.of(23, 59, 59)
-                : endInTutorZone.toLocalTime();
+        final LocalTime slotEndTutor = WeeklyTimeRange.endTimeOf(startInTutorZone, endInTutorZone);
 
         final boolean covered = tutor.getAvailability().stream().anyMatch(rule ->
                 rule.getWeekday() == weekdayTutor &&
@@ -113,10 +110,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         final ZonedDateTime endInUtc = timeEnd.atZoneSameInstant(ZoneOffset.UTC);
         final short weekdayUtc = (short) (startInUtc.getDayOfWeek().getValue() - 1);
         final LocalTime slotStartUtc = startInUtc.toLocalTime();
-        final LocalTime slotEndUtc = endInUtc.toLocalTime().equals(LocalTime.MIDNIGHT)
-                && endInUtc.toLocalDate().isAfter(startInUtc.toLocalDate())
-                ? LocalTime.of(23, 59, 59)
-                : endInUtc.toLocalTime();
+        final LocalTime slotEndUtc = WeeklyTimeRange.endTimeOf(startInUtc, endInUtc);
 
         if (recurringReservationDao.hasOverlappingReservation(tutorId, weekdayUtc, slotStartUtc, slotEndUtc)) {
             throw new ReservationConflictException(tutorId);
@@ -212,10 +206,9 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
             candidate = candidate.plusDays(1);
         }
 
-        final OffsetDateTime slotStart = candidate.atTime(timeStart).atZone(zone).toOffsetDateTime();
-        final OffsetDateTime slotEnd = timeEnd.getSecond() > 0
-                ? candidate.plusDays(1).atStartOfDay(zone).toOffsetDateTime()
-                : candidate.atTime(timeEnd).atZone(zone).toOffsetDateTime();
+        final WeeklyTimeRange slot = new WeeklyTimeRange(weekday, timeStart, timeEnd);
+        final OffsetDateTime slotStart = slot.startOn(candidate, zone);
+        final OffsetDateTime slotEnd = slot.endOn(candidate, zone);
 
         final boolean hasSingleConflict = reservationService.hasOverlappingReservation(tutorId, slotStart, slotEnd);
         if (hasSingleConflict) {

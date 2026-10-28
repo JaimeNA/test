@@ -34,10 +34,6 @@ import ar.edu.itba.paw.webapp.form.validation.MaxDuration;
 @MaxDuration(slotMinutes= Tutor.SLOT_MINUTES,hours = ReservationForm.MAX_HOURS)
 public class ReservationForm {
 
-    private static final int MINUTES_PER_DAY = 24 * 60;
-    private static final int SLOTS_PER_DAY = MINUTES_PER_DAY / Tutor.SLOT_MINUTES;
-    private static final int DAYS_PER_WEEK = 7;
- 
     /** Longest class a student can book in one go. */
     public static final int MAX_HOURS = 3;
 
@@ -51,13 +47,13 @@ public class ReservationForm {
     /** Boundary the run starts at: 0 is 00:00, 47 is 23:30. */
     @NotNull
     @Min(0)
-    @Max(SLOTS_PER_DAY - 1)
+    @Max(Tutor.SLOTS_PER_DAY - 1)
     private Integer fromSlot;
 
     /** Boundary the run ends at (exclusive): 48 is midnight of the day after. */
     @NotNull
     @Min(1)
-    @Max(SLOTS_PER_DAY)
+    @Max(Tutor.SLOTS_PER_DAY)
     private Integer toSlot;
 
     private boolean recurring;

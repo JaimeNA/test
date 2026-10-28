@@ -44,9 +44,7 @@ import ar.edu.itba.paw.persistence.ReservationDao;
 
 @Service
 public class ReservationServiceImpl implements ReservationService {
-        
-    private static final int MINUTES_PER_DAY = 24 * 60;
-    
+
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservationServiceImpl.class);
 
     private final ReservationDao reservationDao;
@@ -139,10 +137,7 @@ public class ReservationServiceImpl implements ReservationService {
         final short weekdayUtc = (short) (startInUtc.getDayOfWeek().getValue() - 1);
         final LocalDate dateInUtc = startInUtc.toLocalDate();
         final LocalTime slotStartUtc = startInUtc.toLocalTime();
-        final LocalTime slotEndUtc = endInUtc.toLocalTime().equals(LocalTime.MIDNIGHT)
-                && endInUtc.toLocalDate().isAfter(startInUtc.toLocalDate())
-                ? LocalTime.of(23, 59, 59)
-                : endInUtc.toLocalTime();
+        final LocalTime slotEndUtc = WeeklyTimeRange.endTimeOf(startInUtc, endInUtc);
         if (recurringReservationService.hasOverlappingRecurringReservationOnDate(tutorId, dateInUtc, weekdayUtc,
                 slotStartUtc, slotEndUtc)) {
             throw new ReservationConflictException(tutorId);
@@ -416,7 +411,7 @@ public class ReservationServiceImpl implements ReservationService {
         if (from.getSecond() != 0 || from.getNano() != 0) {
             return false;
         }
-        final int fromMinutes = minutesOfDay(from);
+        final int fromMinutes = WeeklyTimeRange.minutesOf(from.toLocalTime());
         final int toMinutes = spanEndMinutes(from, to);
         if (toMinutes < 0
                 || fromMinutes % Tutor.SLOT_MINUTES != 0
@@ -427,8 +422,8 @@ public class ReservationServiceImpl implements ReservationService {
         final int weekday = from.getDayOfWeek().getValue() - 1;
         return tutor.getAvailability().stream().anyMatch(range ->
                 range.getWeekday() == weekday
-                        && minutesOf(range.getTimeStart()) <= fromMinutes
-                        && toMinutes <= minutesOf(range.getTimeEnd()));
+                        && WeeklyTimeRange.minutesOf(range.getTimeStart()) <= fromMinutes
+                        && toMinutes <= WeeklyTimeRange.minutesOf(range.getTimeEnd()));
     }
 
     /** End of the span in minutes from the start of its day, or -1 if it spills over. */
@@ -436,23 +431,13 @@ public class ReservationServiceImpl implements ReservationService {
         if (end.getSecond() != 0 || end.getNano() != 0) {
             return -1;
         }
+        final int endMinutes = WeeklyTimeRange.minutesOf(end.toLocalTime());
         if (start.toLocalDate().equals(end.toLocalDate())) {
-            return minutesOfDay(end);
+            return endMinutes;
         }
-        return end.toLocalDate().equals(start.toLocalDate().plusDays(1)) && minutesOfDay(end) == 0
-                ? MINUTES_PER_DAY
+        return end.toLocalDate().equals(start.toLocalDate().plusDays(1)) && endMinutes == 0
+                ? Tutor.MINUTES_PER_DAY
                 : -1;
-    }
-
-    private static int minutesOfDay(final ZonedDateTime time) {
-        return time.getHour() * 60 + time.getMinute();
-    }
-
-    /** Minutes into the day; a stored end of 23:59:59 counts as 24:00. */
-    private static int minutesOf(final LocalTime time) {
-        return time.getSecond() > 0
-                ? MINUTES_PER_DAY
-                : time.getHour() * 60 + time.getMinute();
     }
 
     /** The tutor's published agenda, read on the wall clock of the viewer's zone. */

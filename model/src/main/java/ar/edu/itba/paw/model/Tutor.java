@@ -6,7 +6,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -253,10 +252,6 @@ public class Tutor {
             grid.mark(range, getTimezone());
         }
         return grid;
-    }
-
-    private static int minutesOfDay(final ZonedDateTime moment) {
-        return moment.getHour() * 60 + moment.getMinute();
     }
 
     public static Builder builder(final long id) {

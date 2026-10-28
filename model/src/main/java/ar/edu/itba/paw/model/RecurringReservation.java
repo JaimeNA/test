@@ -160,7 +160,7 @@ public class RecurringReservation {
     }
 
     public String getFormattedTimeEnd() {
-        return timeEnd.getSecond() > 0 ? "24:00" : String.format("%02d:%02d", timeEnd.getHour(), timeEnd.getMinute());
+        return WeeklyTimeRange.isEndOfDay(timeEnd) ? "24:00" : String.format("%02d:%02d", timeEnd.getHour(), timeEnd.getMinute());
     }
 
     public LocalDate getFirstClassDate() {
@@ -172,9 +172,7 @@ public class RecurringReservation {
     }
 
     public OffsetDateTime getFirstClassEndInstant() {
-        return timeEnd.getSecond() > 0
-                ? firstClassDate.plusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC)
-                : firstClassDate.atTime(timeEnd).atOffset(ZoneOffset.UTC);
+        return toWeeklyTimeRange().endOn(firstClassDate, ZoneOffset.UTC);
     }
 
     public short getWeekday(final ZoneId zone) {
