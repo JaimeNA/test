@@ -23,6 +23,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.util.StreamUtils;
 
+import ar.edu.itba.paw.model.Role;
+
 @Configuration
 @EnableWebSecurity
 @ComponentScan("ar.edu.itba.paw.webapp.auth")
@@ -62,6 +64,8 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
                     ).authenticated()
                 // No method filter: the GET form and its POST share the rule.
                 .antMatchers("/new-tutor").authenticated()
+                // The caller's own profile: no id in the URL, so being a tutor is the whole rule.
+                .antMatchers("/tutor/profile/**").hasRole(Role.TUTOR.name())
                 .antMatchers(HttpMethod.POST, "/tutors/*/favorite", "/tutors/*/unfavorite").authenticated()
                 .antMatchers(HttpMethod.POST, "/notifications/*/open", "/notifications/read-all").authenticated()
                 .anyRequest().authenticated()

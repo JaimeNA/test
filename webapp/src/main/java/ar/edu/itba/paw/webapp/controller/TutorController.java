@@ -237,16 +237,7 @@ public class TutorController {
         return new ModelAndView("redirect:/tutors/" + tutor.getId());
     }
 
-    /**
-     * Ownership is redundant here in practice (the id checked is always the
-     * caller's own — there is no id in this URL to tamper with), but AGENTS.md
-     * wants every access rule centralized in config regardless, via the same
-     * PawPermissionEvaluator mechanism reservations already use — not left to
-     * "the controller always reads currentUser.getUserId()" as an implicit,
-     * unenforced convention.
-     */
     @RequestMapping(value = "/tutor/profile/edit", method = RequestMethod.GET)
-    @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
     public ModelAndView editTutorProfile(@ModelAttribute("currentUser") final User currentUser) {
         final Tutor tutor = tutorService.getById(currentUser.getUserId());
         return editView(tutor)
@@ -254,7 +245,6 @@ public class TutorController {
     }
 
     @RequestMapping(value = "/tutor/profile/edit", method = RequestMethod.POST)
-    @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
     public ModelAndView updateTutorProfile(
             @Valid @ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form,
             final BindingResult errors,
@@ -281,7 +271,6 @@ public class TutorController {
      * shows: a paused one is still visible to them, with a notice.
      */
     @RequestMapping(value = "/tutor/profile/pause", method = RequestMethod.POST)
-    @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
     public ModelAndView pausePublication(final RedirectAttributes redirectAttributes,
             @ModelAttribute("currentUser") final User currentUser) {
         tutorService.pausePublication(currentUser.getUserId());
@@ -290,7 +279,6 @@ public class TutorController {
     }
 
     @RequestMapping(value = "/tutor/profile/resume", method = RequestMethod.POST)
-    @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
     public ModelAndView resumePublication(final RedirectAttributes redirectAttributes,
             @ModelAttribute("currentUser") final User currentUser) {
         tutorService.resumePublication(currentUser.getUserId());

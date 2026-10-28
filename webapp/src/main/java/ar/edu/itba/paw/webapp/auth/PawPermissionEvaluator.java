@@ -16,16 +16,12 @@ import ar.edu.itba.paw.services.ReservationService;
  * Centralizes ownership checks used from {@code @PreAuthorize} rules, so
  * neither controllers nor services decide "is this resource mine": e.g.
  * {@code @PreAuthorize("hasPermission(#reservationId, 'reservation', 'student')")}.
- *
- * <p>{@code targetType} "tutorProfile" needs no lookup: in this schema a
- * tutor profile's id IS the owning user's id.</p>
  */
 @Component
 public class PawPermissionEvaluator implements PermissionEvaluator {
 
     private static final String RESERVATION = "reservation";
     private static final String RECURRING_RESERVATION = "recurringReservation";
-    private static final String TUTOR_PROFILE = "tutorProfile";
     private static final String NOTIFICATION = "notification";
     private static final String AS_RECIPIENT = "recipient";
     private static final String AS_STUDENT = "student";
@@ -74,9 +70,6 @@ public class PawPermissionEvaluator implements PermissionEvaluator {
             case NOTIFICATION:
                 return AS_RECIPIENT.equals(String.valueOf(permission))
                         && notificationService.getById(id).getRecipient().getUserId() == principalId;
-            case TUTOR_PROFILE:
-                return id == principalId;
-                
             default:
                 return false;
         }
