@@ -97,6 +97,31 @@
   }
 
   // -------------------------------------------------------------------
+  // Following the scroll. A panel that fits in the viewport stays pinned
+  // whole at the stylesheet's offset. A taller one scrolls with the page
+  // until its bottom edge shows and sticks there; scrolling back up, it
+  // scrolls until its top edge shows and sticks there. Sticky positioning
+  // only clamps the top edge, so the script moves that offset by however
+  // much the page scrolled, within [viewport - panel - gap, gap].
+  // -------------------------------------------------------------------
+  var $filters = document.querySelector(".paw-filters");
+  if ($filters) {
+    var stickyGap = parseFloat(getComputedStyle($filters).top) || 0;
+    var stickyTop = stickyGap;
+    var lastScrollY = window.scrollY;
+    var placeFilters = function () {
+      var lowest = Math.min(stickyGap, window.innerHeight - $filters.offsetHeight - stickyGap);
+      stickyTop = Math.max(lowest, Math.min(stickyGap, stickyTop - (window.scrollY - lastScrollY)));
+      lastScrollY = window.scrollY;
+      $filters.style.top = stickyTop + "px";
+    };
+    window.addEventListener("scroll", placeFilters, { passive: true });
+    window.addEventListener("resize", placeFilters);
+    // Collapsing the panel or opening the price input changes its height.
+    if (window.ResizeObserver) new ResizeObserver(placeFilters).observe($filters);
+  }
+
+  // -------------------------------------------------------------------
   // Categories popover: the count of checked boxes shows on the closed
   // button, and it closes on an outside click or Escape like the selects.
   // -------------------------------------------------------------------
