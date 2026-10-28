@@ -15,6 +15,7 @@
         <c:set var="photoUrl" value="/assets/images/tutors/placeholder.svg" />
     </c:otherwise>
 </c:choose>
+
 <%-- htmlEscape="false" here so the bundle text is not entity-encoded twice:
      the only sink, data-place below, escapes ${placeLabel} (neighborhood name
      included) once via <c:out>, and the script reads it with textContent. --%>
@@ -70,6 +71,10 @@
         <div class="paw-form-success" role="status"><spring:message code="tutor.pause.resumedSuccess" /></div>
     </c:if>
 
+    <c:if test="${reviewReported}">
+        <div class="paw-form-success" role="status"><spring:message code="tutor.reviewReported" /></div>
+    </c:if>
+    
     <%-- Only the tutor ever sees a paused profile (TutorService#getVisibleById):
          say why students do not, what it keeps, and how to undo it. --%>
     <c:if test="${isOwnProfile and not tutor.published}">

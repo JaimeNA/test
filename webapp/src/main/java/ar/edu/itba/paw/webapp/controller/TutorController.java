@@ -183,9 +183,13 @@ public class TutorController {
     public ModelAndView deleteReview(
             @PathVariable("id") final long id,
             @PathVariable("reviewId") final long reviewId,
-            @ModelAttribute("currentUser") final User currentUser) {
+            @ModelAttribute("currentUser") final User currentUser,
+            final RedirectAttributes redirectAttributes) {
+
         reviewReportService.reportReview(reviewId, currentUser.getUserId());
-        return new ModelAndView("redirect:/tutors/" + id + "#reviews");
+
+        redirectAttributes.addFlashAttribute("reviewReported", true);
+        return new ModelAndView("redirect:/tutors/" + id);
     }
     
     /**
