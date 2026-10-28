@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Transactional
 class NeighborhoodJpaDaoTest {
 
-    /** The 48 official CABA neighborhoods, seeded by schema.sql. */
+    /** The 48 official CABA neighborhoods, seeded by data.sql. */
     private static final int TOTAL_NEIGHBORHOODS = 48;
 
     @Autowired
@@ -33,7 +33,7 @@ class NeighborhoodJpaDaoTest {
 
     @Test
     void findAllReturnsTheWholeCatalogOrderedByName() {
-        // Arrange: nothing to insert, schema.sql seeds the catalog
+        // Arrange: nothing to insert, data.sql seeds the catalog
 
         // Act
         final List<Neighborhood> all = neighborhoodDao.findAll();
@@ -51,7 +51,7 @@ class NeighborhoodJpaDaoTest {
     @Test
     void findByIdReturnsTheCatalogNeighborhood() {
         // Arrange
-        final long palermoId = 22L; // seeded by schema.sql
+        final long palermoId = 22L; // seeded by data.sql
 
         // Act
         final Optional<Neighborhood> found = neighborhoodDao.findById(palermoId);

@@ -9,7 +9,7 @@ import javax.persistence.Table;
 
 /**
  * A neighborhood ("barrio") of the Autonomous City of Buenos Aires. Catalog
- * data: the 48 official neighborhoods are seeded by {@code schema.sql} and
+ * data: the 48 official neighborhoods are seeded by {@code data.sql} and
  * never written by the application, so a tutor's location is always one of a
  * closed, known set instead of free text. The ids are part of that seed, so
  * none is generated.

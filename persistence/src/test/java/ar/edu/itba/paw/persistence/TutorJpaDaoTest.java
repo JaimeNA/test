@@ -74,7 +74,7 @@ class TutorJpaDaoTest {
     private static final OffsetDateTime JANUARY = OffsetDateTime.of(2026, 1, 1, 10, 0, 0, 0, ZoneOffset.UTC);
     private static final OffsetDateTime FEBRUARY = OffsetDateTime.of(2026, 2, 1, 10, 0, 0, 0, ZoneOffset.UTC);
     private static final OffsetDateTime MARCH = OffsetDateTime.of(2026, 3, 1, 10, 0, 0, 0, ZoneOffset.UTC);
-    // Seeded by schema.sql: id 5 is Belgrano, id 22 is Palermo.
+    // Seeded by data.sql: id 5 is Belgrano, id 22 is Palermo.
     private static final Neighborhood BELGRANO = new Neighborhood(5, "Belgrano");
     private static final Neighborhood PALERMO = new Neighborhood(22, "Palermo");
 

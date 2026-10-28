@@ -33,7 +33,7 @@ public class RoleJpaDao implements RoleDao {
 
     // No ON CONFLICT: HSQLDB (used in tests, sql.syntax_pgs=true) doesn't
     // support it even in Postgres syntax mode. WHERE NOT EXISTS is idempotent
-    // in both engines, same pattern as the catalog seeds in schema.sql.
+    // in both engines, same pattern as the catalog seeds in data.sql.
     private static final String ASSIGN =
             "INSERT INTO user_roles (user_id, role_id) "
                     + "SELECT :userId, r.role_id FROM roles r "

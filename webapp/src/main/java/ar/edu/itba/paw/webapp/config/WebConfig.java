@@ -58,8 +58,9 @@ import ar.edu.itba.paw.webapp.interceptor.VerificationInterceptor;
 
 /**
  * Web layer configuration, and the only place in the repo where the database
- * connection is defined. It runs {@code schema.sql} on startup, which is
- * idempotent, so a deploy against an empty database creates every table.
+ * connection is defined. It runs {@code schema.sql} and {@code data.sql} on
+ * startup, both idempotent, so a deploy against an empty database creates
+ * every table and its catalogs.
  */
 @EnableWebMvc
 @EnableTransactionManagement
@@ -279,7 +280,8 @@ public class WebConfig implements WebMvcConfigurer {
     private DatabasePopulator databasePopulator() {
         final ResourceDatabasePopulator populator = new ResourceDatabasePopulator();
         populator.addScript(new ClassPathResource("sql/schema.sql"));
-        // schema.sql seeds catalog data with accented names (the CABA neighborhoods);
+        populator.addScript(new ClassPathResource("sql/data.sql"));
+        // data.sql seeds catalog data with accented names (the CABA neighborhoods);
         // read it as UTF-8 instead of the platform default so they are not mangled.
         populator.setSqlScriptEncoding(StandardCharsets.UTF_8.name());
         return populator;

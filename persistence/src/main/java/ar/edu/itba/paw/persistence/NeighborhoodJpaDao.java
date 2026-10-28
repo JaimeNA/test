@@ -12,7 +12,7 @@ import ar.edu.itba.paw.model.Neighborhood;
 
 /**
  * Sole reader of the {@code neighborhoods} catalog. The table is seeded by
- * {@code schema.sql} and has no writer.
+ * {@code data.sql} and has no writer.
  */
 @Repository
 public class NeighborhoodJpaDao implements NeighborhoodDao {
