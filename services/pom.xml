@@ -33,12 +33,10 @@
     <dependency>
       <groupId>org.thymeleaf</groupId>
       <artifactId>thymeleaf</artifactId>
-      <version>${thymeleaf.version}</version>
     </dependency>
     <dependency>
       <groupId>org.thymeleaf</groupId>
       <artifactId>thymeleaf-spring5</artifactId>
-      <version>${thymeleaf.version}</version>
     </dependency>
 
     <!-- Security dependencies -->
@@ -50,17 +48,14 @@
     <dependency>
       <groupId>${project.parent.groupId}</groupId>
       <artifactId>service-contracts</artifactId>
-      <version>${project.parent.version}</version>
     </dependency>
     <dependency>
       <groupId>${project.parent.groupId}</groupId>
       <artifactId>persistence-contracts</artifactId>
-      <version>${project.parent.version}</version>
     </dependency>
     <dependency>
       <groupId>${project.parent.groupId}</groupId>
       <artifactId>persistence</artifactId>
-      <version>${project.parent.version}</version>
       <scope>runtime</scope>
     </dependency>
     <dependency>

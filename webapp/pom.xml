@@ -58,24 +58,20 @@
     <dependency>
       <groupId>${project.parent.groupId}</groupId>
       <artifactId>model</artifactId>
-      <version>${project.parent.version}</version>
     </dependency>
     <dependency>
       <groupId>${project.parent.groupId}</groupId>
       <artifactId>service-contracts</artifactId>
-      <version>${project.parent.version}</version>
     </dependency>
     <dependency>
       <groupId>${project.parent.groupId}</groupId>
       <artifactId>services</artifactId>
-      <version>${project.parent.version}</version>
       <scope>runtime</scope>
     </dependency>
     <!-- NOTE: If not defined, then it won't be in the .war -->
     <dependency>
       <groupId>${project.parent.groupId}</groupId>
       <artifactId>persistence</artifactId>
-      <version>${project.parent.version}</version>
       <scope>runtime</scope>
     </dependency>
 
