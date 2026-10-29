@@ -96,11 +96,20 @@ public class ReviewServiceImpl implements ReviewService {
     @Transactional(readOnly = true)
     @Override
     public PageDTO<Review> getReviews(final long tutorId, final int page, final int pageSize) {
+
+        // FIXME: Make the PageDTO directly in the persistence layer
         final int totalItems = reviewDao.countByTutor(tutorId);
         final List<Review> items = totalItems == 0
                 ? Collections.emptyList()
                 : reviewDao.findByTutor(tutorId, page, pageSize);
+
         return new PageDTO<>(items, page, pageSize, totalItems);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public PageDTO<Review> getReviewsNotReportedByUser(long tutorId, long userId, int page, int pageSize) {
+        return reviewDao.findByTutorNotReportedByUser(tutorId, userId, page, pageSize);
     }
 
     @Transactional(readOnly = true)

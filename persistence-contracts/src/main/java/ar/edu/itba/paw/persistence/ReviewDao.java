@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Review;
 
 public interface ReviewDao {
@@ -19,6 +20,8 @@ public interface ReviewDao {
 
     /** A tutor's reviews, most recently edited first. */
     List<Review> findByTutor(long tutorId, int page, int pageSize);
+
+    PageDTO<Review> findByTutorNotReportedByUser(long tutorId, long userId, int page, int pageSize);
 
     int countByTutor(long tutorId);
 

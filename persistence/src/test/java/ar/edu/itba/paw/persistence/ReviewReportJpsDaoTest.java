@@ -72,7 +72,7 @@ class ReviewReportJpaDaoTest {
         // Arrange
 
         // Act
-        reviewReportDao.create(review, student);
+        reviewReportDao.create(review.getReviewId(), student.getUserId());
 
         // Assert
         em.flush();

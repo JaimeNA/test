@@ -41,13 +41,7 @@ public class ReviewReportServiceImpl implements ReviewReportService {
     @Override
     @Transactional
     public ReviewReport reportReview(long reviewId, long reporterUserId) {
-        final Review review = reviewService.findById(reviewId)
-            .orElseThrow(() -> new ReviewNotFoundException(reviewId));
-
-        final User reporter = userService.findById(reporterUserId)
-            .orElseThrow(() -> new UserNotFoundException(reporterUserId));
-
-        return reviewReportDao.create(review, reporter);
+        return reviewReportDao.create(reviewId, reporterUserId);
     }
 
     @Override

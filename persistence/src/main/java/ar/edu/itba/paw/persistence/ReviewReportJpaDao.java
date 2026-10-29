@@ -26,8 +26,12 @@ public class ReviewReportJpaDao implements ReviewReportDao {
     private EntityManager em;
 
     @Override
-    public ReviewReport create(final Review review, final User reporterUser) {
-        final ReviewReport report = new ReviewReport(review, reporterUser);
+    public ReviewReport create(long reviewId, long reporterUserId) {
+
+        final Review review = em.getReference(Review.class, reviewId);
+        final User reporter = em.getReference(User.class, reporterUserId);
+
+        final ReviewReport report = new ReviewReport(review, reporter);
         em.persist(report);
         return report;
     }

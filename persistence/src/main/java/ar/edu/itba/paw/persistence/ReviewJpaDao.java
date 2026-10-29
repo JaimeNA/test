@@ -6,7 +6,9 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
@@ -18,6 +20,7 @@ import org.hibernate.type.StandardBasicTypes;
 import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Review;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
@@ -104,12 +107,72 @@ public class ReviewJpaDao implements ReviewDao {
     public Optional<Review> findById(long reviewId) {
         return Optional.ofNullable(em.find(Review.class, reviewId));
     }
+    
     @Override
     public List<Review> findByTutor(final long tutorId, final int page, final int pageSize) {
         return rows(scalarQuery(SELECT_BY_TUTOR)
                 .setParameter("tutorId", tutorId)
                 .setParameter("limit", pageSize)
                 .setParameter("offset", (long) (page - 1) * pageSize));
+    }
+
+    @Override
+    public PageDTO<Review> findByTutorNotReportedByUser(long tutorId, long userId, int page, int pageSize) {
+        final Number total = (Number) em.createNativeQuery("""
+                    SELECT COUNT(*)
+                    FROM reviews r
+                    WHERE r.tutor_id = :tutorId AND NOT EXISTS(
+                        SELECT *
+                        FROM review_reports
+                        WHERE reporter_user_id = :reporterUserId
+                        )
+                    """)
+                .setParameter("tutorId", tutorId)
+                .setParameter("reporterUserId", userId)
+                .getSingleResult();
+
+        // 1: only the ids for this page (page is 1-based)
+        @SuppressWarnings("unchecked")
+        final List<Number> rawIds = em.createNativeQuery("""
+                    SELECT r.review_id
+                    FROM reviews r
+                    WHERE r.tutor_id = :tutorId AND NOT EXISTS(
+                        SELECT *
+                        FROM review_reports
+                        WHERE reporter_user_id = :reporterUserId
+                        )
+                    ORDER BY r.updated_at DESC, r.review_id DESC
+                    """)
+                .setParameter("tutorId", tutorId)
+                .setParameter("reporterUserId", userId)
+                .setFirstResult((page - 1) * pageSize)
+                .setMaxResults(pageSize)
+                .getResultList();
+
+        if (rawIds.isEmpty()) {
+            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
+        }
+
+        final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
+
+        // +1: load the entities with their review and reporter fetched, restore order via map
+        final Map<Long, Review> byId = em.createQuery("""
+                    SELECT DISTINCT r FROM Review r
+                    JOIN FETCH r.tutor
+                    JOIN FETCH r.student
+                    WHERE r.reviewId IN :ids
+                    """, Review.class)
+                .setParameter("ids", ids)
+                .getResultList()
+                .stream()
+                .collect(Collectors.toMap(Review::getReviewId, Function.identity()));
+
+        final List<Review> items = ids.stream()
+                .map(byId::get)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+
+        return new PageDTO<>(items, page, pageSize, total.intValue());
     }
 
     // HSQLDB's JDBC driver reports TIMESTAMPTZ columns under a JDBC type code

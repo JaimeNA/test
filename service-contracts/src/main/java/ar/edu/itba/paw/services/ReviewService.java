@@ -35,6 +35,8 @@ public interface ReviewService {
     /** A tutor's reviews, most recently edited first. */
     PageDTO<Review> getReviews(long tutorId, int page, int pageSize);
 
+    PageDTO<Review> getReviewsNotReportedByUser(long tutorId, long userId, int page, int pageSize);
+
     /** {@link RatingSummaryDTO#EMPTY} for a tutor with no reviews. */
     RatingSummaryDTO getSummary(long tutorId);
 
