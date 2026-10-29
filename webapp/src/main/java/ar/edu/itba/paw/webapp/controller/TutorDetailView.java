@@ -7,7 +7,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.ModelAndView;
 
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.Review;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.ReviewService;
 import ar.edu.itba.paw.services.TutorService;
@@ -96,6 +98,11 @@ class TutorDetailView {
         final boolean favorite = viewer != null && viewer.getUserId() != tutorId
                 && tutorService.isFavorite(viewer, calendar.getTutor());
 
+        // If the user is logged in, don't show the reported reviews
+        final PageDTO<Review> reviews = viewer == null ? 
+            reviewService.getReviews(tutorId, reviewPage, REVIEWS_PAGE_SIZE) :
+            reviewService.getReviewsNotReportedByUser(tutorId, viewerId, reviewPage, REVIEWS_PAGE_SIZE);
+
         return new ModelAndView(VIEW_NAME)
                 .addObject("tutor", calendar.getTutor())
                 .addObject(FAVORITE_ATTRIBUTE, favorite)
@@ -103,7 +110,7 @@ class TutorDetailView {
                 .addObject(BOOKED_ATTRIBUTE, calendar.getBooked())
                 .addObject(RECURRING_BOOKED_ATTRIBUTE, calendar.getRecurringBooked())
                 .addObject(EFFECTIVE_RECURRING_BOOKED_ATTRIBUTE, calendar.getEffectiveRecurringBooked())
-                .addObject(REVIEWS_ATTRIBUTE, reviewService.getReviews(tutorId, reviewPage, REVIEWS_PAGE_SIZE))
+                .addObject(REVIEWS_ATTRIBUTE, reviews)
                 .addObject(CAN_REVIEW_ATTRIBUTE, canReview)
                 .addObject(REVIEW_FORM_ATTRIBUTE, reviewForm);
     }
