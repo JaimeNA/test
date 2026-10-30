@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.concurrent.TimeUnit;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,9 +22,16 @@ import org.springframework.security.config.annotation.web.configuration.WebSecur
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.DefaultRedirectStrategy;
+import org.springframework.security.web.RedirectStrategy;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
+import org.springframework.security.web.access.RequestMatcherDelegatingAccessDeniedHandler;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.util.StreamUtils;
 
 import ar.edu.itba.paw.model.Role;
+import ar.edu.itba.paw.webapp.auth.PawUserDetails;
 
 @Configuration
 @EnableWebSecurity
@@ -39,36 +47,48 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
     @Autowired
     private UserDetailsService userDetailsService;
 
+    /**
+     * Signed in with a verified email. An unverified account only carries
+     * {@link PawUserDetails#UNVERIFIED}, so the role rules already leave it
+     * out; this is the rule for what any verified account can do.
+     */
+    private static final String VERIFIED =
+            "isAuthenticated() and !hasRole('" + PawUserDetails.UNVERIFIED + "')";
+
+    private static final String NOT_VERIFIED_PAGE = "/not-verified";
+
     @Override
     protected void configure(final HttpSecurity http) throws Exception {
         http.userDetailsService(userDetailsService)
             .sessionManagement()
                 .invalidSessionUrl("/login")
             .and().authorizeRequests()
-                .antMatchers(HttpMethod.GET, 
-                    "/", 
-                    "/assistant", 
-                    "/tutors/**", 
-                    "/images/**", 
+                // Public for everyone, verified or not, signed in or not.
+                .antMatchers(HttpMethod.GET,
+                    "/",
+                    "/assistant",
+                    "/tutors/**",
+                    "/images/**",
                     "/verification-status",
                     "/verify-email").permitAll()
+                .antMatchers("/400", "/403", "/404", "/405", "/500").permitAll()
                 .antMatchers(
-                    "/login", 
-                    "/register", 
-                    "/forgot-password", 
+                    "/login",
+                    "/register",
+                    "/forgot-password",
                     "/reset-password"
                     ).anonymous()
-                .antMatchers(HttpMethod.GET, 
-                    "/classes", 
-                    "/not-verified"
-                    ).authenticated()
+                // Verified or not: a verified account that resends is logged out
+                // by GlobalExceptionHandler, so that page can't be a 403.
+                .antMatchers(NOT_VERIFIED_PAGE, "/send-verification-email").authenticated()
+                .antMatchers(HttpMethod.GET, "/classes").access(VERIFIED)
                 // No method filter: the GET form and its POST share the rule.
-                .antMatchers("/new-tutor").authenticated()
+                .antMatchers("/new-tutor").access(VERIFIED)
                 // The caller's own profile: no id in the URL, so being a tutor is the whole rule.
                 .antMatchers("/tutor/profile/**").hasRole(Role.TUTOR.name())
-                .antMatchers(HttpMethod.POST, "/tutors/*/favorite", "/tutors/*/unfavorite").authenticated()
-                .antMatchers(HttpMethod.POST, "/notifications/*/open", "/notifications/read-all").authenticated()
-                .anyRequest().authenticated()
+                .antMatchers(HttpMethod.POST, "/tutors/*/favorite", "/tutors/*/unfavorite").access(VERIFIED)
+                .antMatchers(HttpMethod.POST, "/notifications/*/open", "/notifications/read-all").access(VERIFIED)
+                .anyRequest().access(VERIFIED)
             .and().formLogin()
                 .loginPage("/login")
                 .usernameParameter("email")
@@ -87,8 +107,25 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
                 // triggered.
                 .logoutSuccessUrl("/login?logout")
             .and().exceptionHandling()
-                .accessDeniedPage("/403")
+                .accessDeniedHandler(accessDeniedHandler())
             .and().csrf().disable();
+    }
+
+    /**
+     * An unverified account is denied everything but its own pages: instead of
+     * a 403 it gets the page that says why and lets it resend the email.
+     * {@code isUserInRole} reads the same Authentication the rules above did.
+     */
+    private static AccessDeniedHandler accessDeniedHandler() {
+        final AccessDeniedHandlerImpl forbidden = new AccessDeniedHandlerImpl();
+        forbidden.setErrorPage("/403");
+
+        final RedirectStrategy redirectStrategy = new DefaultRedirectStrategy();
+        final LinkedHashMap<RequestMatcher, AccessDeniedHandler> handlers = new LinkedHashMap<>();
+        handlers.put(request -> request.isUserInRole(PawUserDetails.UNVERIFIED),
+                (request, response, e) -> redirectStrategy.sendRedirect(request, response, NOT_VERIFIED_PAGE));
+
+        return new RequestMatcherDelegatingAccessDeniedHandler(handlers, forbidden);
     }
 
     private String readRememberMeKey() {

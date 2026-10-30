@@ -54,7 +54,6 @@ import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import ar.edu.itba.paw.webapp.i18n.ViewerLocaleContextResolver;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import ar.edu.itba.paw.webapp.interceptor.NotificationsInterceptor;
-import ar.edu.itba.paw.webapp.interceptor.VerificationInterceptor;
 
 /**
  * Web layer configuration, and the only place in the repo where the database
@@ -101,23 +100,7 @@ public class WebConfig implements WebMvcConfigurer {
     private String mailPassword;
 
     @Autowired
-    private VerificationInterceptor verificationInterceptor;
-
-    @Autowired
     private NotificationsInterceptor notificationsInterceptor;
-
-    /** The pages an unverified or signed-out visitor can reach: no verification redirect, no bell. */
-    private static final String[] PUBLIC_PAGES = {
-        "/not-verified",
-        "/login",
-        "/register",
-        "/forgot-password",
-        "/reset-password",
-        "/send-verification-email",
-        "/verification-status",
-        "/verify-email",
-        "/assets/**"
-    };
 
     /**
      * Static assets, served with {@code Cache-Control: no-cache}: the browser
@@ -328,11 +311,7 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(verificationInterceptor)
-                .addPathPatterns("/**")
-                .excludePathPatterns(PUBLIC_PAGES);
-        registry.addInterceptor(notificationsInterceptor)
-                .addPathPatterns("/**")
-                .excludePathPatterns(PUBLIC_PAGES);
+        // Every path: the interceptor itself skips requests with no page or no signed-in user.
+        registry.addInterceptor(notificationsInterceptor).addPathPatterns("/**");
     }
 }

@@ -174,6 +174,10 @@ una clase completada con el tutor" son reglas del dominio (service, con su excep
 
 - Los roles agrupan operaciones afines, no "tipos de usuario": un usuario puede tener varios (es
   estudiante y tutor a la vez).
+- Una cuenta sin verificar inicia sesión igual, pero su principal lleva sólo la autoridad `UNVERIFIED`,
+  sin sus roles, y las reglas de `WebAuthConfig` deciden qué alcanza: lo público, igual que un anónimo,
+  y las páginas de verificación. Restringirla desde un interceptor o filtro propio sería una segunda
+  lista de rutas, que diverge de la de seguridad.
 - El default es cerrado: cada endpoint tiene su regla explícita, y uno nuevo que nadie configuró no queda
   abierto (nunca `anyRequest().permitAll()` con excepciones sueltas). Un GET y su POST tienen la misma
   protección: proteger el formulario no protege la acción, que se puede invocar directo.

@@ -83,7 +83,8 @@ public class UserController {
 
         sessionPrincipalRefresher.signIn(user, request);
 
-        return new ModelAndView("redirect:/");
+        // The new account is unverified: show it the page that says to check the inbox.
+        return new ModelAndView("redirect:/not-verified");
     }
 
 }
