@@ -1,5 +1,7 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import javax.validation.Valid;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -48,7 +50,7 @@ public class ClassesController {
     public ModelAndView classes(
             @RequestParam(name = "tab", defaultValue = "STUDENT") final ClassesTabDTO tab,
             @RequestParam(name = "state", required = false) final ReservationState state,
-            @ModelAttribute("pageForm") final ClassesPageForm pageForm,
+            @Valid @ModelAttribute("pageForm") final ClassesPageForm pageForm,
             @ModelAttribute("currentUser") final User currentUser
     ) {
         final PageDTO<Reservation> studentClasses = reservationService.getByStudentId(

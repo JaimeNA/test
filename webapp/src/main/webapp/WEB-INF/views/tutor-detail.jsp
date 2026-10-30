@@ -309,7 +309,7 @@
                         <nav class="paw-pagination" aria-label="${reviewsPaginationAria}">
                             <c:choose>
                                 <c:when test="${reviews.hasPrevious}">
-                                    <c:url var="reviewPrevUrl" value="/tutors/${tutor.id}"><c:param name="reviewPage" value="${reviews.page - 1}" /></c:url>
+                                    <c:url var="reviewPrevUrl" value="/tutors/${tutor.id}"><c:param name="page" value="${reviews.page - 1}" /></c:url>
                                     <a class="paw-btn paw-btn-ghost paw-btn-sm" href="${reviewPrevUrl}">&#8592; <spring:message code="tutors.paginationPrev" /></a>
                                 </c:when>
                                 <c:otherwise>
@@ -319,7 +319,7 @@
                             <span class="paw-pagination-status"><spring:message code="tutors.paginationStatus" arguments="${reviews.page},${reviews.totalPages}" /></span>
                             <c:choose>
                                 <c:when test="${reviews.hasNext}">
-                                    <c:url var="reviewNextUrl" value="/tutors/${tutor.id}"><c:param name="reviewPage" value="${reviews.page + 1}" /></c:url>
+                                    <c:url var="reviewNextUrl" value="/tutors/${tutor.id}"><c:param name="page" value="${reviews.page + 1}" /></c:url>
                                     <a class="paw-btn paw-btn-ghost paw-btn-sm" href="${reviewNextUrl}"><spring:message code="tutors.paginationNext" /> &#8594;</a>
                                 </c:when>
                                 <c:otherwise>

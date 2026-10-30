@@ -41,7 +41,9 @@
 
   // Clicking the number turns it into an input: what is typed becomes the new
   // slider ceiling (not just its position), so prices above the default ceiling
-  // can be searched. It travels in the URL as priceCeiling.
+  // can be searched. It travels in the URL as priceCeiling, which the server
+  // rejects unless it is above the floor and within the input's max, so the
+  // typed value is kept inside those bounds.
   var editingPrice = false;
   function openPriceEdit() {
     editingPrice = false;
@@ -57,7 +59,8 @@
 
     var floor = Number($price.min);
     var typed = Number($priceInput.value);
-    if (!isFinite(typed) || typed < floor) typed = floor;
+    if (!isFinite(typed) || typed <= floor) typed = floor + Number($price.step);
+    typed = Math.min(typed, Number($priceInput.max));
 
     $price.max = typed;
     $price.value = typed;

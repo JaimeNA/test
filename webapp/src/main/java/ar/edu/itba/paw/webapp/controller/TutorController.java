@@ -34,9 +34,9 @@ import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.webapp.form.AssistantForm;
+import ar.edu.itba.paw.webapp.form.PageForm;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 import ar.edu.itba.paw.webapp.form.ReviewForm;
-import ar.edu.itba.paw.webapp.form.ReviewPageForm;
 import ar.edu.itba.paw.webapp.form.TutorProfileForm;
 import ar.edu.itba.paw.webapp.form.TutorSearchForm;
 
@@ -84,9 +84,10 @@ public class TutorController {
                 .addObject("allNeighborhoods", neighborhoodService.listAll());
     }
 
+    /** A filter that fails to convert or validate is a 400, the same as in {@link #recommend}. */
     @RequestMapping("/")
     public ModelAndView tutorList(
-            @ModelAttribute("searchForm") final TutorSearchForm searchForm,
+            @Valid @ModelAttribute("searchForm") final TutorSearchForm searchForm,
             @ModelAttribute("currentUser") final User currentUser) {
 
         final Long userId = currentUser == null ? null : currentUser.getUserId();
@@ -142,10 +143,10 @@ public class TutorController {
     public ModelAndView detail(
             @PathVariable("id") final long id,
             @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm reservationForm,
-            @ModelAttribute final ReviewPageForm reviewPageForm,
+            @Valid @ModelAttribute final PageForm reviewPageForm,
             @ModelAttribute("currentUser") final User currentUser,
             final ZoneId viewerZone) {
-        return tutorDetailView.of(id, viewerZone, currentUser, reviewPageForm.getReviewPage());
+        return tutorDetailView.of(id, viewerZone, currentUser, reviewPageForm.getPage());
     }
 
     /**

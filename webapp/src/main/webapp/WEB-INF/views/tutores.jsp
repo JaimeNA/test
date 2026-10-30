@@ -186,7 +186,8 @@
                             </button>
                             <spring:message var="maxPriceAria" code="tutors.filterMaxPriceAria" htmlEscape="false" />
                             <input type="number" id="filter-price-input" class="paw-input paw-input-sm" hidden
-                                   min="${searchForm.priceFloor}" step="${searchForm.priceStep}" value="${searchForm.maxPrice}"
+                                   min="${searchForm.priceFloor}" max="${searchForm.priceCeilingMax}"
+                                   step="${searchForm.priceStep}" value="${searchForm.maxPrice}"
                                    aria-label="<c:out value='${maxPriceAria}'/>">
                         </div>
                         <spring:message var="filterSortLabel" code="tutors.filterSort" htmlEscape="false" />
