@@ -296,7 +296,7 @@ public class RecurringReservationServiceImplTest {
         // Arrange
         final Tutor tutorWithAdvance = Tutor.builder(TUTOR_ID)
                 .published(true)
-                .user(new User(TUTOR_ID, "tutor@test.com", "hash", "Tutor Test", null, "es", ZONE, OffsetDateTime.now(), true))
+                .user(new User(TUTOR_ID, "tutor@test.com", "hash", "Tutor Test", null, AppLocale.ES, ZONE, OffsetDateTime.now(), true))
                 .minAdvanceDays(7)
                 .languages(Collections.singletonList(new TutorLanguage(
                         10L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,

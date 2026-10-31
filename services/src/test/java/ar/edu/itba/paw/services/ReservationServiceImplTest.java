@@ -578,7 +578,7 @@ class ReservationServiceImplTest {
         // Arrange
         final Tutor noAvailTutor = Tutor.builder(TUTOR_ID)
                 .published(true)
-                .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, "es", TUTOR_ZONE,
+                .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, AppLocale.ES, TUTOR_ZONE,
                         OffsetDateTime.now(), true))
                 .availability(Collections.emptyList())
                 .build();
@@ -610,7 +610,7 @@ class ReservationServiceImplTest {
         final long daysUntilMonday = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(TUTOR_ZONE), tooSoonMonday);
         final Tutor customTutor = Tutor.builder(TUTOR_ID)
                 .published(true)
-                .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, "es", TUTOR_ZONE,
+                .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, AppLocale.ES, TUTOR_ZONE,
                         OffsetDateTime.now(), true))
                 .languages(Collections.singletonList(new TutorLanguage(
                         1L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
