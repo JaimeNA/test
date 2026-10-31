@@ -57,7 +57,7 @@ public class EditProfileForm {
     public static EditProfileForm of(final User currentUser) {
         final EditProfileForm form = new EditProfileForm();
         form.setName(currentUser.getName());
-        form.setLocale(AppLocale.fromCode(currentUser.getLocale()));
+        form.setLocale(currentUser.getLocale());
         form.setTimezone(currentUser.getTimezone());
         form.setNativeLanguage(currentUser.getNativeLanguage());
         return form;

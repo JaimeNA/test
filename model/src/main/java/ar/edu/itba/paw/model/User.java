@@ -22,6 +22,7 @@ import javax.persistence.OneToMany;
 import javax.persistence.Table;
 import javax.persistence.Transient;
 
+import ar.edu.itba.paw.model.converter.AppLocaleCodeConverter;
 import ar.edu.itba.paw.model.converter.LanguageCodeConverter;
 
 @Entity
@@ -66,8 +67,9 @@ public class User {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Convert(converter = AppLocaleCodeConverter.class)
     @Column(length = 10, nullable = false)
-    private String locale;
+    private AppLocale locale;
 
     /** The zone's region id ("Europe/Madrid"); {@link #getTimezone()} turns it back into a ZoneId. */
     @Column(length = 50, nullable = false)
@@ -91,7 +93,7 @@ public class User {
     private Set<Role> roles = EnumSet.noneOf(Role.class);
 
     @Column(nullable = false)
-    private Boolean enabled;
+    private boolean enabled;
 
     /**
      * The languages this user studies, read-only: {@code UserDao} owns
@@ -111,7 +113,7 @@ public class User {
             final String email,
             final String password,
             final String name,
-            final String locale,
+            final AppLocale locale,
             final ZoneId timezone,
             final Long profileImageId
     ) {
@@ -131,10 +133,10 @@ public class User {
             final String password,
             final String name,
             final String description,
-            final String locale,
+            final AppLocale locale,
             final ZoneId timezone,
             final OffsetDateTime createdAt,
-            final Boolean enabled
+            final boolean enabled
     ) {
         this(userId, email, password, name, description, locale, timezone, createdAt, null, null, enabled);
     }
@@ -150,12 +152,12 @@ public class User {
             final String password,
             final String name,
             final String description,
-            final String locale,
+            final AppLocale locale,
             final ZoneId timezone,
             final OffsetDateTime createdAt,
             final Long profileImageId,
             final Language nativeLanguage,
-            final Boolean enabled
+            final boolean enabled
     ) {
         this(userId, email, password, name, description, locale, timezone, createdAt, profileImageId,
                 nativeLanguage, EnumSet.noneOf(Role.class), enabled);
@@ -167,13 +169,13 @@ public class User {
             final String password,
             final String name,
             final String description,
-            final String locale,
+            final AppLocale locale,
             final ZoneId timezone,
             final OffsetDateTime createdAt,
             final Long profileImageId,
             final Language nativeLanguage,
             final Set<Role> roles,
-            final Boolean enabled
+            final boolean enabled
     ) {
         this.userId = userId;
         this.email = email;
@@ -194,7 +196,8 @@ public class User {
     public String getPassword() { return password; }
     public String getName() { return name; }
     public String getDescription() { return description; }
-    public String getLocale() { return locale; }
+    /** The language this user reads the site and their mails in. */
+    public AppLocale getLocale() { return locale; }
     /** The zone this user reads every date and time in; a tutor writes their agenda in it. */
     public ZoneId getTimezone() { return ZoneId.of(timezone); }
     public OffsetDateTime getCreatedAt() { return createdAt; }
@@ -203,7 +206,8 @@ public class User {
     /** Null when the user never said which language they already speak. */
     public Language getNativeLanguage() { return nativeLanguage; }
     public Set<Role> getRoles() { return roles; }
-    public Boolean getEnabled() { return enabled; }
+    /** Whether the account verified its email; until then it signs in with no roles. */
+    public boolean isEnabled() { return enabled; }
 
     /** The level this user has in {@code language}; empty when they do not study it. */
     public Optional<ProficiencyLevel> findLevel(final Language language) {
@@ -224,7 +228,7 @@ public class User {
     // inside a transaction would also end up in the database.
 
     /** The editable profile fields; never the password. */
-    public void updateProfile(final String name, final String locale, final ZoneId timezone,
+    public void updateProfile(final String name, final AppLocale locale, final ZoneId timezone,
                               final Long profileImageId, final Language nativeLanguage) {
         this.name = name;
         this.locale = locale;

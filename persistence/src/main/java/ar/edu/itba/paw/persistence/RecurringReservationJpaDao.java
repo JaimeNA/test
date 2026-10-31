@@ -165,7 +165,7 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
     @Override
     public boolean hasOverlappingReservation(final long tutorId, final short weekday,
                                              final LocalTime timeStart, final LocalTime timeEnd) {
-        final Long count = (Long) em.createQuery(
+        final long count = (Long) em.createQuery(
                 "SELECT COUNT(r) FROM RecurringReservation r WHERE r.tutor.id = :tutorId AND r.weekday = :weekday "
                 + "AND r.state <> :cancelled AND r.timeStart < :timeEnd AND r.timeEnd > :timeStart")
                 .setParameter("tutorId", tutorId)
@@ -180,7 +180,7 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
     @Override
     public boolean hasOverlappingReservationOnDate(final long tutorId, final LocalDate date, final short weekday,
                                                    final LocalTime timeStart, final LocalTime timeEnd) {
-        final Long count = (Long) em.createQuery(
+        final long count = (Long) em.createQuery(
                 "SELECT COUNT(r) FROM RecurringReservation r WHERE r.tutor.id = :tutorId AND r.weekday = :weekday "
                 + "AND r.state <> :cancelled AND r.timeStart < :timeEnd AND r.timeEnd > :timeStart "
                 + "AND r.firstClassDate <= :date")

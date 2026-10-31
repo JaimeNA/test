@@ -19,6 +19,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Tutor;
@@ -225,7 +226,7 @@ class TutorJpaDaoFavoritesTest {
     }
 
     private static User user(final long id) {
-        return new User(id, "u" + id + "@example.com", null, "User " + id, null, "es", User.DEFAULT_TIMEZONE,
+        return new User(id, "u" + id + "@example.com", null, "User " + id, null, AppLocale.ES, User.DEFAULT_TIMEZONE,
                 OffsetDateTime.now(), true);
     }
 

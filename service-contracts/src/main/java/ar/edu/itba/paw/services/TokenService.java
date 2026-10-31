@@ -14,7 +14,7 @@ public interface TokenService {
     void createTokenForUser(final String email, final TokenType type);
     void createTokenForUser(final User user, final TokenType type);
     
-    void delete(final Long tokenId);
+    void delete(final long tokenId);
 
     boolean isValidToken(String token);
 

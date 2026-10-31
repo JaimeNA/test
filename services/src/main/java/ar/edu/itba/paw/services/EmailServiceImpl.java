@@ -294,7 +294,7 @@ public class EmailServiceImpl implements EmailService {
     }
 
     private static Locale localeOf(User user) {
-        return Locale.forLanguageTag(user.getLocale());
+        return user.getLocale().toLocale();
     }
 
     /** The class on the recipient's own clock, the zone spelled out so a tutor and a student never argue about it. */

@@ -36,7 +36,7 @@ public class PawUserDetails extends org.springframework.security.core.userdetail
     private static Collection<? extends GrantedAuthority> buildAuthorities(final User user) {
         // Alone, without the account's roles: no rule of WebAuthConfig grants
         // anything to an unverified account unless it names this authority.
-        if (!Boolean.TRUE.equals(user.getEnabled())) {
+        if (!user.isEnabled()) {
             return Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + UNVERIFIED));
         }
         final List<GrantedAuthority> authorities = new ArrayList<>();
