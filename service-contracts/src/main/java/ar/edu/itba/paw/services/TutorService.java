@@ -68,6 +68,8 @@ public interface TutorService {
      *                                                                          TutorCategory.MAX_PER_TUTOR}.
      * @throws ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException
      *         if a certificate came for a language the publication does not offer.
+     * @throws ar.edu.itba.paw.model.exceptions.InvalidAdvanceDaysException
+     *         if minimum or maximum advance notice days are out of bounds or min > max.
      */
     Tutor publish(long userId, TutorPublicationDTO publication);
 
@@ -191,6 +193,8 @@ public interface TutorService {
      *                                                                          TutorCategory.MAX_PER_TUTOR}.
      * @throws ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException
      *         if a certificate came for a language the publication does not offer.
+     * @throws ar.edu.itba.paw.model.exceptions.InvalidAdvanceDaysException
+     *         if minimum or maximum advance notice days are out of bounds or min > max.
      */
     Tutor updateProfile(long tutorId, TutorPublicationDTO publication);
 

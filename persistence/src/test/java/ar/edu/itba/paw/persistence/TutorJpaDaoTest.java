@@ -107,12 +107,12 @@ class TutorJpaDaoTest {
 
         // Act
         final Tutor tutor = tutorDao.createProfile(owner, "Headline", "My presentation", true,
-                (short) 60, EnumSet.of(Modality.PRESENCIAL), BELGRANO);
+                (short) 60, EnumSet.of(Modality.PRESENCIAL), BELGRANO, 3, 45);
 
         // Assert
         em.flush();
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
-                "SELECT headline, presentation, published, minutes_per_class, neighborhood_id "
+                "SELECT headline, presentation, published, minutes_per_class, min_advance_days, max_advance_days, neighborhood_id "
                         + "FROM tutor_profiles WHERE tutor_id = ?",
                 tutorId);
         assertEquals(tutorId, tutor.getId());
@@ -120,6 +120,10 @@ class TutorJpaDaoTest {
         assertEquals("My presentation", row.get("presentation"));
         assertEquals(Boolean.TRUE, row.get("published"));
         assertEquals(60, ((Number) row.get("minutes_per_class")).intValue());
+        assertEquals(3, ((Number) row.get("min_advance_days")).intValue());
+        assertEquals(45, ((Number) row.get("max_advance_days")).intValue());
+        assertEquals(3, tutor.getMinAdvanceDays());
+        assertEquals(45, tutor.getMaxAdvanceDays());
         assertEquals(BELGRANO.getId(), ((Number) row.get("neighborhood_id")).longValue());
         assertEquals(BELGRANO, tutor.getNeighborhood());
     }
@@ -131,7 +135,7 @@ class TutorJpaDaoTest {
 
         // Act
         tutorDao.createProfile(owner, null, "My presentation", true,
-                (short) 60, EnumSet.of(Modality.VIRTUAL), null);
+                (short) 60, EnumSet.of(Modality.VIRTUAL), null, 1, 30);
 
         // Assert
         em.flush();
@@ -147,7 +151,7 @@ class TutorJpaDaoTest {
 
         // Act
         tutorDao.createProfile(owner, null, "My presentation", true,
-                (short) 60, EnumSet.of(Modality.VIRTUAL, Modality.PRESENCIAL), BELGRANO);
+                (short) 60, EnumSet.of(Modality.VIRTUAL, Modality.PRESENCIAL), BELGRANO, 1, 30);
 
         // Assert
         em.flush();
@@ -213,14 +217,16 @@ class TutorJpaDaoTest {
 
         // Act
         tutorDao.updateProfile(tutorId, "New headline", "New presentation",
-                EnumSet.of(Modality.VIRTUAL), PALERMO);
+                EnumSet.of(Modality.VIRTUAL), PALERMO, 5, 60);
 
         // Assert
         em.flush();
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
-                "SELECT headline, presentation, neighborhood_id FROM tutor_profiles WHERE tutor_id = ?", tutorId);
+                "SELECT headline, presentation, min_advance_days, max_advance_days, neighborhood_id FROM tutor_profiles WHERE tutor_id = ?", tutorId);
         assertEquals("New headline", row.get("headline"));
         assertEquals("New presentation", row.get("presentation"));
+        assertEquals(5, ((Number) row.get("min_advance_days")).intValue());
+        assertEquals(60, ((Number) row.get("max_advance_days")).intValue());
         assertEquals(PALERMO.getId(), ((Number) row.get("neighborhood_id")).longValue());
         assertEquals(Collections.singletonList("VIRTUAL"), storedModalities());
     }
@@ -1581,8 +1587,9 @@ class TutorJpaDaoTest {
             final OffsetDateTime createdAt) {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO tutor_profiles (tutor_id, headline, presentation, published, minutes_per_class, "
-                        + "neighborhood_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                id, headline, presentation, published, 60, neighborhoodId, Timestamp.from(createdAt.toInstant()));
+                        + "min_advance_days, max_advance_days, "
+                        + "neighborhood_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                id, headline, presentation, published, 60, 1, 30, neighborhoodId, Timestamp.from(createdAt.toInstant()));
         insertModality(id, modality);
     }
 

@@ -123,13 +123,15 @@ public class TutorJpaDao implements TutorDao {
     @Override
     public Tutor createProfile(final User user, final String headline, final String presentation,
                                final boolean published, final short minutesPerClass, final Set<Modality> modalities,
-                               final Neighborhood neighborhood) {
+                               final Neighborhood neighborhood, final int minAdvanceDays, final int maxAdvanceDays) {
         final Tutor tutor = Tutor.builder(user.getUserId())
                 .user(user)
                 .headline(headline)
                 .presentation(presentation)
                 .published(published)
                 .minutesPerClass(minutesPerClass)
+                .minAdvanceDays(minAdvanceDays)
+                .maxAdvanceDays(maxAdvanceDays)
                 .modalities(modalities)
                 .neighborhood(neighborhood)
                 .createdAt(OffsetDateTime.now())
@@ -161,8 +163,10 @@ public class TutorJpaDao implements TutorDao {
 
     @Override
     public void updateProfile(final long tutorId, final String headline, final String presentation,
-                              final Set<Modality> modalities, final Neighborhood neighborhood) {
-        managed(tutorId).ifPresent(tutor -> tutor.updateProfile(headline, presentation, modalities, neighborhood));
+                              final Set<Modality> modalities, final Neighborhood neighborhood,
+                              final int minAdvanceDays, final int maxAdvanceDays) {
+        managed(tutorId).ifPresent(tutor -> tutor.updateProfile(headline, presentation, modalities, neighborhood,
+                minAdvanceDays, maxAdvanceDays));
     }
 
     @Override

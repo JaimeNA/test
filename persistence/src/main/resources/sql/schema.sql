@@ -77,10 +77,15 @@ CREATE TABLE IF NOT EXISTS tutor_profiles (
     presentation TEXT,
     published BOOLEAN NOT NULL DEFAULT FALSE,
     minutes_per_class SMALLINT NOT NULL CHECK (minutes_per_class > 0),
+    min_advance_days INT NOT NULL DEFAULT 1,
+    max_advance_days INT NOT NULL DEFAULT 30,
     -- Only meaningful if the tutor offers the PRESENCIAL modality (see
     -- tutor_modalities): a single neighborhood, even when offering both.
     neighborhood_id BIGINT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT tutor_profiles_min_advance_check CHECK (min_advance_days >= 1 AND min_advance_days <= 30),
+    CONSTRAINT tutor_profiles_max_advance_check CHECK (max_advance_days >= 1 AND max_advance_days <= 365),
+    CONSTRAINT tutor_profiles_advance_days_order CHECK (min_advance_days <= max_advance_days),
 	FOREIGN KEY(tutor_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE,
 	FOREIGN KEY(neighborhood_id) REFERENCES neighborhoods(neighborhood_id) ON DELETE RESTRICT
 );

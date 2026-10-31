@@ -153,7 +153,8 @@ public class GlobalExceptionHandler {
             ReviewNotAllowedException.class,
             ReviewAlreadyExistsException.class,
             SelfFavoriteException.class,
-            ReservationAlreadyPastException.class })
+            ReservationAlreadyPastException.class,
+            ar.edu.itba.paw.model.exceptions.InvalidAdvanceDaysException.class })
     public void badRequest(final HttpServletResponse response) throws IOException {
         response.sendError(HttpServletResponse.SC_BAD_REQUEST);
     }

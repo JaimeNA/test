@@ -48,10 +48,10 @@ import ar.edu.itba.paw.webapp.form.validation.AvailabilityGrid;
 @AdvanceDaysRange
 public class TutorProfileForm {
 
-    public static final int DEFAULT_MIN_ADVANCE_DAYS = 1;
-    public static final int DEFAULT_MAX_ADVANCE_DAYS = 30;
-    public static final int MAX_MIN_ADVANCE_DAYS_LIMIT = 30;
-    public static final int MAX_ADVANCE_DAYS_LIMIT = 365;
+    public static final int DEFAULT_MIN_ADVANCE_DAYS = Tutor.DEFAULT_MIN_ADVANCE_DAYS;
+    public static final int DEFAULT_MAX_ADVANCE_DAYS = Tutor.DEFAULT_MAX_ADVANCE_DAYS;
+    public static final int MAX_MIN_ADVANCE_DAYS_LIMIT = Tutor.MIN_ADVANCE_DAYS_UPPER_LIMIT;
+    public static final int MAX_ADVANCE_DAYS_LIMIT = Tutor.MAX_ADVANCE_DAYS_UPPER_LIMIT;
 
     @NotNull
     @DecimalMin(value = "0", inclusive = false)
@@ -111,8 +111,8 @@ public class TutorProfileForm {
     public static TutorProfileForm of(final Tutor tutor) {
         final TutorProfileForm form = new TutorProfileForm();
         form.setHourlyRate(tutor.getHourlyRate());
-        form.setMinAdvanceDays(DEFAULT_MIN_ADVANCE_DAYS);
-        form.setMaxAdvanceDays(DEFAULT_MAX_ADVANCE_DAYS);
+        form.setMinAdvanceDays(tutor.getMinAdvanceDays());
+        form.setMaxAdvanceDays(tutor.getMaxAdvanceDays());
         form.setModalities(new HashSet<>(tutor.getModalities()));
         form.setCategories(new HashSet<>(tutor.getCategories()));
         form.setNeighborhoodId(tutor.getNeighborhood() == null ? null : tutor.getNeighborhood().getId());
@@ -198,6 +198,8 @@ public class TutorProfileForm {
                 .categories(getCategories())
                 .neighborhoodId(getNeighborhoodId())
                 .hourlyRate(getHourlyRate())
+                .minAdvanceDays(minAdvanceDays != null ? minAdvanceDays : DEFAULT_MIN_ADVANCE_DAYS)
+                .maxAdvanceDays(maxAdvanceDays != null ? maxAdvanceDays : DEFAULT_MAX_ADVANCE_DAYS)
                 .languages(offers)
                 .availability(fromSlotGrid(availability))
                 .profilePhoto(FormValues.fileOf(profilePhoto, FileFormat.IMAGES))

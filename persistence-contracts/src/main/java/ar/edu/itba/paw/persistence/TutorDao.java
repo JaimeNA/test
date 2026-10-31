@@ -35,7 +35,8 @@ public interface TutorDao {
      * tutor_profiles} shares its PK with {@code users}.
      */
     Tutor createProfile(User user, String headline, String presentation, boolean published,
-            short minutesPerClass, Set<Modality> modalities, Neighborhood neighborhood);
+            short minutesPerClass, Set<Modality> modalities, Neighborhood neighborhood,
+            int minAdvanceDays, int maxAdvanceDays);
 
     /** Stores the languages the tutor offers, all at the same rate. */
     void createLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
@@ -52,7 +53,7 @@ public interface TutorDao {
      * references {@code tutor_modalities} from outside, so that is safe.
      */
     void updateProfile(long tutorId, String headline, String presentation, Set<Modality> modalities,
-            Neighborhood neighborhood);
+            Neighborhood neighborhood, int minAdvanceDays, int maxAdvanceDays);
 
     /**
      * Replaces the offered languages. Same as {@link #createLanguages}, but

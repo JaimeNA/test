@@ -47,6 +47,7 @@ import ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException;
 import ar.edu.itba.paw.model.exceptions.CertificateNotFoundException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.FavoriteAlreadyExistsException;
+import ar.edu.itba.paw.model.exceptions.InvalidAdvanceDaysException;
 import ar.edu.itba.paw.model.exceptions.SelfFavoriteException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
@@ -60,6 +61,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -165,7 +167,7 @@ class TutorServiceImplTest {
         final Tutor created = publishedTutor();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
         when(neighborhoodService.findById(PALERMO.getId())).thenReturn(Optional.of(PALERMO));
-        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), eq(PALERMO)))
+        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), eq(PALERMO), anyInt(), anyInt()))
                 .thenReturn(created);
 
         // Act
@@ -202,7 +204,7 @@ class TutorServiceImplTest {
         final User updatedUser = userWithPhoto();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
         when(userService.updateProfilePhoto(USER_ID, photo)).thenReturn(updatedUser);
-        when(tutorDao.createProfile(same(updatedUser), any(), any(), anyBoolean(), anyShort(), any(), any()))
+        when(tutorDao.createProfile(same(updatedUser), any(), any(), anyBoolean(), anyShort(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(created);
 
         // Act
@@ -222,7 +224,7 @@ class TutorServiceImplTest {
         final Tutor created = publishedTutor();
         final User user = userWithPhoto();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user);
-        when(tutorDao.createProfile(same(user), any(), any(), anyBoolean(), anyShort(), any(), any()))
+        when(tutorDao.createProfile(same(user), any(), any(), anyBoolean(), anyShort(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(created);
 
         // Act
@@ -241,7 +243,7 @@ class TutorServiceImplTest {
         // Arrange
         final Tutor created = publishedTutor();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
-        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), isNull()))
+        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), isNull(), anyInt(), anyInt()))
                 .thenReturn(created);
 
         // Act
@@ -338,7 +340,7 @@ class TutorServiceImplTest {
                 OffsetDateTime.now(), null, null, Set.of(Role.STUDENT, Role.TUTOR), true);
         final Tutor created = Tutor.builder(USER_ID).published(true).user(withTutorRole).build();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(withTutorRole);
-        when(tutorDao.createProfile(same(withTutorRole), any(), any(), anyBoolean(), anyShort(), any(), any()))
+        when(tutorDao.createProfile(same(withTutorRole), any(), any(), anyBoolean(), anyShort(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(created);
 
         // Act
@@ -792,7 +794,7 @@ class TutorServiceImplTest {
         final Tutor created = publishedTutor();
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.empty());
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
-        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), any()))
+        when(tutorDao.createProfile(any(), any(), any(), anyBoolean(), anyShort(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(created);
         final TutorPublicationDTO publication = basePublication().categories(firstCategories(chosen)).build();
 
@@ -869,6 +871,78 @@ class TutorServiceImplTest {
 
         // Assert
         assertEquals(Language.FR, thrown.getLanguage());
+    }
+
+    @Test
+    void publishThrowsWhenMinAdvanceDaysIsLessThanOne() {
+        // Arrange
+        final TutorPublicationDTO publication = basePublication().minAdvanceDays(0).build();
+
+        // Act
+        final InvalidAdvanceDaysException thrown = assertThrows(InvalidAdvanceDaysException.class,
+                () -> tutorService.publish(USER_ID, publication));
+
+        // Assert
+        assertEquals(0, thrown.getMinAdvanceDays());
+        assertEquals(30, thrown.getMaxAdvanceDays());
+    }
+
+    @Test
+    void publishThrowsWhenMinAdvanceDaysIsGreaterThanThirty() {
+        // Arrange
+        final TutorPublicationDTO publication = basePublication().minAdvanceDays(31).maxAdvanceDays(40).build();
+
+        // Act
+        final InvalidAdvanceDaysException thrown = assertThrows(InvalidAdvanceDaysException.class,
+                () -> tutorService.publish(USER_ID, publication));
+
+        // Assert
+        assertEquals(31, thrown.getMinAdvanceDays());
+        assertEquals(40, thrown.getMaxAdvanceDays());
+    }
+
+    @Test
+    void publishThrowsWhenMaxAdvanceDaysIsGreaterThanThreeHundredSixtyFive() {
+        // Arrange
+        final TutorPublicationDTO publication = basePublication().minAdvanceDays(1).maxAdvanceDays(366).build();
+
+        // Act
+        final InvalidAdvanceDaysException thrown = assertThrows(InvalidAdvanceDaysException.class,
+                () -> tutorService.publish(USER_ID, publication));
+
+        // Assert
+        assertEquals(1, thrown.getMinAdvanceDays());
+        assertEquals(366, thrown.getMaxAdvanceDays());
+    }
+
+    @Test
+    void publishThrowsWhenMinAdvanceDaysIsGreaterThanMaxAdvanceDays() {
+        // Arrange
+        final TutorPublicationDTO publication = basePublication().minAdvanceDays(20).maxAdvanceDays(10).build();
+
+        // Act
+        final InvalidAdvanceDaysException thrown = assertThrows(InvalidAdvanceDaysException.class,
+                () -> tutorService.publish(USER_ID, publication));
+
+        // Assert
+        assertEquals(20, thrown.getMinAdvanceDays());
+        assertEquals(10, thrown.getMaxAdvanceDays());
+    }
+
+    @Test
+    void updateProfileThrowsWhenMinAdvanceDaysIsGreaterThanMaxAdvanceDays() {
+        // Arrange
+        final Tutor current = publishedTutor();
+        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(current));
+        final TutorPublicationDTO publication = basePublication().minAdvanceDays(25).maxAdvanceDays(15).build();
+
+        // Act
+        final InvalidAdvanceDaysException thrown = assertThrows(InvalidAdvanceDaysException.class,
+                () -> tutorService.updateProfile(USER_ID, publication));
+
+        // Assert
+        assertEquals(25, thrown.getMinAdvanceDays());
+        assertEquals(15, thrown.getMaxAdvanceDays());
     }
 
     @Test

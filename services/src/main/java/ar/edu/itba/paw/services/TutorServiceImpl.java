@@ -39,6 +39,7 @@ import ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException;
 import ar.edu.itba.paw.model.exceptions.CertificateNotFoundException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.FavoriteAlreadyExistsException;
+import ar.edu.itba.paw.model.exceptions.InvalidAdvanceDaysException;
 import ar.edu.itba.paw.model.exceptions.SelfFavoriteException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
@@ -100,6 +101,7 @@ public class TutorServiceImpl implements TutorService {
         requireNoRepeatedLanguage(publication.getLanguages());
         requireAtMostMaxCategories(publication.getCategories());
         requireCertificatesOfOfferedLanguages(publication);
+        requireValidAdvanceDays(publication.getMinAdvanceDays(), publication.getMaxAdvanceDays());
 
         // assignRole doubles as the existence check: it throws UserNotFoundException
         // for an unknown id, so no separate lookup is needed.
@@ -121,7 +123,9 @@ public class TutorServiceImpl implements TutorService {
                 PUBLISHED_ON_CREATION,
                 Tutor.DEFAULT_MINUTES_PER_CLASS,
                 publication.getModalities(),
-                neighborhood);
+                neighborhood,
+                publication.getMinAdvanceDays(),
+                publication.getMaxAdvanceDays());
 
         tutorDao.createLanguages(tutor.getId(), publication.getLanguages(),
                 publication.getHourlyRate(), TutorLanguage.DEFAULT_CURRENCY);
@@ -173,6 +177,16 @@ public class TutorServiceImpl implements TutorService {
             if (!offered.contains(language)) {
                 throw new CertificateLanguageNotOfferedException(language);
             }
+        }
+    }
+
+    private static void requireValidAdvanceDays(final int minAdvanceDays, final int maxAdvanceDays) {
+        if (minAdvanceDays < Tutor.MIN_ADVANCE_DAYS_LOWER_LIMIT
+                || minAdvanceDays > Tutor.MIN_ADVANCE_DAYS_UPPER_LIMIT
+                || maxAdvanceDays < Tutor.MAX_ADVANCE_DAYS_LOWER_LIMIT
+                || maxAdvanceDays > Tutor.MAX_ADVANCE_DAYS_UPPER_LIMIT
+                || minAdvanceDays > maxAdvanceDays) {
+            throw new InvalidAdvanceDaysException(minAdvanceDays, maxAdvanceDays);
         }
     }
 
@@ -306,6 +320,7 @@ public class TutorServiceImpl implements TutorService {
         requireNoRepeatedLanguage(publication.getLanguages());
         requireAtMostMaxCategories(publication.getCategories());
         requireCertificatesOfOfferedLanguages(publication);
+        requireValidAdvanceDays(publication.getMinAdvanceDays(), publication.getMaxAdvanceDays());
 
         final Neighborhood neighborhood = resolveNeighborhood(publication.getEffectiveNeighborhoodId());
 
@@ -315,7 +330,8 @@ public class TutorServiceImpl implements TutorService {
                 : userService.findById(tutorId).orElseThrow(() -> new UserNotFoundException(tutorId));
 
         tutorDao.updateProfile(tutorId, current.getHeadline(), publication.getPresentation(),
-                publication.getModalities(), neighborhood);
+                publication.getModalities(), neighborhood,
+                publication.getMinAdvanceDays(), publication.getMaxAdvanceDays());
 
         final int deletedCertificates = updateLanguagesAndCertificates(current, publication);
 
