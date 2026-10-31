@@ -35,7 +35,7 @@ public class RecurringReservation {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "recurring_reservation_id")
-    private Long recurringReservationId;
+    private long recurringReservationId;
 
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "tutor_id", nullable = false)
@@ -82,7 +82,7 @@ public class RecurringReservation {
     }
 
     public RecurringReservation(
-            final Long recurringReservationId,
+            final long recurringReservationId,
             final Tutor tutor,
             final User student,
             final Language language,
@@ -123,11 +123,11 @@ public class RecurringReservation {
             final BigDecimal price,
             final String currency
     ) {
-        this(null, tutor, student, language, weekday, timeStart, timeEnd, firstClassDate,
+        this(0, tutor, student, language, weekday, timeStart, timeEnd, firstClassDate,
                 ReservationState.PENDING, price, currency, OffsetDateTime.now(), null);
     }
 
-    public Long getRecurringReservationId() {
+    public long getRecurringReservationId() {
         return recurringReservationId;
     }
 
@@ -242,7 +242,7 @@ public class RecurringReservation {
     public boolean equals(final Object o) {
         if (this == o) return true;
         if (!(o instanceof RecurringReservation)) return false;
-        return Objects.equals(getRecurringReservationId(), ((RecurringReservation) o).getRecurringReservationId());
+        return getRecurringReservationId() == ((RecurringReservation) o).getRecurringReservationId();
     }
 
     @Override

@@ -2,7 +2,6 @@ package ar.edu.itba.paw.webapp.config;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.Locale;
 import javax.sql.DataSource;
 import java.util.Properties;
 import javax.persistence.EntityManagerFactory;
@@ -143,16 +142,16 @@ public class WebConfig implements WebMvcConfigurer {
     /**
      * Only ES/EN are negotiated from {@code Accept-Language}: without
      * restricting it, any browser locale (e.g. "fr") would be accepted,
-     * persisted on the user and later rejected by {@link AppLocale#fromCode}.
+     * and a new account would get a language {@link AppLocale#fromLocale} cannot map.
      * The time zone comes along (see {@link ViewerLocaleContextResolver}).
      */
     @Bean
     public LocaleResolver localeResolver() {
         final ViewerLocaleContextResolver resolver = new ViewerLocaleContextResolver();
         resolver.setSupportedLocales(Arrays.asList(
-                Locale.forLanguageTag(AppLocale.ES.getCode()),
-                Locale.forLanguageTag(AppLocale.EN.getCode())));
-        resolver.setDefaultLocale(Locale.forLanguageTag(AppLocale.ES.getCode()));
+                AppLocale.ES.toLocale(),
+                AppLocale.EN.toLocale()));
+        resolver.setDefaultLocale(AppLocale.ES.toLocale());
         return resolver;
     }
 

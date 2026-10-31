@@ -32,6 +32,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
@@ -95,7 +96,7 @@ class TutorJpaDaoTest {
     }
 
     private User owner() {
-        return new User(tutorId, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true);
+        return new User(tutorId, EMAIL, null, NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true);
     }
 
     // ---- createProfile ---------------------------------------------------

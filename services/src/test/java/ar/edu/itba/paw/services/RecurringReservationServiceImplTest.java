@@ -22,6 +22,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.dto.PageDTO;
@@ -108,7 +109,7 @@ public class RecurringReservationServiceImplTest {
     void setUp() {
         mockTutor = Tutor.builder(TUTOR_ID)
                 .published(true)
-                .user(new User(TUTOR_ID, "tutor@test.com", "hash", "Tutor Test", null, "es", ZONE, OffsetDateTime.now(), true))
+                .user(new User(TUTOR_ID, "tutor@test.com", "hash", "Tutor Test", null, AppLocale.ES, ZONE, OffsetDateTime.now(), true))
                 .languages(Collections.singletonList(new TutorLanguage(
                         10L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
                         new BigDecimal("5000"), "ARS")))
@@ -116,7 +117,7 @@ public class RecurringReservationServiceImplTest {
                         new WeeklyTimeRange((short) 1, LocalTime.of(9, 0), LocalTime.of(12, 0)),
                         new WeeklyTimeRange((short) 2, LocalTime.of(14, 0), LocalTime.of(18, 0))))
                 .build();
-		mockStudent = new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", ZONE,
+		mockStudent = new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, AppLocale.ES, ZONE,
                 OffsetDateTime.now(), true);
     }
 
@@ -187,7 +188,7 @@ public class RecurringReservationServiceImplTest {
         assertEquals(TUESDAY, r.getWeekday(ZONE));
 
         // Tutor changes their profile timezone to Madrid (UTC+1, 4 hours ahead of Argentina)
-        mockTutor.getUser().updateProfile("Tutor Test", "es", MADRID, null, null);
+        mockTutor.getUser().updateProfile("Tutor Test", AppLocale.ES, MADRID, null, null);
 
         // The absolute physical instant in UTC has NOT changed
         assertEquals(ZonedDateTime.of(firstClassDateUtc, TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime(),
@@ -296,7 +297,7 @@ public class RecurringReservationServiceImplTest {
         // Arrange
         final Tutor tutorWithAdvance = Tutor.builder(TUTOR_ID)
                 .published(true)
-                .user(new User(TUTOR_ID, "tutor@test.com", "hash", "Tutor Test", null, "es", ZONE, OffsetDateTime.now(), true))
+                .user(new User(TUTOR_ID, "tutor@test.com", "hash", "Tutor Test", null, AppLocale.ES, ZONE, OffsetDateTime.now(), true))
                 .minAdvanceDays(7)
                 .languages(Collections.singletonList(new TutorLanguage(
                         10L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,

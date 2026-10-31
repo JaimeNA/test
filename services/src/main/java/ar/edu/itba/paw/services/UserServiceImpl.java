@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Role;
@@ -76,7 +77,7 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public User create(final String email, final String name, final String password, final String locale,
+    public User create(final String email, final String name, final String password, final AppLocale locale,
                        final ZoneId timezone, final FileContentDTO profilePhoto) {
         // Stored first so the user row is born pointing at its photo: no
         // second UPDATE, and a duplicate email below rolls the orphan image
@@ -118,7 +119,7 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public User updateProfile(final long userId, final String name, final String locale,
+    public User updateProfile(final long userId, final String name, final AppLocale locale,
                                final ZoneId timezone, final FileContentDTO profilePhoto, final Language nativeLanguage,
                                final List<StudentLanguage> languages) {
         final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
@@ -133,8 +134,7 @@ public class UserServiceImpl implements UserService {
             profileImageId = oldProfileImageId;
         }
 
-        userDao.update(userId, name, locale, timezone, profileImageId,
-                nativeLanguage == null ? null : nativeLanguage.getCode());
+        userDao.update(userId, name, locale, timezone, profileImageId, nativeLanguage);
         userDao.replaceLanguages(userId, languages);
 
         if (hasNewPhoto && oldProfileImageId != null) {
@@ -198,7 +198,7 @@ public class UserServiceImpl implements UserService {
         final Token passwordToken = tokenService.findByToken(token)
             .orElseThrow(() -> new InvalidPasswordTokenException(token));
 
-        final Long userId = passwordToken.getUserId();
+        final long userId = passwordToken.getUserId();
 
         final User user = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
 
@@ -213,7 +213,7 @@ public class UserServiceImpl implements UserService {
 
 
 	@Override
-    public Boolean isPasswordEmpty(User usr) {
+    public boolean isPasswordEmpty(User usr) {
         return usr != null && passwordEncoder.matches("", usr.getPassword());
     }
 
@@ -234,7 +234,7 @@ public class UserServiceImpl implements UserService {
         final Token verificationToken = tokenService.findByToken(token)
             .orElseThrow(() -> new InvalidVerificationTokenException(token));
 
-        final Long userId = verificationToken.getUserId();
+        final long userId = verificationToken.getUserId();
 
         userDao.enable(userId);
 
@@ -250,7 +250,7 @@ public class UserServiceImpl implements UserService {
     public void resendVerificationEmail(final long userId) {
         final User user = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
 
-        if (user.getEnabled()) {
+        if (user.isEnabled()) {
             throw new UserAlreadyVerifiedException(userId);
         }
 

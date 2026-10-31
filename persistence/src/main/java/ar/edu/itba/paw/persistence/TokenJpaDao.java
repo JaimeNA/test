@@ -19,7 +19,7 @@ public class TokenJpaDao implements TokenDao {
     private EntityManager em;
 
     @Override
-    public Token createToken(final Long userId, final String token, final TokenType type, final Instant expirationDate) {
+    public Token createToken(final long userId, final String token, final TokenType type, final Instant expirationDate) {
         final Token newToken = new Token(userId, token, type, expirationDate);
 
         em.createQuery("DELETE FROM Token WHERE userId = :userId AND type = :type")
@@ -32,7 +32,7 @@ public class TokenJpaDao implements TokenDao {
     }
 
     @Override
-    public void delete(final Long tokenId) { 
+    public void delete(final long tokenId) {
         em.createQuery("DELETE FROM Token WHERE tokenId = :tokenId")
             .setParameter("tokenId", tokenId)
             .executeUpdate();

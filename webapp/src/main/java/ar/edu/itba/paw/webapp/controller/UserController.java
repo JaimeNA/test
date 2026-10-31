@@ -18,6 +18,7 @@ import ar.edu.itba.paw.webapp.form.RegisterForm;
 import ar.edu.itba.paw.webapp.form.LoginForm;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.User;
 
 @Controller
@@ -77,7 +78,7 @@ public class UserController {
                 form.getEmail(),
                 form.getName(),
                 form.getPassword(),
-                viewerLocale.getLanguage(),
+                AppLocale.fromLocale(viewerLocale),
                 viewerZone,
                 form.getProfilePhotoContent());
 

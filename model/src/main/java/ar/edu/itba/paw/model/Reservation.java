@@ -30,7 +30,7 @@ public class Reservation {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "reservation_id")
-    private Long reservationId;
+    private long reservationId;
 
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "tutor_id", nullable = false)
@@ -74,7 +74,7 @@ public class Reservation {
     }
 
     public Reservation(
-            Long reservationId,
+            long reservationId,
             Tutor tutor,
             User student,
             Language language,
@@ -112,11 +112,11 @@ public class Reservation {
             final BigDecimal price,
             final String currency
     ) {
-        this(null, tutor, student, language, availabilityId, timeStart, timeEnd,
+        this(0, tutor, student, language, availabilityId, timeStart, timeEnd,
                 ReservationState.PENDING, price, currency, OffsetDateTime.now(), null);
     }
 
-    public Long getReservationId() {
+    public long getReservationId() {
         return reservationId;
     }
 
@@ -185,7 +185,7 @@ public class Reservation {
     public boolean equals(final Object o) {
         if (this == o) return true;
         if (!(o instanceof Reservation)) return false;
-        return Objects.equals(getReservationId(), ((Reservation) o).getReservationId());
+        return getReservationId() == ((Reservation) o).getReservationId();
     }
 
     @Override

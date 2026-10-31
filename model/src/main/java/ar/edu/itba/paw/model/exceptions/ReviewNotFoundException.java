@@ -2,14 +2,14 @@ package ar.edu.itba.paw.model.exceptions;
 
 public class ReviewNotFoundException extends RuntimeException {
 
-    private final Long reviewId;
+    private final long reviewId;
 
     public ReviewNotFoundException(final long reviewId) {
         super("The specified review doesn't exists " + reviewId);
         this.reviewId = reviewId;
     }
 
-    public Long getReviewId() {
+    public long getReviewId() {
         return reviewId;
     }
 }
