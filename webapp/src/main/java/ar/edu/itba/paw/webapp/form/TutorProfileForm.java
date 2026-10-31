@@ -15,6 +15,8 @@ import java.util.stream.Collectors;
 import javax.validation.Valid;
 import javax.validation.constraints.DecimalMin;
 import javax.validation.constraints.Digits;
+import javax.validation.constraints.Max;
+import javax.validation.constraints.Min;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
@@ -31,6 +33,7 @@ import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
+import ar.edu.itba.paw.webapp.form.validation.AdvanceDaysRange;
 import ar.edu.itba.paw.webapp.form.validation.FileFormat;
 import ar.edu.itba.paw.webapp.form.validation.CertificateFile;
 import ar.edu.itba.paw.webapp.form.validation.NeighborhoodRequiredWhenPresencial;
@@ -42,12 +45,28 @@ import ar.edu.itba.paw.webapp.form.validation.AvailabilityGrid;
 // against messages.properties — see T5.3.
 /** Creation ({@code /new-tutor}) and edition ({@code /tutor/profile/edit}) of a tutor profile: same form. */
 @NeighborhoodRequiredWhenPresencial
+@AdvanceDaysRange
 public class TutorProfileForm {
+
+    public static final int DEFAULT_MIN_ADVANCE_DAYS = 1;
+    public static final int DEFAULT_MAX_ADVANCE_DAYS = 30;
+    public static final int MAX_MIN_ADVANCE_DAYS_LIMIT = 30;
+    public static final int MAX_ADVANCE_DAYS_LIMIT = 365;
 
     @NotNull
     @DecimalMin(value = "0", inclusive = false)
     @Digits(integer = 8, fraction = 2)
     private BigDecimal hourlyRate;
+
+    @NotNull
+    @Min(1)
+    @Max(MAX_MIN_ADVANCE_DAYS_LIMIT)
+    private Integer minAdvanceDays = DEFAULT_MIN_ADVANCE_DAYS;
+
+    @NotNull
+    @Min(1)
+    @Max(MAX_ADVANCE_DAYS_LIMIT)
+    private Integer maxAdvanceDays = DEFAULT_MAX_ADVANCE_DAYS;
 
     // Empty by default, like languages/availability: nothing pre-checked, and a
     // submission with no modality checkbox does not send the parameter, so the
@@ -92,6 +111,8 @@ public class TutorProfileForm {
     public static TutorProfileForm of(final Tutor tutor) {
         final TutorProfileForm form = new TutorProfileForm();
         form.setHourlyRate(tutor.getHourlyRate());
+        form.setMinAdvanceDays(DEFAULT_MIN_ADVANCE_DAYS);
+        form.setMaxAdvanceDays(DEFAULT_MAX_ADVANCE_DAYS);
         form.setModalities(new HashSet<>(tutor.getModalities()));
         form.setCategories(new HashSet<>(tutor.getCategories()));
         form.setNeighborhoodId(tutor.getNeighborhood() == null ? null : tutor.getNeighborhood().getId());
@@ -113,6 +134,12 @@ public class TutorProfileForm {
 
     public BigDecimal getHourlyRate() { return hourlyRate; }
     public void setHourlyRate(final BigDecimal hourlyRate) { this.hourlyRate = hourlyRate; }
+
+    public Integer getMinAdvanceDays() { return minAdvanceDays; }
+    public void setMinAdvanceDays(final Integer minAdvanceDays) { this.minAdvanceDays = minAdvanceDays; }
+
+    public Integer getMaxAdvanceDays() { return maxAdvanceDays; }
+    public void setMaxAdvanceDays(final Integer maxAdvanceDays) { this.maxAdvanceDays = maxAdvanceDays; }
 
     public Set<Modality> getModalities() { return modalities; }
     public void setModalities(final Set<Modality> modalities) { this.modalities = modalities; }

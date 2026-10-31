@@ -143,6 +143,59 @@
             <form:errors path="presentation" element="span" cssClass="paw-field-error" />
         </div>
 
+        <div class="paw-newtutor-advance-row">
+            <div class="paw-field">
+                <label class="paw-field-label" for="nt-min-advance">
+                    <spring:message code="tutor.new.minAdvanceDaysLabel" />
+                </label>
+                <span class="paw-field-hint">
+                    <spring:message code="tutor.new.minAdvanceDaysHint" />
+                </span>
+                <spring:message var="minAdvancePlaceholder"
+                    code="tutor.new.minAdvanceDaysPlaceholder" htmlEscape="false" />
+                <spring:message var="minRequiredError"
+                    code="NotNull.minAdvanceDays" htmlEscape="false" />
+                <spring:message var="minRangeError"
+                    code="tutor.new.minAdvanceDaysRangeError" htmlEscape="false" />
+                <spring:message var="advanceOrderError"
+                    code="tutor.new.advanceOrderError" htmlEscape="false" />
+                <form:input path="minAdvanceDays" id="nt-min-advance" type="number"
+                    min="1" max="30" step="1"
+                    placeholder="${minAdvancePlaceholder}"
+                    data-err-required="${minRequiredError}"
+                    data-err-range="${minRangeError}"
+                    data-err-order="${advanceOrderError}"
+                    cssClass="paw-input" cssErrorClass="paw-input paw-input-error" />
+                <span class="paw-field-error" id="nt-min-advance-error" style="display: none;"></span>
+                <form:errors path="minAdvanceDays" element="span"
+                    cssClass="paw-field-error" />
+            </div>
+            <div class="paw-field">
+                <label class="paw-field-label" for="nt-max-advance">
+                    <spring:message code="tutor.new.maxAdvanceDaysLabel" />
+                </label>
+                <span class="paw-field-hint">
+                    <spring:message code="tutor.new.maxAdvanceDaysHint" />
+                </span>
+                <spring:message var="maxAdvancePlaceholder"
+                    code="tutor.new.maxAdvanceDaysPlaceholder" htmlEscape="false" />
+                <spring:message var="maxRequiredError"
+                    code="NotNull.maxAdvanceDays" htmlEscape="false" />
+                <spring:message var="maxRangeError"
+                    code="tutor.new.maxAdvanceDaysRangeError" htmlEscape="false" />
+                <form:input path="maxAdvanceDays" id="nt-max-advance" type="number"
+                    min="1" max="365" step="1"
+                    placeholder="${maxAdvancePlaceholder}"
+                    data-err-required="${maxRequiredError}"
+                    data-err-range="${maxRangeError}"
+                    data-err-order="${advanceOrderError}"
+                    cssClass="paw-input" cssErrorClass="paw-input paw-input-error" />
+                <span class="paw-field-error" id="nt-max-advance-error" style="display: none;"></span>
+                <form:errors path="maxAdvanceDays" element="span"
+                    cssClass="paw-field-error" />
+            </div>
+        </div>
+
         <div class="paw-field">
             <div class="paw-newtutor-avail-head">
                 <label class="paw-field-label"><spring:message code="tutor.new.hoursLabel" /></label>
