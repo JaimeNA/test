@@ -68,9 +68,13 @@
   function cellKey(cell) { return P.slotKey(Number(cell.dataset.day), Number(cell.dataset.slot)); }
 
   var cellsByKey = {};
-  grid.querySelectorAll(".paw-slotgrid-cell").forEach(function (cell) {
-    cellsByKey[cellKey(cell)] = cell;
-  });
+  function reindexCells() {
+    cellsByKey = {};
+    grid.querySelectorAll(".paw-slotgrid-cell").forEach(function (cell) {
+      cellsByKey[cellKey(cell)] = cell;
+    });
+  }
+  reindexCells();
 
   function getCell(day, slot) {
     return cellsByKey[P.slotKey(day, slot)];
@@ -211,7 +215,7 @@
     }
   }
 
-  grid.addEventListener("mousedown", function (e) {
+  panel.addEventListener("mousedown", function (e) {
     var cell = e.target.closest(".paw-slotgrid-cell");
     if (!cell) return;
     e.preventDefault();
@@ -336,6 +340,49 @@
   sel = selectionFrom($date.value, $from.value, $to.value);
   paintGrid();
   if (sel) showEnrollModal();
+
+  panel.addEventListener("click", function (e) {
+    var navBtn = e.target.closest("[data-week-nav]");
+    if (!navBtn || !navBtn.href) return;
+    e.preventDefault();
+    var href = navBtn.href;
+    fetch(href, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.text();
+      })
+      .then(function (html) {
+        var parser = new DOMParser();
+        var doc = parser.parseFromString(html, "text/html");
+        var newPanel = doc.querySelector("[data-tutor-panel]");
+        if (!newPanel) {
+          window.location.href = href;
+          return;
+        }
+        var newGrid = newPanel.querySelector(".paw-slotgrid");
+        var newNav = newPanel.querySelector(".paw-calendar-week-nav");
+        var oldNav = panel.querySelector(".paw-calendar-week-nav");
+        if (oldNav && newNav) {
+          oldNav.replaceWith(newNav);
+        }
+        if (newGrid && grid) {
+          grid.replaceWith(newGrid);
+          grid = newGrid;
+          reindexCells();
+          sel = null;
+          dragState = null;
+          paintGrid();
+        }
+        window.history.pushState({}, "", href);
+      })
+      .catch(function () {
+        window.location.href = href;
+      });
+  });
+
+  window.addEventListener("popstate", function () {
+    window.location.reload();
+  });
 
   // For the review modal
   document.addEventListener("DOMContentLoaded", function () {

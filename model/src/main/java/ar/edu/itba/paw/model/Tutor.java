@@ -270,7 +270,15 @@ public class Tutor {
      * visitor sees on the tutor page, every block shifted to their own clock.
      */
     public WeeklyGrid agendaFor(final ZoneId zone, final LocalDate firstDay) {
-        final WeeklyGrid grid = new WeeklyGrid(zone, firstDay);
+        return agendaFor(zone, firstDay, null, null);
+    }
+
+    /**
+     * The published agenda restricted to the tutor's valid booking window
+     * [minDate, maxDate].
+     */
+    public WeeklyGrid agendaFor(final ZoneId zone, final LocalDate firstDay, final LocalDate minDate, final LocalDate maxDate) {
+        final WeeklyGrid grid = new WeeklyGrid(zone, firstDay, minDate, maxDate);
         for (final WeeklyTimeRange range : availability) {
             grid.mark(range, getTimezone());
         }

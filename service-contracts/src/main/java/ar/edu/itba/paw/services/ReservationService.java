@@ -90,11 +90,14 @@ public interface ReservationService {
      * zone. Nothing of today is offered, so no block on the page has already
      * gone by. A paused tutor still sees their own page ({@code viewerId} is
      * null for a visitor).
-     *
-     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException if the tutor does not exist, or is
-     *         paused and the viewer is not that tutor.
      */
     BookingCalendarDTO getBookingCalendar(long tutorId, Long viewerId, ZoneId zone);
+
+    /**
+     * The tutor page's booking grid for a specific requested week (normalized to Monday),
+     * clamped to the tutor's allowed advance booking window.
+     */
+    BookingCalendarDTO getBookingCalendar(long tutorId, Long viewerId, ZoneId zone, LocalDate requestedWeek);
 
     PageDTO<Reservation> getByStudentId(long studentId, int page, int pageSize);
 

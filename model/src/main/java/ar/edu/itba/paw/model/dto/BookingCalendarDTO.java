@@ -2,6 +2,7 @@ package ar.edu.itba.paw.model.dto;
 
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.WeeklyGrid;
+import java.time.LocalDate;
 
 /**
  * What the tutor page paints: the tutor, the agenda they published and the
@@ -15,23 +16,35 @@ public final class BookingCalendarDTO {
     private final WeeklyGrid booked;
     private final WeeklyGrid recurringBooked;
     private final WeeklyGrid effectiveRecurringBooked;
+    private final LocalDate currentWeek;
+    private final LocalDate prevWeek;
+    private final LocalDate nextWeek;
 
     public BookingCalendarDTO(final Tutor tutor, final WeeklyGrid availability, final WeeklyGrid booked,
-                              final WeeklyGrid recurringBooked, final WeeklyGrid effectiveRecurringBooked) {
+                              final WeeklyGrid recurringBooked, final WeeklyGrid effectiveRecurringBooked,
+                              final LocalDate currentWeek, final LocalDate prevWeek, final LocalDate nextWeek) {
         this.tutor = tutor;
         this.availability = availability;
         this.booked = booked;
         this.recurringBooked = recurringBooked;
         this.effectiveRecurringBooked = effectiveRecurringBooked;
+        this.currentWeek = currentWeek != null ? currentWeek : (availability != null ? availability.getFirstDay() : null);
+        this.prevWeek = prevWeek;
+        this.nextWeek = nextWeek;
+    }
+
+    public BookingCalendarDTO(final Tutor tutor, final WeeklyGrid availability, final WeeklyGrid booked,
+                              final WeeklyGrid recurringBooked, final WeeklyGrid effectiveRecurringBooked) {
+        this(tutor, availability, booked, recurringBooked, effectiveRecurringBooked, null, null, null);
     }
 
     public BookingCalendarDTO(final Tutor tutor, final WeeklyGrid availability, final WeeklyGrid booked,
                               final WeeklyGrid recurringBooked) {
-        this(tutor, availability, booked, recurringBooked, null);
+        this(tutor, availability, booked, recurringBooked, null, null, null, null);
     }
 
     public BookingCalendarDTO(final Tutor tutor, final WeeklyGrid availability, final WeeklyGrid booked) {
-        this(tutor, availability, booked, null, null);
+        this(tutor, availability, booked, null, null, null, null, null);
     }
 
     public Tutor getTutor() {
@@ -52,5 +65,25 @@ public final class BookingCalendarDTO {
 
     public WeeklyGrid getEffectiveRecurringBooked() {
         return effectiveRecurringBooked;
+    }
+
+    public LocalDate getCurrentWeek() {
+        return currentWeek;
+    }
+
+    public LocalDate getPrevWeek() {
+        return prevWeek;
+    }
+
+    public LocalDate getNextWeek() {
+        return nextWeek;
+    }
+
+    public boolean hasPrevWeek() {
+        return prevWeek != null;
+    }
+
+    public boolean hasNextWeek() {
+        return nextWeek != null;
     }
 }

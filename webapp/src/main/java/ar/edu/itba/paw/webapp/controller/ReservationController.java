@@ -68,7 +68,7 @@ public class ReservationController {
             final ZoneId viewerZone
     ) {
         if (errors.hasErrors()) {
-            return tutorDetailView.of(id, viewerZone, currentUser, 1);
+            return tutorDetailView.of(id, viewerZone, currentUser, 1, form.getDate());
         }
 
         final OffsetDateTime startAt = form.startAt(viewerZone);

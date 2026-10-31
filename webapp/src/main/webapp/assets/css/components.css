@@ -290,6 +290,79 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
     color: var(--paw-ink);
     box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 }
+/* Week navigation bar above calendar grid */
+.paw-calendar-week-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 14px 0 10px;
+    padding: 0 2px;
+    width: 100%;
+}
+.paw-calendar-nav-col {
+    display: flex;
+    align-items: center;
+    flex: 1;
+}
+.paw-calendar-nav-left {
+    justify-content: flex-start;
+}
+.paw-calendar-nav-center {
+    justify-content: center;
+    flex: 2;
+}
+.paw-calendar-nav-right {
+    justify-content: flex-end;
+}
+.paw-calendar-week-range {
+    font-family: var(--paw-font-sans);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--paw-cream);
+    letter-spacing: 0.02em;
+    text-align: center;
+}
+.paw-calendar-arrow-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 8px;
+    color: var(--paw-cream);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    cursor: pointer;
+}
+.paw-calendar-arrow-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.4);
+    color: var(--paw-cream);
+    transform: translateY(-1px);
+}
+.paw-calendar-arrow-btn:active {
+    transform: translateY(0);
+}
+.paw-calendar-arrow-icon {
+    font-size: 15px;
+    line-height: 1;
+}
+@media (max-width: 600px) {
+    .paw-calendar-arrow-label {
+        display: none;
+    }
+    .paw-calendar-arrow-btn {
+        padding: 6px 10px;
+    }
+}
+.paw-mode-recurring .paw-calendar-week-nav,
+.paw-tutor-panel.paw-mode-recurring .paw-calendar-week-nav {
+    display: none !important;
+}
 .paw-slotgrid-title { font-size: 16px; font-weight: 600; margin: 0; color: inherit; }
 .paw-slotgrid-legend { display: flex; gap: 16px; font-size: 12px; opacity: 0.85; align-items: center; }
 /* Which clock the grid is on: it is the viewer's, not the tutor's, and that is worth a line */
@@ -332,6 +405,7 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-slotgrid-cell-sel { background: var(--paw-teal-light); }
 .paw-slotgrid-cell-drag { background: #c05621; box-shadow: none; }
 .paw-slotgrid-cell-free:hover { box-shadow: 0 0 0 1px #16150f inset; }
+.paw-slotgrid-cell-off { cursor: default; }
 /* the tutor on their own page: the agenda is shown but nothing is selectable */
 .paw-tutor-panel-readonly .paw-slotgrid-cell { cursor: default; }
 .paw-tutor-panel-readonly .paw-slotgrid-cell-free:hover { box-shadow: none; }

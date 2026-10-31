@@ -28,11 +28,19 @@ public final class WeeklyGrid {
 
     private final ZoneId zone;
     private final LocalDate firstDay;
+    private final LocalDate minDate;
+    private final LocalDate maxDate;
     private final boolean[][] cells = new boolean[Tutor.DAYS_PER_WEEK][Tutor.SLOTS_PER_DAY];
 
     public WeeklyGrid(final ZoneId zone, final LocalDate firstDay) {
+        this(zone, firstDay, null, null);
+    }
+
+    public WeeklyGrid(final ZoneId zone, final LocalDate firstDay, final LocalDate minDate, final LocalDate maxDate) {
         this.zone = zone;
         this.firstDay = firstDay;
+        this.minDate = minDate;
+        this.maxDate = maxDate;
     }
 
     /** The zone whose wall clock the rows are. */
@@ -40,6 +48,12 @@ public final class WeeklyGrid {
 
     /** The first of the seven days. */
     public LocalDate getFirstDay() { return firstDay; }
+
+    /** Earliest bookable date in viewer's zone, or null if unconstrained. */
+    public LocalDate getMinDate() { return minDate; }
+
+    /** Latest bookable date in viewer's zone, or null if unconstrained. */
+    public LocalDate getMaxDate() { return maxDate; }
 
     /** The instant the seven days start at. */
     public OffsetDateTime getStart() {
@@ -142,6 +156,12 @@ public final class WeeklyGrid {
 
     private void markRow(final LocalDate date, final int fromBlock, final int toBlock) {
         if (date.isBefore(firstDay) || !date.isBefore(firstDay.plusDays(Tutor.DAYS_PER_WEEK))) {
+            return;
+        }
+        if (minDate != null && date.isBefore(minDate)) {
+            return;
+        }
+        if (maxDate != null && date.isAfter(maxDate)) {
             return;
         }
         final boolean[] row = cells[weekdayOf(date)];

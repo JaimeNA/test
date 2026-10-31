@@ -337,6 +337,7 @@
              data the script reads) is left out on the tutor's own page, so
              the grid stays a plain drawing. --%>
         <div class="paw-tutor-panel paw-detail-panel${isOwnProfile ? ' paw-tutor-panel-readonly' : ''}"
+             id="schedule"
              <c:if test="${!isOwnProfile}">
              data-tutor-panel="${tutor.id}"
              data-tutor-name="<c:out value='${tutor.user.name}'/>"
@@ -395,6 +396,37 @@
                     <a href="<c:url value='/profile'/>"><spring:message code="tutor.detail.zoneChange" /></a>
                 </sec:authorize>
             </p>
+            <c:if test="${!isOwnProfile}">
+                <div class="paw-calendar-week-nav" aria-label="<spring:message code='calendar.weekNavigation' text='Navegación de semanas' />">
+                    <div class="paw-calendar-nav-col paw-calendar-nav-left">
+                        <c:if test="${hasPrevWeek}">
+                            <c:url var="prevWeekUrl" value="/tutors/${tutor.id}">
+                                <c:param name="week" value="${prevWeek}" />
+                            </c:url>
+                            <a href="${prevWeekUrl}#schedule" class="paw-calendar-arrow-btn paw-calendar-arrow-prev" data-week-nav data-week="${prevWeek}" title="<spring:message code='calendar.prevWeek' />" aria-label="<spring:message code='calendar.prevWeek' />">
+                                <span class="paw-calendar-arrow-icon" aria-hidden="true">&larr;</span>
+                                <span class="paw-calendar-arrow-label"><spring:message code="calendar.prevWeek" /></span>
+                            </a>
+                        </c:if>
+                    </div>
+                    <div class="paw-calendar-nav-col paw-calendar-nav-center">
+                        <span class="paw-calendar-week-range">
+                            <fmt:formatDate value="${paw:asDateFromLocalDate(availability.dates[0])}" pattern="d MMM" /> – <fmt:formatDate value="${paw:asDateFromLocalDate(availability.dates[6])}" pattern="d MMM yyyy" />
+                        </span>
+                    </div>
+                    <div class="paw-calendar-nav-col paw-calendar-nav-right">
+                        <c:if test="${hasNextWeek}">
+                            <c:url var="nextWeekUrl" value="/tutors/${tutor.id}">
+                                <c:param name="week" value="${nextWeek}" />
+                            </c:url>
+                            <a href="${nextWeekUrl}#schedule" class="paw-calendar-arrow-btn paw-calendar-arrow-next" data-week-nav data-week="${nextWeek}" title="<spring:message code='calendar.nextWeek' />" aria-label="<spring:message code='calendar.nextWeek' />">
+                                <span class="paw-calendar-arrow-label"><spring:message code="calendar.nextWeek" /></span>
+                                <span class="paw-calendar-arrow-icon" aria-hidden="true">&rarr;</span>
+                            </a>
+                        </c:if>
+                    </div>
+                </div>
+            </c:if>
             <ui:calendarGrid gridId="detail-grid" mode="view" availability="${availability}"
                              booked="${booked}" recurringBooked="${recurringBooked}"
                              effectiveRecurringBooked="${effectiveRecurringBooked}"

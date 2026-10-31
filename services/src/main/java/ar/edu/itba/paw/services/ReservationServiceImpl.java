@@ -143,10 +143,12 @@ public class ReservationServiceImpl implements ReservationService {
             throw new ReservationConflictException(tutorId);
         }
 
-        // Nothing beyond the window the calendar actually shows may be
-        // booked, even if it matches the weekly pattern: the agenda is
-        // recurring, so a far-future date always "covers" the span above.
-        if (timeStart.isAfter(OffsetDateTime.now().plusDays(MAX_BOOKING_DAYS_AHEAD))) {
+        // Nothing outside the tutor's allowed advance days window may be booked.
+        final LocalDate today = LocalDate.now();
+        final LocalDate minBookingDate = today.plusDays(tutor.getMinAdvanceDays());
+        final LocalDate maxBookingDate = today.plusDays(tutor.getMaxAdvanceDays());
+        final LocalDate classDate = timeStart.toLocalDate();
+        if (classDate.isBefore(minBookingDate) || classDate.isAfter(maxBookingDate)) {
             throw new ReservationOutsideBookingWindowException(tutorId);
         }
 
@@ -289,12 +291,102 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional(readOnly = true)
     @Override
     public BookingCalendarDTO getBookingCalendar(final long tutorId, final Long viewerId, final ZoneId zone) {
+        return getBookingCalendar(tutorId, viewerId, zone, null);
+    }
+
+    private boolean hasAnyAvailableSlot(final WeeklyGrid availability) {
+        final boolean[][] cells = availability.getCells();
+        for (int day = 0; day < Tutor.DAYS_PER_WEEK; day++) {
+            for (int slot = 0; slot < Tutor.SLOTS_PER_DAY; slot++) {
+                if (cells[day][slot]) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean hasBookableSlot(final WeeklyGrid availability, final WeeklyGrid booked, final WeeklyGrid effectiveRecurring) {
+        final boolean[][] availCells = availability.getCells();
+        final boolean[][] bookedCells = booked.getCells();
+        final boolean[][] recurringCells = effectiveRecurring.getCells();
+        for (int day = 0; day < Tutor.DAYS_PER_WEEK; day++) {
+            for (int slot = 0; slot < Tutor.SLOTS_PER_DAY; slot++) {
+                if (availCells[day][slot] && !bookedCells[day][slot] && !recurringCells[day][slot]) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean isWeekBookable(final Tutor tutor, final long tutorId, final ZoneId zone,
+                                   final LocalDate weekMonday, final LocalDate minBookingDate, final LocalDate maxBookingDate) {
+        final WeeklyGrid availability = tutor.agendaFor(zone, weekMonday, minBookingDate, maxBookingDate);
+        if (!hasAnyAvailableSlot(availability)) {
+            return false;
+        }
+        final WeeklyGrid singleBooked = getBookedGrid(tutorId, zone, weekMonday);
+        final WeeklyGrid effectiveRecurring = recurringReservationService.getEffectiveRecurringBookedGrid(tutorId, zone, weekMonday);
+        return hasBookableSlot(availability, singleBooked, effectiveRecurring);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public BookingCalendarDTO getBookingCalendar(final long tutorId, final Long viewerId, final ZoneId zone, final LocalDate requestedWeek) {
         final Tutor tutor = tutorService.getVisibleById(tutorId, viewerId);
-        final LocalDate firstDay = LocalDate.now(zone).plusDays(1);
-        final WeeklyGrid singleBooked = getBookedGrid(tutorId, zone, firstDay);
-        final WeeklyGrid recurringBooked = recurringReservationService.getRecurringBookedGrid(tutorId, zone, firstDay);
-        final WeeklyGrid effectiveRecurringBooked = recurringReservationService.getEffectiveRecurringBookedGrid(tutorId, zone, firstDay);
-        return new BookingCalendarDTO(tutor, tutor.agendaFor(zone, firstDay), singleBooked, recurringBooked, effectiveRecurringBooked);
+        final LocalDate today = LocalDate.now(zone);
+        final LocalDate minBookingDate = today.plusDays(tutor.getMinAdvanceDays());
+        final LocalDate maxBookingDate = today.plusDays(tutor.getMaxAdvanceDays());
+
+        final LocalDate firstValidWeekMonday = minBookingDate.minusDays(minBookingDate.getDayOfWeek().getValue() - 1);
+        final LocalDate lastValidWeekMonday = maxBookingDate.minusDays(maxBookingDate.getDayOfWeek().getValue() - 1);
+
+        LocalDate selectedWeekMonday = null;
+        if (requestedWeek != null) {
+            LocalDate normalized = requestedWeek.minusDays(requestedWeek.getDayOfWeek().getValue() - 1);
+            if (normalized.isBefore(firstValidWeekMonday)) {
+                normalized = firstValidWeekMonday;
+            } else if (normalized.isAfter(lastValidWeekMonday)) {
+                normalized = lastValidWeekMonday;
+            }
+            selectedWeekMonday = normalized;
+        } else {
+            // Find the first week with at least one bookable slot
+            for (LocalDate w = firstValidWeekMonday; !w.isAfter(lastValidWeekMonday); w = w.plusWeeks(1)) {
+                if (isWeekBookable(tutor, tutorId, zone, w, minBookingDate, maxBookingDate)) {
+                    selectedWeekMonday = w;
+                    break;
+                }
+            }
+            if (selectedWeekMonday == null) {
+                selectedWeekMonday = firstValidWeekMonday;
+            }
+        }
+
+        LocalDate prevWeekMonday = null;
+        for (LocalDate w = selectedWeekMonday.minusWeeks(1); !w.isBefore(firstValidWeekMonday); w = w.minusWeeks(1)) {
+            if (isWeekBookable(tutor, tutorId, zone, w, minBookingDate, maxBookingDate)) {
+                prevWeekMonday = w;
+                break;
+            }
+        }
+
+        LocalDate nextWeekMonday = null;
+        for (LocalDate w = selectedWeekMonday.plusWeeks(1); !w.isAfter(lastValidWeekMonday); w = w.plusWeeks(1)) {
+            if (isWeekBookable(tutor, tutorId, zone, w, minBookingDate, maxBookingDate)) {
+                nextWeekMonday = w;
+                break;
+            }
+        }
+
+        final WeeklyGrid availability = tutor.agendaFor(zone, selectedWeekMonday, minBookingDate, maxBookingDate);
+        final WeeklyGrid singleBooked = getBookedGrid(tutorId, zone, selectedWeekMonday);
+        final WeeklyGrid recurringBooked = recurringReservationService.getRecurringBookedGrid(tutorId, zone, selectedWeekMonday);
+        final WeeklyGrid effectiveRecurringBooked = recurringReservationService.getEffectiveRecurringBookedGrid(tutorId, zone, selectedWeekMonday);
+
+        return new BookingCalendarDTO(tutor, availability, singleBooked, recurringBooked, effectiveRecurringBooked,
+                selectedWeekMonday, prevWeekMonday, nextWeekMonday);
     }
 
     @Transactional(readOnly = true)
