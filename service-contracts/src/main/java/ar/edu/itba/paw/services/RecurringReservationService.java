@@ -5,6 +5,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
@@ -51,16 +52,16 @@ public interface RecurringReservationService {
     LocalDate calculateFirstClassDate(short weekday, int minAdvanceDays, ZoneId zone);
 
     /**
-     * Calculates the first upcoming date when the recurring class can take place,
-     * defaulting to 1 day of advance notice.
-     */
-    LocalDate calculateFirstClassDate(short weekday, ZoneId zone);
-
-    /**
      * Finds active single reservations that conflict with this recurring reservation
      * on or after its first class date.
      */
     List<Reservation> getConflictingSingleReservations(long recurringReservationId);
+
+    /**
+     * Finds active single reservations that conflict with any of the tutor's pending recurring reservations,
+     * keyed by recurringReservationId. Recurring reservations without conflicts are omitted from the map.
+     */
+    Map<Long, List<Reservation>> getPendingConflictsForTutor(long tutorId);
 
     PageDTO<RecurringReservation> getByStudentId(long studentId, int page, int pageSize);
 

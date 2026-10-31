@@ -341,9 +341,6 @@
              data-tutor-panel="${tutor.id}"
              data-tutor-name="<c:out value='${tutor.user.name}'/>"
              data-hourly-rate="${tutor.hourlyRate}" data-place="<c:out value='${placeLabel}'/>"
-             data-min-advance-days="<c:out value='${tutor.minAdvanceDays}'/>"
-             data-min-booking-date="<c:out value='${minBookingDate}'/>"
-             data-today="<c:out value='${today}'/>"
              data-text-no-selection="<c:out value='${noSelectionText}'/>"
              data-text-selection="<c:out value='${selectionText}'/>"
              data-text-summary="<c:out value='${summaryText}'/>"
@@ -398,7 +395,7 @@
                 </sec:authorize>
             </p>
             <c:if test="${!isOwnProfile}">
-                <div class="paw-calendar-week-nav" aria-label="<spring:message code='calendar.weekNavigation' text='Navegación de semanas' />">
+                <div class="paw-calendar-week-nav" aria-label="<spring:message code='calendar.weekNavigation' />">
                     <div class="paw-calendar-nav-col paw-calendar-nav-left">
                         <c:if test="${hasPrevWeek}">
                             <c:url var="prevWeekUrl" value="/tutors/${tutor.id}">
@@ -431,6 +428,7 @@
             <ui:calendarGrid gridId="detail-grid" mode="view" availability="${availability}"
                              booked="${booked}" recurringBooked="${recurringBooked}"
                              effectiveRecurringBooked="${effectiveRecurringBooked}"
+                             recurringDates="${calendar.recurringDates}"
                              startHour="${availability.startHour}"
                              endHour="${availability.endHour}" />
             <c:choose>

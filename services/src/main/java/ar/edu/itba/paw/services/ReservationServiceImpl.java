@@ -7,6 +7,7 @@ import java.time.ZonedDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -278,12 +279,6 @@ public class ReservationServiceImpl implements ReservationService {
         return grid;
     }
 
-    @Transactional(readOnly = true)
-    @Override
-    public boolean hasOverlappingReservation(final long tutorId, final OffsetDateTime timeStart, final OffsetDateTime timeEnd) {
-        return reservationDao.hasOverlappingReservation(tutorId, timeStart, timeEnd);
-    }
-
     /**
      * getBookedGrid is called on this, so it skips the proxy: it runs inside
      * this method's own read-only transaction, which is what both reads need.
@@ -385,8 +380,13 @@ public class ReservationServiceImpl implements ReservationService {
         final WeeklyGrid recurringBooked = recurringReservationService.getRecurringBookedGrid(tutorId, zone, selectedWeekMonday);
         final WeeklyGrid effectiveRecurringBooked = recurringReservationService.getEffectiveRecurringBookedGrid(tutorId, zone, selectedWeekMonday);
 
+        final List<LocalDate> recurringDates = new ArrayList<>(Tutor.DAYS_PER_WEEK);
+        for (short day = 0; day < Tutor.DAYS_PER_WEEK; day++) {
+            recurringDates.add(recurringReservationService.calculateFirstClassDate(day, tutor.getMinAdvanceDays(), zone));
+        }
+
         return new BookingCalendarDTO(tutor, availability, singleBooked, recurringBooked, effectiveRecurringBooked,
-                selectedWeekMonday, prevWeekMonday, nextWeekMonday);
+                selectedWeekMonday, prevWeekMonday, nextWeekMonday, recurringDates);
     }
 
     @Transactional(readOnly = true)

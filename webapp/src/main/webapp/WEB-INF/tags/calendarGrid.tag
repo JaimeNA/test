@@ -13,6 +13,8 @@
              description="active recurring reservations on those same days; mode=view only" %>
 <%@ attribute name="effectiveRecurringBooked" required="false" rtexprvalue="true" type="ar.edu.itba.paw.model.WeeklyGrid"
              description="active recurring reservations on or after their first class date; mode=view only" %>
+<%@ attribute name="recurringDates" required="false" rtexprvalue="true" type="java.util.List"
+             description="first class date per day (0-6) for recurring booking; mode=view only" %>
 
 <%-- Weekly grid, Monday to Sunday, in 30' blocks. Which blocks are free is
      painted by the server; the drag-select and the booking itself are handled
@@ -42,12 +44,16 @@
     <spring:message var="dayEvery" code="weekday.every.${day}" htmlEscape="false" />
     <c:if test="${gridMode == 'view' and not empty availability}">
       <c:set var="columnDate" value="${availability.dates[day]}" />
+      <c:if test="${not empty recurringDates}">
+        <c:set var="columnRecurringDate" value="${recurringDates[day]}" />
+      </c:if>
       <%-- The columns keep Monday-to-Sunday order, so the days already past
            this week show next week's date: flag them, or they read as this week's. --%>
       <c:set var="columnNextWeek" value="${availability.nextWeek[day]}" />
     </c:if>
     <div class="paw-slotgrid-day<c:if test='${columnNextWeek}'> paw-slotgrid-day-nextweek</c:if>" data-day="${day}" data-day-name="<c:out value='${dayName}'/>" data-day-every="<c:out value='${dayEvery}'/>"
-         <c:if test="${not empty columnDate}">data-date="<c:out value='${columnDate}'/>"</c:if>>
+         <c:if test="${not empty columnDate}">data-date="<c:out value='${columnDate}'/>"</c:if>
+         <c:if test="${not empty columnRecurringDate}">data-recurring-date="<c:out value='${columnRecurringDate}'/>"</c:if>>
       <c:if test="${columnNextWeek}"><spring:message var="nextWeekText" code="calendar.nextWeek" htmlEscape="false" /></c:if>
       <div class="paw-slotgrid-dayname"<c:if test="${columnNextWeek}"> title="<c:out value='${nextWeekText}'/>"</c:if>><span class="paw-slotgrid-dayname-text"><spring:message code="weekday.short.${day}" /></span><c:if test="${not empty columnDate}"><span class="paw-slotgrid-daynumber"> <c:out value="${columnDate.dayOfMonth}" /></span></c:if><c:if test="${columnNextWeek}"><span class="paw-slotgrid-nextweek-mark" aria-hidden="true"></span><span class="paw-sr-only"> (<c:out value="${nextWeekText}" />)</span></c:if></div>
       <c:forEach var="hour" begin="${startHour}" end="${endHour - 1}">

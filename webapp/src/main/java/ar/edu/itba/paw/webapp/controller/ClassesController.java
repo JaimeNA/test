@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.webapp.controller;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -70,15 +69,8 @@ public class ClassesController {
                 recurringReservationService.getByTutorId(
                         currentUser.getUserId(), 1, 50);
 
-        final Map<Long, List<Reservation>> recurringConflicts = new HashMap<>();
-        for (final RecurringReservation r : tutorRecurringClasses.getItems()) {
-            if (r.getState() == ReservationState.PENDING) {
-                final List<Reservation> conflicts = recurringReservationService.getConflictingSingleReservations(r.getRecurringReservationId());
-                if (!conflicts.isEmpty()) {
-                    recurringConflicts.put(r.getRecurringReservationId(), conflicts);
-                }
-            }
-        }
+        final Map<Long, List<Reservation>> recurringConflicts =
+                recurringReservationService.getPendingConflictsForTutor(currentUser.getUserId());
 
         return new ModelAndView(VIEW)
                 .addObject("tab", tab)

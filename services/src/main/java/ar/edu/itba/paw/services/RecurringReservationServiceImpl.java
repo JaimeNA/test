@@ -7,7 +7,10 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -203,19 +206,41 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         return candidate;
     }
 
-    @Override
-    public LocalDate calculateFirstClassDate(final short weekday, final ZoneId zone) {
-        return calculateFirstClassDate(weekday, 1, zone);
-    }
-
     @Transactional(readOnly = true)
     @Override
-    public List<Reservation> getConflictingSingleReservations(final long recurringReservationId) {
-        final RecurringReservation r = getById(recurringReservationId);
-        final OffsetDateTime from = r.getFirstClassDate().atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
+    public Map<Long, List<Reservation>> getPendingConflictsForTutor(final long tutorId) {
+        final List<RecurringReservation> active = recurringReservationDao.findActiveByTutorId(tutorId);
+        final List<RecurringReservation> pending = active.stream()
+                .filter(r -> r.getState() == ReservationState.PENDING)
+                .collect(Collectors.toList());
+        if (pending.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        final LocalDate minFirstClassDate = pending.stream()
+                .map(RecurringReservation::getFirstClassDate)
+                .min(LocalDate::compareTo)
+                .orElse(null);
+        if (minFirstClassDate == null) {
+            return Collections.emptyMap();
+        }
+
+        final OffsetDateTime from = minFirstClassDate.atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
+        final List<Reservation> activeSingles = reservationService.findActiveByTutorFrom(tutorId, from);
+
+        final Map<Long, List<Reservation>> conflictsByRecurringId = new HashMap<>();
+        for (final RecurringReservation r : pending) {
+            final List<Reservation> conflicts = findConflicts(r, activeSingles);
+            if (!conflicts.isEmpty()) {
+                conflictsByRecurringId.put(r.getRecurringReservationId(), conflicts);
+            }
+        }
+        return conflictsByRecurringId;
+    }
+
+    private List<Reservation> findConflicts(final RecurringReservation r, final List<Reservation> candidateSingles) {
         final WeeklyTimeRange recurringRange = r.toWeeklyTimeRange();
-        final List<Reservation> active = reservationService.findActiveByTutorFrom(r.getTutor().getId(), from);
-        return active.stream()
+        return candidateSingles.stream()
                 .filter(res -> {
                     final LocalDate date = res.getTimeStart().atZoneSameInstant(ZoneOffset.UTC).toLocalDate();
                     if (date.isBefore(r.getFirstClassDate()) || !recurringRange.fallsOn(date)) {
@@ -226,6 +251,19 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
                     return res.getTimeStart().isBefore(end) && res.getTimeEnd().isAfter(start);
                 })
                 .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<Reservation> getConflictingSingleReservations(final long recurringReservationId) {
+        final RecurringReservation r = getById(recurringReservationId);
+        return getConflictingSingleReservations(r);
+    }
+
+    private List<Reservation> getConflictingSingleReservations(final RecurringReservation r) {
+        final OffsetDateTime from = r.getFirstClassDate().atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
+        final List<Reservation> active = reservationService.findActiveByTutorFrom(r.getTutor().getId(), from);
+        return findConflicts(r, active);
     }
 
     @Override
@@ -248,7 +286,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     public RecurringReservation confirmReservation(final long recurringReservationId) {
         final RecurringReservation r = getById(recurringReservationId);
         if (r.getState() != ReservationState.CONFIRMED) {
-            final List<Reservation> conflicting = getConflictingSingleReservations(recurringReservationId);
+            final List<Reservation> conflicting = getConflictingSingleReservations(r);
             for (final Reservation single : conflicting) {
                 LOGGER.info("Cancelling conflicting single reservation id={} for recurring reservation id={}",
                         single.getReservationId(), recurringReservationId);

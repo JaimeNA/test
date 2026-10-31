@@ -36,8 +36,7 @@
   var tutor = {
     name: panel.dataset.tutorName,
     hourlyRate: Number(panel.dataset.hourlyRate),
-    place: panel.dataset.place,
-    minAdvanceDays: Number(panel.dataset.minAdvanceDays || 1)
+    place: panel.dataset.place
   };
   // Visible text lives in the message bundles: the JSP hands it over already
   // translated and this script only fills in the placeholders.
@@ -246,39 +245,6 @@
   var $from = document.getElementById("enroll-from");
   var $to = document.getElementById("enroll-to");
 
-  function parseIsoDate(isoStr) {
-    if (!isoStr) return null;
-    var parts = String(isoStr).split("-");
-    if (parts.length !== 3) return null;
-    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0);
-  }
-
-  function formatIsoDate(d) {
-    var y = d.getFullYear();
-    var m = String(d.getMonth() + 1).padStart(2, "0");
-    var day = String(d.getDate()).padStart(2, "0");
-    return y + "-" + m + "-" + day;
-  }
-
-  function getMinBookingDate() {
-    if (panel.dataset.minBookingDate) {
-      return parseIsoDate(panel.dataset.minBookingDate);
-    }
-    var advance = tutor.minAdvanceDays || 1;
-    var baseDate = panel.dataset.today ? parseIsoDate(panel.dataset.today) : new Date();
-    baseDate.setHours(12, 0, 0, 0);
-    baseDate.setDate(baseDate.getDate() + advance);
-    return baseDate;
-  }
-
-  function getRecurringFirstClassDate(day) {
-    var candidate = getMinBookingDate();
-    while ((candidate.getDay() + 6) % 7 !== day) {
-      candidate.setDate(candidate.getDate() + 1);
-    }
-    return formatIsoDate(candidate);
-  }
-
   /**
    * The run the submitted fields describe, or null when they describe none.
    * The date names the column it was drawn on: every column carries the date
@@ -289,23 +255,18 @@
     if (!Number.isInteger(from) || !Number.isInteger(to)) return null;
     if (from < 0 || to <= from || to > P.SLOTS_PER_DAY) return null;
 
-    var col = grid.querySelector(".paw-slotgrid-day[data-date='" + dateValue + "']");
-    var day;
-    if (col) {
-      day = Number(col.dataset.day);
-    } else {
-      var d = parseIsoDate(dateValue);
-      if (!d) return null;
-      day = (d.getDay() + 6) % 7;
-    }
-    return { day: day, from: from, to: to - 1 };
+    var col = grid.querySelector(".paw-slotgrid-day[data-date='" + dateValue + "']")
+           || grid.querySelector(".paw-slotgrid-day[data-recurring-date='" + dateValue + "']");
+    if (!col) return null;
+    return { day: Number(col.dataset.day), from: from, to: to - 1 };
   }
 
   function showEnrollModal() {
     var total = Math.round(tutor.hourlyRate * minutesOf(sel) / 60);
+    var col = column(sel.day);
 
     if (currentMode === "recurring") {
-      var firstDate = getRecurringFirstClassDate(sel.day);
+      var firstDate = col ? (col.dataset.recurringDate || col.dataset.date || "") : "";
       var formattedDate = P.formatDate(firstDate);
 
       $summary.textContent = P.format(text.summaryRecurring, [
@@ -323,8 +284,7 @@
       if ($recurringDetails) $recurringDetails.style.display = "flex";
       if ($recurringNotice) $recurringNotice.style.display = "flex";
     } else {
-      var col = column(sel.day);
-      var colDate = col ? col.dataset.date : "";
+      var colDate = col ? (col.dataset.date || "") : "";
       var formattedDate = P.formatDate(colDate);
 
       $summary.textContent = P.format(text.summary, [
@@ -340,11 +300,12 @@
   enrollBtn.addEventListener("click", function () {
     if (!sel) return;
 
+    var col = column(sel.day);
     // The run as drawn: the column's date and the block boundaries it spans.
     if (currentMode === "recurring") {
-      $date.value = getRecurringFirstClassDate(sel.day);
+      $date.value = col.dataset.recurringDate || col.dataset.date;
     } else {
-      $date.value = column(sel.day).dataset.date;
+      $date.value = col.dataset.date;
     }
     $from.value = sel.from;
     $to.value = sel.to + 1;

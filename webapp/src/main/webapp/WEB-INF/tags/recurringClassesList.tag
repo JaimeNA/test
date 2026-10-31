@@ -121,7 +121,8 @@
                                 <h5 class="modal-title" id="modal-recurring-conflict-label-${row.recurringReservationId}">
                                     <spring:message code="myclasses.recurring.conflictModalTitle" />
                                 </h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                <spring:message var="modalCloseText" code="common.close" htmlEscape="true" />
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${modalCloseText}"></button>
                             </div>
                             <div class="modal-body">
                                 <p class="mb-3">

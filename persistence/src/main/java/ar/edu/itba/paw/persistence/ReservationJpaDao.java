@@ -248,29 +248,30 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     public List<Reservation> findActiveByTutorIdBetween(final long tutorId, final OffsetDateTime from,
                                                          final OffsetDateTime to) {
-        return em.createQuery(
-                "SELECT r FROM Reservation r WHERE r.tutor.id = :tutorId AND r.state IN :states "
-                + "AND r.timeStart < :to AND r.timeEnd > :from ORDER BY r.timeStart ASC", Reservation.class)
-                .setParameter("tutorId", tutorId)
-                .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
-                .setParameter("from", from)
-                .setParameter("to", to)
-                .getResultList();
-    }
-
-    @Override
-    public List<Reservation> findActiveByTutorIdFrom(final long tutorId, final OffsetDateTime from) {
-        return em.createQuery(
+        final StringBuilder jpql = new StringBuilder(
                 "SELECT r FROM Reservation r "
                 + "JOIN FETCH r.tutor t "
                 + "JOIN FETCH t.user "
                 + "JOIN FETCH r.student "
-                + "WHERE r.tutor.id = :tutorId AND r.state IN :states "
-                + "AND r.timeEnd > :from ORDER BY r.timeStart ASC, r.reservationId ASC", Reservation.class)
+                + "WHERE r.tutor.id = :tutorId AND r.state IN :states AND r.timeEnd > :from");
+        if (to != null) {
+            jpql.append(" AND r.timeStart < :to");
+        }
+        jpql.append(" ORDER BY r.timeStart ASC, r.reservationId ASC");
+
+        final TypedQuery<Reservation> query = em.createQuery(jpql.toString(), Reservation.class)
                 .setParameter("tutorId", tutorId)
                 .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
-                .setParameter("from", from)
-                .getResultList();
+                .setParameter("from", from);
+        if (to != null) {
+            query.setParameter("to", to);
+        }
+        return query.getResultList();
+    }
+
+    @Override
+    public List<Reservation> findActiveByTutorIdFrom(final long tutorId, final OffsetDateTime from) {
+        return findActiveByTutorIdBetween(tutorId, from, null);
     }
 
     @Override

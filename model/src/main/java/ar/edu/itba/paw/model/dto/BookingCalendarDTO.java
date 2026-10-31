@@ -3,6 +3,9 @@ package ar.edu.itba.paw.model.dto;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.WeeklyGrid;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * What the tutor page paints: the tutor, the agenda they published and the
@@ -19,10 +22,12 @@ public final class BookingCalendarDTO {
     private final LocalDate currentWeek;
     private final LocalDate prevWeek;
     private final LocalDate nextWeek;
+    private final List<LocalDate> recurringDates;
 
     public BookingCalendarDTO(final Tutor tutor, final WeeklyGrid availability, final WeeklyGrid booked,
                               final WeeklyGrid recurringBooked, final WeeklyGrid effectiveRecurringBooked,
-                              final LocalDate currentWeek, final LocalDate prevWeek, final LocalDate nextWeek) {
+                              final LocalDate currentWeek, final LocalDate prevWeek, final LocalDate nextWeek,
+                              final List<LocalDate> recurringDates) {
         this.tutor = tutor;
         this.availability = availability;
         this.booked = booked;
@@ -31,6 +36,13 @@ public final class BookingCalendarDTO {
         this.currentWeek = currentWeek != null ? currentWeek : (availability != null ? availability.getFirstDay() : null);
         this.prevWeek = prevWeek;
         this.nextWeek = nextWeek;
+        this.recurringDates = recurringDates != null ? Collections.unmodifiableList(new ArrayList<>(recurringDates)) : Collections.emptyList();
+    }
+
+    public BookingCalendarDTO(final Tutor tutor, final WeeklyGrid availability, final WeeklyGrid booked,
+                              final WeeklyGrid recurringBooked, final WeeklyGrid effectiveRecurringBooked,
+                              final LocalDate currentWeek, final LocalDate prevWeek, final LocalDate nextWeek) {
+        this(tutor, availability, booked, recurringBooked, effectiveRecurringBooked, currentWeek, prevWeek, nextWeek, null);
     }
 
     public BookingCalendarDTO(final Tutor tutor, final WeeklyGrid availability, final WeeklyGrid booked,
@@ -85,5 +97,9 @@ public final class BookingCalendarDTO {
 
     public boolean hasNextWeek() {
         return nextWeek != null;
+    }
+
+    public List<LocalDate> getRecurringDates() {
+        return recurringDates;
     }
 }
