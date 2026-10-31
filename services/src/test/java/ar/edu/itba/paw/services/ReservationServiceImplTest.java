@@ -751,4 +751,19 @@ class ReservationServiceImplTest {
         // Assert
         assertEquals(RESERVATION_ID, thrown.getReservationId());
     }
+
+    @Test
+    void findActiveByTutorFromDelegatesToDao() {
+        // Arrange
+        final OffsetDateTime from = OffsetDateTime.now();
+        final Reservation res = reservationEnding(from.plusHours(2), ReservationState.CONFIRMED);
+        when(reservationDao.findActiveByTutorIdFrom(TUTOR_ID, from)).thenReturn(Collections.singletonList(res));
+
+        // Act
+        final List<Reservation> active = reservationService.findActiveByTutorFrom(TUTOR_ID, from);
+
+        // Assert
+        assertEquals(1, active.size());
+        assertEquals(res, active.get(0));
+    }
 }

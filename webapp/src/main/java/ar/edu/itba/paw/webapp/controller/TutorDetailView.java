@@ -107,8 +107,13 @@ class TutorDetailView {
             reviewService.getReviews(tutorId, reviewPage, REVIEWS_PAGE_SIZE) :
             reviewService.getReviewsNotReportedByUser(tutorId, viewerId, reviewPage, REVIEWS_PAGE_SIZE);
 
+        final LocalDate today = LocalDate.now(viewerZone);
+        final LocalDate minBookingDate = today.plusDays(calendar.getTutor().getMinAdvanceDays());
+
         return new ModelAndView(VIEW_NAME)
                 .addObject("tutor", calendar.getTutor())
+                .addObject("today", today)
+                .addObject("minBookingDate", minBookingDate)
                 .addObject(FAVORITE_ATTRIBUTE, favorite)
                 .addObject("calendar", calendar)
                 .addObject(AVAILABILITY_ATTRIBUTE, calendar.getAvailability())

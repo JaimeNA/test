@@ -230,6 +230,23 @@ class ReservationJpaDaoTest {
     }
 
     @Test
+    void findActiveByTutorIdFromReturnsActiveReservationsEndingAfterFromDate() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), CONFIRMED);
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), CONFIRMED);
+        insertReservation(tutorId, studentId, utc(16, 0), utc(17, 0), CANCELLED);
+
+        // Act
+        final List<Reservation> active = reservationDao.findActiveByTutorIdFrom(tutorId, utc(9, 30));
+
+        // Assert
+        assertEquals(2, active.size());
+        assertEquals(utc(10, 0).toInstant(), active.get(0).getTimeStart().toInstant());
+        assertEquals(utc(14, 0).toInstant(), active.get(1).getTimeStart().toInstant());
+    }
+
+    @Test
     void findByStudentIdJoinsTheTutorsName() {
         // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);

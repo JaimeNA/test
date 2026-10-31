@@ -36,7 +36,8 @@
   var tutor = {
     name: panel.dataset.tutorName,
     hourlyRate: Number(panel.dataset.hourlyRate),
-    place: panel.dataset.place
+    place: panel.dataset.place,
+    minAdvanceDays: Number(panel.dataset.minAdvanceDays || 1)
   };
   // Visible text lives in the message bundles: the JSP hands it over already
   // translated and this script only fills in the placeholders.
@@ -47,23 +48,10 @@
     selectionRecurring: panel.dataset.textSelectionRecurring,
     summaryRecurring: panel.dataset.textSummaryRecurring,
     firstClass: panel.dataset.textFirstClass,
-    firstClassDeferred: panel.dataset.textFirstClassDeferred,
     pricePerClass: panel.dataset.textPricePerClass,
     enrollBtn: panel.dataset.textEnrollBtn,
     enrollBtnRecurring: panel.dataset.textEnrollBtnRecurring
   };
-
-  function addDays(isoDate, days) {
-    if (!isoDate) return "";
-    var parts = String(isoDate).split("-");
-    if (parts.length !== 3) return isoDate;
-    var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0);
-    d.setDate(d.getDate() + days);
-    var y = d.getFullYear();
-    var m = String(d.getMonth() + 1).padStart(2, "0");
-    var day = String(d.getDate()).padStart(2, "0");
-    return y + "-" + m + "-" + day;
-  }
 
   function cellKey(cell) { return P.slotKey(Number(cell.dataset.day), Number(cell.dataset.slot)); }
 
@@ -258,50 +246,76 @@
   var $from = document.getElementById("enroll-from");
   var $to = document.getElementById("enroll-to");
 
+  function parseIsoDate(isoStr) {
+    if (!isoStr) return null;
+    var parts = String(isoStr).split("-");
+    if (parts.length !== 3) return null;
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0);
+  }
+
+  function formatIsoDate(d) {
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, "0");
+    var day = String(d.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + day;
+  }
+
+  function getMinBookingDate() {
+    if (panel.dataset.minBookingDate) {
+      return parseIsoDate(panel.dataset.minBookingDate);
+    }
+    var advance = tutor.minAdvanceDays || 1;
+    var baseDate = panel.dataset.today ? parseIsoDate(panel.dataset.today) : new Date();
+    baseDate.setHours(12, 0, 0, 0);
+    baseDate.setDate(baseDate.getDate() + advance);
+    return baseDate;
+  }
+
+  function getRecurringFirstClassDate(day) {
+    var candidate = getMinBookingDate();
+    while ((candidate.getDay() + 6) % 7 !== day) {
+      candidate.setDate(candidate.getDate() + 1);
+    }
+    return formatIsoDate(candidate);
+  }
+
   /**
    * The run the submitted fields describe, or null when they describe none.
    * The date names the column it was drawn on: every column carries the date
    * the server gave it, so no calendar arithmetic happens here.
    */
   function selectionFrom(dateValue, fromValue, toValue) {
-    var col = grid.querySelector(".paw-slotgrid-day[data-date='" + dateValue + "']");
     var from = Number(fromValue), to = Number(toValue);
-    if (!col || !Number.isInteger(from) || !Number.isInteger(to)) return null;
+    if (!Number.isInteger(from) || !Number.isInteger(to)) return null;
     if (from < 0 || to <= from || to > P.SLOTS_PER_DAY) return null;
-    return { day: Number(col.dataset.day), from: from, to: to - 1 };
+
+    var col = grid.querySelector(".paw-slotgrid-day[data-date='" + dateValue + "']");
+    var day;
+    if (col) {
+      day = Number(col.dataset.day);
+    } else {
+      var d = parseIsoDate(dateValue);
+      if (!d) return null;
+      day = (d.getDay() + 6) % 7;
+    }
+    return { day: day, from: from, to: to - 1 };
   }
 
   function showEnrollModal() {
     var total = Math.round(tutor.hourlyRate * minutesOf(sel) / 60);
-    var col = column(sel.day);
-    var colDate = col ? col.dataset.date : "";
-    var formattedDate = P.formatDate(colDate);
 
     if (currentMode === "recurring") {
+      var firstDate = getRecurringFirstClassDate(sel.day);
+      var formattedDate = P.formatDate(firstDate);
+
       $summary.textContent = P.format(text.summaryRecurring, [
         tutor.name, dayEvery(sel.day), P.timeOf(sel.from), P.timeOf(sel.to + 1)
       ]);
 
-      var hasSingleConflict = false;
-      for (var s = sel.from; s <= sel.to; s++) {
-        if (isSingleBusy(sel.day, s)) {
-          hasSingleConflict = true;
-          break;
-        }
-      }
-
       if ($firstClass) {
-        if (hasSingleConflict) {
-          var deferredDate = addDays(colDate, 7);
-          var formattedDeferredDate = P.formatDate(deferredDate);
-          $firstClass.textContent = P.format(text.firstClassDeferred, [
-            formattedDeferredDate, P.timeOf(sel.from), P.timeOf(sel.to + 1), formattedDate
-          ]);
-        } else {
-          $firstClass.textContent = P.format(text.firstClass, [
-            formattedDate, P.timeOf(sel.from), P.timeOf(sel.to + 1)
-          ]);
-        }
+        $firstClass.textContent = P.format(text.firstClass, [
+          formattedDate, P.timeOf(sel.from), P.timeOf(sel.to + 1)
+        ]);
       }
       if ($price) {
         $price.textContent = P.format(text.pricePerClass, [P.money(total)]);
@@ -309,6 +323,10 @@
       if ($recurringDetails) $recurringDetails.style.display = "flex";
       if ($recurringNotice) $recurringNotice.style.display = "flex";
     } else {
+      var col = column(sel.day);
+      var colDate = col ? col.dataset.date : "";
+      var formattedDate = P.formatDate(colDate);
+
       $summary.textContent = P.format(text.summary, [
         tutor.name, dayName(sel.day), formattedDate, P.timeOf(sel.from), P.timeOf(sel.to + 1), P.money(total)
       ]);
@@ -323,7 +341,11 @@
     if (!sel) return;
 
     // The run as drawn: the column's date and the block boundaries it spans.
-    $date.value = column(sel.day).dataset.date;
+    if (currentMode === "recurring") {
+      $date.value = getRecurringFirstClassDate(sel.day);
+    } else {
+      $date.value = column(sel.day).dataset.date;
+    }
     $from.value = sel.from;
     $to.value = sel.to + 1;
     if ($recurring) $recurring.value = (currentMode === "recurring");

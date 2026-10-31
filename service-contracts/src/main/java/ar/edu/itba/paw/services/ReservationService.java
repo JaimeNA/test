@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.List;
 
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
@@ -103,6 +104,8 @@ public interface ReservationService {
 
     PageDTO<Reservation> getByTutorId(long tutorId, int page, int pageSize,
                                                                    ReservationState stateFilter);
+
+    List<Reservation> findActiveByTutorFrom(long tutorId, OffsetDateTime from);
 
     /**
      * Cancels (deletes) a reservation on behalf of the tutor, pending or

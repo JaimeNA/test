@@ -62,6 +62,12 @@ public interface ReservationDao {
     List<Reservation> findActiveByTutorIdBetween(long tutorId, OffsetDateTime from, OffsetDateTime to);
 
     /**
+     * The active (PENDING or CONFIRMED) reservations of a tutor ending after
+     * {@code from}, ordered by start time.
+     */
+    List<Reservation> findActiveByTutorIdFrom(long tutorId, OffsetDateTime from);
+
+    /**
      * The confirmed reservations of a user that is scheduled for the date,
      * with tutor, tutor's user and student loaded.
      */

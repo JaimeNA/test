@@ -39,7 +39,6 @@
 <spring:message var="selectionRecurringText" code="tutor.detail.selectionRecurring" htmlEscape="false" />
 <spring:message var="summaryRecurringText" code="tutor.detail.summaryRecurring" htmlEscape="false" />
 <spring:message var="firstClassText" code="tutor.detail.firstClass" htmlEscape="false" />
-<spring:message var="firstClassDeferredText" code="tutor.detail.firstClassDeferred" htmlEscape="false" />
 <spring:message var="pricePerClassText" code="tutor.detail.pricePerClass" htmlEscape="false" />
 <spring:message var="enrollBtnSingleText" code="tutor.detail.enrollBtn" htmlEscape="false" />
 <spring:message var="enrollBtnRecurringText" code="tutor.detail.enrollBtnRecurring" htmlEscape="false" />
@@ -342,13 +341,15 @@
              data-tutor-panel="${tutor.id}"
              data-tutor-name="<c:out value='${tutor.user.name}'/>"
              data-hourly-rate="${tutor.hourlyRate}" data-place="<c:out value='${placeLabel}'/>"
+             data-min-advance-days="<c:out value='${tutor.minAdvanceDays}'/>"
+             data-min-booking-date="<c:out value='${minBookingDate}'/>"
+             data-today="<c:out value='${today}'/>"
              data-text-no-selection="<c:out value='${noSelectionText}'/>"
              data-text-selection="<c:out value='${selectionText}'/>"
              data-text-summary="<c:out value='${summaryText}'/>"
              data-text-selection-recurring="<c:out value='${selectionRecurringText}'/>"
              data-text-summary-recurring="<c:out value='${summaryRecurringText}'/>"
              data-text-first-class="<c:out value='${firstClassText}'/>"
-             data-text-first-class-deferred="<c:out value='${firstClassDeferredText}'/>"
              data-text-price-per-class="<c:out value='${pricePerClassText}'/>"
              data-text-enroll-btn="<c:out value='${enrollBtnSingleText}'/>"
              data-text-enroll-btn-recurring="<c:out value='${enrollBtnRecurringText}'/>"

@@ -259,6 +259,21 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
+    public List<Reservation> findActiveByTutorIdFrom(final long tutorId, final OffsetDateTime from) {
+        return em.createQuery(
+                "SELECT r FROM Reservation r "
+                + "JOIN FETCH r.tutor t "
+                + "JOIN FETCH t.user "
+                + "JOIN FETCH r.student "
+                + "WHERE r.tutor.id = :tutorId AND r.state IN :states "
+                + "AND r.timeEnd > :from ORDER BY r.timeStart ASC, r.reservationId ASC", Reservation.class)
+                .setParameter("tutorId", tutorId)
+                .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
+                .setParameter("from", from)
+                .getResultList();
+    }
+
+    @Override
     public PageDTO<Reservation> findConfirmedBetween(final OffsetDateTime from,
                                                         final OffsetDateTime to, final int page, final int pageSize) {
         final Number total = (Number) em.createNativeQuery("""

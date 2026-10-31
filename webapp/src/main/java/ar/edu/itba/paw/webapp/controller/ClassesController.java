@@ -1,5 +1,9 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +20,7 @@ import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.services.RecurringReservationService;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.webapp.form.ClassesPageForm;
 
@@ -37,11 +42,11 @@ public class ClassesController {
     private static final String VIEW = "classes";
 
     private final ReservationService reservationService;
-    private final ar.edu.itba.paw.services.RecurringReservationService recurringReservationService;
+    private final RecurringReservationService recurringReservationService;
 
     @Autowired
     public ClassesController(final ReservationService reservationService,
-                             final ar.edu.itba.paw.services.RecurringReservationService recurringReservationService) {
+                             final RecurringReservationService recurringReservationService) {
         this.reservationService = reservationService;
         this.recurringReservationService = recurringReservationService;
     }
@@ -65,6 +70,16 @@ public class ClassesController {
                 recurringReservationService.getByTutorId(
                         currentUser.getUserId(), 1, 50);
 
+        final Map<Long, List<Reservation>> recurringConflicts = new HashMap<>();
+        for (final RecurringReservation r : tutorRecurringClasses.getItems()) {
+            if (r.getState() == ReservationState.PENDING) {
+                final List<Reservation> conflicts = recurringReservationService.getConflictingSingleReservations(r.getRecurringReservationId());
+                if (!conflicts.isEmpty()) {
+                    recurringConflicts.put(r.getRecurringReservationId(), conflicts);
+                }
+            }
+        }
+
         return new ModelAndView(VIEW)
                 .addObject("tab", tab)
                 .addObject("tutorState", state)
@@ -72,6 +87,7 @@ public class ClassesController {
                 .addObject("studentClasses", studentClasses)
                 .addObject("tutorClasses", tutorClasses)
                 .addObject("studentRecurringClasses", studentRecurringClasses)
-                .addObject("tutorRecurringClasses", tutorRecurringClasses);
+                .addObject("tutorRecurringClasses", tutorRecurringClasses)
+                .addObject("recurringConflicts", recurringConflicts);
     }
 }

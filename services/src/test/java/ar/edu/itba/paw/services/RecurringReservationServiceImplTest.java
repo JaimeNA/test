@@ -11,6 +11,7 @@ import java.time.ZonedDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +22,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.RecurringReservation;
@@ -259,13 +261,12 @@ public class RecurringReservationServiceImplTest {
     }
 
     @Test
-    void calculateNextFreeClassDateImmediateWhenNoSingleConflict() {
+    void calculateFirstClassDateReturnsNextOccurrence() {
         // Arrange
-        when(reservationService.hasOverlappingReservation(anyLong(), any(), any())).thenReturn(false);
+        final short weekday = TUESDAY;
 
         // Act
-        final LocalDate result = recurringReservationService.calculateNextFreeClassDate(
-                TUTOR_ID, TUESDAY, TIME_START, TIME_END, ZONE);
+        final LocalDate result = recurringReservationService.calculateFirstClassDate(weekday, ZONE);
 
         // Assert
         final LocalDate expectedNextTuesday = LocalDate.now(ZONE).plusDays(1)
@@ -274,19 +275,102 @@ public class RecurringReservationServiceImplTest {
     }
 
     @Test
-    void calculateNextFreeClassDateDeferredWhenSingleConflict() {
+    void calculateFirstClassDateRespectsMinAdvanceDays() {
         // Arrange
-        when(reservationService.hasOverlappingReservation(anyLong(), any(), any())).thenReturn(true);
+        final short weekday = TUESDAY;
+        final int minAdvanceDays = 5;
 
         // Act
-        final LocalDate result = recurringReservationService.calculateNextFreeClassDate(
-                TUTOR_ID, TUESDAY, TIME_START, TIME_END, ZONE);
+        final LocalDate result = recurringReservationService.calculateFirstClassDate(weekday, minAdvanceDays, ZONE);
 
         // Assert
-        final LocalDate expectedNextTuesday = LocalDate.now(ZONE).plusDays(1)
-                .with(TemporalAdjusters.nextOrSame(DayOfWeek.TUESDAY));
-        final LocalDate expectedDeferredTuesday = expectedNextTuesday.plusWeeks(1);
-        assertEquals(expectedDeferredTuesday, result);
+        final LocalDate earliest = LocalDate.now(ZONE).plusDays(minAdvanceDays);
+        final LocalDate expectedTuesday = earliest.with(TemporalAdjusters.nextOrSame(DayOfWeek.TUESDAY));
+        assertEquals(expectedTuesday, result);
+        assertFalse(result.isBefore(earliest));
+    }
+
+    @Test
+    void bookRecurringClassRespectsTutorMinAdvanceDays() {
+        // Arrange
+        final Tutor tutorWithAdvance = Tutor.builder(TUTOR_ID)
+                .published(true)
+                .user(new User(TUTOR_ID, "tutor@test.com", "hash", "Tutor Test", null, "es", ZONE, OffsetDateTime.now(), true))
+                .minAdvanceDays(7)
+                .languages(Collections.singletonList(new TutorLanguage(
+                        10L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
+                        new BigDecimal("5000"), "ARS")))
+                .availability(Collections.singletonList(
+                        new WeeklyTimeRange((short) 1, LocalTime.of(9, 0), LocalTime.of(12, 0))))
+                .build();
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutorWithAdvance);
+        when(recurringReservationDao.countPendingByTutorAndStudent(TUTOR_ID, STUDENT_ID)).thenReturn(0);
+        when(recurringReservationDao.hasOverlappingReservation(TUTOR_ID, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC)).thenReturn(false);
+        when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(mockStudent));
+        when(userService.getLanguages(STUDENT_ID)).thenReturn(Collections.emptyList());
+
+        final LocalDate expectedFirstClassDateUtc = recurringReservationService.calculateFirstClassDate(TUESDAY_UTC, 7, ZoneOffset.UTC);
+        final RecurringReservation created = new RecurringReservation(101L, tutorWithAdvance, mockStudent, Language.EN,
+                TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC, expectedFirstClassDateUtc, ReservationState.PENDING,
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+        when(recurringReservationDao.create(any(), any(), any(), anyShort(), any(), any(), any(), any(), anyString()))
+                .thenReturn(created);
+
+        // Act
+        final RecurringReservation result = recurringReservationService.bookRecurringClass(
+                TUTOR_ID, STUDENT_ID, Language.EN, TIME_START_INSTANT, TIME_END_INSTANT);
+
+        // Assert
+        assertEquals(expectedFirstClassDateUtc, result.getFirstClassDate());
+    }
+
+    @Test
+    void getConflictingSingleReservationsReturnsOverlappingReservationsOnSameWeekday() {
+        // Arrange
+        final LocalDate firstClassDateUtc = LocalDate.of(2026, 11, 3);
+        final RecurringReservation r = new RecurringReservation(
+                100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
+                firstClassDateUtc, ReservationState.PENDING,
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+        when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(r));
+
+        final OffsetDateTime singleStart1 = ZonedDateTime.of(LocalDate.of(2026, 11, 3), TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime();
+        final OffsetDateTime singleEnd1 = ZonedDateTime.of(LocalDate.of(2026, 11, 3), TIME_END_UTC, ZoneOffset.UTC).toOffsetDateTime();
+        final Reservation conflictingReservation = new Reservation(
+                1L, mockTutor, mockStudent, Language.EN, null, singleStart1, singleEnd1,
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+
+        // Reservation on different weekday (e.g. Wednesday Nov 4)
+        final OffsetDateTime wedStart = singleStart1.plusDays(1);
+        final OffsetDateTime wedEnd = singleEnd1.plusDays(1);
+        final Reservation nonConflictingDay = new Reservation(
+                2L, mockTutor, mockStudent, Language.EN, null, wedStart, wedEnd,
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+
+        // Reservation at different time (e.g. Tuesday 15:00-16:00 UTC)
+        final OffsetDateTime laterStart = singleStart1.plusHours(4);
+        final OffsetDateTime laterEnd = singleEnd1.plusHours(4);
+        final Reservation nonConflictingTime = new Reservation(
+                3L, mockTutor, mockStudent, Language.EN, null, laterStart, laterEnd,
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+
+        // Reservation before first class date (e.g. Tuesday Oct 27)
+        final OffsetDateTime pastStart = singleStart1.minusWeeks(1);
+        final OffsetDateTime pastEnd = singleEnd1.minusWeeks(1);
+        final Reservation pastReservation = new Reservation(
+                4L, mockTutor, mockStudent, Language.EN, null, pastStart, pastEnd,
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+
+        final OffsetDateTime from = firstClassDateUtc.atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
+        when(reservationService.findActiveByTutorFrom(TUTOR_ID, from))
+                .thenReturn(Arrays.asList(conflictingReservation, nonConflictingDay, nonConflictingTime, pastReservation));
+
+        // Act
+        final List<Reservation> conflicts = recurringReservationService.getConflictingSingleReservations(100L);
+
+        // Assert
+        assertEquals(1, conflicts.size());
+        assertEquals(conflictingReservation, conflicts.get(0));
     }
 
     @Test
@@ -374,6 +458,40 @@ public class RecurringReservationServiceImplTest {
                 LocalDate.now(), ReservationState.CONFIRMED,
                 new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
         when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(pending), Optional.of(confirmed));
+        when(reservationService.findActiveByTutorFrom(anyLong(), any())).thenReturn(Collections.emptyList());
+        when(recurringReservationDao.confirm(100L)).thenReturn(1);
+        when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(mockStudent));
+        when(tutorService.getById(TUTOR_ID)).thenReturn(mockTutor);
+
+        // Act
+        final RecurringReservation result = recurringReservationService.confirmReservation(100L);
+
+        // Assert
+        assertEquals(ReservationState.CONFIRMED, result.getState());
+    }
+
+    @Test
+    void confirmReservationCancelsConflictingSingleReservations() {
+        // Arrange
+        final LocalDate firstClassDateUtc = LocalDate.of(2026, 11, 3);
+        final RecurringReservation pending = new RecurringReservation(
+                100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
+                firstClassDateUtc, ReservationState.PENDING,
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+        final RecurringReservation confirmed = new RecurringReservation(
+                100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
+                firstClassDateUtc, ReservationState.CONFIRMED,
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+
+        final OffsetDateTime singleStart = ZonedDateTime.of(LocalDate.of(2026, 11, 3), TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime();
+        final OffsetDateTime singleEnd = ZonedDateTime.of(LocalDate.of(2026, 11, 3), TIME_END_UTC, ZoneOffset.UTC).toOffsetDateTime();
+        final Reservation conflictingSingle = new Reservation(
+                55L, mockTutor, mockStudent, Language.EN, null, singleStart, singleEnd,
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+
+        when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(pending), Optional.of(confirmed));
+        when(reservationService.findActiveByTutorFrom(anyLong(), any())).thenReturn(Collections.singletonList(conflictingSingle));
+        when(reservationService.cancelByTutor(55L)).thenReturn(conflictingSingle);
         when(recurringReservationDao.confirm(100L)).thenReturn(1);
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(mockStudent));
         when(tutorService.getById(TUTOR_ID)).thenReturn(mockTutor);
@@ -393,11 +511,15 @@ public class RecurringReservationServiceImplTest {
                 LocalDate.now(), ReservationState.PENDING,
                 new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
         when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(pending));
+        when(reservationService.findActiveByTutorFrom(anyLong(), any())).thenReturn(Collections.emptyList());
         when(recurringReservationDao.confirm(100L)).thenReturn(0);
 
-        // Act & Assert
-        assertThrows(RecurringReservationNotFoundException.class, () ->
-                recurringReservationService.confirmReservation(100L));
+        // Act
+        final RecurringReservationNotFoundException thrown = assertThrows(RecurringReservationNotFoundException.class,
+                () -> recurringReservationService.confirmReservation(100L));
+
+        // Assert
+        assertEquals(100L, thrown.getRecurringReservationId());
     }
 
     @Test

@@ -11,12 +11,17 @@
 <%@ attribute name="zone" required="false" rtexprvalue="true" type="java.time.ZoneId"
              description="viewer zone; defaults to currentUser.timezone" %>
 
+<%@ attribute name="recurringConflicts" required="false" rtexprvalue="true" type="java.util.Map"
+             description="map of recurringReservationId to list of conflicting single Reservation" %>
+
 <c:set var="userZone" value="${not empty zone ? zone : currentUser.timezone}" />
 <c:set var="userZoneId" value="${userZone.id}" />
 
 <div class="paw-myclasses-list">
     <c:forEach var="row" items="${rows}">
         <c:set var="res" value="${row}" />
+        <c:set var="conflicts" value="${not empty recurringConflicts ? recurringConflicts[res.recurringReservationId] : null}" />
+        <c:set var="hasConflicts" value="${not empty conflicts}" />
         <div class="paw-myclasses-row">
             <div class="paw-myclasses-main">
                 <div class="paw-myclasses-with">
@@ -49,12 +54,24 @@
                 <c:choose>
                     <c:when test="${tutorSide}">
                         <c:if test="${res.state == 'PENDING'}">
-                            <form method="post" action="<c:url value='/recurring-reservations/${res.recurringReservationId}/confirm'/>">
-                                <c:if test="${not empty _csrf}">
-                                    <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
-                                </c:if>
-                                <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm"><spring:message code="myclasses.actions.accept" /></button>
-                            </form>
+                            <c:choose>
+                                <c:when test="${hasConflicts}">
+                                    <button type="button" class="paw-btn paw-btn-primary paw-btn-sm paw-btn-has-badge"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modal-recurring-conflict-${res.recurringReservationId}">
+                                        <spring:message code="myclasses.actions.accept" />
+                                        <span class="paw-conflict-indicator" title="<spring:message code='myclasses.recurring.conflictIndicatorTitle' htmlEscape='true'/>">!</span>
+                                    </button>
+                                </c:when>
+                                <c:otherwise>
+                                    <form method="post" action="<c:url value='/recurring-reservations/${res.recurringReservationId}/confirm'/>">
+                                        <c:if test="${not empty _csrf}">
+                                            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                                        </c:if>
+                                        <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm"><spring:message code="myclasses.actions.accept" /></button>
+                                    </form>
+                                </c:otherwise>
+                            </c:choose>
                             <form method="post" action="<c:url value='/recurring-reservations/${res.recurringReservationId}/cancel-tutor'/>"
                                   data-confirm-message="<spring:message code='myclasses.actions.confirmDecline' />">
                                 <c:if test="${not empty _csrf}">
@@ -92,4 +109,70 @@
             </ui:counterpartCard>
         </div>
     </c:forEach>
+
+    <c:if test="${tutorSide}">
+        <c:forEach var="row" items="${rows}">
+            <c:set var="conflicts" value="${not empty recurringConflicts ? recurringConflicts[row.recurringReservationId] : null}" />
+            <c:if test="${row.state == 'PENDING' and not empty conflicts}">
+                <div class="modal fade" id="modal-recurring-conflict-${row.recurringReservationId}" tabindex="-1" aria-labelledby="modal-recurring-conflict-label-${row.recurringReservationId}" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="modal-recurring-conflict-label-${row.recurringReservationId}">
+                                    <spring:message code="myclasses.recurring.conflictModalTitle" />
+                                </h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                <p class="mb-3">
+                                    <spring:message code="myclasses.recurring.conflictWarning" />
+                                </p>
+                                <div class="table-responsive">
+                                    <table class="table table-sm paw-conflict-table">
+                                        <thead>
+                                            <tr>
+                                                <th><spring:message code="myclasses.recurring.conflictDate" /></th>
+                                                <th><spring:message code="myclasses.recurring.conflictTime" /></th>
+                                                <th><spring:message code="myclasses.recurring.conflictStudent" /></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <c:forEach var="c" items="${conflicts}">
+                                                <tr>
+                                                    <td>
+                                                        <fmt:formatDate value="${paw:asDate(c.timeStart)}" timeZone="${userZoneId}" dateStyle="medium" type="date" />
+                                                    </td>
+                                                    <td>
+                                                        <fmt:formatDate value="${paw:asDate(c.timeStart)}" timeZone="${userZoneId}" type="time" timeStyle="short" />
+                                                        &ndash;
+                                                        <fmt:formatDate value="${paw:asDate(c.timeEnd)}" timeZone="${userZoneId}" type="time" timeStyle="short" />
+                                                    </td>
+                                                    <td>
+                                                        <c:out value="${c.student.name}" />
+                                                    </td>
+                                                </tr>
+                                            </c:forEach>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="paw-btn paw-btn-ghost paw-btn-sm" data-bs-dismiss="modal">
+                                    <spring:message code="myclasses.actions.confirmNo" />
+                                </button>
+                                <form method="post" action="<c:url value='/recurring-reservations/${row.recurringReservationId}/confirm'/>">
+                                    <c:if test="${not empty _csrf}">
+                                        <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                                    </c:if>
+                                    <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm">
+                                        <spring:message code="myclasses.recurring.confirmAcceptAnyway" />
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </c:if>
+        </c:forEach>
+    </c:if>
 </div>

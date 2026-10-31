@@ -403,6 +403,12 @@ public class ReservationServiceImpl implements ReservationService {
         return reservationDao.findByTutorId(tutorId, page, pageSize, stateFilter);
     }
 
+    @Transactional(readOnly = true)
+    @Override
+    public List<Reservation> findActiveByTutorFrom(final long tutorId, final OffsetDateTime from) {
+        return reservationDao.findActiveByTutorIdFrom(tutorId, from);
+    }
+
     /**
      * Cancelling (by either party) deletes the row outright rather than
      * marking it {@code CANCELLED}: a cancelled class is not kept around, it

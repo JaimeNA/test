@@ -49,7 +49,7 @@
             <h2 class="paw-heading paw-heading-2" style="font-size: 1.25rem; font-weight: 600; margin-bottom: 1rem;">
                 <spring:message code="myclasses.recurring.title" />
             </h2>
-            <ui:recurringClassesList rows="${activeRecurringClasses.items}" tutorSide="${activeTab == 'TUTOR' and isTutor}" />
+            <ui:recurringClassesList rows="${activeRecurringClasses.items}" tutorSide="${activeTab == 'TUTOR' and isTutor}" recurringConflicts="${recurringConflicts}" />
         </div>
         <c:if test="${not empty activePage.items}">
             <h2 class="paw-heading paw-heading-2" style="font-size: 1.25rem; font-weight: 600; margin-bottom: 1rem;">

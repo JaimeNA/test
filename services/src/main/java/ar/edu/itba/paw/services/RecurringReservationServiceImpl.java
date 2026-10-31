@@ -8,6 +8,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.scheduling.annotation.Scheduled;
 
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.ReservationState;
@@ -119,8 +121,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         final BigDecimal price = offer.getHourlyRate();
         final String currency = offer.getCurrency();
 
-        final LocalDate firstClassDateUtc = calculateNextFreeClassDate(
-                tutorId, weekdayUtc, slotStartUtc, slotEndUtc, ZoneOffset.UTC);
+        final LocalDate firstClassDateUtc = calculateFirstClassDate(weekdayUtc, tutor.getMinAdvanceDays(), ZoneOffset.UTC);
 
         final User student = userService.findById(studentId)
                 .orElseThrow(() -> new UserNotFoundException(studentId));
@@ -192,30 +193,39 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     }
 
     @Override
-    public LocalDate calculateNextFreeClassDate(
-            final long tutorId,
-            final short weekday,
-            final LocalTime timeStart,
-            final LocalTime timeEnd,
-            final ZoneId zone
-    ) {
-        final LocalDate tomorrow = LocalDate.now(zone).plusDays(1);
+    public LocalDate calculateFirstClassDate(final short weekday, final int minAdvanceDays, final ZoneId zone) {
+        final LocalDate earliest = LocalDate.now(zone).plusDays(Math.max(1, minAdvanceDays));
         final int targetDayOfWeek = weekday + 1; // 0=Mon (1) -> 6=Sun (7)
-        LocalDate candidate = tomorrow;
+        LocalDate candidate = earliest;
         while (candidate.getDayOfWeek().getValue() != targetDayOfWeek) {
             candidate = candidate.plusDays(1);
         }
-
-        final WeeklyTimeRange slot = new WeeklyTimeRange(weekday, timeStart, timeEnd);
-        final OffsetDateTime slotStart = slot.startOn(candidate, zone);
-        final OffsetDateTime slotEnd = slot.endOn(candidate, zone);
-
-        final boolean hasSingleConflict = reservationService.hasOverlappingReservation(tutorId, slotStart, slotEnd);
-        if (hasSingleConflict) {
-            // Deferred to following week because the upcoming week is blocked by a single reservation
-            return candidate.plusWeeks(1);
-        }
         return candidate;
+    }
+
+    @Override
+    public LocalDate calculateFirstClassDate(final short weekday, final ZoneId zone) {
+        return calculateFirstClassDate(weekday, 1, zone);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<Reservation> getConflictingSingleReservations(final long recurringReservationId) {
+        final RecurringReservation r = getById(recurringReservationId);
+        final OffsetDateTime from = r.getFirstClassDate().atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
+        final WeeklyTimeRange recurringRange = r.toWeeklyTimeRange();
+        final List<Reservation> active = reservationService.findActiveByTutorFrom(r.getTutor().getId(), from);
+        return active.stream()
+                .filter(res -> {
+                    final LocalDate date = res.getTimeStart().atZoneSameInstant(ZoneOffset.UTC).toLocalDate();
+                    if (date.isBefore(r.getFirstClassDate()) || !recurringRange.fallsOn(date)) {
+                        return false;
+                    }
+                    final OffsetDateTime start = recurringRange.startOn(date, ZoneOffset.UTC);
+                    final OffsetDateTime end = recurringRange.endOn(date, ZoneOffset.UTC);
+                    return res.getTimeStart().isBefore(end) && res.getTimeEnd().isAfter(start);
+                })
+                .collect(Collectors.toList());
     }
 
     @Override
@@ -238,6 +248,13 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     public RecurringReservation confirmReservation(final long recurringReservationId) {
         final RecurringReservation r = getById(recurringReservationId);
         if (r.getState() != ReservationState.CONFIRMED) {
+            final List<Reservation> conflicting = getConflictingSingleReservations(recurringReservationId);
+            for (final Reservation single : conflicting) {
+                LOGGER.info("Cancelling conflicting single reservation id={} for recurring reservation id={}",
+                        single.getReservationId(), recurringReservationId);
+                reservationService.cancelByTutor(single.getReservationId());
+            }
+
             if (recurringReservationDao.confirm(recurringReservationId) == 0) {
                 throw new RecurringReservationNotFoundException(recurringReservationId);
             }
