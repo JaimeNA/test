@@ -9,6 +9,7 @@ import javax.persistence.PersistenceContext;
 
 import org.springframework.stereotype.Repository;
 
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
@@ -26,7 +27,7 @@ public class UserJpaDao implements UserDao {
     private EntityManager em;
 
     @Override
-    public User create(final String email, final String name, final String password, final String locale,
+    public User create(final String email, final String name, final String password, final AppLocale locale,
                        final ZoneId timezone, final Long profileImageId) {
         final User user = new User(email, password, name, locale, timezone, profileImageId);
         em.persist(user);
@@ -48,9 +49,8 @@ public class UserJpaDao implements UserDao {
     }
 
     @Override
-    public void update(final long userId, final String name, final String locale, final ZoneId timezone,
-                       final Long profileImageId, final String nativeLanguageCode) {
-        final Language nativeLanguage = nativeLanguageCode == null ? null : Language.fromCode(nativeLanguageCode);
+    public void update(final long userId, final String name, final AppLocale locale, final ZoneId timezone,
+                       final Long profileImageId, final Language nativeLanguage) {
         findById(userId).ifPresent(user ->
                 user.updateProfile(name, locale, timezone, profileImageId, nativeLanguage));
     }

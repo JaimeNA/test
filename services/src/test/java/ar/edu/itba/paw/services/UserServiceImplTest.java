@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Image;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.Language;
@@ -47,7 +48,7 @@ class UserServiceImplTest {
     private static final String NAME = "Ana";
     private static final String RAW_PASSWORD = "Str0ngPass!";
     private static final String HASHED_PASSWORD = "hashed";
-    private static final String LOCALE = "es";
+    private static final AppLocale LOCALE = AppLocale.ES;
     private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
     private static final long PHOTO_ID = 7L;
     private static final String VERIFICATION_TOKEN = "verification-token-value";

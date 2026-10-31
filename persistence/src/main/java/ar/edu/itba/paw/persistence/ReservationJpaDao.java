@@ -322,7 +322,7 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     public boolean hasOverlappingReservation(final long tutorId, final OffsetDateTime timeStart,
                                              final OffsetDateTime timeEnd) {
-        final Long count = (Long) em.createQuery(
+        final long count = (Long) em.createQuery(
                 "SELECT COUNT(r) FROM Reservation r WHERE r.tutor.id = :tutorId AND r.state <> :cancelled "
                 + "AND r.timeStart < :timeEnd AND r.timeEnd > :timeStart")
                 .setParameter("tutorId", tutorId)
@@ -429,7 +429,7 @@ public class ReservationJpaDao implements ReservationDao {
 
     @Override
     public boolean hasCompletedClass(final long studentId, final long tutorId, final OffsetDateTime now) {
-        final Long count = (Long) em.createQuery(
+        final long count = (Long) em.createQuery(
                 "SELECT COUNT(c) FROM ClassRecord c "
                 + "WHERE c.student.userId = :studentId AND c.tutor.userId = :tutorId AND c.timeEnd <= :now")
                 .setParameter("studentId", studentId)

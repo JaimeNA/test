@@ -22,6 +22,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
@@ -138,7 +139,7 @@ class ReservationServiceImplTest {
 	private static Tutor tutor() {
 		return Tutor.builder(TUTOR_ID)
 			.published(true)
-			.user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, "es", TUTOR_ZONE,
+			.user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, AppLocale.ES, TUTOR_ZONE,
 					OffsetDateTime.now(), true))
 			.languages(Collections.singletonList(new TutorLanguage(
 					1L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
@@ -150,7 +151,7 @@ class ReservationServiceImplTest {
 	}
 
 	private static User student() {
-		return new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", TUTOR_ZONE,
+		return new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, AppLocale.ES, TUTOR_ZONE,
 			OffsetDateTime.now(), true);
 	}
 
@@ -173,7 +174,7 @@ class ReservationServiceImplTest {
 	private void givenTutorWithGapInAgenda() {
 		when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
 		lenient().when(userService.findById(STUDENT_ID))
-				.thenReturn(Optional.of(new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es",
+				.thenReturn(Optional.of(new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, AppLocale.ES,
 						User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
 		lenient().when(reservationDao.create(any(Tutor.class), any(User.class), any(), any(), any(), any(), any(), anyString()))
 				.thenReturn(persisted());
@@ -547,7 +548,7 @@ class ReservationServiceImplTest {
         final Reservation pastPending = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.PENDING);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pastPending));
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
-                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
         when(tutorService.getById(TUTOR_ID)).thenReturn(tutor());
 
         // Act
@@ -583,7 +584,7 @@ class ReservationServiceImplTest {
         final Reservation pastPending = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.PENDING);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pastPending));
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
-                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
         when(tutorService.getById(TUTOR_ID)).thenReturn(tutor());
 
         // Act
@@ -599,7 +600,7 @@ class ReservationServiceImplTest {
         final Reservation future = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.CONFIRMED);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(future));
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
-                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
         when(tutorService.getById(TUTOR_ID)).thenReturn(tutor());
 
         // Act
@@ -626,7 +627,7 @@ class ReservationServiceImplTest {
         // Only reached if the 0-row confirm is NOT caught: proves the thrown
         // exception comes from that check, not from these being unstubbed.
         lenient().when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
-                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
         lenient().when(tutorService.getById(TUTOR_ID)).thenReturn(tutor());
 
         // Act

@@ -18,6 +18,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Notification;
@@ -60,9 +61,9 @@ class NotificationServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        tutorUser = new User(TUTOR_ID, "tutor@test.com", "hash", "Tutor Test", null, "es", ZONE,
+        tutorUser = new User(TUTOR_ID, "tutor@test.com", "hash", "Tutor Test", null, AppLocale.ES, ZONE,
                 OffsetDateTime.now(), true);
-        student = new User(STUDENT_ID, "ana@test.com", null, "Ana Perez", null, "es", ZONE,
+        student = new User(STUDENT_ID, "ana@test.com", null, "Ana Perez", null, AppLocale.ES, ZONE,
                 OffsetDateTime.now(), true);
         tutor = Tutor.builder(TUTOR_ID).published(true).user(tutorUser).build();
     }
@@ -286,7 +287,7 @@ class NotificationServiceImplTest {
     @Test
     void notifyClassesCompletedInvitesOncePerStudentAndTutorPair() {
         // Arrange
-        final User otherStudent = new User(3L, "leo@test.com", null, "Leo Gomez", null, "es", ZONE,
+        final User otherStudent = new User(3L, "leo@test.com", null, "Leo Gomez", null, AppLocale.ES, ZONE,
                 OffsetDateTime.now(), true);
         final List<ClassRecord> records = List.of(
                 classRecord(student, tutorUser, CLASS_END),

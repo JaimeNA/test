@@ -22,6 +22,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DuplicateKeyException;
 
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.Language;
@@ -130,11 +131,11 @@ class TutorServiceImplTest {
     }
 
     private static User user() {
-        return new User(USER_ID, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true);
+        return new User(USER_ID, EMAIL, null, NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true);
     }
 
     private static User userWithPhoto() {
-        return new User(USER_ID, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(),
+        return new User(USER_ID, EMAIL, null, NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(),
                 PHOTO_ID, null, Set.of(), true);
     }
 
@@ -334,7 +335,7 @@ class TutorServiceImplTest {
     @Test
     void publishReturnsATutorWhoseUserHoldsTheTutorRole() {
         // Arrange
-        final User withTutorRole = new User(USER_ID, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE,
+        final User withTutorRole = new User(USER_ID, EMAIL, null, NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE,
                 OffsetDateTime.now(), null, null, Set.of(Role.STUDENT, Role.TUTOR), true);
         final Tutor created = Tutor.builder(USER_ID).published(true).user(withTutorRole).build();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(withTutorRole);

@@ -32,7 +32,7 @@ public class Notification {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "notification_id")
-    private Long notificationId;
+    private long notificationId;
 
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "recipient_id", nullable = false)
@@ -108,7 +108,7 @@ public class Notification {
         this.createdAt = OffsetDateTime.now();
     }
 
-    public Long getNotificationId() {
+    public long getNotificationId() {
         return notificationId;
     }
 
@@ -158,7 +158,7 @@ public class Notification {
     public boolean equals(final Object o) {
         if (this == o) return true;
         if (!(o instanceof Notification)) return false;
-        return Objects.equals(getNotificationId(), ((Notification) o).getNotificationId());
+        return getNotificationId() == ((Notification) o).getNotificationId();
     }
 
     @Override
