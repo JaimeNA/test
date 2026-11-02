@@ -133,7 +133,7 @@ public class ReviewReportJpaDao implements ReviewReportDao {
     @Override
     public boolean reportByUserExists(long reviewId, long reporterUserId) {
         final long count = em.createQuery(
-                "SELECT COUNT(r) FROM ReviewReport r WHERE r.reviewId = :reviewId AND r.reporterUserId = :reporterUserId",
+                "SELECT COUNT(r) FROM ReviewReport r WHERE r.review.reviewId = :reviewId AND r.reporterUser.userId = :reporterUserId",
                 Long.class).setParameter("reviewId", reviewId)
                 .setParameter("reporterUserId", reporterUserId)
                 .getSingleResult();

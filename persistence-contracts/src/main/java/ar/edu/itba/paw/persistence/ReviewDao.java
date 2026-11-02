@@ -19,7 +19,7 @@ public interface ReviewDao {
     Optional<Review> findById(long reviewId);
 
     /** A tutor's reviews, most recently edited first. */
-    List<Review> findByTutor(long tutorId, int page, int pageSize);
+    PageDTO<Review> findByTutor(long tutorId, int page, int pageSize);
 
     PageDTO<Review> findByTutorNotReportedByUser(long tutorId, long userId, int page, int pageSize);
 

@@ -16,6 +16,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.ReviewReport;
 import ar.edu.itba.paw.model.Review;
 import ar.edu.itba.paw.model.User;
@@ -81,6 +82,85 @@ class ReviewReportJpaDaoTest {
                 Integer.class, student.getUserId(), review.getReviewId()));
     }
 
+    @Test
+    void findAllReturnsAllReports() {
+        // Arrange
+        final long otherUserId = insertUser("other@test.com", "other");
+        insertReviewReport(review.getReviewId(), student.getUserId());
+        insertReviewReport(review.getReviewId(), otherUserId);
+
+        // Act
+        final PageDTO<ReviewReport> page = reviewReportDao.findAll(1, 10);
+
+        // Assert
+        assertEquals(2, page.getItems().size());
+        assertEquals(2, page.getTotalItems());
+    }
+
+    @Test
+    void findByReporterUserIdReturnsOnlyThatUsersReports() {
+        // Arrange
+        final long otherUserId = insertUser("other@test.com", "other");
+        insertReviewReport(review.getReviewId(), student.getUserId());
+        insertReviewReport(review.getReviewId(), otherUserId);
+
+        // Act
+        final PageDTO<ReviewReport> page =
+                reviewReportDao.findByReporterUserId(student.getUserId(), 1, 10);
+
+        // Assert
+        assertEquals(1, page.getItems().size());
+        assertEquals(1, page.getTotalItems());
+    }
+
+    @Test
+    void reportByUserExistsReturnsTrueWhenReported() {
+        // Arrange
+        insertReviewReport(review.getReviewId(), student.getUserId());
+
+        // Act
+        final boolean exists = reviewReportDao.reportByUserExists(review.getReviewId(), student.getUserId());
+
+        // Assert
+        assertTrue(exists);
+    }
+
+    @Test
+    void deleteByReviewIdRemovesAllReportsOfThatReview() {
+        // Arrange
+        final long otherUserId = insertUser("other@test.com", "other");
+        insertReviewReport(review.getReviewId(), student.getUserId());
+        insertReviewReport(review.getReviewId(), otherUserId);
+
+        // Act
+        reviewReportDao.deleteByReviewId(review.getReviewId());
+
+        // Assert
+        em.flush();
+        assertEquals(0, jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM review_reports WHERE review_id = ?",
+                Integer.class, review.getReviewId()));
+    }
+
+    @Test
+    void deleteByReporterUserIdRemovesOnlyThatUsersReports() {
+        // Arrange
+        final long otherUserId = insertUser("other@test.com", "other");
+        insertReviewReport(review.getReviewId(), student.getUserId());
+        insertReviewReport(review.getReviewId(), otherUserId);
+
+        // Act
+        reviewReportDao.deleteByReporterUserId(student.getUserId());
+
+        // Assert
+        em.flush();
+        assertEquals(0, jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM review_reports WHERE reporter_user_id = ?",
+                Integer.class, student.getUserId()));
+        assertEquals(1, jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM review_reports WHERE reporter_user_id = ?",
+                Integer.class, otherUserId));
+    }
 
     // --- fixture helpers (raw SQL only) ---
 
@@ -94,6 +174,12 @@ class ReviewReportJpaDaoTest {
     private void insertTutorProfile(final long id) {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO tutor_profiles (tutor_id, published, minutes_per_class) VALUES (?, TRUE, 60)", id);
+    }
+
+    private void insertReviewReport(final long reviewId, final long reporterUserId) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO review_reports (review_id, reporter_user_id) VALUES (?, ?)",
+                reviewId, reporterUserId);
     }
 
     private long insertReview(final long forTutorId, final long forStudentId, final int rating, final String comment) {

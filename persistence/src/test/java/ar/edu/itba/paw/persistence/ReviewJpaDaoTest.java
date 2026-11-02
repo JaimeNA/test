@@ -19,6 +19,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Review;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
@@ -143,16 +144,16 @@ class ReviewJpaDaoTest {
     void findByTutorPaginatesNewestEditFirst() {
         // Arrange
         final long otherStudentId = insertUser("other@example.com", "Otro Alumno");
-        final long olderReviewStudent = studentId;
-        insertReviewAt(tutorId, olderReviewStudent, 3, "Primera", "2026-01-01T00:00:00Z");
+        insertReviewAt(tutorId, studentId, 3, "Primera", "2026-01-01T00:00:00Z");
         insertReviewAt(tutorId, otherStudentId, 5, "Segunda", "2026-02-01T00:00:00Z");
 
         // Act
-        final List<Review> firstPage = reviewDao.findByTutor(tutorId, 1, 1);
+        final PageDTO<Review> firstPage = reviewDao.findByTutor(tutorId, 1, 1);
 
         // Assert
-        assertEquals(1, firstPage.size());
-        assertEquals("Segunda", firstPage.get(0).getComment());
+        assertEquals(1, firstPage.getItems().size());
+        assertEquals("Segunda", firstPage.getItems().get(0).getComment());
+        assertEquals(2, firstPage.getTotalItems());
     }
 
     /** Two reviews tied on updated_at must break the tie by id, or a page can skip or repeat a row. */
@@ -166,12 +167,12 @@ class ReviewJpaDaoTest {
         final long higherId = reviewIdFor(tutorId, otherStudentId);
 
         // Act
-        final List<Review> page2 = reviewDao.findByTutor(tutorId, 2, 1);
+        final PageDTO<Review> page2 = reviewDao.findByTutor(tutorId, 2, 1);
 
         // Assert
-        assertEquals(1, page2.size());
-        assertEquals(lowerId, page2.get(0).getReviewId());
         assertTrue(higherId > lowerId);
+        assertEquals(1, page2.getItems().size());
+        assertEquals(lowerId, page2.getItems().get(0).getReviewId());
     }
 
     @Test
@@ -241,6 +242,42 @@ class ReviewJpaDaoTest {
                 "SELECT COUNT(*) FROM reviews WHERE review_id = ?", Integer.class, reviewId));
     }
 
+    @Test
+    void findByTutorNotReportedByUserExcludesReviewsReportedByThatUser() {
+        // Arrange
+        final long otherStudentId = insertUser("other@example.com", "Otro Alumno");
+        final long reporterId = insertUser("reporter@example.com", "Reportero");
+        insertReviewAt(tutorId, studentId, 3, "Reportada", "2026-01-01T00:00:00Z");
+        insertReviewAt(tutorId, otherStudentId, 5, "Visible", "2026-02-01T00:00:00Z");
+        insertReviewReport(reviewIdFor(tutorId, studentId), reporterId);
+
+        // Act
+        final PageDTO<Review> page = reviewDao.findByTutorNotReportedByUser(tutorId, reporterId, 1, 10);
+
+        // Assert
+        assertEquals(1, page.getItems().size());
+        assertEquals("Visible", page.getItems().get(0).getComment());
+        assertEquals(1, page.getTotalItems());
+    }
+
+    @Test
+    void findByTutorNotReportedByUserKeepsReviewsReportedByOtherUsers() {
+        // Arrange
+        final long otherStudentId = insertUser("other@example.com", "Otro Alumno");
+        final long reporterId = insertUser("reporter@example.com", "Reportero");
+        final long otherReporterId = insertUser("other-reporter@example.com", "Otro Reportero");
+        insertReviewAt(tutorId, studentId, 3, "Primera", "2026-01-01T00:00:00Z");
+        insertReviewAt(tutorId, otherStudentId, 5, "Segunda", "2026-02-01T00:00:00Z");
+        insertReviewReport(reviewIdFor(tutorId, studentId), otherReporterId);
+
+        // Act
+        final PageDTO<Review> page = reviewDao.findByTutorNotReportedByUser(tutorId, reporterId, 1, 10);
+
+        // Assert
+        assertEquals(2, page.getItems().size());
+        assertEquals(2, page.getTotalItems());
+    }
+
     // --- fixture helpers (raw SQL only) ---
 
     private long insertUser(final String email, final String name) {
@@ -259,6 +296,12 @@ class ReviewJpaDaoTest {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO reviews (tutor_id, student_id, rating, comment) VALUES (?, ?, ?, ?)",
                 forTutorId, forStudentId, rating, comment);
+    }
+    
+    private void insertReviewReport(final long reviewId, final long reporterUserId) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO review_reports (review_id, reporter_user_id) VALUES (?, ?)",
+                reviewId, reporterUserId);
     }
 
     private void insertReviewAt(final long forTutorId, final long forStudentId, final int rating,

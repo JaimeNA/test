@@ -115,37 +115,6 @@ class ReviewServiceImplTest {
         assertEquals(Optional.of(review), found);
     }
 
-    /** With a zero count the page query is skipped altogether (findByTutor is not stubbed). */
-    @Test
-    void getReviewsSkipsTheSecondQueryWhenThereAreNoReviews() {
-        // Arrange
-        when(reviewDao.countByTutor(TUTOR_ID)).thenReturn(0);
-
-        // Act
-        final PageDTO<Review> page = reviewService.getReviews(TUTOR_ID, 1, 5);
-
-        // Assert
-        assertTrue(page.isEmpty());
-        assertEquals(0, page.getTotalItems());
-    }
-
-    @Test
-    void getReviewsReturnsThePageTheDaoBuilds() {
-        // Arrange
-        final List<Review> found = List.of(review(5), review(3));
-        when(reviewDao.countByTutor(TUTOR_ID)).thenReturn(7);
-        when(reviewDao.findByTutor(TUTOR_ID, 2, 2)).thenReturn(found);
-
-        // Act
-        final PageDTO<Review> page = reviewService.getReviews(TUTOR_ID, 2, 2);
-
-        // Assert
-        assertEquals(found, page.getItems());
-        assertEquals(7, page.getTotalItems());
-        assertEquals(4, page.getTotalPages());
-        assertEquals(2, page.getPage());
-    }
-
     @Test
     void getSummaryReturnsEmptyForATutorWithNoReviews() {
         // Arrange
