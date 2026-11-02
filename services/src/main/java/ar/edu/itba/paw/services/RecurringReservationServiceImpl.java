@@ -342,7 +342,6 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
     @Scheduled(cron = Tutor.NOTIFICATION_SCHEDULE, zone = "UTC")
     @Transactional
-    @Override
     public int notifyNextDayReservations() {    
         final LocalDate tomorrow = LocalDate.now(ZoneOffset.UTC).plusDays(1);
         final short weekday = (short) (tomorrow.getDayOfWeek().getValue() - 1);
