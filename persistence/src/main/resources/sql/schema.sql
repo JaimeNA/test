@@ -185,21 +185,6 @@ CREATE TABLE IF NOT EXISTS availability_rules (
     CHECK (valid_until IS NULL OR valid_until >= valid_from)
 );
 
-CREATE TABLE IF NOT EXISTS tutor_availabilty_exceptions (
-    exception_id BIGSERIAL PRIMARY KEY,
-    tutor_id BIGINT NOT NULL,
-    exception_date DATE NOT NULL,
-    time_start TIME NOT NULL,
-    time_end TIME NOT NULL,
-    rationale TEXT,
-    FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE,
-    CHECK (
-        (time_start IS NULL AND time_end IS NULL)
-        OR
-        (time_start IS NOT NULL AND time_end IS NOT NULL AND time_end > time_start)
-    )
-);
-
 -- currency is VARCHAR, not CHAR, same reason as tutor_languages.currency
 -- above: Hibernate's schema validation rejects CHAR for a String field. A
 -- database created with CHAR(3) is converted by
