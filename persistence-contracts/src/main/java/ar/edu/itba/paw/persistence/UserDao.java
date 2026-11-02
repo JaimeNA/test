@@ -31,7 +31,7 @@ public interface UserDao {
      * photo / no native language said yet).
      */
     void update(long userId, String name, AppLocale locale, ZoneId timezone,
-                Long profileImageId, Language nativeLanguage);
+                Long profileImageId, Language nativeLanguage, final boolean reminderMails);
 
     /**
      * Replaces only the profile photo. Every flow that uploads one (the

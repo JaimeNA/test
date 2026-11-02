@@ -48,8 +48,9 @@ public interface UserService {
      * @throws ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException
      *         if the same language appears more than once in {@code languages}.
      */
-    User updateProfile(long userId, String name, AppLocale locale, ZoneId timezone,
-                        FileContentDTO profilePhoto, Language nativeLanguage, List<StudentLanguage> languages);
+    User updateProfile(final long userId, final String name, final AppLocale locale,
+                          final ZoneId timezone, final FileContentDTO profilePhoto, final Language nativeLanguage,
+                          final List<StudentLanguage> languages, final boolean reminderMails);
 
     /**
      * Stores {@code profilePhoto} and makes it the user's one profile photo,

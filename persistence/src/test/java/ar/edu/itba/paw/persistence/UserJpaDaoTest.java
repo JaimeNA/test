@@ -244,7 +244,7 @@ class UserJpaDaoTest {
         final long id = insertUser("update@test.com");
 
         // Act
-        userDao.update(id, "New Name", AppLocale.EN, MADRID, null, null);
+        userDao.update(id, "New Name", AppLocale.EN, MADRID, null, null, true);
 
         // Assert
         em.flush();
@@ -262,7 +262,7 @@ class UserJpaDaoTest {
         final long imageId = insertImage();
 
         // Act
-        userDao.update(id, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, imageId, Language.FR);
+        userDao.update(id, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, imageId, Language.FR, true);
 
         // Assert
         em.flush();
@@ -301,7 +301,7 @@ class UserJpaDaoTest {
         jdbcTemplate.getJdbcOperations().update("UPDATE users SET password = ? WHERE user_id = ?", "original-hash", id);
 
         // Act
-        userDao.update(id, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, null, null);
+        userDao.update(id, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, null, null, true);
 
         // Assert
         em.flush();

@@ -39,8 +39,6 @@ public interface ReservationService {
     /** How often the sweep that invites students to review finished classes runs: every ten minutes. */
     long REVIEW_PROMPT_SWEEP_FIXED_RATE_MS = 10 * 60 * 1000L;
 
-    String NOTIFICATION_SCHEDULE = "0 0 12 * * ?";
-
     /**
      * Creates a reservation for a class with the given tutor, on behalf of
      * the given student. Pending until the tutor accepts or declines it from

@@ -205,7 +205,7 @@ public class ReservationServiceImpl implements ReservationService {
         return expired;
     }
 
-    @Scheduled(cron = NOTIFICATION_SCHEDULE, zone = "UTC")
+    @Scheduled(cron = Tutor.NOTIFICATION_SCHEDULE, zone = "UTC")
     @Transactional
     @Override
     public int notifyNextDayReservations() {    
@@ -221,9 +221,14 @@ public class ReservationServiceImpl implements ReservationService {
             result = reservationDao.findConfirmedBetween(from, to, page, NotificationService.NOTIFICATION_PAGE_SIZE);
 
             for (final Reservation reservation : result.getItems()) {
-                // Send a mail to each of them
-                emailService.sendReminderEmail(reservation, reservation.getStudent(), reservation.getTutor().getUser());
-                emailService.sendReminderEmail(reservation, reservation.getTutor().getUser(), reservation.getStudent());
+                // Send a mail to each of them, but only if they have the option enabled
+                if (reservation.getStudent().isReminderMailsEnabled()) {
+                    emailService.sendReminderEmail(reservation, reservation.getStudent(), reservation.getTutor().getUser());
+                }
+
+                if (reservation.getTutor().getUser().isReminderMailsEnabled()) {
+                    emailService.sendReminderEmail(reservation, reservation.getTutor().getUser(), reservation.getStudent());
+                }
                 notified++;
             }
             notificationService.notifyReminders(result.getItems());

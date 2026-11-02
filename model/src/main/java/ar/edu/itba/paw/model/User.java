@@ -95,6 +95,8 @@ public class User {
     @Column(nullable = false)
     private boolean enabled;
 
+    @Column(name = "reminder_mails", nullable = false)
+    private boolean reminderMails;
     /**
      * The languages this user studies, read-only: {@code UserDao} owns
      * {@code student_languages} and writes it with bulk statements. Lazy, so it
@@ -125,6 +127,7 @@ public class User {
         this.createdAt = OffsetDateTime.now();
         this.profileImageId = profileImageId;
         this.enabled = false;
+        this.reminderMails = true;
     }
 
     public User(
@@ -138,7 +141,7 @@ public class User {
             final OffsetDateTime createdAt,
             final boolean enabled
     ) {
-        this(userId, email, password, name, description, locale, timezone, createdAt, null, null, enabled);
+        this(userId, email, password, name, description, locale, timezone, createdAt, null, null, enabled, true);
     }
 
     /**
@@ -157,10 +160,11 @@ public class User {
             final OffsetDateTime createdAt,
             final Long profileImageId,
             final Language nativeLanguage,
-            final boolean enabled
+            final boolean enabled, 
+            final boolean reminderMails
     ) {
         this(userId, email, password, name, description, locale, timezone, createdAt, profileImageId,
-                nativeLanguage, EnumSet.noneOf(Role.class), enabled);
+                nativeLanguage, EnumSet.noneOf(Role.class), enabled, reminderMails);
     }
 
     public User(
@@ -175,7 +179,8 @@ public class User {
             final Long profileImageId,
             final Language nativeLanguage,
             final Set<Role> roles,
-            final boolean enabled
+            final boolean enabled, 
+            final boolean reminderMails
     ) {
         this.userId = userId;
         this.email = email;
@@ -189,6 +194,7 @@ public class User {
         this.nativeLanguage = nativeLanguage;
         this.roles = roles;
         this.enabled = enabled;
+        this.reminderMails = reminderMails;
     }
 
     public long getUserId() { return userId; }
@@ -208,6 +214,7 @@ public class User {
     public Set<Role> getRoles() { return roles; }
     /** Whether the account verified its email; until then it signs in with no roles. */
     public boolean isEnabled() { return enabled; }
+    public boolean isReminderMailsEnabled() { return reminderMails; }
 
     /** The level this user has in {@code language}; empty when they do not study it. */
     public Optional<ProficiencyLevel> findLevel(final Language language) {
@@ -220,7 +227,7 @@ public class User {
     /** The same user with {@code roles} attached; every other field is kept. */
     public User withRoles(final Set<Role> roles) {
         return new User(userId, email, password, name, description, locale, getTimezone(), createdAt,
-                profileImageId, nativeLanguage, roles, enabled);
+                profileImageId, nativeLanguage, roles, enabled, reminderMails);
     }
 
     // The changes below are for UserDao only: on a managed instance Hibernate
@@ -229,12 +236,13 @@ public class User {
 
     /** The editable profile fields; never the password. */
     public void updateProfile(final String name, final AppLocale locale, final ZoneId timezone,
-                              final Long profileImageId, final Language nativeLanguage) {
+                              final Long profileImageId, final Language nativeLanguage, final boolean reminderMails) {
         this.name = name;
         this.locale = locale;
         this.timezone = timezone.getId();
         this.profileImageId = profileImageId;
         this.nativeLanguage = nativeLanguage;
+        this.reminderMails = reminderMails;
     }
 
     public void changeProfileImage(final long profileImageId) {

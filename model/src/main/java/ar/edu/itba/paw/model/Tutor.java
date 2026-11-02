@@ -68,6 +68,8 @@ public class Tutor {
     public static final int MAX_ADVANCE_DAYS_LOWER_LIMIT = 1;
     public static final int MAX_ADVANCE_DAYS_UPPER_LIMIT = 365;
 
+    public static final String NOTIFICATION_SCHEDULE = "0 0 12 * * ?";
+
     /** The user's id, assigned when the profile is created: the user owns the row, so its column is the id. */
     @Id
     @Column(name = "tutor_id")

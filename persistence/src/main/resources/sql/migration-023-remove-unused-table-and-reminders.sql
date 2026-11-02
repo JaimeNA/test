@@ -8,3 +8,5 @@
 -- for existing rows.
 
 DROP TABLE tutor_availabilty_exceptions;
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS reminder_mails BOOLEAN NOT NULL DEFAULT true;

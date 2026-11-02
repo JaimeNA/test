@@ -45,7 +45,8 @@ CREATE TABLE IF NOT EXISTS users (
     -- validated in the service, not the database.
     native_language_code VARCHAR(8),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-	enabled BOOLEAN NOT NULL DEFAULT false
+	enabled BOOLEAN NOT NULL DEFAULT false,
+	reminder_mails BOOLEAN NOT NULL DEFAULT true
 );
 
 CREATE TABLE IF NOT EXISTS roles (
@@ -311,9 +312,6 @@ CREATE INDEX IF NOT EXISTS idx_availability_rules_tutor_id
 
 CREATE INDEX IF NOT EXISTS idx_availability_rules_search
     ON availability_rules (tutor_id, weekday, valid_from, valid_until);
-
-CREATE INDEX IF NOT EXISTS idx_exceptions_tutor_date
-    ON tutor_availabilty_exceptions (tutor_id, exception_date);
 
 CREATE INDEX IF NOT EXISTS idx_reservations_tutor_time
     ON reservations (tutor_id, time_start, time_end);

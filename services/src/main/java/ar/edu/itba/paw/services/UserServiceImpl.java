@@ -120,8 +120,8 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public User updateProfile(final long userId, final String name, final AppLocale locale,
-                               final ZoneId timezone, final FileContentDTO profilePhoto, final Language nativeLanguage,
-                               final List<StudentLanguage> languages) {
+                          final ZoneId timezone, final FileContentDTO profilePhoto, final Language nativeLanguage,
+                          final List<StudentLanguage> languages, final boolean reminderMails) {
         final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
         requireNoRepeatedLanguage(languages);
 
@@ -133,8 +133,8 @@ public class UserServiceImpl implements UserService {
         } else {
             profileImageId = oldProfileImageId;
         }
-
-        userDao.update(userId, name, locale, timezone, profileImageId, nativeLanguage);
+            
+        userDao.update(userId, name, locale, timezone, profileImageId, nativeLanguage, reminderMails);
         userDao.replaceLanguages(userId, languages);
 
         if (hasNewPhoto && oldProfileImageId != null) {

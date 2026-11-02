@@ -340,7 +340,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         return r;
     }
 
-    @Scheduled(cron = NOTIFICATION_SCHEDULE, zone = "UTC")
+    @Scheduled(cron = Tutor.NOTIFICATION_SCHEDULE, zone = "UTC")
     @Transactional
     @Override
     public int notifyNextDayReservations() {    
@@ -356,8 +356,13 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
                     NotificationService.NOTIFICATION_PAGE_SIZE);
 
             for (final RecurringReservation reservation : result.getItems()) {
-                emailService.sendReminderEmail(reservation, reservation.getStudent(), reservation.getTutor().getUser());
-                emailService.sendReminderEmail(reservation, reservation.getTutor().getUser(), reservation.getStudent());
+                if (reservation.getStudent().isReminderMailsEnabled()) {
+                    emailService.sendReminderEmail(reservation, reservation.getStudent(), reservation.getTutor().getUser());
+                }
+
+                if (reservation.getTutor().getUser().isReminderMailsEnabled()) {
+                    emailService.sendReminderEmail(reservation, reservation.getTutor().getUser(), reservation.getStudent());
+                }
                 notified++;
             }
             notificationService.notifyRecurringReminders(result.getItems(), tomorrow);

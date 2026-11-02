@@ -176,9 +176,9 @@ class UserServiceImplTest {
         // Arrange
         final FileContentDTO photo = new FileContentDTO(new byte[] {1, 2, 3}, "image/png");
         final User current = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
-                OffsetDateTime.now(), null, null, true);
+                OffsetDateTime.now(), null, null, true, true);
         final User reloaded = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
-                OffsetDateTime.now(), PHOTO_ID, null, true);
+                OffsetDateTime.now(), PHOTO_ID, null, true, true);
         when(imageService.store(photo)).thenReturn(new Image(PHOTO_ID, photo.getBytes(), photo.getContentType()));
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(current), Optional.of(reloaded));
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
@@ -214,7 +214,7 @@ class UserServiceImplTest {
         // Act
         final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
                 () -> userService.updateProfile(USER_ID, NAME, LOCALE, User.DEFAULT_TIMEZONE, null,
-                        null, List.of()));
+                        null, List.of(), true));
 
         // Assert
         assertEquals(USER_ID, thrown.getUserId().longValue());
@@ -236,7 +236,7 @@ class UserServiceImplTest {
 
         // Act
         final User updated = userService.updateProfile(USER_ID, "New Name", LOCALE, User.DEFAULT_TIMEZONE,
-                null, null, List.of());
+                null, null, List.of(), true);
 
         // Assert
         assertEquals("New Name", updated.getName());
@@ -308,7 +308,7 @@ class UserServiceImplTest {
         // Act
         final DuplicateStudentLanguageException thrown = assertThrows(DuplicateStudentLanguageException.class,
                 () -> userService.updateProfile(USER_ID, NAME, LOCALE, User.DEFAULT_TIMEZONE, null,
-                        null, repeated));
+                        null, repeated, true));
 
         // Assert
         assertEquals(Language.EN, thrown.getLanguage());

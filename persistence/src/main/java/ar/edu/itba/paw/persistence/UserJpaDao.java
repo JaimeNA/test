@@ -50,9 +50,9 @@ public class UserJpaDao implements UserDao {
 
     @Override
     public void update(final long userId, final String name, final AppLocale locale, final ZoneId timezone,
-                       final Long profileImageId, final Language nativeLanguage) {
+                       final Long profileImageId, final Language nativeLanguage, final boolean reminderMails) {
         findById(userId).ifPresent(user ->
-                user.updateProfile(name, locale, timezone, profileImageId, nativeLanguage));
+                user.updateProfile(name, locale, timezone, profileImageId, nativeLanguage, reminderMails));
     }
 
     @Override
