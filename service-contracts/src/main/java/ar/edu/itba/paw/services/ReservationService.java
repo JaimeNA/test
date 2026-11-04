@@ -131,4 +131,28 @@ public interface ReservationService {
     /** Whether the student has at least one CONFIRMED, already-ended class with this tutor. */
     boolean hasCompletedClassWith(long studentId, long tutorId);
 
+    /**
+     * Deletes every PENDING request older than {@link #PENDING_EXPIRATION_HOURS},
+     * freeing the slots it held. Runs on a fixed schedule; also callable directly
+     * for tests and for an on-demand admin trigger if one is ever added.
+     *
+     * @return how many requests were expired.
+     */
+    int expireStalePendingReservations();
+
+    /**
+     * Invites the students whose class already ended to review the tutor
+     * (an in-app notification, once per class record, per student and tutor
+     * within a sweep). Runs on a fixed schedule.
+     *
+     * @return how many finished classes were handled.
+     */
+    int notifyCompletedClasses();
+
+    /**
+     * Notifies the users that have a reserved class the next day.
+     *
+     * @return how many requests were notified.
+     */
+    int notifyNextDayReservations();
 }

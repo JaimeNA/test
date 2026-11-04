@@ -193,6 +193,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Scheduled(fixedRate = EXPIRE_PENDING_SWEEP_FIXED_RATE_MS)
     @Transactional
+    @Override
     public int expireStalePendingReservations() {
         final OffsetDateTime cutoff = OffsetDateTime.now().minusHours(PENDING_EXPIRATION_HOURS);
         // Read (and locked) first: the requests told about are exactly the ones deleted below.
@@ -206,6 +207,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Scheduled(cron = Tutor.NOTIFICATION_SCHEDULE, zone = "UTC")
     @Transactional
+    @Override
     public int notifyNextDayReservations() {    
         final OffsetDateTime from = LocalDate.now(ZoneOffset.UTC).plusDays(1)
             .atStartOfDay().atOffset(ZoneOffset.UTC);
@@ -239,6 +241,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Scheduled(fixedRate = REVIEW_PROMPT_SWEEP_FIXED_RATE_MS)
     @Transactional
+    @Override
     public int notifyCompletedClasses() {
         final OffsetDateTime now = OffsetDateTime.now();
         int invited = 0;

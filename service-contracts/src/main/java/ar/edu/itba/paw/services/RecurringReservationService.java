@@ -71,4 +71,5 @@ public interface RecurringReservationService {
 
     RecurringReservation cancelByTutor(long recurringReservationId);
 
+    int notifyNextDayReservations();
 }
