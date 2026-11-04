@@ -180,6 +180,15 @@
                 <form:errors path="locale" element="span" cssClass="paw-field-error" />
             </div>
 
+            <div class="paw-field paw-form-span">
+                <label class="paw-checkbox-label" for="profile-reminder-mails">
+                    <form:checkbox path="reminderMails" id="profile-reminder-mails" />
+                    <spring:message code="profile.account.reminderMailsLabel" />
+                </label>
+                <span class="paw-field-hint"><spring:message code="profile.account.reminderMailsHint" /></span>
+                <form:errors path="reminderMails" element="span" cssClass="paw-field-error" />
+            </div>
+
             <div class="paw-newtutor-footer paw-form-span">
                 <spring:message var="cancelBtnText" code="profile.account.cancelBtn" htmlEscape="false" />
                 <ui:button text="${cancelBtnText}" type="ghost" size="md" href="${pageContext.request.contextPath}/" />
@@ -252,7 +261,7 @@
                 </div>
                 <form:errors path="confirmNewPassword" element="span" cssClass="paw-field-error" />
             </div>
-
+            
             <div class="paw-newtutor-footer paw-form-span">
                 <spring:message var="passwordCancelBtnText" code="profile.password.cancelBtn" htmlEscape="false" />
                 <ui:button text="${passwordCancelBtnText}" type="ghost" size="md" href="${pageContext.request.contextPath}/" />

@@ -213,7 +213,7 @@ public class EmailServiceImpl implements EmailService {
     @Override
     public void sendChangePasswordEmail(User user, String resetToken) {
 
-        String resetUrl = baseUrl + "/reset-password?token=" + resetToken;
+        String resetUrl = tokenLink("/reset-password", resetToken);
 
         final Context thymeleafContext = new Context(localeOf(user));
         thymeleafContext.setVariable("recipientName", user.getName());
@@ -231,7 +231,7 @@ public class EmailServiceImpl implements EmailService {
     @Override
     public void sendVerificationEmail(User user, String resetToken) {
 
-        String resetUrl = baseUrl + "/verify-email?token=" + resetToken;
+        String resetUrl = tokenLink("/verify-email", resetToken);
 
         final Context thymeleafContext = new Context(localeOf(user));
         thymeleafContext.setVariable("recipientName", user.getName());
@@ -243,6 +243,15 @@ public class EmailServiceImpl implements EmailService {
         } catch (MessagingException e) {
             LOGGER.error("Failed to send verify email email to {}", user.getEmail(), e);
         }
+    }
+
+    /**
+     * app.base-url may or may not end in "/": appended as is, a trailing one
+     * makes "//verify-email", which Spring Security's firewall rejects with a 500.
+     */
+    private String tokenLink(final String path, final String token) {
+        final String root = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        return root + path + "?token=" + token;
     }
 
     /** What the reservation mails share: who reads it and who the other party is, is all that changes. */
@@ -285,7 +294,7 @@ public class EmailServiceImpl implements EmailService {
     }
 
     private static Locale localeOf(User user) {
-        return Locale.forLanguageTag(user.getLocale());
+        return user.getLocale().toLocale();
     }
 
     /** The class on the recipient's own clock, the zone spelled out so a tutor and a student never argue about it. */

@@ -96,14 +96,15 @@ public class TutorJpaDao implements TutorDao {
     /**
      * The tutors of a page with their user, neighborhood and languages. An
      * inner join on the languages, as in the id queries: a profile without
-     * any is not listed.
+     * any is not listed. Whether they must be published is up to the caller:
+     * the id queries of the search and the recommendation already filter it.
      */
     private static final String TUTORS_WITH_LANGUAGES =
             "SELECT t FROM Tutor t"
             + " JOIN FETCH t.user"
             + " LEFT JOIN FETCH t.neighborhood"
             + " JOIN FETCH t.languages"
-            + " WHERE t.id IN :ids AND t.published = TRUE";
+            + " WHERE t.id IN :ids";
 
     /**
      * The modalities and categories of the same tutors, in a query of their
@@ -122,13 +123,15 @@ public class TutorJpaDao implements TutorDao {
     @Override
     public Tutor createProfile(final User user, final String headline, final String presentation,
                                final boolean published, final short minutesPerClass, final Set<Modality> modalities,
-                               final Neighborhood neighborhood) {
+                               final Neighborhood neighborhood, final int minAdvanceDays, final int maxAdvanceDays) {
         final Tutor tutor = Tutor.builder(user.getUserId())
                 .user(user)
                 .headline(headline)
                 .presentation(presentation)
                 .published(published)
                 .minutesPerClass(minutesPerClass)
+                .minAdvanceDays(minAdvanceDays)
+                .maxAdvanceDays(maxAdvanceDays)
                 .modalities(modalities)
                 .neighborhood(neighborhood)
                 .createdAt(OffsetDateTime.now())
@@ -160,19 +163,21 @@ public class TutorJpaDao implements TutorDao {
 
     @Override
     public void updateProfile(final long tutorId, final String headline, final String presentation,
-                              final Set<Modality> modalities, final Neighborhood neighborhood) {
-        findById(tutorId).ifPresent(tutor -> tutor.updateProfile(headline, presentation, modalities, neighborhood));
+                              final Set<Modality> modalities, final Neighborhood neighborhood,
+                              final int minAdvanceDays, final int maxAdvanceDays) {
+        managed(tutorId).ifPresent(tutor -> tutor.updateProfile(headline, presentation, modalities, neighborhood,
+                minAdvanceDays, maxAdvanceDays));
     }
 
     @Override
     public void updateLanguages(final long tutorId, final List<LanguageOffer> offers, final BigDecimal hourlyRate,
                                 final String currency) {
-        findById(tutorId).ifPresent(tutor -> tutor.offerLanguages(offers, hourlyRate, currency));
+        managed(tutorId).ifPresent(tutor -> tutor.offerLanguages(offers, hourlyRate, currency));
     }
 
     @Override
     public void updateCategories(final long tutorId, final Set<TutorCategory> categories) {
-        findById(tutorId).ifPresent(tutor -> tutor.replaceCategories(categories));
+        managed(tutorId).ifPresent(tutor -> tutor.replaceCategories(categories));
     }
 
     /**
@@ -198,7 +203,7 @@ public class TutorJpaDao implements TutorDao {
         createAvailability(tutorId, ranges);
     }
 
-    private Optional<Tutor> findById(final long tutorId) {
+    private Optional<Tutor> managed(final long tutorId) {
         return Optional.ofNullable(em.find(Tutor.class, tutorId));
     }
 
@@ -227,7 +232,7 @@ public class TutorJpaDao implements TutorDao {
     /**
      * The full tutors of an already ranked page of ids, in that same order:
      * the ids query resolved it in SQL, this only preserves it. An id that is
-     * not a published tutor with languages is left out.
+     * not a tutor with languages is left out.
      */
     private List<Tutor> findByIdsInOrder(final List<Long> ids) {
         if (ids.isEmpty()) {
@@ -262,9 +267,29 @@ public class TutorJpaDao implements TutorDao {
 
     @Override
     public Optional<Tutor> findPublishedById(final long tutorId) {
-        return findByIdsInOrder(Collections.singletonList(tutorId)).stream()
-                .findFirst()
-                .map(tutor -> tutor.toBuilder().availability(currentAvailability(tutorId)).build());
+        return findProfile(tutorId)
+                .filter(Tutor::isPublished)
+                .map(this::withCurrentAvailability);
+    }
+
+    @Override
+    public Optional<Tutor> findById(final long tutorId) {
+        return findProfile(tutorId).map(this::withCurrentAvailability);
+    }
+
+    /** One row by its primary key: checking it is published needs no query of its own. */
+    private Optional<Tutor> findProfile(final long tutorId) {
+        return findByIdsInOrder(Collections.singletonList(tutorId)).stream().findFirst();
+    }
+
+    private Tutor withCurrentAvailability(final Tutor tutor) {
+        return tutor.toBuilder().availability(currentAvailability(tutor.getId())).build();
+    }
+
+    /** On the managed instance: what the service holds is a detached copy (see findById). */
+    @Override
+    public void updatePublished(final Tutor tutor, final boolean published) {
+        managed(tutor.getId()).ifPresent(managed -> managed.changePublished(published));
     }
 
     /** The tutor's weekly schedule as of today: the tutor page renders it. */
@@ -328,6 +353,16 @@ public class TutorJpaDao implements TutorDao {
         return count.intValue() > 0;
     }
 
+    @Override
+    public boolean delete(final long tutorId) {
+        final Tutor tutor = em.find(Tutor.class, tutorId);
+        if (tutor == null) {
+            return false;
+        }
+        em.remove(tutor);
+        return true;
+    }
+    
     private static Query bind(final Query query, final Map<String, Object> params) {
         params.forEach(query::setParameter);
         return query;

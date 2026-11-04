@@ -5,7 +5,7 @@
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="paw" uri="http://paw.itba.edu.ar/tags/functions" %>
 <%@ attribute name="rows" required="true" rtexprvalue="true" type="java.util.List"
-             description="the classes to list, each a ReservationWithCounterpartDTO" %>
+             description="the classes to list, each a Reservation" %>
 <%@ attribute name="tutorSide" required="false" rtexprvalue="true" type="java.lang.Boolean"
              description="true for the tutor's side (accepts/declines), false/absent for the student's" %>
 <%@ attribute name="totalItems" required="true" rtexprvalue="true" type="java.lang.Integer"
@@ -93,30 +93,11 @@
                 <c:set var="counterpartId" value="${tutorSide ? row.student.userId : row.tutor.id}" />
                 <div class="paw-myclasses-row">
                     <div class="paw-myclasses-main">
-                        <span class="paw-myclasses-with">
-                            <span class="paw-myclasses-name">
-                                <spring:message code="myclasses.withLabel" />
-                                <%-- A tutor has a public page to link to; a student does not.
-                                    Both sides get the other party's email to reach them. --%>
-                                <c:choose>
-                                <c:when test="${tutorSide}">
-                                    <c:out value="${row.student.name}" />
-                                </c:when>
-                                <c:otherwise>
-                                    <a href="<c:url value='/tutors/${counterpartId}'/>"><c:out value="${row.tutor.user.name}" /></a>
-                                </c:otherwise>
-                                </c:choose>
-                            </span>
-                            <c:choose>
-                                <c:when test="${tutorSide}">
-                                <a class="paw-myclasses-email" href="mailto:<c:out value='${row.student.email}' />"><c:out value="${row.student.email}" /></a>
-                                </c:when>
-                                <c:otherwise>
-                                <a class="paw-myclasses-email" href="mailto:<c:out value='${row.tutor.user.email}' />"><c:out value="${row.tutor.user.email}" /></a>
-                                </c:otherwise>
-                            </c:choose>
-                            </span>
-                            <span class="paw-myclasses-when">
+                        <div class="paw-myclasses-with">
+                            <ui:counterpartToggle id="counterpart-res-${row.reservationId}"
+                                                  user="${tutorSide ? row.student : row.tutor.user}" />
+                        </div>
+                        <span class="paw-myclasses-when">
                             <span class="paw-myclasses-schedule">
                                 <ui:dateTimeRange from="${row.timeStart}" to="${row.timeEnd}" zone="${currentUser.timezone}" />
                             </span>
@@ -184,6 +165,12 @@
                             </c:otherwise>
                         </c:choose>
                     </div>
+                    <ui:counterpartCard id="counterpart-res-${row.reservationId}"
+                                        user="${tutorSide ? row.student : row.tutor.user}"
+                                        tutor="${tutorSide ? null : row.tutor}"
+                                        language="${row.language}">
+                        <ui:dateTimeRange from="${row.timeStart}" to="${row.timeEnd}" zone="${currentUser.timezone}" />
+                    </ui:counterpartCard>
                 </div>
             </c:forEach>
         </div>

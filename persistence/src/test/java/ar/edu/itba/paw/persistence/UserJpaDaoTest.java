@@ -20,6 +20,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.StudentLanguage;
@@ -57,7 +58,7 @@ class UserJpaDaoTest {
         final String email = "new@test.com";
 
         // Act
-        final User created = userDao.create(email, "Ana", "hashed-pw", "es", User.DEFAULT_TIMEZONE, null);
+        final User created = userDao.create(email, "Ana", "hashed-pw", AppLocale.ES, User.DEFAULT_TIMEZONE, null);
 
         // Assert
         assertEquals(email, created.getEmail());
@@ -69,7 +70,7 @@ class UserJpaDaoTest {
         final String hashedPassword = "hashed-pw";
 
         // Act
-        final User created = userDao.create("new@test.com", "Ana", hashedPassword, "es", User.DEFAULT_TIMEZONE, null);
+        final User created = userDao.create("new@test.com", "Ana", hashedPassword, AppLocale.ES, User.DEFAULT_TIMEZONE, null);
 
         // Assert
         em.flush();
@@ -84,7 +85,7 @@ class UserJpaDaoTest {
         final ZoneId signUpZone = MADRID;
 
         // Act
-        final User created = userDao.create("madrid@test.com", "Ana", "hashed-pw", "es", signUpZone, null);
+        final User created = userDao.create("madrid@test.com", "Ana", "hashed-pw", AppLocale.ES, signUpZone, null);
 
         // Assert
         assertEquals(signUpZone, created.getTimezone());
@@ -97,7 +98,7 @@ class UserJpaDaoTest {
         final ZoneId signUpZone = MADRID;
 
         // Act
-        final User created = userDao.create("madrid@test.com", "Ana", "hashed-pw", "es", signUpZone, null);
+        final User created = userDao.create("madrid@test.com", "Ana", "hashed-pw", AppLocale.ES, signUpZone, null);
 
         // Assert
         em.flush();
@@ -117,7 +118,7 @@ class UserJpaDaoTest {
         final String email = "immediate@test.com";
 
         // Act
-        final User created = userDao.create(email, "Ana", "hashed-pw", "es", User.DEFAULT_TIMEZONE, null);
+        final User created = userDao.create(email, "Ana", "hashed-pw", AppLocale.ES, User.DEFAULT_TIMEZONE, null);
 
         // Assert
         assertEquals(1, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate.getJdbcTemplate(), "users",
@@ -133,7 +134,7 @@ class UserJpaDaoTest {
 
         // Act
         final DuplicateKeyException thrown = assertThrows(DuplicateKeyException.class,
-                () -> userDao.create(email, "Ana", "hashed-pw", "es", User.DEFAULT_TIMEZONE, null));
+                () -> userDao.create(email, "Ana", "hashed-pw", AppLocale.ES, User.DEFAULT_TIMEZONE, null));
 
         // Assert
         assertNotNull(thrown);
@@ -185,7 +186,7 @@ class UserJpaDaoTest {
         assertEquals("Ana", user.getName());
         assertEquals("hash", user.getPassword());
         assertEquals("Bio", user.getDescription());
-        assertEquals("en", user.getLocale());
+        assertEquals(AppLocale.EN, user.getLocale());
         assertEquals(MADRID, user.getTimezone());
         assertEquals(imageId, user.getProfileImageId());
         assertEquals(Language.FR, user.getNativeLanguage());
@@ -205,6 +206,22 @@ class UserJpaDaoTest {
 
         // Assert
         assertEquals(language, found.orElseThrow(AssertionError::new).getNativeLanguage());
+    }
+
+    /** Every site locale survives the round trip through its stored code. */
+    @ParameterizedTest
+    @EnumSource(AppLocale.class)
+    void findByIdMapsEveryLocaleCode(final AppLocale locale) {
+        // Arrange
+        final long id = insertUser("locale@test.com");
+        jdbcTemplate.getJdbcOperations().update(
+                "UPDATE users SET locale = ? WHERE user_id = ?", locale.getCode(), id);
+
+        // Act
+        final Optional<User> found = userDao.findById(id);
+
+        // Assert
+        assertEquals(locale, found.orElseThrow(AssertionError::new).getLocale());
     }
 
     @Test
@@ -227,7 +244,7 @@ class UserJpaDaoTest {
         final long id = insertUser("update@test.com");
 
         // Act
-        userDao.update(id, "New Name", "en", MADRID, null, null);
+        userDao.update(id, "New Name", AppLocale.EN, MADRID, null, null, true);
 
         // Assert
         em.flush();
@@ -245,7 +262,7 @@ class UserJpaDaoTest {
         final long imageId = insertImage();
 
         // Act
-        userDao.update(id, "New Name", "es", User.DEFAULT_TIMEZONE, imageId, "fr");
+        userDao.update(id, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, imageId, Language.FR, true);
 
         // Assert
         em.flush();
@@ -284,7 +301,7 @@ class UserJpaDaoTest {
         jdbcTemplate.getJdbcOperations().update("UPDATE users SET password = ? WHERE user_id = ?", "original-hash", id);
 
         // Act
-        userDao.update(id, "New Name", "es", User.DEFAULT_TIMEZONE, null, null);
+        userDao.update(id, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, null, null, true);
 
         // Assert
         em.flush();

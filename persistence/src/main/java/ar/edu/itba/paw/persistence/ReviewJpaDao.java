@@ -6,7 +6,9 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
@@ -18,7 +20,10 @@ import org.hibernate.type.StandardBasicTypes;
 import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Review;
+import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.User;
 
 /**
  * {@code findByTutorAndStudent} and {@code findByTutor} stay native SQL: both
@@ -65,8 +70,12 @@ public class ReviewJpaDao implements ReviewDao {
     private EntityManager em;
 
     @Override
-    public void create(final long tutorId, final long studentId, final int rating, final String comment) {
-        em.persist(new Review(tutorId, studentId, rating, comment));
+    public void create(final long tutorId, final long studentId,
+                   final int rating, final String comment) {
+        final Tutor tutor = em.getReference(Tutor.class, tutorId);
+        final User student = em.getReference(User.class, studentId);
+
+        em.persist(new Review(tutor, student, rating, comment));
     }
 
     @Override
@@ -75,10 +84,15 @@ public class ReviewJpaDao implements ReviewDao {
     }
 
     private Optional<Review> findManaged(final long tutorId, final long studentId) {
-        return em.createQuery("FROM Review r WHERE r.tutorId = :tutorId AND r.studentId = :studentId", Review.class)
+        return em.createQuery(
+                "SELECT r FROM Review r " +
+                "WHERE r.tutor.id = :tutorId AND r.student.userId = :studentId",
+                Review.class)
                 .setParameter("tutorId", tutorId)
                 .setParameter("studentId", studentId)
-                .getResultList().stream().findFirst();
+                .getResultList()
+                .stream()
+                .findFirst();
     }
 
     @Override
@@ -90,11 +104,118 @@ public class ReviewJpaDao implements ReviewDao {
     }
 
     @Override
-    public List<Review> findByTutor(final long tutorId, final int page, final int pageSize) {
-        return rows(scalarQuery(SELECT_BY_TUTOR)
+    public Optional<Review> findById(long reviewId) {
+        return Optional.ofNullable(em.find(Review.class, reviewId));
+    }
+    
+    @Override
+    public PageDTO<Review> findByTutor(final long tutorId, final int page, final int pageSize) {
+        final Number total = (Number) em.createNativeQuery("""
+                    SELECT COUNT(*)
+                    FROM reviews r
+                    WHERE r.tutor_id = :tutorId
+                    """)
                 .setParameter("tutorId", tutorId)
-                .setParameter("limit", pageSize)
-                .setParameter("offset", (long) (page - 1) * pageSize));
+                .getSingleResult();
+
+        // 1: only the ids for this page (page is 1-based)
+        @SuppressWarnings("unchecked")
+        final List<Number> rawIds = em.createNativeQuery("""
+                    SELECT r.review_id
+                    FROM reviews r
+                    WHERE r.tutor_id = :tutorId
+                    ORDER BY r.updated_at DESC, r.review_id DESC
+                    """)
+                .setParameter("tutorId", tutorId)
+                .setFirstResult((page - 1) * pageSize)
+                .setMaxResults(pageSize)
+                .getResultList();
+
+        if (rawIds.isEmpty()) {
+            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
+        }
+
+        final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
+
+        // +1: load the entities with tutor and student fetched, restore order via map
+        final Map<Long, Review> byId = em.createQuery("""
+                    SELECT DISTINCT r FROM Review r
+                    JOIN FETCH r.tutor
+                    JOIN FETCH r.student
+                    WHERE r.reviewId IN :ids
+                    """, Review.class)
+                .setParameter("ids", ids)
+                .getResultList()
+                .stream()
+                .collect(Collectors.toMap(Review::getReviewId, Function.identity()));
+
+        final List<Review> items = ids.stream()
+                .map(byId::get)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+
+        return new PageDTO<>(items, page, pageSize, total.intValue());
+    }
+
+    @Override
+    public PageDTO<Review> findByTutorNotReportedByUser(long tutorId, long userId, int page, int pageSize) {
+        final Number total = (Number) em.createNativeQuery("""
+                    SELECT COUNT(*)
+                    FROM reviews r
+                    WHERE r.tutor_id = :tutorId AND NOT EXISTS(
+                        SELECT 1
+                        FROM review_reports rr
+                        WHERE rr.review_id = r.review_id
+                            AND rr.reporter_user_id = :reporterUserId
+                    )
+                    """)
+                .setParameter("tutorId", tutorId)
+                .setParameter("reporterUserId", userId)
+                .getSingleResult();
+
+        // 1: only the ids for this page (page is 1-based)
+        @SuppressWarnings("unchecked")
+        final List<Number> rawIds = em.createNativeQuery("""
+                    SELECT r.review_id
+                    FROM reviews r
+                    WHERE r.tutor_id = :tutorId AND NOT EXISTS(
+                        SELECT 1
+                        FROM review_reports rr
+                        WHERE rr.review_id = r.review_id
+                            AND rr.reporter_user_id = :reporterUserId
+                    )
+                    ORDER BY r.updated_at DESC, r.review_id DESC
+                    """)
+                .setParameter("tutorId", tutorId)
+                .setParameter("reporterUserId", userId)
+                .setFirstResult((page - 1) * pageSize)
+                .setMaxResults(pageSize)
+                .getResultList();
+
+        if (rawIds.isEmpty()) {
+            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
+        }
+
+        final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
+
+        // +1: load the entities with their review and reporter fetched, restore order via map
+        final Map<Long, Review> byId = em.createQuery("""
+                    SELECT DISTINCT r FROM Review r
+                    JOIN FETCH r.tutor
+                    JOIN FETCH r.student
+                    WHERE r.reviewId IN :ids
+                    """, Review.class)
+                .setParameter("ids", ids)
+                .getResultList()
+                .stream()
+                .collect(Collectors.toMap(Review::getReviewId, Function.identity()));
+
+        final List<Review> items = ids.stream()
+                .map(byId::get)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+
+        return new PageDTO<>(items, page, pageSize, total.intValue());
     }
 
     // HSQLDB's JDBC driver reports TIMESTAMPTZ columns under a JDBC type code
@@ -122,14 +243,19 @@ public class ReviewJpaDao implements ReviewDao {
 
     private List<Review> rows(final NativeQuery<Object[]> query) {
         final List<Object[]> rows = query.getResultList();
-        return rows.stream().map(ReviewJpaDao::toReview).collect(Collectors.toList());
+        return rows.stream()
+                .map(this::toReview)
+                .collect(Collectors.toList());
     }
 
-    private static Review toReview(final Object[] row) {
+    private Review toReview(final Object[] row) {
+        final Tutor tutor = em.getReference(Tutor.class, ((Number) row[1]).longValue());
+        final User student = em.getReference(User.class, ((Number) row[2]).longValue());
+
         return new Review(
                 ((Number) row[0]).longValue(),
-                ((Number) row[1]).longValue(),
-                ((Number) row[2]).longValue(),
+                tutor,
+                student,
                 (String) row[3],
                 ((Number) row[4]).intValue(),
                 (String) row[5],
@@ -139,7 +265,8 @@ public class ReviewJpaDao implements ReviewDao {
 
     @Override
     public int countByTutor(final long tutorId) {
-        return ((Long) em.createQuery("SELECT COUNT(r) FROM Review r WHERE r.tutorId = :tutorId")
+        return ((Long) em.createQuery(
+                "SELECT COUNT(r) FROM Review r WHERE r.tutor.id = :tutorId")
                 .setParameter("tutorId", tutorId)
                 .getSingleResult()).intValue();
     }
@@ -160,5 +287,15 @@ public class ReviewJpaDao implements ReviewDao {
                     new RatingSummaryDTO((BigDecimal) row[1], ((Number) row[2]).intValue()));
         }
         return summaries;
+    }
+
+    @Override
+    public boolean delete(final long reviewId) {
+        final Review review = em.find(Review.class, reviewId);
+        if (review == null) {
+            return false;
+        }
+        em.remove(review);
+        return true;
     }
 }

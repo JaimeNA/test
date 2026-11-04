@@ -10,6 +10,9 @@ import javax.persistence.GenerationType;
 import javax.persistence.Id;
 import javax.persistence.Table;
 import javax.persistence.Transient;
+import javax.persistence.FetchType;
+import javax.persistence.JoinColumn;
+import javax.persistence.ManyToOne;
 
 /**
  * A student's review of a tutor: 1-5 stars plus an optional comment. Carries
@@ -29,11 +32,13 @@ public class Review {
     @Column(name = "review_id")
     private long reviewId;
 
-    @Column(name = "tutor_id", nullable = false)
-    private long tutorId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "tutor_id", nullable = false)
+    private Tutor tutor;
 
-    @Column(name = "student_id", nullable = false)
-    private long studentId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "student_id", nullable = false)
+    private User student;
 
     @Transient
     private String authorName;
@@ -56,8 +61,8 @@ public class Review {
 
     public Review(
             final long reviewId,
-            final long tutorId,
-            final long studentId,
+            final Tutor tutor,
+            final User student,
             final String authorName,
             final int rating,
             final String comment,
@@ -65,8 +70,8 @@ public class Review {
             final OffsetDateTime updatedAt
     ) {
         this.reviewId = reviewId;
-        this.tutorId = tutorId;
-        this.studentId = studentId;
+        this.tutor = tutor;
+        this.student = student;
         this.authorName = authorName;
         this.rating = rating;
         this.comment = comment;
@@ -75,13 +80,13 @@ public class Review {
     }
 
     /** A new review, before it is stored: created and last-edited now. */
-    public Review(final long tutorId, final long studentId, final int rating, final String comment) {
-        this(0L, tutorId, studentId, null, rating, comment, OffsetDateTime.now(), OffsetDateTime.now());
+    public Review(final Tutor tutor, final User student, final int rating, final String comment) {
+        this(0L, tutor, student, null, rating, comment, OffsetDateTime.now(), OffsetDateTime.now());
     }
 
     public long getReviewId() { return reviewId; }
-    public long getTutorId() { return tutorId; }
-    public long getStudentId() { return studentId; }
+    public Tutor getTutor() { return tutor; }
+    public User getStudent() { return student; }
     public String getAuthorName() { return authorName; }
     public int getRating() { return rating; }
     public String getComment() { return comment; }

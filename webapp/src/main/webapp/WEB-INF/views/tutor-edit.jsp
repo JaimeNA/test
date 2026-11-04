@@ -21,10 +21,25 @@
     <a class="paw-back-link" href="<c:url value='/tutors/${currentUser.userId}'/>"><spring:message code="tutor.edit.back" /></a>
 
     <header class="paw-header">
-        <span class="paw-eyebrow"><spring:message code="tutor.edit.eyebrow" /></span>
-        <spring:message var="editTutorHeadingText" code="tutor.edit.heading" htmlEscape="false" />
-        <ui:heading level="1" text="${editTutorHeadingText}" />
+        <div class="paw-header-row">
+            <div class="paw-header-title">
+                <span class="paw-eyebrow"><spring:message code="tutor.edit.eyebrow" /></span>
+                <spring:message var="editTutorHeadingText" code="tutor.edit.heading" htmlEscape="false" />
+                <ui:heading level="1" text="${editTutorHeadingText}" />
+            </div>
+            <c:if test="${tutor.published}">
+                <div class="paw-header-action">
+                    <ui:publicationToggle published="${true}" />
+                </div>
+            </c:if>
+        </div>
     </header>
+
+    <%-- Outside the profile form: pausing or resuming is its own action, and a
+         form cannot be nested in another. --%>
+    <c:if test="${not tutor.published}">
+        <ui:publicationToggle published="${false}" />
+    </c:if>
 
     <form:form method="post" modelAttribute="tutorProfileForm"
                 id="new-tutor-form" cssClass="paw-newtutor-form" enctype="multipart/form-data">
@@ -126,6 +141,59 @@
             <form:textarea path="presentation" id="nt-description" rows="3" cssClass="paw-input"
                            cssErrorClass="paw-input paw-input-error" placeholder="${descPlaceholder}" />
             <form:errors path="presentation" element="span" cssClass="paw-field-error" />
+        </div>
+
+        <div class="paw-newtutor-advance-row">
+            <div class="paw-field">
+                <label class="paw-field-label" for="nt-min-advance">
+                    <spring:message code="tutor.new.minAdvanceDaysLabel" />
+                </label>
+                <span class="paw-field-hint">
+                    <spring:message code="tutor.new.minAdvanceDaysHint" />
+                </span>
+                <spring:message var="minAdvancePlaceholder"
+                    code="tutor.new.minAdvanceDaysPlaceholder" htmlEscape="false" />
+                <spring:message var="minRequiredError"
+                    code="NotNull.minAdvanceDays" htmlEscape="false" />
+                <spring:message var="minRangeError"
+                    code="tutor.new.minAdvanceDaysRangeError" htmlEscape="false" />
+                <spring:message var="advanceOrderError"
+                    code="tutor.new.advanceOrderError" htmlEscape="false" />
+                <form:input path="minAdvanceDays" id="nt-min-advance" type="number"
+                    min="1" max="30" step="1"
+                    placeholder="${minAdvancePlaceholder}"
+                    data-err-required="${minRequiredError}"
+                    data-err-range="${minRangeError}"
+                    data-err-order="${advanceOrderError}"
+                    cssClass="paw-input" cssErrorClass="paw-input paw-input-error" />
+                <span class="paw-field-error" id="nt-min-advance-error" style="display: none;"></span>
+                <form:errors path="minAdvanceDays" element="span"
+                    cssClass="paw-field-error" />
+            </div>
+            <div class="paw-field">
+                <label class="paw-field-label" for="nt-max-advance">
+                    <spring:message code="tutor.new.maxAdvanceDaysLabel" />
+                </label>
+                <span class="paw-field-hint">
+                    <spring:message code="tutor.new.maxAdvanceDaysHint" />
+                </span>
+                <spring:message var="maxAdvancePlaceholder"
+                    code="tutor.new.maxAdvanceDaysPlaceholder" htmlEscape="false" />
+                <spring:message var="maxRequiredError"
+                    code="NotNull.maxAdvanceDays" htmlEscape="false" />
+                <spring:message var="maxRangeError"
+                    code="tutor.new.maxAdvanceDaysRangeError" htmlEscape="false" />
+                <form:input path="maxAdvanceDays" id="nt-max-advance" type="number"
+                    min="1" max="365" step="1"
+                    placeholder="${maxAdvancePlaceholder}"
+                    data-err-required="${maxRequiredError}"
+                    data-err-range="${maxRangeError}"
+                    data-err-order="${advanceOrderError}"
+                    cssClass="paw-input" cssErrorClass="paw-input paw-input-error" />
+                <span class="paw-field-error" id="nt-max-advance-error" style="display: none;"></span>
+                <form:errors path="maxAdvanceDays" element="span"
+                    cssClass="paw-field-error" />
+            </div>
         </div>
 
         <div class="paw-field">

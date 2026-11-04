@@ -4,6 +4,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
+import ar.edu.itba.paw.model.AppLocale;
+import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 
@@ -17,7 +19,7 @@ public interface UserDao {
      * {@code DuplicateKeyException} instead of querying first (avoids the
      * "look up, then insert" TOCTOU).
      */
-    User create(String email, String name, String password, String locale, ZoneId timezone, Long profileImageId);
+    User create(String email, String name, String password, AppLocale locale, ZoneId timezone, Long profileImageId);
 
     Optional<User> findByEmail(String email);
 
@@ -25,11 +27,11 @@ public interface UserDao {
 
     /**
      * Updates the editable profile fields; never touches the password.
-     * {@code profileImageId}/{@code nativeLanguageCode} may be null (no
+     * {@code profileImageId}/{@code nativeLanguage} may be null (no
      * photo / no native language said yet).
      */
-    void update(long userId, String name, String locale, ZoneId timezone,
-                Long profileImageId, String nativeLanguageCode);
+    void update(long userId, String name, AppLocale locale, ZoneId timezone,
+                Long profileImageId, Language nativeLanguage, final boolean reminderMails);
 
     /**
      * Replaces only the profile photo. Every flow that uploads one (the

@@ -5,7 +5,10 @@ import java.util.Objects;
 
 import javax.persistence.Column;
 import javax.persistence.Entity;
+import javax.persistence.FetchType;
 import javax.persistence.Id;
+import javax.persistence.JoinColumn;
+import javax.persistence.ManyToOne;
 import javax.persistence.Table;
 
 /**
@@ -24,41 +27,51 @@ public class ClassRecord {
     @Column(name = "reservation_id")
     private long reservationId;
 
-    @Column(name = "tutor_id", nullable = false)
-    private long tutorId;
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "tutor_id", nullable = false)
+    private User tutor;
 
-    @Column(name = "student_id", nullable = false)
-    private long studentId;
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "student_id", nullable = false)
+    private User student;
 
     @Column(name = "time_end", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
     private OffsetDateTime timeEnd;
+
+    /** When the student was invited to review this class; null until then. Written only by ReservationDao. */
+    @Column(name = "review_prompted_at", columnDefinition = "TIMESTAMP WITH TIME ZONE")
+    private OffsetDateTime reviewPromptedAt;
 
     protected ClassRecord() {
         // For Hibernate.
     }
 
-    public ClassRecord(final long reservationId, final long tutorId, final long studentId,
-                       final OffsetDateTime timeEnd) {
-        this.reservationId = reservationId;
-        this.tutorId = tutorId;
-        this.studentId = studentId;
-        this.timeEnd = timeEnd;
+    /** The record of a reservation's class: the tutor is the user behind its tutor profile. */
+    public ClassRecord(final Reservation reservation) {
+        this.reservationId = reservation.getReservationId();
+        this.tutor = reservation.getTutor().getUser();
+        this.student = reservation.getStudent();
+        this.timeEnd = reservation.getTimeEnd();
     }
 
     public long getReservationId() {
         return reservationId;
     }
 
-    public long getTutorId() {
-        return tutorId;
+    public User getTutor() {
+        return tutor;
     }
 
-    public long getStudentId() {
-        return studentId;
+    public User getStudent() {
+        return student;
     }
 
     public OffsetDateTime getTimeEnd() {
         return timeEnd;
+    }
+
+    public OffsetDateTime getReviewPromptedAt() {
+        return reviewPromptedAt;
     }
 
     @Override

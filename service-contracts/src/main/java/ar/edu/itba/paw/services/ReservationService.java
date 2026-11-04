@@ -3,23 +3,24 @@ package ar.edu.itba.paw.services;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.List;
 
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
+import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.WeeklyGrid;
 
 public interface ReservationService {
-    int DAYS_PER_WEEK = 7;
-    /**  
+    /**
      * How many days ahead of now a class may start: one day (nothing of
      * today is ever offered, see {@link #getBookingCalendar}) plus the seven
      * days the booking calendar paints. Kept as one constant so the grid and
      * the server-side check it backs can never drift apart.
      */                                                 
-    int MAX_BOOKING_DAYS_AHEAD = 1 + DAYS_PER_WEEK;
+    int MAX_BOOKING_DAYS_AHEAD = 1 + Tutor.DAYS_PER_WEEK;
 
     /**fds
      * How many PENDING requests a single student may have open against the
@@ -35,7 +36,8 @@ public interface ReservationService {
     /** How often the expiration sweep runs: every hour. */
     long EXPIRE_PENDING_SWEEP_FIXED_RATE_MS = 60 * 60 * 1000L;
 
-    String NOTIFICATION_SCHEDULE = "0 0 12 * * ?";
+    /** How often the sweep that invites students to review finished classes runs: every ten minutes. */
+    long REVIEW_PROMPT_SWEEP_FIXED_RATE_MS = 10 * 60 * 1000L;
 
     /**
      * Creates a reservation for a class with the given tutor, on behalf of
@@ -46,7 +48,7 @@ public interface ReservationService {
      * agenda it lands on is read in the tutor's zone, the one that agenda is
      * wall clock in.</p>
      *
-     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException if the tutor does not exist or is not published.
+     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException if the tutor does not exist or has paused their publication.
      * @throws ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException if the span is malformed or
      *         is not fully covered by the agenda the tutor published.
      * @throws ar.edu.itba.paw.model.exceptions.ReservationConflictException if the span overlaps an active reservation.
@@ -78,23 +80,27 @@ public interface ReservationService {
      */
     WeeklyGrid getBookedGrid(long tutorId, ZoneId zone, LocalDate firstDay);
 
-    /** True if an active single reservation overlaps with the slot. */
-    boolean hasOverlappingReservation(long tutorId, OffsetDateTime timeStart, OffsetDateTime timeEnd);
-
     /**
      * The tutor page's booking grid: the tutor, their agenda and the hours
      * already taken, for the seven days starting tomorrow in the viewer's
      * zone. Nothing of today is offered, so no block on the page has already
-     * gone by.
-     *
-     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException if the tutor does not exist or is not published.
+     * gone by. A paused tutor still sees their own page ({@code viewerId} is
+     * null for a visitor).
      */
-    BookingCalendarDTO getBookingCalendar(long tutorId, ZoneId zone);
+    BookingCalendarDTO getBookingCalendar(long tutorId, Long viewerId, ZoneId zone);
+
+    /**
+     * The tutor page's booking grid for a specific requested week (normalized to Monday),
+     * clamped to the tutor's allowed advance booking window.
+     */
+    BookingCalendarDTO getBookingCalendar(long tutorId, Long viewerId, ZoneId zone, LocalDate requestedWeek);
 
     PageDTO<Reservation> getByStudentId(long studentId, int page, int pageSize);
 
     PageDTO<Reservation> getByTutorId(long tutorId, int page, int pageSize,
                                                                    ReservationState stateFilter);
+
+    List<Reservation> findActiveByTutorFrom(long tutorId, OffsetDateTime from);
 
     /**
      * Cancels (deletes) a reservation on behalf of the tutor, pending or
@@ -125,19 +131,4 @@ public interface ReservationService {
     /** Whether the student has at least one CONFIRMED, already-ended class with this tutor. */
     boolean hasCompletedClassWith(long studentId, long tutorId);
 
-    /**
-     * Deletes every PENDING request older than {@link #PENDING_EXPIRATION_HOURS},
-     * freeing the slots it held. Runs on a fixed schedule; also callable directly
-     * for tests and for an on-demand admin trigger if one is ever added.
-     *
-     * @return how many requests were expired.
-     */
-    int expireStalePendingReservations();
-
-    /**
-     * Notifies the users that have a reserved class the next day.
-     *
-     * @return how many requests were notified.
-     */
-    int notifyNextDayReservations();
 }

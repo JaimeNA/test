@@ -4,32 +4,38 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.Set;
 
+import javax.validation.constraints.AssertTrue;
+import javax.validation.constraints.DecimalMax;
+import javax.validation.constraints.DecimalMin;
+import javax.validation.constraints.Max;
+import javax.validation.constraints.Min;
+
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.TimeBand;
+import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.TutorSortField;
 
 /**
  * Listing filters, as they travel in the query string of the
- * {@code <form method="get">}. A parameter that fails to convert is left
- * null and simply does not filter: the search never fails because of a
- * bogus value in the URL.
+ * {@code <form method="get">}. The page only produces values within these
+ * constraints, so one that fails to convert or validate is a tampered URL
+ * and gets a 400, never a silently different search.
  */
 public class TutorSearchForm {
 
     /** Ends of the price slider. The ceiling means "no cap". */
-    private static final BigDecimal PRICE_FLOOR = new BigDecimal("2000");
+    private static final String PRICE_FLOOR_VALUE = "2000";
+    private static final BigDecimal PRICE_FLOOR = new BigDecimal(PRICE_FLOOR_VALUE);
     private static final BigDecimal DEFAULT_PRICE_CEILING = new BigDecimal("40000");
     private static final BigDecimal PRICE_STEP = new BigDecimal("500");
-    /** No tutor's hourly rate can exceed this (see TutorProfileForm.hourlyRate's @Digits(integer = 8)); anything above is a bogus value, not a real ceiling. */
-    private static final BigDecimal PRICE_CEILING_MAX = new BigDecimal("99999999.99");
-
-    private static final short FIRST_WEEKDAY = 0;
-    private static final short LAST_WEEKDAY = 6;
+    /** No tutor's hourly rate can exceed this (see TutorProfileForm.hourlyRate's @Digits(integer = 8)), so neither can a ceiling. */
+    private static final String PRICE_CEILING_MAX_VALUE = "99999999.99";
+    private static final BigDecimal PRICE_CEILING_MAX = new BigDecimal(PRICE_CEILING_MAX_VALUE);
 
     private String q;
     private Language language;
@@ -38,13 +44,20 @@ public class TutorSearchForm {
     private Long neighborhood;
     private Set<Modality> modalities = Collections.emptySet();
     private Set<TutorCategory> categories = Collections.emptySet();
+    /** 0 (Monday) to 6, as in the weekly availability grid. */
+    @Min(0)
+    @Max(Tutor.DAYS_PER_WEEK - 1)
     private Short day;
     private TimeBand band;
+    @DecimalMin(PRICE_FLOOR_VALUE)
     private BigDecimal maxPrice;
     /** Slider ceiling picked by hand (clicking the amount); null uses the default. */
+    @DecimalMin(value = PRICE_FLOOR_VALUE, inclusive = false)
+    @DecimalMax(PRICE_CEILING_MAX_VALUE)
     private BigDecimal priceCeiling;
     private TutorSortField sort;
-    private int page;
+    @Min(1)
+    private int page = 1;
     /** "Tutors for you": when set, overrides {@link #language}/{@link #level} with the caller's own languages. */
     private boolean forYou;
     /** "My favorites": only the tutors the caller marked as favorite. */
@@ -68,19 +81,21 @@ public class TutorSearchForm {
     public Set<TutorCategory> getCategories() { return categories; }
     public void setCategories(final Set<TutorCategory> categories) { this.categories = categories; }
 
-    public Short getDay() {
-        return day != null && day >= FIRST_WEEKDAY && day <= LAST_WEEKDAY ? day : null;
-    }
+    public Short getDay() { return day; }
     public void setDay(final Short day) { this.day = day; }
 
     public TimeBand getBand() { return band; }
     public void setBand(final TimeBand band) { this.band = band; }
 
-    public BigDecimal getMaxPrice() {
-        final BigDecimal ceiling = getPriceCeiling();
-        return maxPrice == null || maxPrice.compareTo(ceiling) > 0 ? ceiling : maxPrice;
-    }
+    /** Without a value the slider sits at its ceiling, which does not filter. */
+    public BigDecimal getMaxPrice() { return maxPrice == null ? getPriceCeiling() : maxPrice; }
     public void setMaxPrice(final BigDecimal maxPrice) { this.maxPrice = maxPrice; }
+
+    /** The slider cannot go past its ceiling. */
+    @AssertTrue
+    private boolean isMaxPriceWithinCeiling() {
+        return maxPrice == null || maxPrice.compareTo(getPriceCeiling()) <= 0;
+    }
 
     public void setPriceCeiling(final BigDecimal priceCeiling) { this.priceCeiling = priceCeiling; }
 
@@ -93,8 +108,8 @@ public class TutorSearchForm {
     public boolean isFavorites() { return favorites; }
     public void setFavorites(final boolean favorites) { this.favorites = favorites; }
 
-    /** A page out of range or unreadable shows the first one, never an error. */
-    public int getPage() { return Math.max(page, 1); }
+    /** A page past the last one shows an empty listing that links back to the first. */
+    public int getPage() { return page; }
     public void setPage(final int page) { this.page = page; }
 
     /** Fixed for now: no page-size selector, and no query param can override it. */
@@ -102,12 +117,9 @@ public class TutorSearchForm {
 
     public BigDecimal getPriceFloor() { return PRICE_FLOOR; }
 
-    /** The default, or the ceiling the user picked by hand (always > floor). */
-    public BigDecimal getPriceCeiling() {
-        return priceCeiling != null && priceCeiling.compareTo(PRICE_FLOOR) > 0
-                && priceCeiling.compareTo(PRICE_CEILING_MAX) <= 0
-                ? priceCeiling : DEFAULT_PRICE_CEILING;
-    }
+    /** The default, or the ceiling the user picked by hand. */
+    public BigDecimal getPriceCeiling() { return priceCeiling == null ? DEFAULT_PRICE_CEILING : priceCeiling; }
+    public BigDecimal getPriceCeilingMax() { return PRICE_CEILING_MAX; }
     public BigDecimal getPriceStep() { return PRICE_STEP; }
 
     /** Only a ceiling picked by hand travels in the URL: the default one is implied. */
@@ -118,7 +130,7 @@ public class TutorSearchForm {
     /** If something is filtered, the empty listing offers to clear instead of publish. */
     public boolean isFiltered() {
         return !getQ().isEmpty() || language != null || level != null || neighborhood != null
-                || !effectiveModalities().isEmpty() || !categories.isEmpty() || getDay() != null || band != null
+                || !effectiveModalities().isEmpty() || !categories.isEmpty() || day != null || band != null
                 || isPriceCapped() || forYou || favorites;
     }
 
@@ -143,7 +155,7 @@ public class TutorSearchForm {
                 .modalities(effectiveModalities())
                 .categories(categories)
                 .maxHourlyRate(isPriceCapped() ? getMaxPrice() : null)
-                .weekday(getDay())
+                .weekday(day)
                 .timeBand(band)
                 .sortField(getSort())
                 .sortDirection(getSort().getDefaultDirection())

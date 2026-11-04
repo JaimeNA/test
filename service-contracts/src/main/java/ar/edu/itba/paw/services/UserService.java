@@ -4,6 +4,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Role;
@@ -22,7 +23,7 @@ public interface UserService {
      * @throws ar.edu.itba.paw.model.exceptions.EmailAlreadyRegisteredException
      *         if there is already an account with that email.
      */
-    User create(String email, String name, String password, String locale, ZoneId timezone, FileContentDTO profilePhoto);
+    User create(String email, String name, String password, AppLocale locale, ZoneId timezone, FileContentDTO profilePhoto);
 
     /**
      * The account with that email, roles included: every {@link User} this
@@ -47,8 +48,9 @@ public interface UserService {
      * @throws ar.edu.itba.paw.model.exceptions.DuplicateStudentLanguageException
      *         if the same language appears more than once in {@code languages}.
      */
-    User updateProfile(long userId, String name, String locale, ZoneId timezone,
-                        FileContentDTO profilePhoto, Language nativeLanguage, List<StudentLanguage> languages);
+    User updateProfile(final long userId, final String name, final AppLocale locale,
+                          final ZoneId timezone, final FileContentDTO profilePhoto, final Language nativeLanguage,
+                          final List<StudentLanguage> languages, final boolean reminderMails);
 
     /**
      * Stores {@code profilePhoto} and makes it the user's one profile photo,
@@ -73,7 +75,7 @@ public interface UserService {
 
     User changePasswordBytToken(String token, String newPassword);
 
-    Boolean isPasswordEmpty(User usr);
+    boolean isPasswordEmpty(User usr);
 
     /**
      * Grants {@code role} to the user and returns the user as it now reads,

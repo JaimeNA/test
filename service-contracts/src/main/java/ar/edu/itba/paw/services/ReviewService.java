@@ -30,12 +30,18 @@ public interface ReviewService {
     /** The student's own review of this tutor, to prefill the edit form. */
     Optional<Review> findOwnReview(long studentId, long tutorId);
 
+    Optional<Review> findById(long reviewId);
+
     /** A tutor's reviews, most recently edited first. */
     PageDTO<Review> getReviews(long tutorId, int page, int pageSize);
+
+    PageDTO<Review> getReviewsNotReportedByUser(long tutorId, long userId, int page, int pageSize);
 
     /** {@link RatingSummaryDTO#EMPTY} for a tutor with no reviews. */
     RatingSummaryDTO getSummary(long tutorId);
 
     /** One summary per id that has at least one review; the rest are simply absent. */
     Map<Long, RatingSummaryDTO> getSummaries(List<Long> tutorIds);
+
+    void deleteReview(final long reviewId);
 }

@@ -5,17 +5,17 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.WeeklyGrid;
 
 public interface RecurringReservationService {
-
-    String NOTIFICATION_SCHEDULE = "0 0 12 * * ?";
 
     /**
      * Books a weekly recurring class for a student with a tutor.
@@ -44,11 +44,22 @@ public interface RecurringReservationService {
     boolean hasOverlappingRecurringReservationOnDate(long tutorId, LocalDate date, short weekday, LocalTime timeStart, LocalTime timeEnd);
 
     /**
-     * Calculates the first upcoming date when the recurring class can actually take place.
-     * If the upcoming occurrence of that weekday is occupied by a single reservation,
-     * it defers to the next free occurrence of that weekday (the following week).
+     * Calculates the first upcoming date when the recurring class can take place,
+     * which is the first occurrence of that weekday on or after the tutor's minimum advance notice.
      */
-    LocalDate calculateNextFreeClassDate(long tutorId, short weekday, LocalTime timeStart, LocalTime timeEnd, ZoneId zone);
+    LocalDate calculateFirstClassDate(short weekday, int minAdvanceDays, ZoneId zone);
+
+    /**
+     * Finds active single reservations that conflict with this recurring reservation
+     * on or after its first class date.
+     */
+    List<Reservation> getConflictingSingleReservations(long recurringReservationId);
+
+    /**
+     * Finds active single reservations that conflict with any of the tutor's pending recurring reservations,
+     * keyed by recurringReservationId. Recurring reservations without conflicts are omitted from the map.
+     */
+    Map<Long, List<Reservation>> getPendingConflictsForTutor(long tutorId);
 
     PageDTO<RecurringReservation> getByStudentId(long studentId, int page, int pageSize);
 
@@ -60,5 +71,4 @@ public interface RecurringReservationService {
 
     RecurringReservation cancelByTutor(long recurringReservationId);
 
-    int notifyNextDayReservations();
 }

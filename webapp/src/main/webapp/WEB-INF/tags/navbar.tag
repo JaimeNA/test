@@ -3,6 +3,7 @@
 <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="sec" uri="http://www.springframework.org/security/tags" %>
+<%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 
 <%-- Site-wide navbar: every screen includes this, once, right after <body>.
      Auth-aware links render via <sec:authorize>, never a Java-computed
@@ -42,6 +43,11 @@
                            <c:if test="${section == '/new-tutor'}">aria-current="page"</c:if>
                            href="<c:url value='/new-tutor'/>"><spring:message code="nav.becomeTutor" /></a>
                     </sec:authorize>
+                    <sec:authorize access="hasRole('ROLE_ADMIN')">
+                        <a class="paw-navbar-link <c:if test="${section == '/review-reports'}">paw-navbar-link-active</c:if>"
+                        <c:if test="${section == '/review-reports'}">aria-current="page"</c:if>
+                        href="<c:url value='/review-reports'/>"><spring:message code="nav.adminReviewReports" /></a>
+                    </sec:authorize>
                 </sec:authorize>
             </div>
             <sec:authorize access="isAnonymous()">
@@ -49,6 +55,7 @@
                 <a class="paw-navbar-link" href="<c:url value='/register'/>"><spring:message code="nav.register" /></a>
             </sec:authorize>
             <sec:authorize access="isAuthenticated()">
+                <ui:notificationBell />
                 <spring:message var="myProfileText" code="nav.myProfile" htmlEscape="false" />
                 <a class="paw-navbar-avatar-toggle" href="<c:url value='/profile'/>" aria-label="<c:out value='${myProfileText}'/>">
                     <c:if test="${not empty currentUser.profileImageId}">

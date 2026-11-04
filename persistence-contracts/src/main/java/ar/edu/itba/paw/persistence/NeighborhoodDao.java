@@ -7,7 +7,7 @@ import ar.edu.itba.paw.model.Neighborhood;
 
 /**
  * Reads the neighborhood catalog. The {@code neighborhoods} table is seeded by
- * {@code schema.sql} and never written by the application, so this DAO is
+ * {@code data.sql} and never written by the application, so this DAO is
  * read-only.
  */
 public interface NeighborhoodDao {

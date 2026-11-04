@@ -11,4 +11,6 @@ public interface RoleService {
 
     /** Grants {@code role} to the user. Idempotent. */
     void assign(long userId, Role role);
+    
+    void remove(long userId, Role role);
 }

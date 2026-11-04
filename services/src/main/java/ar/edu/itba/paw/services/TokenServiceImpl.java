@@ -89,7 +89,7 @@ public class TokenServiceImpl implements TokenService {
 
     @Override
     @Transactional
-    public void delete(final Long tokenId) {
+    public void delete(final long tokenId) {
         tokenDao.delete(tokenId);
     }
 

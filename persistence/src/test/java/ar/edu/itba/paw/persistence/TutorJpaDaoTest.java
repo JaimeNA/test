@@ -32,6 +32,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.LanguageOffer;
@@ -74,7 +75,7 @@ class TutorJpaDaoTest {
     private static final OffsetDateTime JANUARY = OffsetDateTime.of(2026, 1, 1, 10, 0, 0, 0, ZoneOffset.UTC);
     private static final OffsetDateTime FEBRUARY = OffsetDateTime.of(2026, 2, 1, 10, 0, 0, 0, ZoneOffset.UTC);
     private static final OffsetDateTime MARCH = OffsetDateTime.of(2026, 3, 1, 10, 0, 0, 0, ZoneOffset.UTC);
-    // Seeded by schema.sql: id 5 is Belgrano, id 22 is Palermo.
+    // Seeded by data.sql: id 5 is Belgrano, id 22 is Palermo.
     private static final Neighborhood BELGRANO = new Neighborhood(5, "Belgrano");
     private static final Neighborhood PALERMO = new Neighborhood(22, "Palermo");
 
@@ -95,7 +96,7 @@ class TutorJpaDaoTest {
     }
 
     private User owner() {
-        return new User(tutorId, EMAIL, null, NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true);
+        return new User(tutorId, EMAIL, null, NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true);
     }
 
     // ---- createProfile ---------------------------------------------------
@@ -107,12 +108,12 @@ class TutorJpaDaoTest {
 
         // Act
         final Tutor tutor = tutorDao.createProfile(owner, "Headline", "My presentation", true,
-                (short) 60, EnumSet.of(Modality.PRESENCIAL), BELGRANO);
+                (short) 60, EnumSet.of(Modality.PRESENCIAL), BELGRANO, 3, 45);
 
         // Assert
         em.flush();
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
-                "SELECT headline, presentation, published, minutes_per_class, neighborhood_id "
+                "SELECT headline, presentation, published, minutes_per_class, min_advance_days, max_advance_days, neighborhood_id "
                         + "FROM tutor_profiles WHERE tutor_id = ?",
                 tutorId);
         assertEquals(tutorId, tutor.getId());
@@ -120,6 +121,10 @@ class TutorJpaDaoTest {
         assertEquals("My presentation", row.get("presentation"));
         assertEquals(Boolean.TRUE, row.get("published"));
         assertEquals(60, ((Number) row.get("minutes_per_class")).intValue());
+        assertEquals(3, ((Number) row.get("min_advance_days")).intValue());
+        assertEquals(45, ((Number) row.get("max_advance_days")).intValue());
+        assertEquals(3, tutor.getMinAdvanceDays());
+        assertEquals(45, tutor.getMaxAdvanceDays());
         assertEquals(BELGRANO.getId(), ((Number) row.get("neighborhood_id")).longValue());
         assertEquals(BELGRANO, tutor.getNeighborhood());
     }
@@ -131,7 +136,7 @@ class TutorJpaDaoTest {
 
         // Act
         tutorDao.createProfile(owner, null, "My presentation", true,
-                (short) 60, EnumSet.of(Modality.VIRTUAL), null);
+                (short) 60, EnumSet.of(Modality.VIRTUAL), null, 1, 30);
 
         // Assert
         em.flush();
@@ -147,7 +152,7 @@ class TutorJpaDaoTest {
 
         // Act
         tutorDao.createProfile(owner, null, "My presentation", true,
-                (short) 60, EnumSet.of(Modality.VIRTUAL, Modality.PRESENCIAL), BELGRANO);
+                (short) 60, EnumSet.of(Modality.VIRTUAL, Modality.PRESENCIAL), BELGRANO, 1, 30);
 
         // Assert
         em.flush();
@@ -213,14 +218,16 @@ class TutorJpaDaoTest {
 
         // Act
         tutorDao.updateProfile(tutorId, "New headline", "New presentation",
-                EnumSet.of(Modality.VIRTUAL), PALERMO);
+                EnumSet.of(Modality.VIRTUAL), PALERMO, 5, 60);
 
         // Assert
         em.flush();
         final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
-                "SELECT headline, presentation, neighborhood_id FROM tutor_profiles WHERE tutor_id = ?", tutorId);
+                "SELECT headline, presentation, min_advance_days, max_advance_days, neighborhood_id FROM tutor_profiles WHERE tutor_id = ?", tutorId);
         assertEquals("New headline", row.get("headline"));
         assertEquals("New presentation", row.get("presentation"));
+        assertEquals(5, ((Number) row.get("min_advance_days")).intValue());
+        assertEquals(60, ((Number) row.get("max_advance_days")).intValue());
         assertEquals(PALERMO.getId(), ((Number) row.get("neighborhood_id")).longValue());
         assertEquals(Collections.singletonList("VIRTUAL"), storedModalities());
     }
@@ -1149,6 +1156,77 @@ class TutorJpaDaoTest {
         assertFalse(found.isPresent());
     }
 
+    // ---- findById / updatePublished: pausing a publication ----------------
+
+    @Test
+    void findByIdReturnsAPausedProfileWithItsLanguagesAndAvailability() {
+        // Arrange
+        final long paused = tutorWith(CARLA_EMAIL, "Carla Diaz", false, Modality.VIRTUAL, "en");
+        insertAvailability(paused, MONDAY, "08:00:00", "11:00:00");
+
+        // Act
+        final Optional<Tutor> found = tutorDao.findById(paused);
+
+        // Assert
+        final Tutor tutor = found.orElseThrow(AssertionError::new);
+        assertFalse(tutor.isPublished());
+        assertEquals(Language.EN, tutor.getLanguages().get(0).getLanguage());
+        assertEquals(Collections.singletonList(
+                new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(11, 0))),
+                tutor.getAvailability());
+    }
+
+    @Test
+    void findByIdReturnsNothingForAUserWithoutAProfile() {
+        // Arrange: the owning user exists, but never published a profile.
+
+        // Act
+        final Optional<Tutor> found = tutorDao.findById(tutorId);
+
+        // Assert
+        assertFalse(found.isPresent());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void updatePublishedStoresTheNewState(final boolean published) {
+        // Arrange
+        insertProfile(tutorId, null, "My presentation", !published, Modality.VIRTUAL, null, JANUARY);
+        final Tutor tutor = Tutor.builder(tutorId).published(!published).build();
+
+        // Act
+        tutorDao.updatePublished(tutor, published);
+
+        // Assert
+        em.flush();
+        assertEquals(published, jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT published FROM tutor_profiles WHERE tutor_id = ?", Boolean.class, tutorId));
+    }
+
+    @Test
+    void updatePublishedKeepsTheRestOfTheProfile() {
+        // Arrange
+        insertProfile(tutorId, "Headline", "My presentation", true, Modality.PRESENCIAL, BELGRANO.getId(), JANUARY);
+        insertLanguage(tutorId, "en", "A1", "C2", "7000");
+        insertAvailability(tutorId, MONDAY, "08:00:00", "11:00:00");
+        final Tutor tutor = Tutor.builder(tutorId).published(true).build();
+
+        // Act
+        tutorDao.updatePublished(tutor, false);
+
+        // Assert
+        em.flush();
+        final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
+                "SELECT headline, presentation, neighborhood_id FROM tutor_profiles WHERE tutor_id = ?", tutorId);
+        assertEquals("Headline", row.get("headline"));
+        assertEquals("My presentation", row.get("presentation"));
+        assertEquals(BELGRANO.getId(), ((Number) row.get("neighborhood_id")).longValue());
+        assertEquals(1, jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM tutor_languages WHERE tutor_id = ?", Integer.class, tutorId));
+        assertEquals(1, jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM availability_rules WHERE tutor_id = ?", Integer.class, tutorId));
+    }
+
     @Test
     void recommendRanksByAffinityScoreAmongTutorsOfDesiredLanguage() {
         // Arrange: 3 tutors: t1 and t2 teach EN (different affinities), t3 teaches DE
@@ -1377,6 +1455,22 @@ class TutorJpaDaoTest {
         assertEquals(Collections.singletonList(other), ids);
     }
 
+    @Test
+    void deleteProfileOfExistingTutor() {
+        // Arrange
+        final long carla = insertUser(CARLA_EMAIL, "Carla Diaz");
+        insertProfile(carla, null, "First", true, Modality.VIRTUAL, null, JANUARY);
+
+        // Act
+        final boolean deleted = tutorDao.delete(carla);
+
+        // Assert
+        em.flush();
+        assertTrue(deleted);
+        assertEquals(0, jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM tutor_profiles WHERE tutor_id = ?", Integer.class, carla));
+    }
+
     // ---- fixture helpers (raw SQL only) ----------------------------------
 
     private static int affinityOf(final List<TutorMatchDTO> matches, final long tutorId) {
@@ -1494,8 +1588,9 @@ class TutorJpaDaoTest {
             final OffsetDateTime createdAt) {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO tutor_profiles (tutor_id, headline, presentation, published, minutes_per_class, "
-                        + "neighborhood_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                id, headline, presentation, published, 60, neighborhoodId, Timestamp.from(createdAt.toInstant()));
+                        + "min_advance_days, max_advance_days, "
+                        + "neighborhood_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                id, headline, presentation, published, 60, 1, 30, neighborhoodId, Timestamp.from(createdAt.toInstant()));
         insertModality(id, modality);
     }
 

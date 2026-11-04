@@ -47,30 +47,21 @@
     selectionRecurring: panel.dataset.textSelectionRecurring,
     summaryRecurring: panel.dataset.textSummaryRecurring,
     firstClass: panel.dataset.textFirstClass,
-    firstClassDeferred: panel.dataset.textFirstClassDeferred,
     pricePerClass: panel.dataset.textPricePerClass,
     enrollBtn: panel.dataset.textEnrollBtn,
     enrollBtnRecurring: panel.dataset.textEnrollBtnRecurring
   };
 
-  function addDays(isoDate, days) {
-    if (!isoDate) return "";
-    var parts = String(isoDate).split("-");
-    if (parts.length !== 3) return isoDate;
-    var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0);
-    d.setDate(d.getDate() + days);
-    var y = d.getFullYear();
-    var m = String(d.getMonth() + 1).padStart(2, "0");
-    var day = String(d.getDate()).padStart(2, "0");
-    return y + "-" + m + "-" + day;
-  }
-
   function cellKey(cell) { return P.slotKey(Number(cell.dataset.day), Number(cell.dataset.slot)); }
 
   var cellsByKey = {};
-  grid.querySelectorAll(".paw-slotgrid-cell").forEach(function (cell) {
-    cellsByKey[cellKey(cell)] = cell;
-  });
+  function reindexCells() {
+    cellsByKey = {};
+    grid.querySelectorAll(".paw-slotgrid-cell").forEach(function (cell) {
+      cellsByKey[cellKey(cell)] = cell;
+    });
+  }
+  reindexCells();
 
   function getCell(day, slot) {
     return cellsByKey[P.slotKey(day, slot)];
@@ -211,7 +202,7 @@
     }
   }
 
-  grid.addEventListener("mousedown", function (e) {
+  panel.addEventListener("mousedown", function (e) {
     var cell = e.target.closest(".paw-slotgrid-cell");
     if (!cell) return;
     e.preventDefault();
@@ -260,44 +251,32 @@
    * the server gave it, so no calendar arithmetic happens here.
    */
   function selectionFrom(dateValue, fromValue, toValue) {
-    var col = grid.querySelector(".paw-slotgrid-day[data-date='" + dateValue + "']");
     var from = Number(fromValue), to = Number(toValue);
-    if (!col || !Number.isInteger(from) || !Number.isInteger(to)) return null;
+    if (!Number.isInteger(from) || !Number.isInteger(to)) return null;
     if (from < 0 || to <= from || to > P.SLOTS_PER_DAY) return null;
+
+    var col = grid.querySelector(".paw-slotgrid-day[data-date='" + dateValue + "']")
+           || grid.querySelector(".paw-slotgrid-day[data-recurring-date='" + dateValue + "']");
+    if (!col) return null;
     return { day: Number(col.dataset.day), from: from, to: to - 1 };
   }
 
   function showEnrollModal() {
     var total = Math.round(tutor.hourlyRate * minutesOf(sel) / 60);
     var col = column(sel.day);
-    var colDate = col ? col.dataset.date : "";
-    var formattedDate = P.formatDate(colDate);
 
     if (currentMode === "recurring") {
+      var firstDate = col ? (col.dataset.recurringDate || col.dataset.date || "") : "";
+      var formattedDate = P.formatDate(firstDate);
+
       $summary.textContent = P.format(text.summaryRecurring, [
         tutor.name, dayEvery(sel.day), P.timeOf(sel.from), P.timeOf(sel.to + 1)
       ]);
 
-      var hasSingleConflict = false;
-      for (var s = sel.from; s <= sel.to; s++) {
-        if (isSingleBusy(sel.day, s)) {
-          hasSingleConflict = true;
-          break;
-        }
-      }
-
       if ($firstClass) {
-        if (hasSingleConflict) {
-          var deferredDate = addDays(colDate, 7);
-          var formattedDeferredDate = P.formatDate(deferredDate);
-          $firstClass.textContent = P.format(text.firstClassDeferred, [
-            formattedDeferredDate, P.timeOf(sel.from), P.timeOf(sel.to + 1), formattedDate
-          ]);
-        } else {
-          $firstClass.textContent = P.format(text.firstClass, [
-            formattedDate, P.timeOf(sel.from), P.timeOf(sel.to + 1)
-          ]);
-        }
+        $firstClass.textContent = P.format(text.firstClass, [
+          formattedDate, P.timeOf(sel.from), P.timeOf(sel.to + 1)
+        ]);
       }
       if ($price) {
         $price.textContent = P.format(text.pricePerClass, [P.money(total)]);
@@ -305,6 +284,9 @@
       if ($recurringDetails) $recurringDetails.style.display = "flex";
       if ($recurringNotice) $recurringNotice.style.display = "flex";
     } else {
+      var colDate = col ? (col.dataset.date || "") : "";
+      var formattedDate = P.formatDate(colDate);
+
       $summary.textContent = P.format(text.summary, [
         tutor.name, dayName(sel.day), formattedDate, P.timeOf(sel.from), P.timeOf(sel.to + 1), P.money(total)
       ]);
@@ -318,8 +300,13 @@
   enrollBtn.addEventListener("click", function () {
     if (!sel) return;
 
+    var col = column(sel.day);
     // The run as drawn: the column's date and the block boundaries it spans.
-    $date.value = column(sel.day).dataset.date;
+    if (currentMode === "recurring") {
+      $date.value = col.dataset.recurringDate || col.dataset.date;
+    } else {
+      $date.value = col.dataset.date;
+    }
     $from.value = sel.from;
     $to.value = sel.to + 1;
     if ($recurring) $recurring.value = (currentMode === "recurring");
@@ -336,4 +323,57 @@
   sel = selectionFrom($date.value, $from.value, $to.value);
   paintGrid();
   if (sel) showEnrollModal();
+
+  panel.addEventListener("click", function (e) {
+    var navBtn = e.target.closest("[data-week-nav]");
+    if (!navBtn || !navBtn.href) return;
+    e.preventDefault();
+    var href = navBtn.href;
+    fetch(href, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.text();
+      })
+      .then(function (html) {
+        var parser = new DOMParser();
+        var doc = parser.parseFromString(html, "text/html");
+        var newPanel = doc.querySelector("[data-tutor-panel]");
+        if (!newPanel) {
+          window.location.href = href;
+          return;
+        }
+        var newGrid = newPanel.querySelector(".paw-slotgrid");
+        var newNav = newPanel.querySelector(".paw-calendar-week-nav");
+        var oldNav = panel.querySelector(".paw-calendar-week-nav");
+        if (oldNav && newNav) {
+          oldNav.replaceWith(newNav);
+        }
+        if (newGrid && grid) {
+          grid.replaceWith(newGrid);
+          grid = newGrid;
+          reindexCells();
+          sel = null;
+          dragState = null;
+          paintGrid();
+        }
+        window.history.pushState({}, "", href);
+      })
+      .catch(function () {
+        window.location.href = href;
+      });
+  });
+
+  window.addEventListener("popstate", function () {
+    window.location.reload();
+  });
+
+  // For the review modal
+  document.addEventListener("DOMContentLoaded", function () {
+      var modal = document.getElementById("modal-delete-review");
+      if (!modal) { return; }
+      modal.addEventListener("show.bs.modal", function (event) {
+          var form = document.getElementById("delete-review-form");
+          form.action = form.dataset.actionBase + event.relatedTarget.dataset.reviewId + "/delete";
+      });
+  });
 })();

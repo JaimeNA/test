@@ -91,6 +91,7 @@ public class TestPersistenceConfig {
     private DatabasePopulator databasePopulator() {
         final ResourceDatabasePopulator populator = new ResourceDatabasePopulator();
         populator.addScript(new ClassPathResource("sql/schema.sql"));
+        populator.addScript(new ClassPathResource("sql/data.sql"));
         populator.setSqlScriptEncoding(StandardCharsets.UTF_8.name());
         return populator;
     }

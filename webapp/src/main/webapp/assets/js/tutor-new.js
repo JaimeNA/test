@@ -16,6 +16,10 @@
   var $dynamic = document.getElementById("nt-dynamic-fields");
   var $startHour = document.getElementById("nt-start-hour");
   var $endHour = document.getElementById("nt-end-hour");
+  var $minAdvance = document.getElementById("nt-min-advance");
+  var $maxAdvance = document.getElementById("nt-max-advance");
+  var $minAdvanceError = document.getElementById("nt-min-advance-error");
+  var $maxAdvanceError = document.getElementById("nt-max-advance-error");
   var grid = document.querySelector('.paw-slotgrid[data-grid-id="edit-new"]');
 
   var LEVELS = P.LEVEL_ORDER; // ["A1".."C2"], lowest to highest
@@ -312,33 +316,130 @@
     paintModalities();
   }
 
-  $form.addEventListener("submit", function () {
-    $dynamic.innerHTML = "";
+  function setFieldError(input, errorSpan, message) {
+    if (!input) return;
+    if (message) {
+      input.classList.add("paw-input-error");
+      if (errorSpan) {
+        errorSpan.textContent = message;
+        errorSpan.style.display = "block";
+      }
+    } else {
+      input.classList.remove("paw-input-error");
+      if (errorSpan) {
+        errorSpan.textContent = "";
+        errorSpan.style.display = "none";
+      }
+      var parent = input.closest(".paw-field");
+      if (parent) {
+        parent.querySelectorAll(".paw-field-error").forEach(function (span) {
+          if (span !== errorSpan) {
+            span.style.display = "none";
+          }
+        });
+      }
+    }
+  }
 
-    Array.from(selectedModalities).forEach(function (modality) {
-      $dynamic.appendChild(hiddenInput("modalities", modality));
-    });
+  function validateAdvanceDays(isSubmitOrBlur) {
+    if (!$minAdvance || !$maxAdvance) return true;
 
-    Array.from(removedCertificates).forEach(function (code) {
-      $dynamic.appendChild(hiddenInput("removedCertificates", code));
-    });
+    var minValStr = $minAdvance.value.trim();
+    var maxValStr = $maxAdvance.value.trim();
+    var hasError = false;
 
-    Array.from(editAvailability).forEach(function (key) {
-      var parts = key.split("-");
-      $dynamic.appendChild(hiddenInput("availability[" + parts[0] + "][" + parts[1] + "]", "true"));
-    });
+    var orderMsg = ($minAdvance && $minAdvance.dataset.errOrder)
+        || ($maxAdvance && $maxAdvance.dataset.errOrder)
+        || "La anticipación mínima no puede ser mayor a la anticipación máxima.";
 
-    // A checked language with no levels is sent anyway, empty: that way the
-    // server answers "pick the range" instead of silently dropping it.
-    var index = 0;
-    Object.keys(selectedLangs).forEach(function (code) {
-      var levels = levelsInRange(selectedLangs[code]);
-      $dynamic.appendChild(hiddenInput("languages[" + index + "].language", code));
-      $dynamic.appendChild(hiddenInput("languages[" + index + "].minLevel", levels[0] || ""));
-      $dynamic.appendChild(hiddenInput("languages[" + index + "].maxLevel", levels[levels.length - 1] || ""));
-      index++;
+    setFieldError($minAdvance, $minAdvanceError, null);
+    setFieldError($maxAdvance, $maxAdvanceError, null);
+
+    var minVal = Number(minValStr);
+    var maxVal = Number(maxValStr);
+    var minHasFormatError = false;
+    var maxHasFormatError = false;
+
+    if (!minValStr) {
+      if (isSubmitOrBlur || ($minAdvance && $minAdvance.classList.contains("paw-input-error"))) {
+        setFieldError($minAdvance, $minAdvanceError, $minAdvance.dataset.errRequired);
+        hasError = true;
+      }
+      minHasFormatError = true;
+    } else if (isNaN(minVal) || minVal < 1 || minVal > 30 || !Number.isInteger(minVal)) {
+      setFieldError($minAdvance, $minAdvanceError, $minAdvance.dataset.errRange);
+      hasError = true;
+      minHasFormatError = true;
+    }
+
+    if (!maxValStr) {
+      if (isSubmitOrBlur || ($maxAdvance && $maxAdvance.classList.contains("paw-input-error"))) {
+        setFieldError($maxAdvance, $maxAdvanceError, $maxAdvance.dataset.errRequired);
+        hasError = true;
+      }
+      maxHasFormatError = true;
+    } else if (isNaN(maxVal) || maxVal < 1 || maxVal > 365 || !Number.isInteger(maxVal)) {
+      setFieldError($maxAdvance, $maxAdvanceError, $maxAdvance.dataset.errRange);
+      hasError = true;
+      maxHasFormatError = true;
+    }
+
+    if (!minHasFormatError && !maxHasFormatError) {
+      if (minVal > maxVal) {
+        setFieldError($minAdvance, $minAdvanceError, orderMsg);
+        setFieldError($maxAdvance, $maxAdvanceError, orderMsg);
+        hasError = true;
+      }
+    }
+
+    return !hasError;
+  }
+
+  if ($minAdvance) {
+    $minAdvance.addEventListener("input", function () { validateAdvanceDays(false); });
+    $minAdvance.addEventListener("change", function () { validateAdvanceDays(true); });
+    $minAdvance.addEventListener("blur", function () { validateAdvanceDays(true); });
+  }
+  if ($maxAdvance) {
+    $maxAdvance.addEventListener("input", function () { validateAdvanceDays(false); });
+    $maxAdvance.addEventListener("change", function () { validateAdvanceDays(true); });
+    $maxAdvance.addEventListener("blur", function () { validateAdvanceDays(true); });
+  }
+
+  if ($form) {
+    $form.addEventListener("submit", function (e) {
+      if (!validateAdvanceDays(true)) {
+        e.preventDefault();
+        return;
+      }
+
+      $dynamic.innerHTML = "";
+
+      Array.from(selectedModalities).forEach(function (modality) {
+        $dynamic.appendChild(hiddenInput("modalities", modality));
+      });
+
+      Array.from(removedCertificates).forEach(function (code) {
+        $dynamic.appendChild(hiddenInput("removedCertificates", code));
+      });
+
+      Array.from(editAvailability).forEach(function (key) {
+        var parts = key.split("-");
+        $dynamic.appendChild(hiddenInput("availability[" + parts[0] + "][" + parts[1] + "]", "true"));
+      });
+
+      // A checked language with no levels is sent anyway, empty: that way the
+      // server answers "pick the range" instead of silently dropping it.
+      var index = 0;
+      Object.keys(selectedLangs).forEach(function (code) {
+        var levels = levelsInRange(selectedLangs[code]);
+        $dynamic.appendChild(hiddenInput("languages[" + index + "].language", code));
+        $dynamic.appendChild(hiddenInput("languages[" + index + "].minLevel", levels[0] || ""));
+        $dynamic.appendChild(hiddenInput("languages[" + index + "].maxLevel", levels[levels.length - 1] || ""));
+        index++;
+      });
     });
-  });
+  }
 
   rehydrate();
   paintEditGrid();

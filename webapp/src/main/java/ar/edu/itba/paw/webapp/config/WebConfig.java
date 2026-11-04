@@ -2,7 +2,6 @@ package ar.edu.itba.paw.webapp.config;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.Locale;
 import javax.sql.DataSource;
 import java.util.Properties;
 import javax.persistence.EntityManagerFactory;
@@ -53,12 +52,13 @@ import ar.edu.itba.paw.webapp.form.validation.CertificateFileValidator;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import ar.edu.itba.paw.webapp.i18n.ViewerLocaleContextResolver;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
-import ar.edu.itba.paw.webapp.interceptor.VerificationInterceptor;
+import ar.edu.itba.paw.webapp.interceptor.NotificationsInterceptor;
 
 /**
  * Web layer configuration, and the only place in the repo where the database
- * connection is defined. It runs {@code schema.sql} on startup, which is
- * idempotent, so a deploy against an empty database creates every table.
+ * connection is defined. It runs {@code schema.sql} and {@code data.sql} on
+ * startup, both idempotent, so a deploy against an empty database creates
+ * every table and its catalogs.
  */
 @EnableWebMvc
 @EnableTransactionManagement
@@ -99,7 +99,7 @@ public class WebConfig implements WebMvcConfigurer {
     private String mailPassword;
 
     @Autowired
-    private VerificationInterceptor verificationInterceptor;
+    private NotificationsInterceptor notificationsInterceptor;
 
     /**
      * Static assets, served with {@code Cache-Control: no-cache}: the browser
@@ -142,16 +142,16 @@ public class WebConfig implements WebMvcConfigurer {
     /**
      * Only ES/EN are negotiated from {@code Accept-Language}: without
      * restricting it, any browser locale (e.g. "fr") would be accepted,
-     * persisted on the user and later rejected by {@link AppLocale#fromCode}.
+     * and a new account would get a language {@link AppLocale#fromLocale} cannot map.
      * The time zone comes along (see {@link ViewerLocaleContextResolver}).
      */
     @Bean
     public LocaleResolver localeResolver() {
         final ViewerLocaleContextResolver resolver = new ViewerLocaleContextResolver();
         resolver.setSupportedLocales(Arrays.asList(
-                Locale.forLanguageTag(AppLocale.ES.getCode()),
-                Locale.forLanguageTag(AppLocale.EN.getCode())));
-        resolver.setDefaultLocale(Locale.forLanguageTag(AppLocale.ES.getCode()));
+                AppLocale.ES.toLocale(),
+                AppLocale.EN.toLocale()));
+        resolver.setDefaultLocale(AppLocale.ES.toLocale());
         return resolver;
     }
 
@@ -262,7 +262,8 @@ public class WebConfig implements WebMvcConfigurer {
     private DatabasePopulator databasePopulator() {
         final ResourceDatabasePopulator populator = new ResourceDatabasePopulator();
         populator.addScript(new ClassPathResource("sql/schema.sql"));
-        // schema.sql seeds catalog data with accented names (the CABA neighborhoods);
+        populator.addScript(new ClassPathResource("sql/data.sql"));
+        // data.sql seeds catalog data with accented names (the CABA neighborhoods);
         // read it as UTF-8 instead of the platform default so they are not mangled.
         populator.setSqlScriptEncoding(StandardCharsets.UTF_8.name());
         return populator;
@@ -309,18 +310,7 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(verificationInterceptor)
-                .addPathPatterns("/**")
-                .excludePathPatterns(
-                    "/not-verified",
-                    "/login",
-                    "/register",
-                    "/forgot-password",
-                    "/reset-password",
-                    "/send-verification-email",
-                    "/verification-status",
-                    "/verify-email",
-                    "/assets/**"
-                );
+        // Every path: the interceptor itself skips requests with no page or no signed-in user.
+        registry.addInterceptor(notificationsInterceptor).addPathPatterns("/**");
     }
 }

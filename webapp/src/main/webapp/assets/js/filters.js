@@ -41,7 +41,9 @@
 
   // Clicking the number turns it into an input: what is typed becomes the new
   // slider ceiling (not just its position), so prices above the default ceiling
-  // can be searched. It travels in the URL as priceCeiling.
+  // can be searched. It travels in the URL as priceCeiling, which the server
+  // rejects unless it is above the floor and within the input's max, so the
+  // typed value is kept inside those bounds.
   var editingPrice = false;
   function openPriceEdit() {
     editingPrice = false;
@@ -57,7 +59,8 @@
 
     var floor = Number($price.min);
     var typed = Number($priceInput.value);
-    if (!isFinite(typed) || typed < floor) typed = floor;
+    if (!isFinite(typed) || typed <= floor) typed = floor + Number($price.step);
+    typed = Math.min(typed, Number($priceInput.max));
 
     $price.max = typed;
     $price.value = typed;
@@ -93,6 +96,54 @@
       $toggleFilters.setAttribute("aria-expanded", String(!open));
       $filtersBody.setAttribute("data-collapsed", String(open));
       $toggleFiltersLabel.textContent = open ? $toggleFilters.dataset.showLabel : $toggleFilters.dataset.hideLabel;
+    });
+  }
+
+  // -------------------------------------------------------------------
+  // Following the scroll. A panel that fits in the viewport stays pinned
+  // whole at the stylesheet's offset. A taller one scrolls with the page
+  // until its bottom edge shows and sticks there; scrolling back up, it
+  // scrolls until its top edge shows and sticks there. Sticky positioning
+  // only clamps the top edge, so the script moves that offset by however
+  // much the page scrolled, within [viewport - panel - gap, gap].
+  // -------------------------------------------------------------------
+  var $filters = document.querySelector(".paw-filters");
+  if ($filters) {
+    var stickyGap = parseFloat(getComputedStyle($filters).top) || 0;
+    var stickyTop = stickyGap;
+    var lastScrollY = window.scrollY;
+    var placeFilters = function () {
+      var lowest = Math.min(stickyGap, window.innerHeight - $filters.offsetHeight - stickyGap);
+      stickyTop = Math.max(lowest, Math.min(stickyGap, stickyTop - (window.scrollY - lastScrollY)));
+      lastScrollY = window.scrollY;
+      $filters.style.top = stickyTop + "px";
+    };
+    window.addEventListener("scroll", placeFilters, { passive: true });
+    window.addEventListener("resize", placeFilters);
+    // Collapsing the panel or opening the price input changes its height.
+    if (window.ResizeObserver) new ResizeObserver(placeFilters).observe($filters);
+  }
+
+  // -------------------------------------------------------------------
+  // Categories popover: the count of checked boxes shows on the closed
+  // button, and it closes on an outside click or Escape like the selects.
+  // -------------------------------------------------------------------
+  var $categories = document.getElementById("filter-categories");
+  var $categoriesCount = document.getElementById("filter-categories-count");
+  if ($categories && $categoriesCount) {
+    $categories.addEventListener("change", function () {
+      var checked = $categories.querySelectorAll("input:checked").length;
+      $categoriesCount.textContent = checked;
+      $categoriesCount.hidden = checked === 0;
+    });
+    document.addEventListener("click", function (e) {
+      if (!$categories.contains(e.target)) $categories.open = false;
+    });
+    $categories.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") {
+        $categories.open = false;
+        $categories.querySelector("summary").focus();
+      }
     });
   }
 

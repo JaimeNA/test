@@ -5,6 +5,7 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -38,6 +39,7 @@ import ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException;
 import ar.edu.itba.paw.model.exceptions.CertificateNotFoundException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.FavoriteAlreadyExistsException;
+import ar.edu.itba.paw.model.exceptions.InvalidAdvanceDaysException;
 import ar.edu.itba.paw.model.exceptions.SelfFavoriteException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
@@ -63,6 +65,7 @@ public class TutorServiceImpl implements TutorService {
 
     private final TutorDao tutorDao;
     private final UserService userService;
+    private final RoleService roleService;
     private final NeighborhoodService neighborhoodService;
     private final LanguageNameMatcher languageNameMatcher;
     private final ReviewService reviewService;
@@ -71,12 +74,14 @@ public class TutorServiceImpl implements TutorService {
     @Autowired
     public TutorServiceImpl(final TutorDao tutorDao,
             final UserService userService,
+            final RoleService roleService,
             final NeighborhoodService neighborhoodService,
             final LanguageNameMatcher languageNameMatcher,
             final ReviewService reviewService,
             final CertificateService certificateService) {
         this.tutorDao = tutorDao;
         this.userService = userService;
+        this.roleService = roleService;
         this.neighborhoodService = neighborhoodService;
         this.languageNameMatcher = languageNameMatcher;
         this.reviewService = reviewService;
@@ -89,12 +94,14 @@ public class TutorServiceImpl implements TutorService {
         // tutor_profiles.tutor_id is the user's own id (1:1, no surrogate),
         // so a second publish would otherwise reach the DAO and blow up on
         // the primary key: catch it here as the domain rule it actually is.
-        if (tutorDao.findPublishedById(userId).isPresent()) {
+        // A paused profile still holds that key, so it counts as well.
+        if (tutorDao.findById(userId).isPresent()) {
             throw new AlreadyTutorException(userId);
         }
         requireNoRepeatedLanguage(publication.getLanguages());
         requireAtMostMaxCategories(publication.getCategories());
         requireCertificatesOfOfferedLanguages(publication);
+        requireValidAdvanceDays(publication.getMinAdvanceDays(), publication.getMaxAdvanceDays());
 
         // assignRole doubles as the existence check: it throws UserNotFoundException
         // for an unknown id, so no separate lookup is needed.
@@ -116,7 +123,9 @@ public class TutorServiceImpl implements TutorService {
                 PUBLISHED_ON_CREATION,
                 Tutor.DEFAULT_MINUTES_PER_CLASS,
                 publication.getModalities(),
-                neighborhood);
+                neighborhood,
+                publication.getMinAdvanceDays(),
+                publication.getMaxAdvanceDays());
 
         tutorDao.createLanguages(tutor.getId(), publication.getLanguages(),
                 publication.getHourlyRate(), TutorLanguage.DEFAULT_CURRENCY);
@@ -168,6 +177,16 @@ public class TutorServiceImpl implements TutorService {
             if (!offered.contains(language)) {
                 throw new CertificateLanguageNotOfferedException(language);
             }
+        }
+    }
+
+    private static void requireValidAdvanceDays(final int minAdvanceDays, final int maxAdvanceDays) {
+        if (minAdvanceDays < Tutor.MIN_ADVANCE_DAYS_LOWER_LIMIT
+                || minAdvanceDays > Tutor.MIN_ADVANCE_DAYS_UPPER_LIMIT
+                || maxAdvanceDays < Tutor.MAX_ADVANCE_DAYS_LOWER_LIMIT
+                || maxAdvanceDays > Tutor.MAX_ADVANCE_DAYS_UPPER_LIMIT
+                || minAdvanceDays > maxAdvanceDays) {
+            throw new InvalidAdvanceDaysException(minAdvanceDays, maxAdvanceDays);
         }
     }
 
@@ -248,19 +267,60 @@ public class TutorServiceImpl implements TutorService {
     public Tutor getPublishedById(final long tutorId) {
         final Tutor tutor = tutorDao.findPublishedById(tutorId)
                 .orElseThrow(() -> new TutorNotFoundException(tutorId));
+        return withRating(tutor);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Tutor getById(final long tutorId) {
+        return withRating(requireProfile(tutorId));
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Tutor getVisibleById(final long tutorId, final Long viewerId) {
+        return withRating(requireVisible(tutorId, viewerId));
+    }
+
+    /** A paused profile is hidden from everyone but its own tutor. */
+    private Tutor requireVisible(final long tutorId, final Long viewerId) {
+        return tutorDao.findById(tutorId)
+                .filter(tutor -> tutor.isPublished() || Objects.equals(viewerId, tutorId))
+                .orElseThrow(() -> new TutorNotFoundException(tutorId));
+    }
+
+    private Tutor requireProfile(final long tutorId) {
+        return tutorDao.findById(tutorId).orElseThrow(() -> new TutorNotFoundException(tutorId));
+    }
+
+    private Tutor withRating(final Tutor tutor) {
         return tutor.toBuilder()
-                .rating(reviewService.getSummary(tutorId))
+                .rating(reviewService.getSummary(tutor.getId()))
                 .build();
     }
 
     @Transactional
     @Override
+    public void pausePublication(final long tutorId) {
+        tutorDao.updatePublished(requireProfile(tutorId), false);
+        LOGGER.info("Tutor publication paused: tutorId={}", tutorId);
+    }
+
+    @Transactional
+    @Override
+    public void resumePublication(final long tutorId) {
+        tutorDao.updatePublished(requireProfile(tutorId), true);
+        LOGGER.info("Tutor publication resumed: tutorId={}", tutorId);
+    }
+
+    @Transactional
+    @Override
     public Tutor updateProfile(final long tutorId, final TutorPublicationDTO publication) {
-        final Tutor current = tutorDao.findPublishedById(tutorId)
-                .orElseThrow(() -> new TutorNotFoundException(tutorId));
+        final Tutor current = requireProfile(tutorId);
         requireNoRepeatedLanguage(publication.getLanguages());
         requireAtMostMaxCategories(publication.getCategories());
         requireCertificatesOfOfferedLanguages(publication);
+        requireValidAdvanceDays(publication.getMinAdvanceDays(), publication.getMaxAdvanceDays());
 
         final Neighborhood neighborhood = resolveNeighborhood(publication.getEffectiveNeighborhoodId());
 
@@ -270,7 +330,8 @@ public class TutorServiceImpl implements TutorService {
                 : userService.findById(tutorId).orElseThrow(() -> new UserNotFoundException(tutorId));
 
         tutorDao.updateProfile(tutorId, current.getHeadline(), publication.getPresentation(),
-                publication.getModalities(), neighborhood);
+                publication.getModalities(), neighborhood,
+                publication.getMinAdvanceDays(), publication.getMaxAdvanceDays());
 
         final int deletedCertificates = updateLanguagesAndCertificates(current, publication);
 
@@ -284,8 +345,7 @@ public class TutorServiceImpl implements TutorService {
                 + "certificatesDeleted={}, ranges={}", tutorId, publication.getLanguages().size(),
                 publication.getCertificates().size(), deletedCertificates, availability.size());
 
-        return tutorDao.findPublishedById(tutorId)
-                .orElseThrow(() -> new TutorNotFoundException(tutorId))
+        return requireProfile(tutorId)
                 .toBuilder()
                 .user(account)
                 .build();
@@ -352,9 +412,8 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional(readOnly = true)
     @Override
-    public Certificate getCertificate(final long tutorId, final Language language) {
-        final Tutor tutor = tutorDao.findPublishedById(tutorId)
-                .orElseThrow(() -> new TutorNotFoundException(tutorId));
+    public Certificate getCertificate(final long tutorId, final Language language, final Long viewerId) {
+        final Tutor tutor = requireVisible(tutorId, viewerId);
         final TutorLanguage certified = tutor.findLanguage(language)
                 .filter(TutorLanguage::hasCertificate)
                 .orElseThrow(() -> new CertificateNotFoundException(tutorId, language));
@@ -396,6 +455,17 @@ public class TutorServiceImpl implements TutorService {
     public void removeFavorite(final User student, final Tutor tutor) {
         tutorDao.removeFavorite(student, tutor);
         LOGGER.info("Tutor unfavorited: studentId={}, tutorId={}", student.getUserId(), tutor.getId());
+    }
+    
+    @Transactional
+    @Override
+    public void delete(long tutorId) {
+        if (!tutorDao.delete(tutorId)) {
+            throw new TutorNotFoundException(tutorId); 
+        }
+
+        // Remove the TUTOR role from the user
+        roleService.remove(tutorId, Role.TUTOR);
     }
 
     @Transactional(readOnly = true)

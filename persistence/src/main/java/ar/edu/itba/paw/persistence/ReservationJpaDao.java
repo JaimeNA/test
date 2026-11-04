@@ -3,6 +3,7 @@ package ar.edu.itba.paw.persistence;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Map;
 import java.util.List;
 import java.util.Objects;
@@ -11,6 +12,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
+import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
 import javax.persistence.TypedQuery;
 import javax.persistence.Query;
@@ -118,14 +120,17 @@ public class ReservationJpaDao implements ReservationDao {
 
         final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
 
-        // +1: load the entities with the tutor fetched, restore order via map
+        // +1: load the entities with the tutor, its user and its languages fetched, restore order via map
         final Map<Long, Reservation> byId = em.createQuery("""
-                SELECT r FROM Reservation r
-                JOIN FETCH r.tutor
+                SELECT DISTINCT r FROM Reservation r
+                JOIN FETCH r.tutor t
+                JOIN FETCH t.user
+                LEFT JOIN FETCH t.languages
                 WHERE r.reservationId IN :ids
                 """, Reservation.class)
             .setParameter("ids", ids)
-            .getResultStream()
+            .getResultList()
+            .stream()
             .collect(Collectors.toMap(Reservation::getReservationId, Function.identity()));
 
         final List<Reservation> items = ids.stream()
@@ -168,14 +173,16 @@ public class ReservationJpaDao implements ReservationDao {
 
         final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
 
-        // +1: load the entities with the student fetched, restore order via map
+        // +1: load the entities with the student and the languages they study fetched, restore order via map
         final Map<Long, Reservation> byId = em.createQuery("""
-                SELECT r FROM Reservation r
-                JOIN FETCH r.student
+                SELECT DISTINCT r FROM Reservation r
+                JOIN FETCH r.student s
+                LEFT JOIN FETCH s.languages
                 WHERE r.reservationId IN :ids
                 """, Reservation.class)
             .setParameter("ids", ids)
-            .getResultStream()
+            .getResultList()
+            .stream()
             .collect(Collectors.toMap(Reservation::getReservationId, Function.identity()));
 
         final List<Reservation> items = ids.stream()
@@ -241,14 +248,30 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     public List<Reservation> findActiveByTutorIdBetween(final long tutorId, final OffsetDateTime from,
                                                          final OffsetDateTime to) {
-        return em.createQuery(
-                "SELECT r FROM Reservation r WHERE r.tutor.id = :tutorId AND r.state IN :states "
-                + "AND r.timeStart < :to AND r.timeEnd > :from ORDER BY r.timeStart ASC", Reservation.class)
+        final StringBuilder jpql = new StringBuilder(
+                "SELECT r FROM Reservation r "
+                + "JOIN FETCH r.tutor t "
+                + "JOIN FETCH t.user "
+                + "JOIN FETCH r.student "
+                + "WHERE r.tutor.id = :tutorId AND r.state IN :states AND r.timeEnd > :from");
+        if (to != null) {
+            jpql.append(" AND r.timeStart < :to");
+        }
+        jpql.append(" ORDER BY r.timeStart ASC, r.reservationId ASC");
+
+        final TypedQuery<Reservation> query = em.createQuery(jpql.toString(), Reservation.class)
                 .setParameter("tutorId", tutorId)
                 .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
-                .setParameter("from", from)
-                .setParameter("to", to)
-                .getResultList();
+                .setParameter("from", from);
+        if (to != null) {
+            query.setParameter("to", to);
+        }
+        return query.getResultList();
+    }
+
+    @Override
+    public List<Reservation> findActiveByTutorIdFrom(final long tutorId, final OffsetDateTime from) {
+        return findActiveByTutorIdBetween(tutorId, from, null);
     }
 
     @Override
@@ -288,6 +311,9 @@ public class ReservationJpaDao implements ReservationDao {
         // +1: load the entities, restore order via map
         final Map<Long, Reservation> byId = em.createQuery("""
                         SELECT r FROM Reservation r
+                        JOIN FETCH r.tutor t
+                        JOIN FETCH t.user
+                        JOIN FETCH r.student
                         WHERE r.id IN :ids
                         """, Reservation.class)
                 .setParameter("ids", ids)
@@ -312,7 +338,7 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     public boolean hasOverlappingReservation(final long tutorId, final OffsetDateTime timeStart,
                                              final OffsetDateTime timeEnd) {
-        final Long count = (Long) em.createQuery(
+        final long count = (Long) em.createQuery(
                 "SELECT COUNT(r) FROM Reservation r WHERE r.tutor.id = :tutorId AND r.state <> :cancelled "
                 + "AND r.timeStart < :timeEnd AND r.timeEnd > :timeStart")
                 .setParameter("tutorId", tutorId)
@@ -332,9 +358,81 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
-    public void recordClass(final long reservationId, final long tutorId, final long studentId,
-                            final OffsetDateTime timeEnd) {
-        em.persist(new ClassRecord(reservationId, tutorId, studentId, timeEnd));
+    public List<Reservation> findStalePending(final OffsetDateTime cutoff) {
+        // 1: the ids, locked and without joins. A FOR UPDATE over a JOIN FETCH
+        // would also lock tutor_profiles and users, in the opposite order to
+        // createReservation / lockForBooking, and block unrelated profile writes.
+        final List<Long> ids = em.createQuery(
+                "SELECT r.reservationId FROM Reservation r WHERE r.state = :pending AND r.createdAt < :cutoff "
+                + "ORDER BY r.reservationId", Long.class)
+                .setParameter("pending", ReservationState.PENDING)
+                .setParameter("cutoff", cutoff)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultList();
+
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+
+        // +1: the entities with their people, no lock (step 1 already holds the rows).
+        final Map<Long, Reservation> byId = em.createQuery("""
+                SELECT r FROM Reservation r
+                JOIN FETCH r.tutor t
+                JOIN FETCH t.user
+                JOIN FETCH r.student
+                WHERE r.reservationId IN :ids
+                """, Reservation.class)
+                .setParameter("ids", ids)
+                .getResultStream()
+                .collect(Collectors.toMap(Reservation::getReservationId, Function.identity()));
+
+        return ids.stream().map(byId::get).filter(Objects::nonNull).collect(Collectors.toList());
+    }
+
+    @Override
+    public void recordClass(final Reservation reservation) {
+        em.persist(new ClassRecord(reservation));
+    }
+
+    @Override
+    public List<ClassRecord> findCompletedAwaitingReviewPrompt(final OffsetDateTime now, final int limit) {
+        // 1: the ids, locked and without joins (same reason as findStalePending).
+        final List<Long> ids = em.createQuery(
+                "SELECT c.reservationId FROM ClassRecord c WHERE c.reviewPromptedAt IS NULL AND c.timeEnd <= :now "
+                + "ORDER BY c.timeEnd, c.reservationId", Long.class)
+                .setParameter("now", now)
+                .setMaxResults(limit)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultList();
+
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+
+        // +1: the entities with tutor and student, restore order via map.
+        final Map<Long, ClassRecord> byId = em.createQuery("""
+                SELECT c FROM ClassRecord c
+                JOIN FETCH c.tutor
+                JOIN FETCH c.student
+                WHERE c.reservationId IN :ids
+                """, ClassRecord.class)
+                .setParameter("ids", ids)
+                .getResultStream()
+                .collect(Collectors.toMap(ClassRecord::getReservationId, Function.identity()));
+
+        return ids.stream().map(byId::get).filter(Objects::nonNull).collect(Collectors.toList());
+    }
+
+    @Override
+    public void markReviewPrompted(final Collection<ClassRecord> records, final OffsetDateTime now) {
+        if (records.isEmpty()) {
+            return;
+        }
+        final List<Long> ids = records.stream().map(ClassRecord::getReservationId).collect(Collectors.toList());
+        em.createQuery("UPDATE ClassRecord c SET c.reviewPromptedAt = :now WHERE c.reservationId IN :ids")
+                .setParameter("now", now)
+                .setParameter("ids", ids)
+                .executeUpdate();
     }
 
     @Override
@@ -347,9 +445,9 @@ public class ReservationJpaDao implements ReservationDao {
 
     @Override
     public boolean hasCompletedClass(final long studentId, final long tutorId, final OffsetDateTime now) {
-        final Long count = (Long) em.createQuery(
+        final long count = (Long) em.createQuery(
                 "SELECT COUNT(c) FROM ClassRecord c "
-                + "WHERE c.studentId = :studentId AND c.tutorId = :tutorId AND c.timeEnd <= :now")
+                + "WHERE c.student.userId = :studentId AND c.tutor.userId = :tutorId AND c.timeEnd <= :now")
                 .setParameter("studentId", studentId)
                 .setParameter("tutorId", tutorId)
                 .setParameter("now", now)

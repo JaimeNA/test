@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import java.time.LocalDate;
 import java.time.ZoneId;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -7,7 +8,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.ModelAndView;
 
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.Review;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.ReviewService;
 import ar.edu.itba.paw.services.TutorService;
@@ -67,7 +70,17 @@ class TutorDetailView {
 
     /** The GET: the review form (if any) is loaded fresh, prefilled from the viewer's own review. */
     ModelAndView of(final long tutorId, final ZoneId viewerZone, final User viewer, final int reviewPage) {
-        return of(tutorId, viewerZone, viewer, reviewPage, null);
+        return of(tutorId, viewerZone, viewer, reviewPage, null, null);
+    }
+
+    ModelAndView of(final long tutorId, final ZoneId viewerZone, final User viewer, final int reviewPage,
+                    final LocalDate requestedWeek) {
+        return of(tutorId, viewerZone, viewer, reviewPage, null, requestedWeek);
+    }
+
+    ModelAndView of(final long tutorId, final ZoneId viewerZone, final User viewer, final int reviewPage,
+                    final ReviewForm boundForm) {
+        return of(tutorId, viewerZone, viewer, reviewPage, boundForm, null);
     }
 
     /**
@@ -76,17 +89,11 @@ class TutorDetailView {
      * ({@code boundForm}), so the student's typed rating/comment and the
      * field errors survive the re-render instead of being overwritten by a
      * freshly loaded one.
-     *
-     * Which days the grids cover is the service's call, not this view's:
-     * {@link ReservationService#getBookingCalendar} draws both grids on the
-     * viewer's clock, for the seven days that start tomorrow (the viewer's
-     * tomorrow), and hands back the tutor it resolved along with them — the
-     * same {@code Tutor} instance the rating summary is already composed
-     * onto, which is also what the favorite check receives.
      */
     ModelAndView of(final long tutorId, final ZoneId viewerZone, final User viewer, final int reviewPage,
-                    final ReviewForm boundForm) {
-        final BookingCalendarDTO calendar = reservationService.getBookingCalendar(tutorId, viewerZone);
+                    final ReviewForm boundForm, final java.time.LocalDate requestedWeek) {
+        final Long viewerId = viewer == null ? null : viewer.getUserId();
+        final BookingCalendarDTO calendar = reservationService.getBookingCalendar(tutorId, viewerId, viewerZone, requestedWeek);
 
         final boolean canReview = viewer != null && reviewService.canReview(viewer.getUserId(), tutorId);
 
@@ -95,14 +102,25 @@ class TutorDetailView {
         final boolean favorite = viewer != null && viewer.getUserId() != tutorId
                 && tutorService.isFavorite(viewer, calendar.getTutor());
 
+        // If the user is logged in, don't show the reported reviews
+        final PageDTO<Review> reviews = viewer == null ? 
+            reviewService.getReviews(tutorId, reviewPage, REVIEWS_PAGE_SIZE) :
+            reviewService.getReviewsNotReportedByUser(tutorId, viewerId, reviewPage, REVIEWS_PAGE_SIZE);
+
         return new ModelAndView(VIEW_NAME)
                 .addObject("tutor", calendar.getTutor())
                 .addObject(FAVORITE_ATTRIBUTE, favorite)
+                .addObject("calendar", calendar)
                 .addObject(AVAILABILITY_ATTRIBUTE, calendar.getAvailability())
                 .addObject(BOOKED_ATTRIBUTE, calendar.getBooked())
                 .addObject(RECURRING_BOOKED_ATTRIBUTE, calendar.getRecurringBooked())
                 .addObject(EFFECTIVE_RECURRING_BOOKED_ATTRIBUTE, calendar.getEffectiveRecurringBooked())
-                .addObject(REVIEWS_ATTRIBUTE, reviewService.getReviews(tutorId, reviewPage, REVIEWS_PAGE_SIZE))
+                .addObject("currentWeek", calendar.getCurrentWeek())
+                .addObject("prevWeek", calendar.getPrevWeek())
+                .addObject("nextWeek", calendar.getNextWeek())
+                .addObject("hasPrevWeek", calendar.hasPrevWeek())
+                .addObject("hasNextWeek", calendar.hasNextWeek())
+                .addObject(REVIEWS_ATTRIBUTE, reviews)
                 .addObject(CAN_REVIEW_ATTRIBUTE, canReview)
                 .addObject(REVIEW_FORM_ATTRIBUTE, reviewForm);
     }

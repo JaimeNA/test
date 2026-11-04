@@ -1,6 +1,7 @@
--- Parla's production schema. Runs once when deploying on an empty database
--- (PersistenceConfig#dataSourceInitializer). Structural DDL only: data
--- migrations never run as application startup logic.
+-- Parla's production schema. Runs on every startup (WebConfig's
+-- DataSourceInitializer) and only creates what is missing. Structural DDL
+-- only: catalog data lives in data.sql, and data migrations never run as
+-- application startup logic.
 
 -- images has no FK of its own, so it goes first: users.profile_image_id
 -- (H7.1) references it inline.
@@ -44,7 +45,8 @@ CREATE TABLE IF NOT EXISTS users (
     -- validated in the service, not the database.
     native_language_code VARCHAR(8),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-	enabled BOOLEAN NOT NULL DEFAULT false
+	enabled BOOLEAN NOT NULL DEFAULT false,
+	reminder_mails BOOLEAN NOT NULL DEFAULT true
 );
 
 CREATE TABLE IF NOT EXISTS roles (
@@ -76,10 +78,15 @@ CREATE TABLE IF NOT EXISTS tutor_profiles (
     presentation TEXT,
     published BOOLEAN NOT NULL DEFAULT FALSE,
     minutes_per_class SMALLINT NOT NULL CHECK (minutes_per_class > 0),
+    min_advance_days INT NOT NULL DEFAULT 1,
+    max_advance_days INT NOT NULL DEFAULT 30,
     -- Only meaningful if the tutor offers the PRESENCIAL modality (see
     -- tutor_modalities): a single neighborhood, even when offering both.
     neighborhood_id BIGINT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT tutor_profiles_min_advance_check CHECK (min_advance_days >= 1 AND min_advance_days <= 30),
+    CONSTRAINT tutor_profiles_max_advance_check CHECK (max_advance_days >= 1 AND max_advance_days <= 365),
+    CONSTRAINT tutor_profiles_advance_days_order CHECK (min_advance_days <= max_advance_days),
 	FOREIGN KEY(tutor_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE,
 	FOREIGN KEY(neighborhood_id) REFERENCES neighborhoods(neighborhood_id) ON DELETE RESTRICT
 );
@@ -179,29 +186,14 @@ CREATE TABLE IF NOT EXISTS availability_rules (
     CHECK (valid_until IS NULL OR valid_until >= valid_from)
 );
 
-CREATE TABLE IF NOT EXISTS tutor_availabilty_exceptions (
-    exception_id BIGSERIAL PRIMARY KEY,
-    tutor_id BIGINT NOT NULL,
-    exception_date DATE NOT NULL,
-    time_start TIME NOT NULL,
-    time_end TIME NOT NULL,
-    rationale TEXT,
-    FOREIGN KEY(tutor_id) REFERENCES tutor_profiles(tutor_id) ON UPDATE CASCADE ON DELETE CASCADE,
-    CHECK (
-        (time_start IS NULL AND time_end IS NULL)
-        OR
-        (time_start IS NOT NULL AND time_end IS NOT NULL AND time_end > time_start)
-    )
-);
-
 -- currency is VARCHAR, not CHAR, same reason as tutor_languages.currency
 -- above: Hibernate's schema validation rejects CHAR for a String field. A
 -- database created with CHAR(3) is converted by
 -- migration-013-reservations-currency-varchar.sql.
 CREATE TABLE IF NOT EXISTS reservations (
     reservation_id BIGSERIAL PRIMARY KEY,
-    tutor_id BIGINT NOT NULL REFERENCES users (user_id),
-    student_id BIGINT NOT NULL REFERENCES users (user_id),
+    tutor_id BIGINT NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+    student_id BIGINT NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
     language_code VARCHAR(8) NOT NULL,
     availability_id BIGINT,
     time_start TIMESTAMPTZ NOT NULL,
@@ -244,7 +236,33 @@ CREATE TABLE IF NOT EXISTS class_records (
     reservation_id BIGINT PRIMARY KEY,
     tutor_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
     student_id BIGINT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-    time_end TIMESTAMPTZ NOT NULL
+    time_end TIMESTAMPTZ NOT NULL,
+    -- When the student was invited to review this class (see ReservationDao);
+    -- NULL until the invitation went out. A database created before this
+    -- column gets it from migration-019-notifications.sql.
+    review_prompted_at TIMESTAMPTZ
+);
+
+-- In-app notifications (the bell). reservation_id / recurring_reservation_id
+-- have no foreign key on purpose: cancelling or expiring a reservation
+-- deletes its row and the notification about it has to survive. Owned by
+-- NotificationDao.
+CREATE TABLE IF NOT EXISTS notifications (
+    notification_id BIGSERIAL PRIMARY KEY,
+    recipient_id BIGINT NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+    actor_id BIGINT NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+    type VARCHAR(40) NOT NULL,
+    reservation_id BIGINT,
+    recurring_reservation_id BIGINT,
+    class_time TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    read_at TIMESTAMPTZ,
+    CHECK (type IN ('RESERVATION_REQUESTED', 'RESERVATION_CONFIRMED', 'RESERVATION_REJECTED',
+                    'RESERVATION_CANCELLED_BY_TUTOR', 'RESERVATION_CANCELLED_BY_STUDENT',
+                    'RESERVATION_REMINDER_STUDENT', 'RESERVATION_REMINDER_TUTOR',
+                    'REQUEST_EXPIRED_STUDENT', 'REQUEST_EXPIRED_TUTOR',
+                    'CLASS_COMPLETED_REVIEW', 'REVIEW_RECEIVED')),
+    CHECK (reservation_id IS NULL OR recurring_reservation_id IS NULL)
 );
 
 CREATE TABLE IF NOT EXISTS reviews (
@@ -271,6 +289,15 @@ CREATE TABLE IF NOT EXISTS tokens (
 	FOREIGN KEY(user_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS review_reports (
+	review_report_id BIGSERIAL PRIMARY KEY,
+	review_id BIGINT NOT NULL,
+	reporter_user_id BIGINT NOT NULL,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	FOREIGN KEY(review_id) REFERENCES reviews(review_id) ON UPDATE CASCADE ON DELETE CASCADE,
+	FOREIGN KEY(reporter_user_id) REFERENCES users(user_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
+
 CREATE INDEX IF NOT EXISTS idx_tutor_profiles_published
     ON tutor_profiles (published);
 
@@ -286,9 +313,6 @@ CREATE INDEX IF NOT EXISTS idx_availability_rules_tutor_id
 CREATE INDEX IF NOT EXISTS idx_availability_rules_search
     ON availability_rules (tutor_id, weekday, valid_from, valid_until);
 
-CREATE INDEX IF NOT EXISTS idx_exceptions_tutor_date
-    ON tutor_availabilty_exceptions (tutor_id, exception_date);
-
 CREATE INDEX IF NOT EXISTS idx_reservations_tutor_time
     ON reservations (tutor_id, time_start, time_end);
 
@@ -301,6 +325,9 @@ CREATE INDEX IF NOT EXISTS idx_reservations_availability_id
 CREATE INDEX IF NOT EXISTS idx_class_records_student_tutor
     ON class_records (student_id, tutor_id);
 
+CREATE INDEX IF NOT EXISTS idx_notifications_recipient_created
+    ON notifications (recipient_id, created_at DESC, notification_id DESC);
+
 CREATE INDEX IF NOT EXISTS idx_reviews_tutor_updated
     ON reviews (tutor_id, updated_at DESC);
 
@@ -312,43 +339,3 @@ CREATE INDEX IF NOT EXISTS idx_recurring_reservations_student_id
 
 CREATE INDEX IF NOT EXISTS idx_recurring_reservations_tutor_weekday
     ON recurring_reservations (tutor_id, weekday);
-
--- Role catalog: without these two rows the app does not start in a working
--- state. Catalog data, not test data, which is why it lives in the schema.
--- DataSourceInitializer runs this script on every startup (not only on the
--- first deploy), so the insert has to be idempotent. "WHERE NOT EXISTS"
--- instead of "ON CONFLICT" because this same schema.sql also runs against
--- HSQLDB in the tests, which does not support ON CONFLICT even in Postgres
--- syntax mode. The FROM (VALUES ...) is there because, unlike Postgres,
--- HSQLDB does not allow a SELECT without FROM.
-INSERT INTO roles (role_name)
-SELECT 'ROLE_STUDENT' FROM (VALUES (0)) AS dummy (x)
-WHERE NOT EXISTS (SELECT 1 FROM roles WHERE role_name = 'ROLE_STUDENT');
-
-INSERT INTO roles (role_name)
-SELECT 'ROLE_TUTOR' FROM (VALUES (0)) AS dummy (x)
-WHERE NOT EXISTS (SELECT 1 FROM roles WHERE role_name = 'ROLE_TUTOR');
-
--- Neighborhood catalog for CABA (48, alphabetical order = id order). Same
--- criterion as roles: catalog data in the schema, idempotent insert. Seeded
--- whole only if the table is empty; if it already has rows it is left alone.
--- Source: official GCBA names (data.buenosaires.gob.ar/dataset/barrios).
--- TRIM on the name: HSQLDB types the VALUES column as CHAR(n) (n = the longest
--- string) and pads with spaces; without the TRIM the rows keep the padding.
--- On Postgres the TRIM is a no-op (the literals are already unpadded text).
-INSERT INTO neighborhoods (neighborhood_id, name)
-SELECT v.id, TRIM(v.name) FROM (VALUES
-    (1, 'Agronomía'), (2, 'Almagro'), (3, 'Balvanera'), (4, 'Barracas'),
-    (5, 'Belgrano'), (6, 'Boedo'), (7, 'Caballito'), (8, 'Chacarita'),
-    (9, 'Coghlan'), (10, 'Colegiales'), (11, 'Constitución'), (12, 'Flores'),
-    (13, 'Floresta'), (14, 'La Boca'), (15, 'La Paternal'), (16, 'Liniers'),
-    (17, 'Mataderos'), (18, 'Monserrat'), (19, 'Monte Castro'), (20, 'Nueva Pompeya'),
-    (21, 'Núñez'), (22, 'Palermo'), (23, 'Parque Avellaneda'), (24, 'Parque Chacabuco'),
-    (25, 'Parque Chas'), (26, 'Parque Patricios'), (27, 'Puerto Madero'), (28, 'Recoleta'),
-    (29, 'Retiro'), (30, 'Saavedra'), (31, 'San Cristóbal'), (32, 'San Nicolás'),
-    (33, 'San Telmo'), (34, 'Vélez Sarsfield'), (35, 'Versalles'), (36, 'Villa Crespo'),
-    (37, 'Villa del Parque'), (38, 'Villa Devoto'), (39, 'Villa General Mitre'), (40, 'Villa Lugano'),
-    (41, 'Villa Luro'), (42, 'Villa Ortúzar'), (43, 'Villa Pueyrredón'), (44, 'Villa Real'),
-    (45, 'Villa Riachuelo'), (46, 'Villa Santa Rita'), (47, 'Villa Soldati'), (48, 'Villa Urquiza')
-) AS v (id, name)
-WHERE NOT EXISTS (SELECT 1 FROM neighborhoods);

@@ -165,6 +165,25 @@ a.paw-btn { display: inline-block; text-decoration: none; text-align: center; }
     border-color: transparent;
 }
 
+/* link-style button on a colored background (teal panels, review cards):
+   .paw-btn-link's muted brown is unreadable there. */
+.paw-btn-link-oncolor {
+    color: var(--paw-cream);
+    opacity: 0.7;
+}
+.paw-btn-link-oncolor:hover:not(:disabled),
+.paw-btn-link-oncolor:focus-visible {
+    color: var(--paw-gold);
+    opacity: 1;
+}
+.paw-btn-link-oncolor:focus-visible {
+    outline: 2px solid var(--paw-gold);
+    outline-offset: 2px;
+}
+
+.paw-review-report-form { margin: 8px 0 0; }
+.paw-review-report-form .paw-btn { padding: 0; }
+
 /* ---------- Input ---------- */
 .paw-field {
     display: flex;
@@ -271,6 +290,79 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
     color: var(--paw-ink);
     box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 }
+/* Week navigation bar above calendar grid */
+.paw-calendar-week-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 14px 0 10px;
+    padding: 0 2px;
+    width: 100%;
+}
+.paw-calendar-nav-col {
+    display: flex;
+    align-items: center;
+    flex: 1;
+}
+.paw-calendar-nav-left {
+    justify-content: flex-start;
+}
+.paw-calendar-nav-center {
+    justify-content: center;
+    flex: 2;
+}
+.paw-calendar-nav-right {
+    justify-content: flex-end;
+}
+.paw-calendar-week-range {
+    font-family: var(--paw-font-sans);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--paw-cream);
+    letter-spacing: 0.02em;
+    text-align: center;
+}
+.paw-calendar-arrow-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 8px;
+    color: var(--paw-cream);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    cursor: pointer;
+}
+.paw-calendar-arrow-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.4);
+    color: var(--paw-cream);
+    transform: translateY(-1px);
+}
+.paw-calendar-arrow-btn:active {
+    transform: translateY(0);
+}
+.paw-calendar-arrow-icon {
+    font-size: 15px;
+    line-height: 1;
+}
+@media (max-width: 600px) {
+    .paw-calendar-arrow-label {
+        display: none;
+    }
+    .paw-calendar-arrow-btn {
+        padding: 6px 10px;
+    }
+}
+.paw-mode-recurring .paw-calendar-week-nav,
+.paw-tutor-panel.paw-mode-recurring .paw-calendar-week-nav {
+    display: none !important;
+}
 .paw-slotgrid-title { font-size: 16px; font-weight: 600; margin: 0; color: inherit; }
 .paw-slotgrid-legend { display: flex; gap: 16px; font-size: 12px; opacity: 0.85; align-items: center; }
 /* Which clock the grid is on: it is the viewer's, not the tutor's, and that is worth a line */
@@ -313,6 +405,7 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-slotgrid-cell-sel { background: var(--paw-teal-light); }
 .paw-slotgrid-cell-drag { background: #c05621; box-shadow: none; }
 .paw-slotgrid-cell-free:hover { box-shadow: 0 0 0 1px #16150f inset; }
+.paw-slotgrid-cell-off { cursor: default; }
 /* the tutor on their own page: the agenda is shown but nothing is selectable */
 .paw-tutor-panel-readonly .paw-slotgrid-cell { cursor: default; }
 .paw-tutor-panel-readonly .paw-slotgrid-cell-free:hover { box-shadow: none; }
@@ -436,21 +529,25 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
     flex-shrink: 0;
 }
 
-.paw-layout { display: grid; grid-template-columns: 280px 1fr; gap: 26px; align-items: start; }
+.paw-layout { display: grid; grid-template-columns: 300px 1fr; gap: 26px; align-items: start; }
 .paw-results { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
 
-/* Sticky, but never taller than the viewport: otherwise the footer with the
-   "apply" button only comes into view once the results column has ended. */
-.paw-filters { background: var(--paw-surface); border: 1px solid var(--paw-line); overflow: hidden; position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow-y: auto; }
-.paw-filters-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; }
+.paw-filters { background: var(--paw-surface); border: 1px solid var(--paw-line); position: sticky; top: 20px; }
+.paw-filters-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; }
 .paw-filters-bar .paw-btn { flex-shrink: 0; }
 .paw-filters-body { transition: max-height 0.32s ease, opacity 0.2s ease; overflow: hidden; max-height: 900px; opacity: 1; }
 .paw-filters-body[data-collapsed="true"] { max-height: 0; opacity: 0; }
-.paw-filters-grid { display: grid; grid-template-columns: 1fr; gap: 18px; align-items: start; border-top: 1px dashed var(--paw-line); padding: 18px 20px 0; }
-.paw-filters-day-band { display: flex; flex-direction: column; gap: 8px; }
-.paw-filters-day-band select { width: 100%; padding: 10px 8px; font-size: 14px; }
+.paw-filters-grid { display: grid; grid-template-columns: 1fr; gap: 14px; align-items: start; border-top: 1px dashed var(--paw-line); padding: 16px 20px 0; }
+/* Short controls share a row (language + level, day + time of day) so the whole
+   panel fits in the viewport without scrolling. */
+.paw-filters-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.paw-filters-pair-lang { grid-template-columns: 3fr 2fr; }
+/* Half-width columns would make the option list as narrow as the column: let it
+   grow to its content, and open the right-hand one towards the left so it stays
+   inside the panel. */
+.paw-filters-pair .paw-select-panel { width: max-content; min-width: 100%; max-width: 240px; }
+.paw-filters-pair > :last-child .paw-select-panel { left: auto; right: 0; }
 .paw-filters-grid .paw-field-label { font-family: var(--paw-font-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--paw-muted); font-weight: normal; }
-.paw-btn-for-you { width: 100%; justify-content: center; }
 
 .paw-filters-modality { display: flex; flex-wrap: wrap; gap: 8px; }
 .paw-checkbox-pill {
@@ -496,17 +593,20 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 /* Same footprint as the chip it replaces while the ceiling is being typed. */
 #filter-price-input { width: 100%; }
 .paw-range { width: 100%; accent-color: var(--paw-teal); }
-.paw-filters-footer { display: flex; flex-direction: column; gap: 10px; border-top: 1px dashed var(--paw-line); padding: 16px 20px; margin: 0; }
+.paw-filters-footer { display: flex; flex-direction: column; gap: 10px; border-top: 1px dashed var(--paw-line); padding: 14px 20px; margin: 0; }
 .paw-filters-footer span { font-size: 14px; color: var(--paw-ink-soft); }
 .paw-filters-footer .paw-btn { width: 100%; justify-content: center; }
+.paw-filters-actions { display: flex; gap: 8px; }
+.paw-filters-actions .paw-btn { flex: 1; width: auto; }
 
 @media (max-width: 900px) {
     .paw-layout { grid-template-columns: 1fr; }
-    .paw-filters { position: static; max-height: none; overflow-y: visible; }
+    .paw-filters { position: static; }
 }
 @media (max-width: 600px) {
-    .paw-search-bar { gap: 8px; }
-    .paw-search-btn { padding: 14px 16px; }
+    .paw-search-bar { gap: 8px; flex-wrap: wrap; }
+    .paw-filters-search { flex-basis: 100%; }
+    .paw-search-btn { padding: 14px 16px; flex: 1; justify-content: center; }
 }
 
 /* ---------- Modals (booking, tutor sign-up) ---------- */
@@ -620,13 +720,37 @@ select.paw-input option:hover { background: var(--paw-teal); color: var(--paw-su
 .paw-level-toggle-preview { border-color: var(--paw-teal); color: var(--paw-teal); background: var(--paw-surface); }
 
 .paw-newtutor-modality-row { display: grid; grid-template-columns: 1fr 2fr; gap: 18px; align-items: start; }
+.paw-newtutor-advance-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+@media (max-width: 600px) {
+    .paw-newtutor-advance-row { grid-template-columns: 1fr; }
+}
 .paw-modality-toggles { display: flex; gap: 8px; }
 .paw-mode-toggle { flex: 1; justify-content: center; padding: 11px 16px; font-size: 14px; }
 
 .paw-category-toggles { flex-wrap: wrap; }
 .paw-category-toggles .paw-mode-toggle { flex: 0 1 auto; padding: 9px 14px; font-size: 13px; }
 .paw-category-toggles .paw-mode-toggle:disabled { opacity: 0.45; cursor: not-allowed; }
-.paw-filters-grid summary { cursor: pointer; }
+/* Categories: a <details> styled as the select buttons, whose panel floats. */
+.paw-popover { position: relative; }
+.paw-popover > summary { list-style: none; }
+.paw-popover > summary::-webkit-details-marker { display: none; }
+.paw-popover[open] > summary { border-color: var(--paw-teal); box-shadow: 0 0 0 3px rgba(31,77,70,0.12); }
+.paw-popover[open] .paw-select-caret { transform: rotate(180deg); }
+/* Wider than the sidebar on purpose: category names are long, so in the sidebar's
+   own width they would stack one per row. It opens over the results instead. */
+.paw-popover .paw-popover-panel { padding: 12px; max-height: none; overflow: visible; right: auto; width: 520px; }
+.paw-popover .paw-filters-modality { gap: 6px; }
+.paw-popover .paw-checkbox-pill { padding: 5px 11px; font-size: 13px; }
+@media (max-width: 900px) {
+    .paw-popover .paw-popover-panel { right: 0; width: auto; }
+}
+.paw-popover-count {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 20px; height: 20px; padding: 0 6px; margin-left: 8px;
+    font-size: 12px; font-weight: 600; line-height: 1;
+    color: var(--paw-surface); background: var(--paw-teal); border-radius: 999px;
+}
+.paw-popover-count[hidden] { display: none; }
 
 .paw-newtutor-avail-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-bottom: 8px; }
 .paw-newtutor-hours { display: flex; align-items: center; gap: 10px; }
@@ -1107,7 +1231,6 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
    animation */
 .paw-filters-body { overflow: visible; }
 .paw-filters-body[data-collapsed="true"] { overflow: hidden; }
-.paw-filters-day-band > .paw-select { width: 100%; }
 .paw-range {
     -webkit-appearance: none;
     appearance: none;
@@ -1141,6 +1264,23 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 }
 
 .paw-form-success { background: #eef4f2; border-left: 4px solid var(--paw-teal); padding: 14px 18px; font-size: 14px; color: var(--paw-teal-dark); }
+
+/* The tutor's own page while their publication is paused. */
+.paw-paused-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    margin-bottom: 24px;
+    padding: 14px 18px;
+    background: var(--paw-cream);
+    border-left: 4px solid var(--paw-gold);
+    font-size: 14px;
+    color: var(--paw-ink-soft);
+}
+.paw-paused-notice-text { display: flex; flex-direction: column; gap: 4px; max-width: var(--paw-prose-max); }
+.paw-paused-notice-text strong { color: var(--paw-ink); }
 
 /* Auth pages (login/register): a centered card inside the normal-width
    .paw-container. .paw-auth-wrap centers the back-link/card/footer as a
@@ -1466,6 +1606,7 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 }
 
 .paw-myclasses-row {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1509,23 +1650,70 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     color: var(--paw-ink);
     font-weight: 600;
 }
-.paw-myclasses-with a { color: inherit; }
 .paw-myclasses-name {
     display: block;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
-/* The other party's email under their name, on both sides of a booking. */
-.paw-myclasses-email {
-    display: block;
-    font-size: 13px;
-    font-weight: 400;
-    color: var(--paw-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+/* The other party's name opens their contact dialog, on both sides of a booking. */
+.paw-myclasses-contact {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
 }
+.paw-myclasses-contact:hover { color: var(--paw-orange); }
+/* Stretched link: the name's button covers the whole row, so clicking anywhere on it unfolds the card. */
+.paw-myclasses-contact::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    cursor: pointer;
+}
+/* Above the stretched layer, so the row's actions and the card's links stay clickable. */
+.paw-myclasses-actions,
+.paw-myclasses-card {
+    position: relative;
+    z-index: 1;
+}
+.paw-myclasses-card {
+    flex-basis: 100%;
+    grid-column: 1 / -1;
+    padding-top: 12px;
+    border-top: 1px solid var(--paw-line);
+    cursor: default;
+}
+/* Contact data as caption/value pairs in a responsive grid, no box of its own. */
+.paw-myclasses-card-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px 16px;
+    margin: 0 0 12px;
+    font-size: 14px;
+    color: var(--paw-ink);
+}
+.paw-myclasses-card-item {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow-wrap: anywhere;
+}
+.paw-myclasses-card-item dt {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--paw-ink-soft);
+}
+.paw-myclasses-card-item dd { margin: 0; }
+.paw-myclasses-card-item a { color: inherit; text-decoration: underline; }
+.paw-myclasses-card-item a:hover { color: var(--paw-orange); }
 
 .paw-myclasses-when {
     min-width: 0;
@@ -1581,6 +1769,47 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     display: flex;
     gap: 8px;
     justify-content: flex-end;
+}
+
+.paw-btn-has-badge {
+    position: relative;
+}
+
+.paw-conflict-indicator {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.15rem;
+    height: 1.15rem;
+    background-color: var(--paw-gold, #e0a92b);
+    color: var(--paw-ink, #16150f);
+    font-weight: 700;
+    font-size: 0.75rem;
+    border-radius: 50%;
+    border: 2px solid var(--paw-surface, #fffdf7);
+    line-height: 1;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    z-index: 2;
+}
+
+.paw-conflict-table {
+    margin-bottom: 0;
+}
+
+.paw-conflict-table th {
+    font-size: 0.85rem;
+    color: var(--paw-text-secondary, #666);
+    font-weight: 600;
+    padding: 0.5rem;
+}
+
+.paw-conflict-table td {
+    font-size: 0.9rem;
+    padding: 0.5rem;
+    vertical-align: middle;
 }
 
 .paw-myclasses-main .paw-badge {
@@ -2155,3 +2384,88 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     border-width: 0;
 }
 
+
+/* ---------- Notification bell ---------- */
+/* The toggle reuses .paw-navbar-avatar-toggle; its overflow is lifted so the badge can sit on the corner. */
+.paw-notification-toggle { position: relative; overflow: visible; color: var(--paw-teal-dark); }
+
+.paw-badge-unread {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 18px;
+    padding: 1px 5px;
+    font-size: 11px;
+    line-height: 1.4;
+    background: var(--paw-orange);
+    color: #fff;
+}
+
+.paw-notification-menu { width: 360px; max-width: calc(100vw - 32px); max-height: 70vh; overflow-y: auto; padding: 0; }
+
+.paw-notification-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--paw-line);
+}
+.paw-notification-header form { margin: 0; }
+
+.paw-notification-form { margin: 0; }
+
+.paw-notification-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    padding: 10px 14px;
+    border: 0;
+    border-bottom: 1px solid var(--paw-line);
+    border-left: 3px solid transparent;
+    background: var(--paw-surface);
+    color: var(--paw-ink-soft);
+    font-family: var(--paw-font-sans);
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+.paw-notification-card:hover { background: var(--paw-cream); }
+.paw-notification-card-unread { border-left-color: var(--paw-orange); color: var(--paw-ink); font-weight: 600; }
+.paw-notification-time { font-size: 12px; font-weight: 400; color: var(--paw-muted); }
+
+.paw-tutor-empty-compact { padding: 24px 16px; border: 0; }
+
+/* ---------- Admin: reported reviews ---------- */
+.paw-report-list { display: flex; flex-direction: column; gap: 12px; }
+.paw-report-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 24px;
+    align-items: start;
+    background: var(--paw-surface);
+    border: 1px solid var(--paw-line);
+    border-radius: 12px;
+    padding: 16px 20px;
+}
+.paw-report-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.paw-report-review-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.paw-report-author { font-weight: 600; font-size: 15px; }
+.paw-report-text {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--paw-ink-soft);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+.paw-report-tutor { font-size: 13px; color: var(--paw-muted); }
+.paw-report-actions { display: flex; gap: 8px; align-items: center; }
+.paw-report-actions form { margin: 0; }
+/* the star rating is styled for teal; unfilled stars vanish on a light card */
+.paw-report-card .paw-rating-star { color: var(--paw-line); }
+.paw-report-card .paw-rating-star.filled { color: var(--paw-gold); }
+@media (max-width: 700px) {
+    .paw-report-card { grid-template-columns: 1fr; }
+}

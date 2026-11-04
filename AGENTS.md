@@ -174,6 +174,10 @@ una clase completada con el tutor" son reglas del dominio (service, con su excep
 
 - Los roles agrupan operaciones afines, no "tipos de usuario": un usuario puede tener varios (es
   estudiante y tutor a la vez).
+- Una cuenta sin verificar inicia sesión igual, pero su principal lleva sólo la autoridad `UNVERIFIED`,
+  sin sus roles, y las reglas de `WebAuthConfig` deciden qué alcanza: lo público, igual que un anónimo,
+  y las páginas de verificación. Restringirla desde un interceptor o filtro propio sería una segunda
+  lista de rutas, que diverge de la de seguridad.
 - El default es cerrado: cada endpoint tiene su regla explícita, y uno nuevo que nadie configuró no queda
   abierto (nunca `anyRequest().permitAll()` con excepciones sueltas). Un GET y su POST tienen la misma
   protección: proteger el formulario no protege la acción, que se puede invocar directo.
@@ -298,8 +302,10 @@ mapear filas a objetos del dominio.
   reconoce.
 - **Schema y migraciones.** `schema.sql` crea todas las tablas sobre una base vacía, con sus FKs y
   constraints (la última defensa de los invariantes, y lo que hace seguras las escrituras concurrentes);
-  es idempotente y corre en cada arranque. Sólo crea (`CREATE ... IF NOT EXISTS`, seeds de catálogo):
-  describe la base vacía, nunca la cambia. Todo cambio sobre una base existente (transformar datos, pero
+  es idempotente y corre en cada arranque. Sólo crea estructura (`CREATE ... IF NOT EXISTS`): describe
+  la base vacía, nunca la cambia. Los datos de catálogo sin los cuales la app no funciona (roles,
+  barrios) van en `data.sql`, que el mismo inicializador corre después, con inserts idempotentes: así
+  la estructura y los datos no se mezclan en un archivo, y una base vacía igual arranca lista. Todo cambio sobre una base existente (transformar datos, pero
   también agregar, cambiar o borrar columnas y constraints) es una migración en un script aparte, que se
   corre una vez, a mano: la lógica de arranque se ejecuta en cada deploy, y una migración tiene que ser
   deliberada y revisable. Que un `ALTER` sea idempotente no lo vuelve lógica de arranque: igual corre en

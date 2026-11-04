@@ -6,7 +6,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -62,6 +61,15 @@ public class Tutor {
     public static final int SLOTS_PER_DAY = MINUTES_PER_DAY / SLOT_MINUTES;
     public static final int DAYS_PER_WEEK = 7;
 
+    public static final int DEFAULT_MIN_ADVANCE_DAYS = 1;
+    public static final int DEFAULT_MAX_ADVANCE_DAYS = 30;
+    public static final int MIN_ADVANCE_DAYS_LOWER_LIMIT = 1;
+    public static final int MIN_ADVANCE_DAYS_UPPER_LIMIT = 30;
+    public static final int MAX_ADVANCE_DAYS_LOWER_LIMIT = 1;
+    public static final int MAX_ADVANCE_DAYS_UPPER_LIMIT = 365;
+
+    public static final String NOTIFICATION_SCHEDULE = "0 0 12 * * ?";
+
     /** The user's id, assigned when the profile is created: the user owns the row, so its column is the id. */
     @Id
     @Column(name = "tutor_id")
@@ -78,11 +86,22 @@ public class Tutor {
     @Column(columnDefinition = "TEXT")
     private String presentation;
 
+    /**
+     * Whether students see the profile. False while the tutor has paused their
+     * publication: the profile and its classes are kept, it only stops being
+     * listed and taking new requests.
+     */
     @Column(nullable = false)
     private boolean published;
 
     @Column(name = "minutes_per_class", nullable = false)
     private short minutesPerClass;
+
+    @Column(name = "min_advance_days", nullable = false)
+    private int minAdvanceDays = DEFAULT_MIN_ADVANCE_DAYS;
+
+    @Column(name = "max_advance_days", nullable = false)
+    private int maxAdvanceDays = DEFAULT_MAX_ADVANCE_DAYS;
 
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "tutor_modalities", joinColumns = @JoinColumn(name = "tutor_id"))
@@ -134,6 +153,8 @@ public class Tutor {
         this.presentation = builder.presentation;
         this.published = builder.published;
         this.minutesPerClass = builder.minutesPerClass;
+        this.minAdvanceDays = builder.minAdvanceDays;
+        this.maxAdvanceDays = builder.maxAdvanceDays;
         this.modalities = builder.modalities;
         this.categories = builder.categories;
         this.neighborhood = builder.neighborhood;
@@ -165,6 +186,14 @@ public class Tutor {
 
     public short getMinutesPerClass() {
         return minutesPerClass;
+    }
+
+    public int getMinAdvanceDays() {
+        return minAdvanceDays;
+    }
+
+    public int getMaxAdvanceDays() {
+        return maxAdvanceDays;
     }
 
     public Set<Modality> getModalities() {
@@ -243,15 +272,19 @@ public class Tutor {
      * visitor sees on the tutor page, every block shifted to their own clock.
      */
     public WeeklyGrid agendaFor(final ZoneId zone, final LocalDate firstDay) {
-        final WeeklyGrid grid = new WeeklyGrid(zone, firstDay);
+        return agendaFor(zone, firstDay, null, null);
+    }
+
+    /**
+     * The published agenda restricted to the tutor's valid booking window
+     * [minDate, maxDate].
+     */
+    public WeeklyGrid agendaFor(final ZoneId zone, final LocalDate firstDay, final LocalDate minDate, final LocalDate maxDate) {
+        final WeeklyGrid grid = new WeeklyGrid(zone, firstDay, minDate, maxDate);
         for (final WeeklyTimeRange range : availability) {
             grid.mark(range, getTimezone());
         }
         return grid;
-    }
-
-    private static int minutesOfDay(final ZonedDateTime moment) {
-        return moment.getHour() * 60 + moment.getMinute();
     }
 
     public static Builder builder(final long id) {
@@ -270,6 +303,8 @@ public class Tutor {
                 .presentation(getPresentation())
                 .published(isPublished())
                 .minutesPerClass(getMinutesPerClass())
+                .minAdvanceDays(getMinAdvanceDays())
+                .maxAdvanceDays(getMaxAdvanceDays())
                 .modalities(getModalities())
                 .categories(getCategories())
                 .neighborhood(getNeighborhood())
@@ -288,11 +323,13 @@ public class Tutor {
      * Hibernate deletes the previous rows and inserts these.
      */
     public void updateProfile(final String headline, final String presentation, final Set<Modality> modalities,
-                              final Neighborhood neighborhood) {
+                              final Neighborhood neighborhood, final int minAdvanceDays, final int maxAdvanceDays) {
         this.headline = headline;
         this.presentation = presentation;
         this.modalities = new HashSet<>(modalities);
         this.neighborhood = neighborhood;
+        this.minAdvanceDays = minAdvanceDays;
+        this.maxAdvanceDays = maxAdvanceDays;
     }
 
     /**
@@ -320,6 +357,11 @@ public class Tutor {
      */
     public void replaceCategories(final Set<TutorCategory> categories) {
         this.categories = new HashSet<>(categories);
+    }
+
+    /** For {@code TutorDao}: pauses ({@code false}) or resumes ({@code true}) the publication. */
+    public void changePublished(final boolean published) {
+        this.published = published;
     }
 
     // Through the getter: on a lazy proxy only the getter answers with the id.
@@ -350,6 +392,8 @@ public class Tutor {
         private String presentation;
         private boolean published;
         private short minutesPerClass = DEFAULT_MINUTES_PER_CLASS;
+        private int minAdvanceDays = DEFAULT_MIN_ADVANCE_DAYS;
+        private int maxAdvanceDays = DEFAULT_MAX_ADVANCE_DAYS;
         private Set<Modality> modalities = EnumSet.of(Modality.VIRTUAL);
         private Set<TutorCategory> categories = EnumSet.noneOf(TutorCategory.class);
         private Neighborhood neighborhood;
@@ -384,6 +428,16 @@ public class Tutor {
 
         public Builder minutesPerClass(final short minutesPerClass) {
             this.minutesPerClass = minutesPerClass;
+            return this;
+        }
+
+        public Builder minAdvanceDays(final int minAdvanceDays) {
+            this.minAdvanceDays = minAdvanceDays;
+            return this;
+        }
+
+        public Builder maxAdvanceDays(final int maxAdvanceDays) {
+            this.maxAdvanceDays = maxAdvanceDays;
             return this;
         }
 

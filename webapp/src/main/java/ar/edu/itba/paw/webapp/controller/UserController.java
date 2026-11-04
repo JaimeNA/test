@@ -18,6 +18,7 @@ import ar.edu.itba.paw.webapp.form.RegisterForm;
 import ar.edu.itba.paw.webapp.form.LoginForm;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
+import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.User;
 
 @Controller
@@ -77,13 +78,14 @@ public class UserController {
                 form.getEmail(),
                 form.getName(),
                 form.getPassword(),
-                viewerLocale.getLanguage(),
+                AppLocale.fromLocale(viewerLocale),
                 viewerZone,
                 form.getProfilePhotoContent());
-        
-        sessionPrincipalRefresher.refresh(user);
 
-        return new ModelAndView("redirect:/");
+        sessionPrincipalRefresher.signIn(user, request);
+
+        // The new account is unverified: show it the page that says to check the inbox.
+        return new ModelAndView("redirect:/not-verified");
     }
 
 }

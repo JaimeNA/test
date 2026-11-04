@@ -28,6 +28,7 @@ import ar.edu.itba.paw.model.exceptions.UserAlreadyVerifiedException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.IncorrectPasswordException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
+import ar.edu.itba.paw.model.exceptions.NotificationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationRejectedException;
@@ -38,6 +39,7 @@ import ar.edu.itba.paw.model.exceptions.ReviewNotAllowedException;
 import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException;
+import ar.edu.itba.paw.model.exceptions.ReviewNotFoundException;
 import ar.edu.itba.paw.webapp.form.RegisterForm;
 
 /**
@@ -89,6 +91,11 @@ public class GlobalExceptionHandler {
         // 404 with no body: callers requesting a missing image do not need HTML.
     }
 
+    @ExceptionHandler(ReviewNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public void reviewNotFound() {
+        // 404 with no body: callers requesting a missing review do not need HTML.
+    }
     /**
      * A certificate the tutor does not have (no file for that language, or a
      * language they do not teach). sendError, not @ResponseStatus on a void
@@ -98,6 +105,12 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(CertificateNotFoundException.class)
     public void certificateNotFound(final HttpServletResponse response) throws IOException {
+        response.sendError(HttpServletResponse.SC_NOT_FOUND);
+    }
+
+    /** A notification that is gone (purged, or never existed): sendError for the same reason as above. */
+    @ExceptionHandler(NotificationNotFoundException.class)
+    public void notificationNotFound(final HttpServletResponse response) throws IOException {
         response.sendError(HttpServletResponse.SC_NOT_FOUND);
     }
 
@@ -146,7 +159,8 @@ public class GlobalExceptionHandler {
             ReviewNotAllowedException.class,
             ReviewAlreadyExistsException.class,
             SelfFavoriteException.class,
-            ReservationAlreadyPastException.class })
+            ReservationAlreadyPastException.class,
+            ar.edu.itba.paw.model.exceptions.InvalidAdvanceDaysException.class })
     public void badRequest(final HttpServletResponse response) throws IOException {
         response.sendError(HttpServletResponse.SC_BAD_REQUEST);
     }

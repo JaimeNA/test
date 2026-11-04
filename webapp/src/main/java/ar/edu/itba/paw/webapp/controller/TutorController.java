@@ -5,14 +5,17 @@ import javax.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
@@ -29,13 +32,14 @@ import ar.edu.itba.paw.model.TutorSortField;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.NeighborhoodService;
 import ar.edu.itba.paw.services.ReviewService;
+import ar.edu.itba.paw.services.ReviewReportService;
 import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.webapp.form.AssistantForm;
+import ar.edu.itba.paw.webapp.form.PageForm;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 import ar.edu.itba.paw.webapp.form.ReviewForm;
-import ar.edu.itba.paw.webapp.form.ReviewPageForm;
 import ar.edu.itba.paw.webapp.form.TutorProfileForm;
 import ar.edu.itba.paw.webapp.form.TutorSearchForm;
 
@@ -54,19 +58,22 @@ public class TutorController {
     private final NeighborhoodService neighborhoodService;
     private final SessionPrincipalRefresher sessionPrincipalRefresher;
     private final ReviewService reviewService;
+    private final ReviewReportService reviewReportService;
 
     @Autowired
     public TutorController(final TutorService tutorService, final TutorDetailView tutorDetailView,
             final NeighborhoodService neighborhoodService,
             final UserService userService,
             final SessionPrincipalRefresher sessionPrincipalRefresher,
-            final ReviewService reviewService) {
+            final ReviewService reviewService,
+            final ReviewReportService reviewReportService) {
         this.tutorService = tutorService;
         this.userService = userService;
         this.tutorDetailView = tutorDetailView;
         this.neighborhoodService = neighborhoodService;
         this.sessionPrincipalRefresher = sessionPrincipalRefresher;
         this.reviewService = reviewService;
+        this.reviewReportService = reviewReportService;
     }
 
     // Added per view branch, not as class-level @ModelAttribute: those run on
@@ -80,9 +87,10 @@ public class TutorController {
                 .addObject("allNeighborhoods", neighborhoodService.listAll());
     }
 
+    /** A filter that fails to convert or validate is a 400, the same as in {@link #recommend}. */
     @RequestMapping("/")
     public ModelAndView tutorList(
-            @ModelAttribute("searchForm") final TutorSearchForm searchForm,
+            @Valid @ModelAttribute("searchForm") final TutorSearchForm searchForm,
             @ModelAttribute("currentUser") final User currentUser) {
 
         final Long userId = currentUser == null ? null : currentUser.getUserId();
@@ -137,11 +145,12 @@ public class TutorController {
     @RequestMapping(value = "/tutors/{id:\\d+}", method = RequestMethod.GET)
     public ModelAndView detail(
             @PathVariable("id") final long id,
+            @RequestParam(value = "week", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) final LocalDate week,
             @ModelAttribute(TutorDetailView.RESERVATION_FORM_ATTRIBUTE) final ReservationForm reservationForm,
-            @ModelAttribute final ReviewPageForm reviewPageForm,
+            @Valid @ModelAttribute final PageForm reviewPageForm,
             @ModelAttribute("currentUser") final User currentUser,
             final ZoneId viewerZone) {
-        return tutorDetailView.of(id, viewerZone, currentUser, reviewPageForm.getReviewPage());
+        return tutorDetailView.of(id, viewerZone, currentUser, reviewPageForm.getPage(), week);
     }
 
     /**
@@ -166,6 +175,28 @@ public class TutorController {
         return new ModelAndView("redirect:/tutors/" + id);
     }
 
+    @RequestMapping(value = "/tutors/{id:\\d+}/reviews/{reviewId:\\d+}/delete", method = RequestMethod.POST)
+    @PreAuthorize("hasPermission(#reviewId, 'review', 'admin')")
+    public ModelAndView deleteReview(
+            @PathVariable("id") final long id,
+            @PathVariable("reviewId") final long reviewId) {
+        reviewService.deleteReview(reviewId);
+        return new ModelAndView("redirect:/tutors/" + id + "#reviews");
+    }
+
+    @RequestMapping(value = "/tutors/{id:\\d+}/reviews/{reviewId:\\d+}/report", method = RequestMethod.POST)
+    public ModelAndView deleteReview(
+            @PathVariable("id") final long id,
+            @PathVariable("reviewId") final long reviewId,
+            @ModelAttribute("currentUser") final User currentUser,
+            final RedirectAttributes redirectAttributes) {
+
+        reviewReportService.reportReview(reviewId, currentUser.getUserId());
+
+        redirectAttributes.addFlashAttribute("reviewReported", true);
+        return new ModelAndView("redirect:/tutors/" + id);
+    }
+    
     /**
      * Idempotent, so a stale tab or a double click cannot flip the state the
      * way a toggle would. The student is always the authenticated principal.
@@ -211,24 +242,14 @@ public class TutorController {
         return new ModelAndView("redirect:/tutors/" + tutor.getId());
     }
 
-    /**
-     * Ownership is redundant here in practice (the id checked is always the
-     * caller's own — there is no id in this URL to tamper with), but AGENTS.md
-     * wants every access rule centralized in config regardless, via the same
-     * PawPermissionEvaluator mechanism reservations already use — not left to
-     * "the controller always reads currentUser.getUserId()" as an implicit,
-     * unenforced convention.
-     */
     @RequestMapping(value = "/tutor/profile/edit", method = RequestMethod.GET)
-    @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
     public ModelAndView editTutorProfile(@ModelAttribute("currentUser") final User currentUser) {
-        final Tutor tutor = tutorService.getPublishedById(currentUser.getUserId());
+        final Tutor tutor = tutorService.getById(currentUser.getUserId());
         return editView(tutor)
                 .addObject(PROFILE_FORM_ATTRIBUTE, TutorProfileForm.of(tutor));
     }
 
     @RequestMapping(value = "/tutor/profile/edit", method = RequestMethod.POST)
-    @PreAuthorize("hasPermission(authentication.principal.user.userId, 'tutorProfile', 'owner')")
     public ModelAndView updateTutorProfile(
             @Valid @ModelAttribute(PROFILE_FORM_ATTRIBUTE) final TutorProfileForm form,
             final BindingResult errors,
@@ -236,7 +257,7 @@ public class TutorController {
         if (errors.hasErrors()) {
             // Same reason as editTutorProfile: the view reads tutor.profileImageId
             // for the existing photo, which the resubmitted form never carries.
-            final Tutor current = tutorService.getPublishedById(currentUser.getUserId());
+            final Tutor current = tutorService.getById(currentUser.getUserId());
             return editView(current);
         }
 
@@ -250,6 +271,33 @@ public class TutorController {
         return new ModelAndView("redirect:/tutors/" + currentUser.getUserId());
     }
 
+    /**
+     * Back to the tutor's own page, which is where the publication's state
+     * shows: a paused one is still visible to them, with a notice.
+     */
+    @RequestMapping(value = "/tutor/profile/pause", method = RequestMethod.POST)
+    public ModelAndView pausePublication(final RedirectAttributes redirectAttributes,
+            @ModelAttribute("currentUser") final User currentUser) {
+        tutorService.pausePublication(currentUser.getUserId());
+        redirectAttributes.addFlashAttribute("publicationPaused", true);
+        return new ModelAndView("redirect:/tutors/" + currentUser.getUserId());
+    }
+
+    @RequestMapping(value = "/tutor/profile/resume", method = RequestMethod.POST)
+    public ModelAndView resumePublication(final RedirectAttributes redirectAttributes,
+            @ModelAttribute("currentUser") final User currentUser) {
+        tutorService.resumePublication(currentUser.getUserId());
+        redirectAttributes.addFlashAttribute("publicationResumed", true);
+        return new ModelAndView("redirect:/tutors/" + currentUser.getUserId());
+    }
+
+    @RequestMapping(value = "/tutors/{id:\\d+}/delete", method = RequestMethod.POST)
+    @PreAuthorize("hasPermission(#id, 'tutorProfile', 'admin')")
+    public ModelAndView deleteTutor(@PathVariable("id") final long id) {
+        tutorService.delete(id);
+        return new ModelAndView("redirect:/");
+    }
+    
     /**
      * tutor-edit.jsp needs the raw {@link Tutor} too (e.g. its existing photo
      * id: {@code profilePhoto} is an upload-only {@code MultipartFile} and

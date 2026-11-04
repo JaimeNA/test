@@ -15,6 +15,7 @@
         <c:set var="photoUrl" value="/assets/images/tutors/placeholder.svg" />
     </c:otherwise>
 </c:choose>
+
 <%-- htmlEscape="false" here so the bundle text is not entity-encoded twice:
      the only sink, data-place below, escapes ${placeLabel} (neighborhood name
      included) once via <c:out>, and the script reads it with textContent. --%>
@@ -38,7 +39,6 @@
 <spring:message var="selectionRecurringText" code="tutor.detail.selectionRecurring" htmlEscape="false" />
 <spring:message var="summaryRecurringText" code="tutor.detail.summaryRecurring" htmlEscape="false" />
 <spring:message var="firstClassText" code="tutor.detail.firstClass" htmlEscape="false" />
-<spring:message var="firstClassDeferredText" code="tutor.detail.firstClassDeferred" htmlEscape="false" />
 <spring:message var="pricePerClassText" code="tutor.detail.pricePerClass" htmlEscape="false" />
 <spring:message var="enrollBtnSingleText" code="tutor.detail.enrollBtn" htmlEscape="false" />
 <spring:message var="enrollBtnRecurringText" code="tutor.detail.enrollBtnRecurring" htmlEscape="false" />
@@ -62,6 +62,22 @@
     <c:if test="${tutorPublished}">
         <spring:message var="publishedSuccessText" code="tutor.detail.publishedSuccess" arguments="${tutor.user.name}" htmlEscape="false" />
         <div class="paw-form-success" role="status"><c:out value="${publishedSuccessText}" /></div>
+    </c:if>
+    <c:if test="${publicationPaused}">
+        <div class="paw-form-success" role="status"><spring:message code="tutor.pause.pausedSuccess" /></div>
+    </c:if>
+    <c:if test="${publicationResumed}">
+        <div class="paw-form-success" role="status"><spring:message code="tutor.pause.resumedSuccess" /></div>
+    </c:if>
+
+    <c:if test="${reviewReported}">
+        <div class="paw-form-success" role="status"><spring:message code="tutor.reviewReported" /></div>
+    </c:if>
+    
+    <%-- Only the tutor ever sees a paused profile (TutorService#getVisibleById):
+         say why students do not, what it keeps, and how to undo it. --%>
+    <c:if test="${isOwnProfile and not tutor.published}">
+        <ui:publicationToggle published="${false}" />
     </c:if>
 
     <c:if test="${reservationSuccess}">
@@ -99,6 +115,20 @@
                         <ui:favoriteButton tutorId="${tutor.id}" favorite="${favorite}" />
                     </div>
                 </c:if>
+                <c:if test="${isOwnProfile and tutor.published}">
+                    <div class="paw-header-action">
+                        <ui:publicationToggle published="${true}" />
+                    </div>
+                </c:if>
+                <sec:authorize access="hasRole('ROLE_ADMIN')">
+                    <spring:message var="deleteTutorText" code="tutor.detail.delete" htmlEscape="false" />
+                    <div class="paw-header-action">
+                        <button type="button" class="paw-btn paw-btn-ghost paw-btn-md"
+                                data-bs-toggle="modal" data-bs-target="#modal-delete-tutor">
+                            <c:out value="${deleteTutorText}" />
+                        </button>
+                    </div>
+                </sec:authorize>
             </div>
         </header>
 
@@ -250,6 +280,26 @@
                             <c:if test="${not empty review.comment}">
                                 <p class="paw-review-text"><c:out value="${review.comment}" /></p>
                             </c:if>
+                            <c:if test="${currentUser.userId != review.student.userId}">
+                                <form method="post" class="paw-review-report-form"
+                                    action="${pageContext.request.contextPath}/tutors/${tutor.id}/reviews/${review.reviewId}/report">
+                                    <c:if test="${not empty _csrf}">
+                                        <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+                                    </c:if>
+                                    <button type="submit" class="paw-btn paw-btn-link paw-btn-link-oncolor paw-btn-sm">
+                                        <spring:message code="tutor.detail.reviewReport" />
+                                    </button>
+                                </form>
+                            </c:if>
+                            <br/>
+                            <sec:authorize access="hasRole('ROLE_ADMIN')">
+                                <button type="button" class="paw-btn paw-btn-oncolor paw-btn-sm"
+                                        data-bs-toggle="modal" data-bs-target="#modal-delete-review"
+                                        data-review-id="${review.reviewId}"
+                                        data-review-author="<c:out value='${review.authorName}'/>">
+                                    <spring:message code="tutor.detail.reviewDelete" />
+                                </button>
+                            </sec:authorize>
                         </div>
                     </c:forEach>
 
@@ -258,7 +308,7 @@
                         <nav class="paw-pagination" aria-label="${reviewsPaginationAria}">
                             <c:choose>
                                 <c:when test="${reviews.hasPrevious}">
-                                    <c:url var="reviewPrevUrl" value="/tutors/${tutor.id}"><c:param name="reviewPage" value="${reviews.page - 1}" /></c:url>
+                                    <c:url var="reviewPrevUrl" value="/tutors/${tutor.id}"><c:param name="page" value="${reviews.page - 1}" /></c:url>
                                     <a class="paw-btn paw-btn-ghost paw-btn-sm" href="${reviewPrevUrl}">&#8592; <spring:message code="tutors.paginationPrev" /></a>
                                 </c:when>
                                 <c:otherwise>
@@ -268,7 +318,7 @@
                             <span class="paw-pagination-status"><spring:message code="tutors.paginationStatus" arguments="${reviews.page},${reviews.totalPages}" /></span>
                             <c:choose>
                                 <c:when test="${reviews.hasNext}">
-                                    <c:url var="reviewNextUrl" value="/tutors/${tutor.id}"><c:param name="reviewPage" value="${reviews.page + 1}" /></c:url>
+                                    <c:url var="reviewNextUrl" value="/tutors/${tutor.id}"><c:param name="page" value="${reviews.page + 1}" /></c:url>
                                     <a class="paw-btn paw-btn-ghost paw-btn-sm" href="${reviewNextUrl}"><spring:message code="tutors.paginationNext" /> &#8594;</a>
                                 </c:when>
                                 <c:otherwise>
@@ -286,6 +336,7 @@
              data the script reads) is left out on the tutor's own page, so
              the grid stays a plain drawing. --%>
         <div class="paw-tutor-panel paw-detail-panel${isOwnProfile ? ' paw-tutor-panel-readonly' : ''}"
+             id="schedule"
              <c:if test="${!isOwnProfile}">
              data-tutor-panel="${tutor.id}"
              data-tutor-name="<c:out value='${tutor.user.name}'/>"
@@ -296,7 +347,6 @@
              data-text-selection-recurring="<c:out value='${selectionRecurringText}'/>"
              data-text-summary-recurring="<c:out value='${summaryRecurringText}'/>"
              data-text-first-class="<c:out value='${firstClassText}'/>"
-             data-text-first-class-deferred="<c:out value='${firstClassDeferredText}'/>"
              data-text-price-per-class="<c:out value='${pricePerClassText}'/>"
              data-text-enroll-btn="<c:out value='${enrollBtnSingleText}'/>"
              data-text-enroll-btn-recurring="<c:out value='${enrollBtnRecurringText}'/>"
@@ -344,9 +394,41 @@
                     <a href="<c:url value='/profile'/>"><spring:message code="tutor.detail.zoneChange" /></a>
                 </sec:authorize>
             </p>
+            <c:if test="${!isOwnProfile}">
+                <div class="paw-calendar-week-nav" aria-label="<spring:message code='calendar.weekNavigation' />">
+                    <div class="paw-calendar-nav-col paw-calendar-nav-left">
+                        <c:if test="${hasPrevWeek}">
+                            <c:url var="prevWeekUrl" value="/tutors/${tutor.id}">
+                                <c:param name="week" value="${prevWeek}" />
+                            </c:url>
+                            <a href="${prevWeekUrl}#schedule" class="paw-calendar-arrow-btn paw-calendar-arrow-prev" data-week-nav data-week="${prevWeek}" title="<spring:message code='calendar.prevWeek' />" aria-label="<spring:message code='calendar.prevWeek' />">
+                                <span class="paw-calendar-arrow-icon" aria-hidden="true">&larr;</span>
+                                <span class="paw-calendar-arrow-label"><spring:message code="calendar.prevWeek" /></span>
+                            </a>
+                        </c:if>
+                    </div>
+                    <div class="paw-calendar-nav-col paw-calendar-nav-center">
+                        <span class="paw-calendar-week-range">
+                            <fmt:formatDate value="${paw:asDateFromLocalDate(availability.dates[0])}" pattern="d MMM" /> – <fmt:formatDate value="${paw:asDateFromLocalDate(availability.dates[6])}" pattern="d MMM yyyy" />
+                        </span>
+                    </div>
+                    <div class="paw-calendar-nav-col paw-calendar-nav-right">
+                        <c:if test="${hasNextWeek}">
+                            <c:url var="nextWeekUrl" value="/tutors/${tutor.id}">
+                                <c:param name="week" value="${nextWeek}" />
+                            </c:url>
+                            <a href="${nextWeekUrl}#schedule" class="paw-calendar-arrow-btn paw-calendar-arrow-next" data-week-nav data-week="${nextWeek}" title="<spring:message code='calendar.nextWeek' />" aria-label="<spring:message code='calendar.nextWeek' />">
+                                <span class="paw-calendar-arrow-label"><spring:message code="calendar.nextWeek" /></span>
+                                <span class="paw-calendar-arrow-icon" aria-hidden="true">&rarr;</span>
+                            </a>
+                        </c:if>
+                    </div>
+                </div>
+            </c:if>
             <ui:calendarGrid gridId="detail-grid" mode="view" availability="${availability}"
                              booked="${booked}" recurringBooked="${recurringBooked}"
                              effectiveRecurringBooked="${effectiveRecurringBooked}"
+                             recurringDates="${calendar.recurringDates}"
                              startHour="${availability.startHour}"
                              endHour="${availability.endHour}" />
             <c:choose>
@@ -450,6 +532,29 @@
         </div>
     </div>
     </c:if>
+    <sec:authorize access="hasRole('ROLE_ADMIN')">
+        <spring:message var="deleteCancelText" code="tutor.detail.deleteCancel" htmlEscape="false" />
+
+        <spring:message var="deleteTutorTitleText" code="tutor.detail.deleteTitle" htmlEscape="false" />
+        <c:url var="deleteTutorUrl" value="/tutors/${tutor.id}/delete" />
+        <ui:confirmModal id="modal-delete-tutor" title="${deleteTutorTitleText}" action="${deleteTutorUrl}"
+                         confirmText="${deleteTutorText}" cancelText="${deleteCancelText}">
+            <p><spring:message code="tutor.detail.deleteConfirm" arguments="${tutor.user.name}" /></p>
+        </ui:confirmModal>
+
+        <%-- No fixed action: tutor-detail.js completes data-action-base with the
+             id of the review whose button opened it. Not c:url: on a session
+             without its cookie yet it appends ;jsessionid=..., and the id would
+             land after it. --%>
+        <spring:message var="deleteReviewTitleText" code="tutor.detail.reviewDeleteTitle" htmlEscape="false" />
+        <spring:message var="deleteReviewText" code="tutor.detail.reviewDelete" htmlEscape="false" />
+        <ui:confirmModal id="modal-delete-review" formId="delete-review-form"
+                         actionBase="${pageContext.request.contextPath}/tutors/${tutor.id}/reviews/"
+                         title="${deleteReviewTitleText}" confirmText="${deleteReviewText}"
+                         cancelText="${deleteCancelText}">
+            <p><spring:message code="tutor.detail.reviewDeleteConfirm" /></p>
+        </ui:confirmModal>
+    </sec:authorize>
 </div>
 
 <script src="<c:url value='/assets/js/select.js'/>"></script>

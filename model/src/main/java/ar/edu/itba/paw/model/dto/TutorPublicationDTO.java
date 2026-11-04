@@ -31,6 +31,8 @@ public class TutorPublicationDTO {
     private final Set<TutorCategory> categories;
     private final Long neighborhoodId;
     private final BigDecimal hourlyRate;
+    private final int minAdvanceDays;
+    private final int maxAdvanceDays;
     private final List<LanguageOffer> languages;
     private final List<WeeklyTimeRange> availability;
     private final FileContentDTO profilePhoto;
@@ -43,6 +45,8 @@ public class TutorPublicationDTO {
         this.categories = Collections.unmodifiableSet(builder.categories);
         this.neighborhoodId = builder.neighborhoodId;
         this.hourlyRate = builder.hourlyRate;
+        this.minAdvanceDays = builder.minAdvanceDays;
+        this.maxAdvanceDays = builder.maxAdvanceDays;
         this.languages = Collections.unmodifiableList(builder.languages);
         this.availability = Collections.unmodifiableList(builder.availability);
         this.profilePhoto = builder.profilePhoto;
@@ -55,6 +59,8 @@ public class TutorPublicationDTO {
     public Set<TutorCategory> getCategories() { return categories; }
     public Long getNeighborhoodId() { return neighborhoodId; }
     public BigDecimal getHourlyRate() { return hourlyRate; }
+    public int getMinAdvanceDays() { return minAdvanceDays; }
+    public int getMaxAdvanceDays() { return maxAdvanceDays; }
     public List<LanguageOffer> getLanguages() { return languages; }
     public List<WeeklyTimeRange> getAvailability() { return availability; }
     public FileContentDTO getProfilePhoto() { return profilePhoto; }
@@ -85,6 +91,8 @@ public class TutorPublicationDTO {
         private Set<TutorCategory> categories = EnumSet.noneOf(TutorCategory.class);
         private Long neighborhoodId;
         private BigDecimal hourlyRate = BigDecimal.ZERO;
+        private int minAdvanceDays = 1;
+        private int maxAdvanceDays = 30;
         private List<LanguageOffer> languages = Collections.emptyList();
         private List<WeeklyTimeRange> availability = Collections.emptyList();
         private FileContentDTO profilePhoto;
@@ -98,6 +106,8 @@ public class TutorPublicationDTO {
         public Builder categories(final Set<TutorCategory> categories) { this.categories = categories; return this; }
         public Builder neighborhoodId(final Long neighborhoodId) { this.neighborhoodId = neighborhoodId; return this; }
         public Builder hourlyRate(final BigDecimal hourlyRate) { this.hourlyRate = hourlyRate; return this; }
+        public Builder minAdvanceDays(final int minAdvanceDays) { this.minAdvanceDays = minAdvanceDays; return this; }
+        public Builder maxAdvanceDays(final int maxAdvanceDays) { this.maxAdvanceDays = maxAdvanceDays; return this; }
         public Builder languages(final List<LanguageOffer> languages) { this.languages = languages; return this; }
         public Builder availability(final List<WeeklyTimeRange> availability) { this.availability = availability; return this; }
         public Builder profilePhoto(final FileContentDTO profilePhoto) { this.profilePhoto = profilePhoto; return this; }

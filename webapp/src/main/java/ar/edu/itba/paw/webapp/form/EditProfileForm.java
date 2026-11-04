@@ -53,13 +53,16 @@ public class EditProfileForm {
     @Valid
     private List<StudentLanguageForm> languages = new ArrayList<>();
 
+    private boolean reminderMails;
+
     /** Prefilled with the principal's current values, never another user's. */
     public static EditProfileForm of(final User currentUser) {
         final EditProfileForm form = new EditProfileForm();
         form.setName(currentUser.getName());
-        form.setLocale(AppLocale.fromCode(currentUser.getLocale()));
+        form.setLocale(currentUser.getLocale());
         form.setTimezone(currentUser.getTimezone());
         form.setNativeLanguage(currentUser.getNativeLanguage());
+        form.setReminderMails(currentUser.isReminderMailsEnabled()); 
         return form;
     }
 
@@ -80,6 +83,9 @@ public class EditProfileForm {
 
     public List<StudentLanguageForm> getLanguages() { return languages; }
     public void setLanguages(final List<StudentLanguageForm> languages) { this.languages = languages; }
+
+    public boolean isReminderMails() { return reminderMails; }
+    public void setReminderMails(final boolean reminderMails) { this.reminderMails = reminderMails; }
 
     /** Null when no new photo was uploaded: the service keeps the current one. */
     public FileContentDTO getProfilePhotoContent() {

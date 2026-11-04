@@ -6,7 +6,7 @@ import ar.edu.itba.paw.model.Role;
 
 /**
  * Sole owner of {@code roles} and {@code user_roles}: reads and writes the
- * bridge table. {@code roles} itself is a catalog seeded by {@code schema.sql}
+ * bridge table. {@code roles} itself is a catalog seeded by {@code data.sql}
  * (see {@link #findByUser}'s join), never written by the application.
  */
 public interface RoleDao {
@@ -19,4 +19,6 @@ public interface RoleDao {
      * user already has is a no-op, never a duplicate row or an exception.
      */
     void assign(long userId, Role role);
+
+    void remove(long userId, Role role);
 }

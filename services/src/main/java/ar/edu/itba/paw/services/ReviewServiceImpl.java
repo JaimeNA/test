@@ -16,8 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
 import ar.edu.itba.paw.model.Review;
+import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReviewAlreadyExistsException;
 import ar.edu.itba.paw.model.exceptions.ReviewNotAllowedException;
+import ar.edu.itba.paw.model.exceptions.ReviewNotFoundException;
 import ar.edu.itba.paw.persistence.ReviewDao;
 
 @Service
@@ -27,11 +30,20 @@ public class ReviewServiceImpl implements ReviewService {
 
     private final ReviewDao reviewDao;
     private final ReservationService reservationService;
+    private final UserService userService;
+    private final NotificationService notificationService;
 
     @Autowired
-    public ReviewServiceImpl(final ReviewDao reviewDao, @Lazy final ReservationService reservationService) {
+    public ReviewServiceImpl(
+            final ReviewDao reviewDao,
+            @Lazy final ReservationService reservationService,
+            final UserService userService,
+            final NotificationService notificationService
+    ) {
         this.reviewDao = reviewDao;
         this.reservationService = reservationService;
+        this.userService = userService;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -56,6 +68,11 @@ public class ReviewServiceImpl implements ReviewService {
             throw new ReviewAlreadyExistsException(tutorId, studentId);
         }
         LOGGER.info("Review created: tutorId={}, studentId={}", tutorId, studentId);
+
+        // A tutor id is the id of their user, and TutorService is not available here (it depends on this service).
+        final User tutorUser = userService.findById(tutorId).orElseThrow(() -> new UserNotFoundException(tutorId));
+        final User student = userService.findById(studentId).orElseThrow(() -> new UserNotFoundException(studentId));
+        notificationService.notifyReviewReceived(tutorUser, student);
     }
 
     @Transactional(readOnly = true)
@@ -72,12 +89,20 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Transactional(readOnly = true)
     @Override
+    public Optional<Review> findById(long reviewId) {
+        return reviewDao.findById(reviewId);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
     public PageDTO<Review> getReviews(final long tutorId, final int page, final int pageSize) {
-        final int totalItems = reviewDao.countByTutor(tutorId);
-        final List<Review> items = totalItems == 0
-                ? Collections.emptyList()
-                : reviewDao.findByTutor(tutorId, page, pageSize);
-        return new PageDTO<>(items, page, pageSize, totalItems);
+        return reviewDao.findByTutor(tutorId, page, pageSize);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public PageDTO<Review> getReviewsNotReportedByUser(long tutorId, long userId, int page, int pageSize) {
+        return reviewDao.findByTutorNotReportedByUser(tutorId, userId, page, pageSize);
     }
 
     @Transactional(readOnly = true)
@@ -90,5 +115,12 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     public Map<Long, RatingSummaryDTO> getSummaries(final List<Long> tutorIds) {
         return reviewDao.getSummaries(tutorIds);
+    }
+    @Override
+    @Transactional
+    public void deleteReview(final long reviewId) {
+        if (!reviewDao.delete(reviewId)) {
+            throw new ReviewNotFoundException(reviewId);
+        }
     }
 }

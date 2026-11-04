@@ -2,6 +2,7 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
 <%@ taglib prefix="sec" uri="http://www.springframework.org/security/tags" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 
 <ui:pageHead />
@@ -47,6 +48,15 @@
                 </svg>
                 <span><spring:message code="tutors.btnSearch" /></span>
             </button>
+            <%-- After the search button in the DOM on purpose: pressing Enter in the
+                 query field submits through the first submit button of the form. --%>
+            <c:if test="${not empty userLanguages}">
+                <button type="submit" name="forYou" value="true"
+                        class="paw-btn paw-search-btn ${searchForm.forYou ? 'paw-btn-primary' : 'paw-btn-outline'}"
+                        aria-pressed="${searchForm.forYou}">
+                    <spring:message code="tutors.forYouBtn" />
+                </button>
+            </c:if>
         </div>
 
         <div class="paw-layout">
@@ -62,13 +72,6 @@
                 </div>
                 <div class="paw-filters-body" id="filters-body">
                     <div class="paw-filters-grid">
-                        <c:if test="${not empty userLanguages}">
-                            <button type="submit" name="forYou" value="true"
-                                    class="paw-btn paw-btn-for-you ${searchForm.forYou ? 'paw-btn-primary' : 'paw-btn-outline'}"
-                                    aria-pressed="${searchForm.forYou}">
-                                <spring:message code="tutors.forYouBtn" />
-                            </button>
-                        </c:if>
                         <sec:authorize access="isAuthenticated()">
                             <label class="paw-checkbox-pill">
                                 <input type="checkbox" name="favorites" value="true"
@@ -76,21 +79,23 @@
                                 <span><spring:message code="tutors.filterFavorites" /></span>
                             </label>
                         </sec:authorize>
-                        <spring:message var="filterLangLabel" code="tutors.filterLanguage" htmlEscape="false" />
-                        <ui:selectField id="filter-language" name="language" label="${filterLangLabel}">
-                            <option value=""><spring:message code="tutors.filterAll" /></option>
-                            <c:forEach var="lang" items="${allLanguages}">
-                                <option value="${lang}" data-flag="<spring:message code='language.${lang}.flag'/>"
-                                        <c:if test="${searchForm.language == lang}">selected</c:if>><spring:message code="language.${lang}" /></option>
-                            </c:forEach>
-                        </ui:selectField>
-                        <spring:message var="filterLevelLabel" code="tutors.filterLevel" htmlEscape="false" />
-                        <ui:selectField id="filter-level" name="level" label="${filterLevelLabel}">
-                            <option value=""><spring:message code="tutors.filterAll" /></option>
-                            <c:forEach var="lvl" items="${allLevels}">
-                                <option value="${lvl}" <c:if test="${searchForm.level == lvl}">selected</c:if>>${lvl}</option>
-                            </c:forEach>
-                        </ui:selectField>
+                        <div class="paw-filters-pair paw-filters-pair-lang">
+                            <spring:message var="filterLangLabel" code="tutors.filterLanguage" htmlEscape="false" />
+                            <ui:selectField id="filter-language" name="language" label="${filterLangLabel}">
+                                <option value=""><spring:message code="tutors.filterAll" /></option>
+                                <c:forEach var="lang" items="${allLanguages}">
+                                    <option value="${lang}" data-flag="<spring:message code='language.${lang}.flag'/>"
+                                            <c:if test="${searchForm.language == lang}">selected</c:if>><spring:message code="language.${lang}" /></option>
+                                </c:forEach>
+                            </ui:selectField>
+                            <spring:message var="filterLevelLabel" code="tutors.filterLevel" htmlEscape="false" />
+                            <ui:selectField id="filter-level" name="level" label="${filterLevelLabel}">
+                                <option value=""><spring:message code="tutors.filterAll" /></option>
+                                <c:forEach var="lvl" items="${allLevels}">
+                                    <option value="${lvl}" <c:if test="${searchForm.level == lvl}">selected</c:if>>${lvl}</option>
+                                </c:forEach>
+                            </ui:selectField>
+                        </div>
                         <spring:message var="filterNeighborhoodLabel" code="tutors.filterNeighborhood" htmlEscape="false" />
                         <spring:message var="filterNeighborhoodPlaceholder" code="tutors.filterNeighborhoodPlaceholder" htmlEscape="false" />
                         <spring:message var="comboNoResults" code="combo.noResults" htmlEscape="false" />
@@ -113,21 +118,34 @@
                                 </c:forEach>
                             </div>
                         </div>
-                        <details class="paw-field"<c:if test="${not empty searchForm.categories}"> open</c:if>>
-                            <summary class="paw-field-label"><spring:message code="tutors.filterCategories" /></summary>
-                            <div class="paw-filters-modality">
-                                <c:forEach var="categoryOption" items="${allCategories}">
-                                    <label class="paw-checkbox-pill">
-                                        <input type="checkbox" name="categories" value="<c:out value='${categoryOption}'/>"
-                                               <c:if test="${searchForm.categories.contains(categoryOption)}">checked</c:if>>
-                                        <span><spring:message code="category.${categoryOption}" /></span>
-                                    </label>
-                                </c:forEach>
+                        <%-- Opens over the rest of the panel instead of pushing it down: the
+                             panel has no scroll of its own, so growing it would leave its
+                             footer out of reach. The count says how many are checked while
+                             it is closed (filters.js keeps it current). --%>
+                        <details class="paw-popover" id="filter-categories">
+                            <summary class="paw-select-btn">
+                                <span class="paw-select-value">
+                                    <spring:message code="tutors.filterCategories" />
+                                    <span class="paw-popover-count" id="filter-categories-count"
+                                          <c:if test="${empty searchForm.categories}">hidden</c:if>>${fn:length(searchForm.categories)}</span>
+                                </span>
+                                <span class="paw-select-caret">&#9662;</span>
+                            </summary>
+                            <div class="paw-select-panel paw-popover-panel">
+                                <div class="paw-filters-modality">
+                                    <c:forEach var="categoryOption" items="${allCategories}">
+                                        <label class="paw-checkbox-pill">
+                                            <input type="checkbox" name="categories" value="<c:out value='${categoryOption}'/>"
+                                                   <c:if test="${searchForm.categories.contains(categoryOption)}">checked</c:if>>
+                                            <span><spring:message code="category.${categoryOption}" /></span>
+                                        </label>
+                                    </c:forEach>
+                                </div>
                             </div>
                         </details>
                         <div class="paw-field">
                             <span class="paw-field-label"><spring:message code="tutors.filterAvailable" /></span>
-                            <div class="paw-filters-day-band">
+                            <div class="paw-filters-pair">
                                 <ui:selectField id="filter-day" name="day" bare="true">
                                     <option value=""><spring:message code="tutors.filterAnyDay" /></option>
                                     <c:forEach var="day" begin="0" end="6">
@@ -168,7 +186,8 @@
                             </button>
                             <spring:message var="maxPriceAria" code="tutors.filterMaxPriceAria" htmlEscape="false" />
                             <input type="number" id="filter-price-input" class="paw-input paw-input-sm" hidden
-                                   min="${searchForm.priceFloor}" step="${searchForm.priceStep}" value="${searchForm.maxPrice}"
+                                   min="${searchForm.priceFloor}" max="${searchForm.priceCeilingMax}"
+                                   step="${searchForm.priceStep}" value="${searchForm.maxPrice}"
                                    aria-label="<c:out value='${maxPriceAria}'/>">
                         </div>
                         <spring:message var="filterSortLabel" code="tutors.filterSort" htmlEscape="false" />
@@ -186,8 +205,10 @@
                                 <c:otherwise><spring:message code="tutors.foundMultiple" arguments="${tutors.totalItems}" /></c:otherwise>
                             </c:choose>
                         </span>
-                        <button type="submit" class="paw-btn paw-btn-primary" id="apply-filters"><spring:message code="tutors.btnSearch" /></button>
-                        <a class="paw-btn paw-btn-link" id="clear-filters" href="<c:url value='/'/>"><spring:message code="tutors.btnClearFilters" /></a>
+                        <div class="paw-filters-actions">
+                            <button type="submit" class="paw-btn paw-btn-primary" id="apply-filters"><spring:message code="tutors.btnSearch" /></button>
+                            <a class="paw-btn paw-btn-link" id="clear-filters" href="<c:url value='/'/>"><spring:message code="tutors.btnClearFilters" /></a>
+                        </div>
                     </div>
                 </div>
             </aside>

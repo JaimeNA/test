@@ -24,16 +24,23 @@ import java.util.List;
  */
 public final class WeeklyGrid {
 
-    private static final int DAYS_PER_WEEK = 7;
     private static final int SLOT_SECONDS = Tutor.SLOT_MINUTES*60;
 
     private final ZoneId zone;
     private final LocalDate firstDay;
-    private final boolean[][] cells = new boolean[DAYS_PER_WEEK][Tutor.SLOTS_PER_DAY];
+    private final LocalDate minDate;
+    private final LocalDate maxDate;
+    private final boolean[][] cells = new boolean[Tutor.DAYS_PER_WEEK][Tutor.SLOTS_PER_DAY];
 
     public WeeklyGrid(final ZoneId zone, final LocalDate firstDay) {
+        this(zone, firstDay, null, null);
+    }
+
+    public WeeklyGrid(final ZoneId zone, final LocalDate firstDay, final LocalDate minDate, final LocalDate maxDate) {
         this.zone = zone;
         this.firstDay = firstDay;
+        this.minDate = minDate;
+        this.maxDate = maxDate;
     }
 
     /** The zone whose wall clock the rows are. */
@@ -42,6 +49,12 @@ public final class WeeklyGrid {
     /** The first of the seven days. */
     public LocalDate getFirstDay() { return firstDay; }
 
+    /** Earliest bookable date in viewer's zone, or null if unconstrained. */
+    public LocalDate getMinDate() { return minDate; }
+
+    /** Latest bookable date in viewer's zone, or null if unconstrained. */
+    public LocalDate getMaxDate() { return maxDate; }
+
     /** The instant the seven days start at. */
     public OffsetDateTime getStart() {
         return firstDay.atStartOfDay(zone).toOffsetDateTime();
@@ -49,19 +62,19 @@ public final class WeeklyGrid {
 
     /** The instant the seven days end at (exclusive). */
     public OffsetDateTime getEnd() {
-        return firstDay.plusDays(DAYS_PER_WEEK).atStartOfDay(zone).toOffsetDateTime();
+        return firstDay.plusDays(Tutor.DAYS_PER_WEEK).atStartOfDay(zone).toOffsetDateTime();
     }
 
     /** The date column {@code day} (0=Monday) stands for. */
     public LocalDate dateOf(final int day) {
         final int firstWeekday = weekdayOf(firstDay);
-        return firstDay.plusDays(Math.floorMod(day - firstWeekday, DAYS_PER_WEEK));
+        return firstDay.plusDays(Math.floorMod(day - firstWeekday, Tutor.DAYS_PER_WEEK));
     }
 
     /** The dates of the seven columns, Monday first. */
     public List<LocalDate> getDates() {
-        final List<LocalDate> dates = new ArrayList<>(DAYS_PER_WEEK);
-        for (int day = 0; day < DAYS_PER_WEEK; day++) {
+        final List<LocalDate> dates = new ArrayList<>(Tutor.DAYS_PER_WEEK);
+        for (int day = 0; day < Tutor.DAYS_PER_WEEK; day++) {
             dates.add(dateOf(day));
         }
         return dates;
@@ -75,8 +88,8 @@ public final class WeeklyGrid {
      */
     public List<Boolean> getNextWeek() {
         final int firstWeekday = weekdayOf(firstDay);
-        final List<Boolean> nextWeek = new ArrayList<>(DAYS_PER_WEEK);
-        for (int day = 0; day < DAYS_PER_WEEK; day++) {
+        final List<Boolean> nextWeek = new ArrayList<>(Tutor.DAYS_PER_WEEK);
+        for (int day = 0; day < Tutor.DAYS_PER_WEEK; day++) {
             nextWeek.add(day < firstWeekday);
         }
         return nextWeek;
@@ -119,7 +132,7 @@ public final class WeeklyGrid {
      */
     public void mark(final WeeklyTimeRange range, final ZoneId rangeZone) {
         final LocalDate eve = firstDay.minusDays(1);
-        final LocalDate dayAfter = firstDay.plusDays(DAYS_PER_WEEK);
+        final LocalDate dayAfter = firstDay.plusDays(Tutor.DAYS_PER_WEEK);
         for (LocalDate date = eve; !date.isAfter(dayAfter); date = date.plusDays(1)) {
             if (range.fallsOn(date)) {
                 mark(range.startOn(date, rangeZone), range.endOn(date, rangeZone));
@@ -142,7 +155,13 @@ public final class WeeklyGrid {
     }
 
     private void markRow(final LocalDate date, final int fromBlock, final int toBlock) {
-        if (date.isBefore(firstDay) || !date.isBefore(firstDay.plusDays(DAYS_PER_WEEK))) {
+        if (date.isBefore(firstDay) || !date.isBefore(firstDay.plusDays(Tutor.DAYS_PER_WEEK))) {
+            return;
+        }
+        if (minDate != null && date.isBefore(minDate)) {
+            return;
+        }
+        if (maxDate != null && date.isAfter(maxDate)) {
             return;
         }
         final boolean[] row = cells[weekdayOf(date)];

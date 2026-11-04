@@ -2,20 +2,27 @@ package ar.edu.itba.paw.model;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import javax.persistence.Column;
 import javax.persistence.Convert;
 import javax.persistence.Entity;
+import javax.persistence.FetchType;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
+import javax.persistence.JoinColumn;
+import javax.persistence.OneToMany;
 import javax.persistence.Table;
 import javax.persistence.Transient;
 
+import ar.edu.itba.paw.model.converter.AppLocaleCodeConverter;
 import ar.edu.itba.paw.model.converter.LanguageCodeConverter;
 
 @Entity
@@ -60,8 +67,9 @@ public class User {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Convert(converter = AppLocaleCodeConverter.class)
     @Column(length = 10, nullable = false)
-    private String locale;
+    private AppLocale locale;
 
     /** The zone's region id ("Europe/Madrid"); {@link #getTimezone()} turns it back into a ZoneId. */
     @Column(length = 50, nullable = false)
@@ -85,7 +93,18 @@ public class User {
     private Set<Role> roles = EnumSet.noneOf(Role.class);
 
     @Column(nullable = false)
-    private Boolean enabled;
+    private boolean enabled;
+
+    @Column(name = "reminder_mails", nullable = false)
+    private boolean reminderMails;
+    /**
+     * The languages this user studies, read-only: {@code UserDao} owns
+     * {@code student_languages} and writes it with bulk statements. Lazy, so it
+     * only comes loaded where a query fetches it.
+     */
+    @OneToMany(fetch = FetchType.LAZY)
+    @JoinColumn(name = "student_id", insertable = false, updatable = false)
+    private List<StudentLanguage> languages = new ArrayList<>();
 
     protected User() {
         // For Hibernate.
@@ -96,7 +115,7 @@ public class User {
             final String email,
             final String password,
             final String name,
-            final String locale,
+            final AppLocale locale,
             final ZoneId timezone,
             final Long profileImageId
     ) {
@@ -108,6 +127,7 @@ public class User {
         this.createdAt = OffsetDateTime.now();
         this.profileImageId = profileImageId;
         this.enabled = false;
+        this.reminderMails = true;
     }
 
     public User(
@@ -116,12 +136,12 @@ public class User {
             final String password,
             final String name,
             final String description,
-            final String locale,
+            final AppLocale locale,
             final ZoneId timezone,
             final OffsetDateTime createdAt,
-            final Boolean enabled
+            final boolean enabled
     ) {
-        this(userId, email, password, name, description, locale, timezone, createdAt, null, null, enabled);
+        this(userId, email, password, name, description, locale, timezone, createdAt, null, null, enabled, true);
     }
 
     /**
@@ -135,15 +155,16 @@ public class User {
             final String password,
             final String name,
             final String description,
-            final String locale,
+            final AppLocale locale,
             final ZoneId timezone,
             final OffsetDateTime createdAt,
             final Long profileImageId,
             final Language nativeLanguage,
-            final Boolean enabled
+            final boolean enabled, 
+            final boolean reminderMails
     ) {
         this(userId, email, password, name, description, locale, timezone, createdAt, profileImageId,
-                nativeLanguage, EnumSet.noneOf(Role.class), enabled);
+                nativeLanguage, EnumSet.noneOf(Role.class), enabled, reminderMails);
     }
 
     public User(
@@ -152,13 +173,14 @@ public class User {
             final String password,
             final String name,
             final String description,
-            final String locale,
+            final AppLocale locale,
             final ZoneId timezone,
             final OffsetDateTime createdAt,
             final Long profileImageId,
             final Language nativeLanguage,
             final Set<Role> roles,
-            final Boolean enabled
+            final boolean enabled, 
+            final boolean reminderMails
     ) {
         this.userId = userId;
         this.email = email;
@@ -172,6 +194,7 @@ public class User {
         this.nativeLanguage = nativeLanguage;
         this.roles = roles;
         this.enabled = enabled;
+        this.reminderMails = reminderMails;
     }
 
     public long getUserId() { return userId; }
@@ -179,7 +202,8 @@ public class User {
     public String getPassword() { return password; }
     public String getName() { return name; }
     public String getDescription() { return description; }
-    public String getLocale() { return locale; }
+    /** The language this user reads the site and their mails in. */
+    public AppLocale getLocale() { return locale; }
     /** The zone this user reads every date and time in; a tutor writes their agenda in it. */
     public ZoneId getTimezone() { return ZoneId.of(timezone); }
     public OffsetDateTime getCreatedAt() { return createdAt; }
@@ -188,12 +212,22 @@ public class User {
     /** Null when the user never said which language they already speak. */
     public Language getNativeLanguage() { return nativeLanguage; }
     public Set<Role> getRoles() { return roles; }
-    public Boolean getEnabled() { return enabled; }
+    /** Whether the account verified its email; until then it signs in with no roles. */
+    public boolean isEnabled() { return enabled; }
+    public boolean isReminderMailsEnabled() { return reminderMails; }
+
+    /** The level this user has in {@code language}; empty when they do not study it. */
+    public Optional<ProficiencyLevel> findLevel(final Language language) {
+        return languages.stream()
+                .filter(studied -> studied.getLanguage() == language)
+                .map(StudentLanguage::getLevel)
+                .findFirst();
+    }
 
     /** The same user with {@code roles} attached; every other field is kept. */
     public User withRoles(final Set<Role> roles) {
         return new User(userId, email, password, name, description, locale, getTimezone(), createdAt,
-                profileImageId, nativeLanguage, roles, enabled);
+                profileImageId, nativeLanguage, roles, enabled, reminderMails);
     }
 
     // The changes below are for UserDao only: on a managed instance Hibernate
@@ -201,13 +235,14 @@ public class User {
     // inside a transaction would also end up in the database.
 
     /** The editable profile fields; never the password. */
-    public void updateProfile(final String name, final String locale, final ZoneId timezone,
-                              final Long profileImageId, final Language nativeLanguage) {
+    public void updateProfile(final String name, final AppLocale locale, final ZoneId timezone,
+                              final Long profileImageId, final Language nativeLanguage, final boolean reminderMails) {
         this.name = name;
         this.locale = locale;
         this.timezone = timezone.getId();
         this.profileImageId = profileImageId;
         this.nativeLanguage = nativeLanguage;
+        this.reminderMails = reminderMails;
     }
 
     public void changeProfileImage(final long profileImageId) {

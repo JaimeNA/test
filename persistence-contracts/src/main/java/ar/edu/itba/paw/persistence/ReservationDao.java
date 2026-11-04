@@ -2,9 +2,11 @@ package ar.edu.itba.paw.persistence;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Tutor;
@@ -60,7 +62,14 @@ public interface ReservationDao {
     List<Reservation> findActiveByTutorIdBetween(long tutorId, OffsetDateTime from, OffsetDateTime to);
 
     /**
-     * The confirmed reservations of a user that is scheduled for the date
+     * The active (PENDING or CONFIRMED) reservations of a tutor ending after
+     * {@code from}, ordered by start time.
+     */
+    List<Reservation> findActiveByTutorIdFrom(long tutorId, OffsetDateTime from);
+
+    /**
+     * The confirmed reservations of a user that is scheduled for the date,
+     * with tutor, tutor's user and student loaded.
      */
     PageDTO<Reservation> findConfirmedBetween(OffsetDateTime from, OffsetDateTime to, final int page, final int pageSize);
 
@@ -86,8 +95,26 @@ public interface ReservationDao {
      */
     int expireStalePendingReservations(OffsetDateTime cutoff);
 
+    /**
+     * The PENDING reservations created before {@code cutoff}, with tutor, tutor's
+     * user and student loaded, locked for the rest of the transaction so that the
+     * set the caller reads is exactly the set {@link #expireStalePendingReservations}
+     * then deletes.
+     */
+    List<Reservation> findStalePending(OffsetDateTime cutoff);
+
     /** Records that a CONFIRMED reservation's class happened, once, right when it is first confirmed. */
-    void recordClass(long reservationId, long tutorId, long studentId, OffsetDateTime timeEnd);
+    void recordClass(Reservation reservation);
+
+    /**
+     * Up to {@code limit} classes that ended by {@code now} and whose student has not been
+     * invited to review yet, oldest first, with tutor and student loaded and locked for the
+     * rest of the transaction (so two instances never invite for the same class).
+     */
+    List<ClassRecord> findCompletedAwaitingReviewPrompt(OffsetDateTime now, int limit);
+
+    /** Marks all these classes as invited to review, in one statement. */
+    void markReviewPrompted(Collection<ClassRecord> records, OffsetDateTime now);
 
     /** No-op if the class already happened by {@code now}: cancelling something already over does not erase the record. */
     void deleteClassRecordIfUpcoming(long reservationId, OffsetDateTime now);

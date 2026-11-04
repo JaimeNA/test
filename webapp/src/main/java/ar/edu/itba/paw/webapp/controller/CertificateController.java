@@ -6,16 +6,19 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 
 import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.TutorService;
 
 /**
- * Serves the certificates of the languages a tutor teaches, to anyone.
+ * Serves the certificates of the languages a tutor teaches, to anyone who
+ * can see the profile (a paused one, only its tutor).
  * Uploading, replacing and removing them is part of the profile form
  * ({@code TutorController}).
  */
@@ -35,8 +38,10 @@ public class CertificateController {
      */
     @RequestMapping(value = "/tutors/{tutorId:\\d+}/certificates/{language}", method = RequestMethod.GET)
     public ResponseEntity<byte[]> certificate(@PathVariable final long tutorId,
-                                              @PathVariable final Language language) {
-        final Certificate certificate = tutorService.getCertificate(tutorId, language);
+                                              @PathVariable final Language language,
+                                              @ModelAttribute("currentUser") final User currentUser) {
+        final Long viewerId = currentUser == null ? null : currentUser.getUserId();
+        final Certificate certificate = tutorService.getCertificate(tutorId, language, viewerId);
 
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(certificate.getContentType()))

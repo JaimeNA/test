@@ -136,8 +136,8 @@ public class ProfileController {
                 .collect(Collectors.toList());
 
         final User updatedUser = userService.updateProfile(currentUser.getUserId(), form.getName(),
-                form.getLocale().getCode(), form.getTimezone(), form.getProfilePhotoContent(),
-                form.getNativeLanguage(), languages);
+                form.getLocale(), form.getTimezone(), form.getProfilePhotoContent(),
+                form.getNativeLanguage(), languages, form.isReminderMails());
 
         // The session's Authentication still carries the pre-edit User until
         // re-login: without this, the next request's currentUser (resolved

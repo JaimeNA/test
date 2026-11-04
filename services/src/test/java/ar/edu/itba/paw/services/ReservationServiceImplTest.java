@@ -22,6 +22,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.itba.paw.model.AppLocale;
+import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
@@ -51,10 +53,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
@@ -113,6 +117,9 @@ class ReservationServiceImplTest {
     private EmailService emailService;
 
     @Mock
+    private NotificationService notificationService;
+
+    @Mock
     private RecurringReservationService recurringReservationService;
 
     @InjectMocks
@@ -132,7 +139,7 @@ class ReservationServiceImplTest {
 	private static Tutor tutor() {
 		return Tutor.builder(TUTOR_ID)
 			.published(true)
-			.user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, "es", TUTOR_ZONE,
+			.user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, AppLocale.ES, TUTOR_ZONE,
 					OffsetDateTime.now(), true))
 			.languages(Collections.singletonList(new TutorLanguage(
 					1L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
@@ -144,7 +151,7 @@ class ReservationServiceImplTest {
 	}
 
 	private static User student() {
-		return new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", TUTOR_ZONE,
+		return new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, AppLocale.ES, TUTOR_ZONE,
 			OffsetDateTime.now(), true);
 	}
 
@@ -167,7 +174,7 @@ class ReservationServiceImplTest {
 	private void givenTutorWithGapInAgenda() {
 		when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
 		lenient().when(userService.findById(STUDENT_ID))
-				.thenReturn(Optional.of(new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es",
+				.thenReturn(Optional.of(new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, AppLocale.ES,
 						User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
 		lenient().when(reservationDao.create(any(Tutor.class), any(User.class), any(), any(), any(), any(), any(), anyString()))
 				.thenReturn(persisted());
@@ -269,6 +276,31 @@ class ReservationServiceImplTest {
 
         // Assert
         assertEquals(4, expired);
+    }
+
+    @Test
+    void notifyCompletedClassesReturnsHowManyFinishedClassesWereHandled() {
+        // Arrange
+        final ClassRecord first = mock(ClassRecord.class);
+        final ClassRecord second = mock(ClassRecord.class);
+        when(reservationDao.findCompletedAwaitingReviewPrompt(any(), anyInt())).thenReturn(List.of(first, second));
+
+        // Act
+        final int handled = reservationService.notifyCompletedClasses();
+
+        // Assert
+        assertEquals(2, handled);
+    }
+
+    @Test
+    void notifyCompletedClassesReturnsZeroWhenNoClassIsAwaitingTheInvitation() {
+        // Arrange: the DAO is not stubbed, so it finds no class awaiting the invitation
+
+        // Act
+        final int handled = reservationService.notifyCompletedClasses();
+
+        // Assert
+        assertEquals(0, handled);
     }
 
     /**
@@ -465,25 +497,140 @@ class ReservationServiceImplTest {
 
     /** Nothing of today is offered: both grids start on the viewer's tomorrow, not the tutor's. */
     @Test
-    void theBookingCalendarStartsTomorrowInTheViewersZone() {
+    void theBookingCalendarStartsOnFirstAvailableWeek() {
         // Arrange
-        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+        final Tutor tutor = tutor();
+        when(tutorService.getVisibleById(TUTOR_ID, STUDENT_ID)).thenReturn(tutor);
         when(reservationDao.findActiveByTutorIdBetween(anyLong(), any(), any()))
                 .thenReturn(Collections.emptyList());
-        final LocalDate viewersTomorrow = LocalDate.now(MADRID).plusDays(1);
+        final LocalDate today = LocalDate.now(MADRID);
+        final LocalDate minBookingDate = today.plusDays(tutor.getMinAdvanceDays());
+        final LocalDate maxBookingDate = today.plusDays(tutor.getMaxAdvanceDays());
+        final LocalDate firstValidWeekMonday = minBookingDate.minusDays(minBookingDate.getDayOfWeek().getValue() - 1);
+        final LocalDate lastValidWeekMonday = maxBookingDate.minusDays(maxBookingDate.getDayOfWeek().getValue() - 1);
+
+        LocalDate expectedMonday = null;
+        for (LocalDate w = firstValidWeekMonday; !w.isAfter(lastValidWeekMonday); w = w.plusWeeks(1)) {
+            final WeeklyGrid g = tutor.agendaFor(MADRID, w, minBookingDate, maxBookingDate);
+            boolean hasSlot = false;
+            for (int d = 0; d < 7; d++) {
+                for (int s = 0; s < Tutor.SLOTS_PER_DAY; s++) {
+                    if (g.getCells()[d][s]) {
+                        hasSlot = true;
+                        break;
+                    }
+                }
+                if (hasSlot) break;
+            }
+            if (hasSlot) {
+                expectedMonday = w;
+                break;
+            }
+        }
+        if (expectedMonday == null) {
+            expectedMonday = firstValidWeekMonday;
+        }
+
         when(recurringReservationService.getRecurringBookedGrid(anyLong(), any(), any()))
-                .thenReturn(new WeeklyGrid(MADRID, viewersTomorrow));
+                .thenAnswer(inv -> new WeeklyGrid(inv.getArgument(1), inv.getArgument(2)));
         when(recurringReservationService.getEffectiveRecurringBookedGrid(anyLong(), any(), any()))
-                .thenReturn(new WeeklyGrid(MADRID, viewersTomorrow));
+                .thenAnswer(inv -> new WeeklyGrid(inv.getArgument(1), inv.getArgument(2)));
 
         // Act
-        final BookingCalendarDTO calendar = reservationService.getBookingCalendar(TUTOR_ID, MADRID);
+        final BookingCalendarDTO calendar = reservationService.getBookingCalendar(TUTOR_ID, STUDENT_ID, MADRID);
 
         // Assert
-        assertEquals(viewersTomorrow, calendar.getAvailability().getFirstDay());
-        assertEquals(viewersTomorrow, calendar.getBooked().getFirstDay());
-        assertEquals(viewersTomorrow, calendar.getRecurringBooked().getFirstDay());
-        assertEquals(viewersTomorrow, calendar.getEffectiveRecurringBooked().getFirstDay());
+        assertEquals(expectedMonday, calendar.getAvailability().getFirstDay());
+        assertEquals(expectedMonday, calendar.getBooked().getFirstDay());
+        assertEquals(expectedMonday, calendar.getRecurringBooked().getFirstDay());
+        assertEquals(expectedMonday, calendar.getEffectiveRecurringBooked().getFirstDay());
+        assertEquals(expectedMonday, calendar.getCurrentWeek());
+    }
+
+    @Test
+    void getBookingCalendarWithRequestedWeekNavigatesToRequestedMonday() {
+        // Arrange
+        when(tutorService.getVisibleById(TUTOR_ID, STUDENT_ID)).thenReturn(tutor());
+        when(reservationDao.findActiveByTutorIdBetween(anyLong(), any(), any()))
+                .thenReturn(Collections.emptyList());
+        final LocalDate today = LocalDate.now(MADRID);
+        final LocalDate minBookingDate = today.plusDays(tutor().getMinAdvanceDays());
+        final LocalDate firstMonday = minBookingDate.minusDays(minBookingDate.getDayOfWeek().getValue() - 1);
+        final LocalDate requestedMonday = firstMonday.plusWeeks(2);
+        when(recurringReservationService.getRecurringBookedGrid(anyLong(), any(), any()))
+                .thenAnswer(inv -> new WeeklyGrid(inv.getArgument(1), inv.getArgument(2)));
+        when(recurringReservationService.getEffectiveRecurringBookedGrid(anyLong(), any(), any()))
+                .thenAnswer(inv -> new WeeklyGrid(inv.getArgument(1), inv.getArgument(2)));
+
+        // Act
+        final BookingCalendarDTO calendar = reservationService.getBookingCalendar(TUTOR_ID, STUDENT_ID, MADRID, requestedMonday);
+
+        // Assert
+        assertEquals(requestedMonday, calendar.getCurrentWeek());
+        assertEquals(requestedMonday.minusWeeks(1), calendar.getPrevWeek());
+        assertEquals(requestedMonday.plusWeeks(1), calendar.getNextWeek());
+        assertTrue(calendar.hasPrevWeek());
+        assertTrue(calendar.hasNextWeek());
+    }
+
+    @Test
+    void whenNoWeeksAreAvailableTheCalendarShowsEmptyFirstWeek() {
+        // Arrange
+        final Tutor noAvailTutor = Tutor.builder(TUTOR_ID)
+                .published(true)
+                .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, AppLocale.ES, TUTOR_ZONE,
+                        OffsetDateTime.now(), true))
+                .availability(Collections.emptyList())
+                .build();
+        when(tutorService.getVisibleById(TUTOR_ID, STUDENT_ID)).thenReturn(noAvailTutor);
+        final LocalDate today = LocalDate.now(MADRID);
+        final LocalDate minBookingDate = today.plusDays(noAvailTutor.getMinAdvanceDays());
+        final LocalDate firstValidWeekMonday = minBookingDate.minusDays(minBookingDate.getDayOfWeek().getValue() - 1);
+        when(reservationDao.findActiveByTutorIdBetween(anyLong(), any(), any()))
+                .thenReturn(Collections.emptyList());
+        when(recurringReservationService.getRecurringBookedGrid(anyLong(), any(), any()))
+                .thenAnswer(inv -> new WeeklyGrid(inv.getArgument(1), inv.getArgument(2)));
+        when(recurringReservationService.getEffectiveRecurringBookedGrid(anyLong(), any(), any()))
+                .thenAnswer(inv -> new WeeklyGrid(inv.getArgument(1), inv.getArgument(2)));
+
+        // Act
+        final BookingCalendarDTO calendar = reservationService.getBookingCalendar(TUTOR_ID, STUDENT_ID, MADRID);
+
+        // Assert
+        assertEquals(firstValidWeekMonday, calendar.getCurrentWeek());
+        assertFalse(calendar.hasPrevWeek());
+        assertFalse(calendar.hasNextWeek());
+    }
+
+    @Test
+    void aSpanBeforeMinAdvanceDaysIsRefused() {
+        // Arrange
+        final LocalDate tooSoonMonday = LocalDate.now(TUTOR_ZONE).plusDays(1)
+                .with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
+        final long daysUntilMonday = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(TUTOR_ZONE), tooSoonMonday);
+        final Tutor customTutor = Tutor.builder(TUTOR_ID)
+                .published(true)
+                .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, AppLocale.ES, TUTOR_ZONE,
+                        OffsetDateTime.now(), true))
+                .languages(Collections.singletonList(new TutorLanguage(
+                        1L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
+                        new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY)))
+                .availability(Collections.singletonList(
+                        new WeeklyTimeRange(MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0))))
+                .minAdvanceDays((int) daysUntilMonday + 2)
+                .maxAdvanceDays(60)
+                .build();
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(customTutor);
+        final OffsetDateTime startAt = ZonedDateTime.of(tooSoonMonday, LocalTime.of(9, 0), TUTOR_ZONE).toOffsetDateTime();
+
+        // Act
+        final ReservationRejectedException rejected = assertThrows(
+                ReservationOutsideBookingWindowException.class,
+                () -> book(startAt, startAt.plusHours(1)));
+
+        // Assert
+        assertEquals(ReservationRejection.BOOKING_WINDOW_EXCEEDED, rejected.getRejection());
+        assertEquals(TUTOR_ID, rejected.getTutorId());
     }
 
     private static Reservation reservation(final OffsetDateTime start, final OffsetDateTime end) {
@@ -516,8 +663,8 @@ class ReservationServiceImplTest {
         final Reservation pastPending = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.PENDING);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pastPending));
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
-                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
-        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
+        when(tutorService.getById(TUTOR_ID)).thenReturn(tutor());
 
         // Act
         final Reservation cancelled = reservationService.cancelByTutor(RESERVATION_ID);
@@ -552,8 +699,8 @@ class ReservationServiceImplTest {
         final Reservation pastPending = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.PENDING);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pastPending));
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
-                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
-        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
+        when(tutorService.getById(TUTOR_ID)).thenReturn(tutor());
 
         // Act
         final Reservation cancelled = reservationService.cancelByStudent(RESERVATION_ID);
@@ -568,8 +715,8 @@ class ReservationServiceImplTest {
         final Reservation future = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.CONFIRMED);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(future));
         when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
-                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
-        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
+        when(tutorService.getById(TUTOR_ID)).thenReturn(tutor());
 
         // Act
         final Reservation cancelled = reservationService.cancelByTutor(RESERVATION_ID);
@@ -595,8 +742,8 @@ class ReservationServiceImplTest {
         // Only reached if the 0-row confirm is NOT caught: proves the thrown
         // exception comes from that check, not from these being unstubbed.
         lenient().when(userService.findById(STUDENT_ID)).thenReturn(Optional.of(
-                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, "es", User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
-        lenient().when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+                new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
+        lenient().when(tutorService.getById(TUTOR_ID)).thenReturn(tutor());
 
         // Act
         final ReservationNotFoundException thrown = assertThrows(ReservationNotFoundException.class,

@@ -44,6 +44,16 @@ public class ErrorController {
         return mav;
     }
 
+    @RequestMapping("/405")
+    @ResponseStatus(HttpStatus.METHOD_NOT_ALLOWED)
+    public ModelAndView methodNotAllowed() {
+        final ModelAndView mav = new ModelAndView("error");
+        mav.addObject("errorCode", "403");
+        mav.addObject("errorMessageCode", "error.403.message");
+        mav.addObject("errorDescriptionCode", "error.403.description");
+        return mav;
+    }
+
     @RequestMapping("/500")
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ModelAndView internalServerError() {

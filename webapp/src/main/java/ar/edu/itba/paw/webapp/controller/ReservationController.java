@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import ar.edu.itba.paw.model.dto.ClassesTabDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.RecurringReservationService;
@@ -67,7 +68,7 @@ public class ReservationController {
             final ZoneId viewerZone
     ) {
         if (errors.hasErrors()) {
-            return tutorDetailView.of(id, viewerZone, currentUser, 1);
+            return tutorDetailView.of(id, viewerZone, currentUser, 1, form.getDate());
         }
 
         final OffsetDateTime startAt = form.startAt(viewerZone);
@@ -137,7 +138,7 @@ public class ReservationController {
             final RedirectAttributes redirectAttributes
     ) {
         reservationService.cancelByStudent(reservationId);
-        return toClassesTab(redirectAttributes, ClassesTab.STUDENT, "myclasses.action.cancelled");
+        return toClassesTab(redirectAttributes, ClassesTabDTO.STUDENT, "myclasses.action.cancelled");
     }
 
     @PostMapping("/recurring-reservations/{reservationId:\\d+}/confirm")
@@ -167,11 +168,11 @@ public class ReservationController {
             final RedirectAttributes redirectAttributes
     ) {
         recurringReservationService.cancelByStudent(reservationId);
-        return toClassesTab(redirectAttributes, ClassesTab.STUDENT, "myclasses.action.cancelled");
+        return toClassesTab(redirectAttributes, ClassesTabDTO.STUDENT, "myclasses.action.cancelled");
     }
 
     private static ModelAndView toTutorClasses(final RedirectAttributes redirectAttributes, final String messageKey) {
-        return toClassesTab(redirectAttributes, ClassesTab.TUTOR, messageKey);
+        return toClassesTab(redirectAttributes, ClassesTabDTO.TUTOR, messageKey);
     }
 
     /**
@@ -181,7 +182,7 @@ public class ReservationController {
      * (not as a flash attribute) so that reloading the page, or sharing it,
      * still lands on the same side.
      */
-    private static ModelAndView toClassesTab(final RedirectAttributes redirectAttributes, final ClassesTab tab,
+    private static ModelAndView toClassesTab(final RedirectAttributes redirectAttributes, final ClassesTabDTO tab,
                                               final String messageKey) {
         redirectAttributes.addFlashAttribute(CLASS_ACTION_MESSAGE_ATTRIBUTE, messageKey);
         return new ModelAndView("redirect:/classes?tab=" + tab);
