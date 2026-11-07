@@ -25,6 +25,9 @@ import ar.edu.itba.paw.model.converter.LanguageCodeConverter;
 @Table(name = "reservations")
 public class Reservation {
 
+    /** How long an unanswered PENDING request may sit before it is auto-expired. */
+    public static final int PENDING_EXPIRATION_HOURS = 48;
+
     private static final long MINUTES_PER_HOUR = 60;
 
     @Id

@@ -26,6 +26,7 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.Reservation;
+import ar.edu.itba.paw.model.CalendarRole;
 import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Tutor;
@@ -412,6 +413,13 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public List<Reservation> findActiveByTutorFrom(final long tutorId, final OffsetDateTime from) {
         return reservationDao.findActiveByTutorIdFrom(tutorId, from);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<Reservation> findByUserBetween(final User user, final OffsetDateTime from, final OffsetDateTime to,
+                                               final ReservationState state, final CalendarRole role) {
+        return reservationDao.findByUserBetween(user, from, to, state, role);
     }
 
     /**

@@ -5,6 +5,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 
+import ar.edu.itba.paw.model.CalendarRole;
+import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
@@ -31,7 +33,7 @@ public interface ReservationService {
     int MAX_PENDING_PER_STUDENT_TUTOR = 3;
 
     /** How long an unanswered PENDING request may sit before it is auto-expired. */
-    int PENDING_EXPIRATION_HOURS = 48;
+    int PENDING_EXPIRATION_HOURS = Reservation.PENDING_EXPIRATION_HOURS;
 
     /** How often the expiration sweep runs: every hour. */
     long EXPIRE_PENDING_SWEEP_FIXED_RATE_MS = 60 * 60 * 1000L;
@@ -101,6 +103,13 @@ public interface ReservationService {
                                                                    ReservationState stateFilter);
 
     List<Reservation> findActiveByTutorFrom(long tutorId, OffsetDateTime from);
+
+    /**
+     * The PENDING or CONFIRMED reservations of the user starting in {@code [from, to)}, ordered by start.
+     * A null state means both states; a null role means the user on either side.
+     */
+    List<Reservation> findByUserBetween(User user, OffsetDateTime from, OffsetDateTime to,
+                                        ReservationState state, CalendarRole role);
 
     /**
      * Cancels (deletes) a reservation on behalf of the tutor, pending or

@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.scheduling.annotation.Scheduled;
 
+import ar.edu.itba.paw.model.CalendarRole;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.dto.PageDTO;
@@ -70,6 +71,13 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         this.reservationService = reservationService;
         this.emailService = emailService;
         this.notificationService = notificationService;
+    }
+
+    @Override
+    public List<RecurringReservation> findActiveByUser(final User user, final CalendarRole role,
+                                                       final ReservationState state,
+                                                       final LocalDate firstClassOnOrBefore) {
+        return recurringReservationDao.findActiveByUser(user, role, state, firstClassOnOrBefore);
     }
 
     @Transactional
