@@ -21,7 +21,11 @@
     var lastSwitch = 0;
     var wheelSum = 0;
     var wheelTimer = null;
+    var wheelBurst = false;
+    var burstAtEdge = false;
     var touchY = null;
+    var touchAtBottom = false;
+    var touchAtTop = false;
 
     function popOf(face) {
         return document.getElementById(face.getAttribute('aria-controls'));
@@ -154,14 +158,22 @@
         if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY) || !event.deltaY) {
             return;
         }
-        var past = event.deltaY > 0 ? atBottom() : atTop();
-        if (!past) {
+        // Inertia keeps the wheel events coming after the page reached its
+        // edge: only a burst that began at the edge counts.
+        if (!wheelBurst) {
+            wheelBurst = true;
+            burstAtEdge = event.deltaY > 0 ? atBottom() : atTop();
+        }
+        clearTimeout(wheelTimer);
+        wheelTimer = setTimeout(function () {
+            wheelBurst = false;
+            burstAtEdge = false;
             wheelSum = 0;
+        }, WHEEL_IDLE_MS);
+        if (!burstAtEdge) {
             return;
         }
         wheelSum += event.deltaY;
-        clearTimeout(wheelTimer);
-        wheelTimer = setTimeout(function () { wheelSum = 0; }, WHEEL_IDLE_MS);
         if (Math.abs(wheelSum) >= WHEEL_THRESHOLD) {
             wheelSum = 0;
             switchMonth(event.deltaY > 0 ? 1 : -1);
@@ -170,6 +182,8 @@
 
     document.addEventListener('touchstart', function (event) {
         touchY = event.touches.length === 1 ? event.touches[0].clientY : null;
+        touchAtBottom = atBottom();
+        touchAtTop = atTop();
     }, { passive: true });
 
     document.addEventListener('touchend', function (event) {
@@ -178,9 +192,9 @@
         }
         var moved = touchY - event.changedTouches[0].clientY;
         touchY = null;
-        if (moved >= SWIPE_THRESHOLD && atBottom()) {
+        if (moved >= SWIPE_THRESHOLD && touchAtBottom && atBottom()) {
             switchMonth(1);
-        } else if (moved <= -SWIPE_THRESHOLD && atTop()) {
+        } else if (moved <= -SWIPE_THRESHOLD && touchAtTop && atTop()) {
             switchMonth(-1);
         }
     }, { passive: true });
