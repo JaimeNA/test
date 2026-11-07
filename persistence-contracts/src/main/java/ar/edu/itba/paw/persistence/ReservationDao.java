@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import ar.edu.itba.paw.model.CalendarRole;
 import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.User;
@@ -66,6 +67,14 @@ public interface ReservationDao {
      * {@code from}, ordered by start time.
      */
     List<Reservation> findActiveByTutorIdFrom(long tutorId, OffsetDateTime from);
+
+    /**
+     * The PENDING or CONFIRMED reservations of the user starting in {@code [from, to)}, ordered by
+     * start time then id, with tutor, tutor's user and student loaded. A {@code null} {@code state}
+     * means both states; a {@code null} {@code role} means the user on either side.
+     */
+    List<Reservation> findByUserBetween(User user, OffsetDateTime from, OffsetDateTime to,
+                                        ReservationState state, CalendarRole role);
 
     /**
      * The confirmed reservations of a user that is scheduled for the date,

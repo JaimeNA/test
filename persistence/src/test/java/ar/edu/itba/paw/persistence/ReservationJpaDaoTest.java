@@ -21,6 +21,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.CalendarRole;
 import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
@@ -65,6 +66,7 @@ class ReservationJpaDaoTest {
     private long studentId;
     private Tutor tutor;
     private User student;
+    private User tutorUser;
 
     @BeforeEach
     void insertParticipants() {
@@ -73,6 +75,7 @@ class ReservationJpaDaoTest {
         insertTutorProfile(tutorId);
         tutor = em.find(Tutor.class, tutorId);
         student = em.find(User.class, studentId);
+        tutorUser = em.find(User.class, tutorId);
     }
 
     @Test
@@ -736,6 +739,144 @@ class ReservationJpaDaoTest {
 
         // Assert
         assertEquals(1, countClassRecords(reservationId));
+    }
+
+    @Test
+    void findByUserBetweenReturnsOnlyReservationsStartingInsideTheWindow() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), PENDING);
+        final long inside = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(12, 0), utc(13, 0), PENDING);
+
+        // Act
+        final List<Reservation> found = reservationDao.findByUserBetween(
+                student, utc(9, 0), utc(12, 0), null, null);
+
+        // Assert
+        assertEquals(1, found.size());
+        assertEquals(inside, found.get(0).getReservationId());
+    }
+
+    @Test
+    void findByUserBetweenIncludesAReservationStartingExactlyAtFrom() {
+        // Arrange
+        final long atFrom = insertReservation(tutorId, studentId, utc(9, 0), utc(10, 0), PENDING);
+
+        // Act
+        final List<Reservation> found = reservationDao.findByUserBetween(
+                student, utc(9, 0), utc(12, 0), null, null);
+
+        // Assert
+        assertEquals(1, found.size());
+        assertEquals(atFrom, found.get(0).getReservationId());
+    }
+
+    @Test
+    void findByUserBetweenReturnsBothRolesWhenRoleIsNull() {
+        // Arrange
+        insertTutorProfile(studentId);
+        final long asTutor = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        final long asStudent = insertReservation(studentId, tutorId, utc(12, 0), utc(13, 0), PENDING);
+
+        // Act
+        final List<Reservation> found = reservationDao.findByUserBetween(
+                tutorUser, utc(0, 0), utc(23, 0), null, null);
+
+        // Assert
+        assertEquals(List.of(asTutor, asStudent),
+                found.stream().map(Reservation::getReservationId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void findByUserBetweenReturnsOnlyTutorReservationsWhenRoleIsTutor() {
+        // Arrange
+        final long asTutor = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertTutorProfile(studentId);
+        insertReservation(studentId, tutorId, utc(12, 0), utc(13, 0), PENDING);
+
+        // Act
+        final List<Reservation> found = reservationDao.findByUserBetween(
+                tutorUser, utc(0, 0), utc(23, 0), null, CalendarRole.TUTOR);
+
+        // Assert
+        assertEquals(1, found.size());
+        assertEquals(asTutor, found.get(0).getReservationId());
+    }
+
+    @Test
+    void findByUserBetweenReturnsOnlyStudentReservationsWhenRoleIsStudent() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertTutorProfile(studentId);
+        final long asStudent = insertReservation(studentId, tutorId, utc(12, 0), utc(13, 0), PENDING);
+
+        // Act
+        final List<Reservation> found = reservationDao.findByUserBetween(
+                tutorUser, utc(0, 0), utc(23, 0), null, CalendarRole.STUDENT);
+
+        // Assert
+        assertEquals(1, found.size());
+        assertEquals(asStudent, found.get(0).getReservationId());
+    }
+
+    @Test
+    void findByUserBetweenFiltersByState() {
+        // Arrange
+        final long pending = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(12, 0), utc(13, 0), CONFIRMED);
+
+        // Act
+        final List<Reservation> found = reservationDao.findByUserBetween(
+                student, utc(0, 0), utc(23, 0), ReservationState.PENDING, null);
+
+        // Assert
+        assertEquals(1, found.size());
+        assertEquals(pending, found.get(0).getReservationId());
+    }
+
+    @Test
+    void findByUserBetweenExcludesReservationsOfOtherUsers() {
+        // Arrange
+        final long otherStudentId = insertUser("other-student@example.com", "Other Student");
+        insertReservation(tutorId, otherStudentId, utc(10, 0), utc(11, 0), PENDING);
+        final long mine = insertReservation(tutorId, studentId, utc(12, 0), utc(13, 0), PENDING);
+
+        // Act
+        final List<Reservation> found = reservationDao.findByUserBetween(
+                student, utc(0, 0), utc(23, 0), null, null);
+
+        // Assert
+        assertEquals(1, found.size());
+        assertEquals(mine, found.get(0).getReservationId());
+    }
+
+    @Test
+    void findByUserBetweenOrdersByStartThenId() {
+        // Arrange
+        final long first = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        final long second = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        final long earlier = insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), PENDING);
+
+        // Act
+        final List<Reservation> found = reservationDao.findByUserBetween(
+                student, utc(0, 0), utc(23, 0), null, null);
+
+        // Assert
+        assertEquals(List.of(earlier, first, second),
+                found.stream().map(Reservation::getReservationId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void findByUserBetweenNeverReturnsCancelledReservations() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CANCELLED);
+
+        // Act
+        final List<Reservation> found = reservationDao.findByUserBetween(
+                student, utc(0, 0), utc(23, 0), null, null);
+
+        // Assert
+        assertTrue(found.isEmpty());
     }
 
     // --- fixture helpers (raw SQL only) ---

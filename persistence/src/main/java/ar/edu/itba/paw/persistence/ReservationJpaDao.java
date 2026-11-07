@@ -23,6 +23,7 @@ import org.hibernate.type.StandardBasicTypes;
 import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.CalendarRole;
 import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Tutor;
@@ -272,6 +273,39 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     public List<Reservation> findActiveByTutorIdFrom(final long tutorId, final OffsetDateTime from) {
         return findActiveByTutorIdBetween(tutorId, from, null);
+    }
+
+    @Override
+    public List<Reservation> findByUserBetween(final User user, final OffsetDateTime from,
+                                               final OffsetDateTime to, final ReservationState state,
+                                               final CalendarRole role) {
+        final StringBuilder jpql = new StringBuilder(
+                "SELECT r FROM Reservation r "
+                + "JOIN FETCH r.tutor t "
+                + "JOIN FETCH t.user "
+                + "JOIN FETCH r.student s "
+                + "WHERE r.timeStart >= :from AND r.timeStart < :to AND r.state IN :states");
+        if (role == CalendarRole.TUTOR) {
+            jpql.append(" AND t.id = :userId");
+        } else if (role == CalendarRole.STUDENT) {
+            jpql.append(" AND s.userId = :userId");
+        } else {
+            jpql.append(" AND (t.id = :userId OR s.userId = :userId)");
+        }
+        if (state != null) {
+            jpql.append(" AND r.state = :state");
+        }
+        jpql.append(" ORDER BY r.timeStart ASC, r.reservationId ASC");
+
+        final TypedQuery<Reservation> query = em.createQuery(jpql.toString(), Reservation.class)
+                .setParameter("from", from)
+                .setParameter("to", to)
+                .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
+                .setParameter("userId", user.getUserId());
+        if (state != null) {
+            query.setParameter("state", state);
+        }
+        return query.getResultList();
     }
 
     @Override
