@@ -318,22 +318,45 @@ class CalendarServiceImplTest {
     }
 
     @Test
-    void entryExpiresAtIsCreationPlusExpirationWindowOnlyForPendingSingleReservations() {
+    void entryExpiresAtIsCreationPlusExpirationWindowForAPendingSingleReservation() {
         // Arrange
         final OffsetDateTime start = OffsetDateTime.parse("2026-11-05T12:00:00Z");
         final Reservation pending = single(10L, otherAsTutor, user, start, ReservationState.PENDING);
-        final Reservation confirmed = single(11L, otherAsTutor, user, start, ReservationState.CONFIRMED);
-        final RecurringReservation weekly = series(5L, otherAsTutor, user, TUESDAY, LocalTime.of(9, 0),
-                LocalTime.of(10, 0), LocalDate.of(2026, 11, 17), ReservationState.PENDING);
+        final CalendarEntryDTO entry = new CalendarEntryDTO(CalendarRole.STUDENT, start, start.plusHours(1), pending, null);
 
         // Act
-        final OffsetDateTime pendingExpiry = new CalendarEntryDTO(CalendarRole.STUDENT, start, start.plusHours(1), pending, null).getExpiresAt();
-        final OffsetDateTime confirmedExpiry = new CalendarEntryDTO(CalendarRole.STUDENT, start, start.plusHours(1), confirmed, null).getExpiresAt();
-        final OffsetDateTime weeklyExpiry = new CalendarEntryDTO(CalendarRole.STUDENT, start, start.plusHours(1), null, weekly).getExpiresAt();
+        final OffsetDateTime expiresAt = entry.getExpiresAt();
 
         // Assert
-        assertEquals(pending.getCreatedAt().plusHours(48), pendingExpiry);
-        assertNull(confirmedExpiry);
-        assertNull(weeklyExpiry);
+        assertEquals(pending.getCreatedAt().plusHours(48), expiresAt);
+    }
+
+    @Test
+    void entryDoesNotExpireForAConfirmedSingleReservation() {
+        // Arrange
+        final OffsetDateTime start = OffsetDateTime.parse("2026-11-05T12:00:00Z");
+        final Reservation confirmed = single(11L, otherAsTutor, user, start, ReservationState.CONFIRMED);
+        final CalendarEntryDTO entry = new CalendarEntryDTO(CalendarRole.STUDENT, start, start.plusHours(1), confirmed, null);
+
+        // Act
+        final OffsetDateTime expiresAt = entry.getExpiresAt();
+
+        // Assert
+        assertNull(expiresAt);
+    }
+
+    @Test
+    void entryDoesNotExpireForAPendingWeeklySeries() {
+        // Arrange
+        final OffsetDateTime start = OffsetDateTime.parse("2026-11-17T09:00:00Z");
+        final RecurringReservation weekly = series(5L, otherAsTutor, user, TUESDAY, LocalTime.of(9, 0),
+                LocalTime.of(10, 0), LocalDate.of(2026, 11, 17), ReservationState.PENDING);
+        final CalendarEntryDTO entry = new CalendarEntryDTO(CalendarRole.STUDENT, start, start.plusHours(1), null, weekly);
+
+        // Act
+        final OffsetDateTime expiresAt = entry.getExpiresAt();
+
+        // Assert
+        assertNull(expiresAt);
     }
 }
