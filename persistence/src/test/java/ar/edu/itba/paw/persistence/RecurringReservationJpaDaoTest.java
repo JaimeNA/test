@@ -20,6 +20,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
+import ar.edu.itba.paw.model.CalendarRole;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.RecurringReservation;
@@ -421,6 +422,130 @@ class RecurringReservationJpaDaoTest {
                 "SELECT COUNT(*) FROM recurring_reservations WHERE recurring_reservation_id = ?",
                 Integer.class, id);
         assertEquals(0, count);
+    }
+
+    @Test
+    void findActiveByUserReturnsBothRolesWhenRoleIsNull() {
+        // Arrange
+        insertTutorProfile(studentId);
+        final LocalDate bound = LocalDate.of(2026, 11, 30);
+        final long asStudent = insertRecurringReservation(tutorId, studentId, TUESDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), bound, CONFIRMED);
+        final long asTutor = insertRecurringReservation(studentId, tutorId, MONDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), bound, PENDING);
+        em.flush();
+        em.clear();
+
+        // Act
+        final List<RecurringReservation> result = recurringReservationDao.findActiveByUser(
+                em.find(User.class, studentId), null, null, bound);
+
+        // Assert
+        assertEquals(List.of(asTutor, asStudent), ids(result));
+    }
+
+    @Test
+    void findActiveByUserReturnsOnlyTutorSeriesWhenRoleIsTutor() {
+        // Arrange
+        insertTutorProfile(studentId);
+        final LocalDate bound = LocalDate.of(2026, 11, 30);
+        insertRecurringReservation(tutorId, studentId, TUESDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), bound, CONFIRMED);
+        final long asTutor = insertRecurringReservation(studentId, tutorId, MONDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), bound, PENDING);
+        em.flush();
+        em.clear();
+
+        // Act
+        final List<RecurringReservation> result = recurringReservationDao.findActiveByUser(
+                em.find(User.class, studentId), CalendarRole.TUTOR, null, bound);
+
+        // Assert
+        assertEquals(List.of(asTutor), ids(result));
+    }
+
+    @Test
+    void findActiveByUserReturnsOnlyStudentSeriesWhenRoleIsStudent() {
+        // Arrange
+        insertTutorProfile(studentId);
+        final LocalDate bound = LocalDate.of(2026, 11, 30);
+        final long asStudent = insertRecurringReservation(tutorId, studentId, TUESDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), bound, CONFIRMED);
+        insertRecurringReservation(studentId, tutorId, MONDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), bound, PENDING);
+        em.flush();
+        em.clear();
+
+        // Act
+        final List<RecurringReservation> result = recurringReservationDao.findActiveByUser(
+                em.find(User.class, studentId), CalendarRole.STUDENT, null, bound);
+
+        // Assert
+        assertEquals(List.of(asStudent), ids(result));
+    }
+
+    @Test
+    void findActiveByUserFiltersByState() {
+        // Arrange
+        final LocalDate bound = LocalDate.of(2026, 11, 30);
+        final long confirmed = insertRecurringReservation(tutorId, studentId, MONDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), bound, CONFIRMED);
+        insertRecurringReservation(tutorId, studentId, TUESDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), bound, PENDING);
+        insertRecurringReservation(tutorId, studentId, MONDAY,
+                LocalTime.of(12, 0), LocalTime.of(13, 0), bound, CANCELLED);
+        em.flush();
+        em.clear();
+
+        // Act
+        final List<RecurringReservation> result = recurringReservationDao.findActiveByUser(
+                em.find(User.class, studentId), null, ReservationState.CONFIRMED, bound);
+
+        // Assert
+        assertEquals(List.of(confirmed), ids(result));
+    }
+
+    @Test
+    void findActiveByUserExcludesSeriesStartingAfterTheBound() {
+        // Arrange
+        final LocalDate bound = LocalDate.of(2026, 11, 30);
+        final long onBound = insertRecurringReservation(tutorId, studentId, MONDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), bound, CONFIRMED);
+        insertRecurringReservation(tutorId, studentId, TUESDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), bound.plusDays(1), CONFIRMED);
+        em.flush();
+        em.clear();
+
+        // Act
+        final List<RecurringReservation> result = recurringReservationDao.findActiveByUser(
+                em.find(User.class, studentId), null, null, bound);
+
+        // Assert
+        assertEquals(List.of(onBound), ids(result));
+    }
+
+    @Test
+    void findActiveByUserExcludesOtherUsers() {
+        // Arrange
+        final long otherId = insertUser("other@example.com", "Carla Gomez");
+        final LocalDate bound = LocalDate.of(2026, 11, 30);
+        final long mine = insertRecurringReservation(tutorId, studentId, MONDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), bound, CONFIRMED);
+        insertRecurringReservation(tutorId, otherId, TUESDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), bound, CONFIRMED);
+        em.flush();
+        em.clear();
+
+        // Act
+        final List<RecurringReservation> result = recurringReservationDao.findActiveByUser(
+                em.find(User.class, studentId), null, null, bound);
+
+        // Assert
+        assertEquals(List.of(mine), ids(result));
+    }
+
+    private static List<Long> ids(final List<RecurringReservation> reservations) {
+        return reservations.stream().map(RecurringReservation::getRecurringReservationId).toList();
     }
 
     // --- fixture helpers (raw SQL only) ---

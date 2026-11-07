@@ -6,6 +6,8 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
+import ar.edu.itba.paw.model.CalendarRole;
+import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Language;
@@ -33,6 +35,13 @@ public interface RecurringReservationDao {
 
     /** All pending or confirmed recurring reservations for a tutor on a given weekday. */
     List<RecurringReservation> findActiveByTutorIdAndWeekday(long tutorId, short weekday);
+
+    /**
+     * The PENDING/CONFIRMED recurring reservations of a user whose first class is on or before the given date.
+     * A null role means either side; a non-null state narrows further. Tutor, tutor user and student are fetched.
+     */
+    List<RecurringReservation> findActiveByUser(User user, CalendarRole role, ReservationState state,
+                                                LocalDate firstClassOnOrBefore);
 
     /** All pending or confirmed recurring reservations for a student. */
     List<RecurringReservation> findActiveByStudentId(long studentId);

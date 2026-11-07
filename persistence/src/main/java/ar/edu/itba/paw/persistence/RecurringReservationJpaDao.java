@@ -13,9 +13,11 @@ import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import javax.persistence.TypedQuery;
 
 import org.springframework.stereotype.Repository;
 
+import ar.edu.itba.paw.model.CalendarRole;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Language;
@@ -71,6 +73,38 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
                 .setParameter("weekday", weekday)
                 .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
                 .getResultList();
+    }
+
+    @Override
+    public List<RecurringReservation> findActiveByUser(final User user, final CalendarRole role,
+                                                       final ReservationState state,
+                                                       final LocalDate firstClassOnOrBefore) {
+        final StringBuilder jpql = new StringBuilder(
+                "SELECT r FROM RecurringReservation r "
+                + "JOIN FETCH r.tutor t "
+                + "JOIN FETCH t.user "
+                + "JOIN FETCH r.student s "
+                + "WHERE r.firstClassDate <= :firstClassOnOrBefore AND r.state IN :states");
+        if (role == CalendarRole.TUTOR) {
+            jpql.append(" AND t.id = :userId");
+        } else if (role == CalendarRole.STUDENT) {
+            jpql.append(" AND s.userId = :userId");
+        } else {
+            jpql.append(" AND (t.id = :userId OR s.userId = :userId)");
+        }
+        if (state != null) {
+            jpql.append(" AND r.state = :state");
+        }
+        jpql.append(" ORDER BY r.weekday ASC, r.timeStart ASC, r.recurringReservationId ASC");
+
+        final TypedQuery<RecurringReservation> query = em.createQuery(jpql.toString(), RecurringReservation.class)
+                .setParameter("firstClassOnOrBefore", firstClassOnOrBefore)
+                .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
+                .setParameter("userId", user.getUserId());
+        if (state != null) {
+            query.setParameter("state", state);
+        }
+        return query.getResultList();
     }
 
     @Override
