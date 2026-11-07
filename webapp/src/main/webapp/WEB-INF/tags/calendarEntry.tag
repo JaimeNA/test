@@ -47,7 +47,7 @@
 <c:set var="canCancel" value="${upcoming and not canAnswer}" />
 <%-- A confirmed class that already ended is the completed class
      ReviewService.canReview requires; the tutor's page re-checks it. --%>
-<c:set var="canReview" value="${not tutorSide and not pending and not upcoming}" />
+<c:set var="canReview" value="${not tutorSide and entry.state == 'CONFIRMED' and not upcoming}" />
 
 <spring:message var="flagCode" code="language.${entry.language}.flag" htmlEscape="false" />
 <spring:message var="languageText" code="language.${entry.language}" htmlEscape="false" />
@@ -103,9 +103,7 @@
                         <c:choose>
                             <c:when test="${entry.recurring}">
                                 <spring:message code="calendar.entry.weeklyShort" /> ·
-                                <%-- getRecurring(), not .recurring: EL resolves that property to the
-                                     boolean isRecurring(). --%>
-                                <spring:message code="weekday.short.${entry.getRecurring().getWeekday(currentUser.timezone)}" />
+                                <fmt:formatDate value="${paw:asDate(entry.start)}" timeZone="${zoneId}" pattern="EEE" />
                                 <c:out value="${startTime}" />
                             </c:when>
                             <c:otherwise><c:out value="${rangeText}" /></c:otherwise>
