@@ -32,9 +32,6 @@ public interface ReservationService {
      */
     int MAX_PENDING_PER_STUDENT_TUTOR = 3;
 
-    /** How long an unanswered PENDING request may sit before it is auto-expired. */
-    int PENDING_EXPIRATION_HOURS = Reservation.PENDING_EXPIRATION_HOURS;
-
     /** How often the expiration sweep runs: every hour. */
     long EXPIRE_PENDING_SWEEP_FIXED_RATE_MS = 60 * 60 * 1000L;
 
@@ -141,7 +138,7 @@ public interface ReservationService {
     boolean hasCompletedClassWith(long studentId, long tutorId);
 
     /**
-     * Deletes every PENDING request older than {@link #PENDING_EXPIRATION_HOURS},
+     * Deletes every PENDING request older than {@link Reservation#PENDING_EXPIRATION_HOURS},
      * freeing the slots it held. Runs on a fixed schedule; also callable directly
      * for tests and for an on-demand admin trigger if one is ever added.
      *

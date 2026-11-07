@@ -14,7 +14,7 @@ import ar.edu.itba.paw.model.User;
 
 /**
  * One class on the calendar: a single reservation or one dated occurrence of a weekly
- * series. Exactly one of {@code reservation} and {@code recurring} is not null.
+ * series. Exactly one of {@code reservation} and {@code series} is not null.
  */
 public class CalendarEntryDTO {
 
@@ -22,39 +22,39 @@ public class CalendarEntryDTO {
     private final OffsetDateTime start;
     private final OffsetDateTime end;
     private final Reservation reservation;
-    private final RecurringReservation recurring;
+    private final RecurringReservation series;
 
     public CalendarEntryDTO(final CalendarRole role, final OffsetDateTime start, final OffsetDateTime end,
-                            final Reservation reservation, final RecurringReservation recurring) {
+                            final Reservation reservation, final RecurringReservation series) {
         this.role = role;
         this.start = start;
         this.end = end;
         this.reservation = reservation;
-        this.recurring = recurring;
+        this.series = series;
     }
 
     public CalendarRole getRole() { return role; }
     public OffsetDateTime getStart() { return start; }
     public OffsetDateTime getEnd() { return end; }
     public Reservation getReservation() { return reservation; }
-    public RecurringReservation getRecurring() { return recurring; }
+    public RecurringReservation getSeries() { return series; }
 
-    public boolean isRecurring() { return recurring != null; }
+    public boolean isRecurring() { return series != null; }
 
     public ReservationState getState() {
-        return isRecurring() ? recurring.getState() : reservation.getState();
+        return isRecurring() ? series.getState() : reservation.getState();
     }
 
     public Language getLanguage() {
-        return isRecurring() ? recurring.getLanguage() : reservation.getLanguage();
+        return isRecurring() ? series.getLanguage() : reservation.getLanguage();
     }
 
     public Tutor getTutor() {
-        return isRecurring() ? recurring.getTutor() : reservation.getTutor();
+        return isRecurring() ? series.getTutor() : reservation.getTutor();
     }
 
     public User getStudent() {
-        return isRecurring() ? recurring.getStudent() : reservation.getStudent();
+        return isRecurring() ? series.getStudent() : reservation.getStudent();
     }
 
     public long getDurationMinutes() {
@@ -63,15 +63,15 @@ public class CalendarEntryDTO {
 
     /** The id of the reservation or weekly series this entry comes from: what the POSTs and the conflicts map use. */
     public long getSourceId() {
-        return isRecurring() ? recurring.getRecurringReservationId() : reservation.getReservationId();
+        return isRecurring() ? series.getRecurringReservationId() : reservation.getReservationId();
     }
 
     public BigDecimal getPrice() {
-        return isRecurring() ? recurring.getPrice() : reservation.getPrice();
+        return isRecurring() ? series.getPrice() : reservation.getPrice();
     }
 
     public BigDecimal getTotalPrice() {
-        return isRecurring() ? recurring.getTotalPrice() : reservation.getTotalPrice();
+        return isRecurring() ? series.getTotalPrice() : reservation.getTotalPrice();
     }
 
     /** When an unanswered single request expires; null otherwise (weekly series are never swept). */

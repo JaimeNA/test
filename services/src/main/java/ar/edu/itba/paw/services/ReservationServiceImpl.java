@@ -196,12 +196,12 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional
     @Override
     public int expireStalePendingReservations() {
-        final OffsetDateTime cutoff = OffsetDateTime.now().minusHours(PENDING_EXPIRATION_HOURS);
+        final OffsetDateTime cutoff = OffsetDateTime.now().minusHours(Reservation.PENDING_EXPIRATION_HOURS);
         // Read (and locked) first: the requests told about are exactly the ones deleted below.
         notificationService.notifyRequestsExpired(reservationDao.findStalePending(cutoff));
         final int expired = reservationDao.expireStalePendingReservations(cutoff);
         if (expired > 0) {
-            LOGGER.info("Expired {} stale pending reservation(s) older than {}h", expired, PENDING_EXPIRATION_HOURS);
+            LOGGER.info("Expired {} stale pending reservation(s) older than {}h", expired, Reservation.PENDING_EXPIRATION_HOURS);
         }
         return expired;
     }

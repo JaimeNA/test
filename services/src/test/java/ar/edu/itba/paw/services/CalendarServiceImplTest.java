@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -301,6 +302,23 @@ class CalendarServiceImplTest {
 
         // Assert
         assertEquals(Collections.singletonList(clash), result.getConflicts().get(5L));
+    }
+
+    @Test
+    void getMonthHasNoConflictsWhenFilteringConfirmedClasses() {
+        // Arrange
+        stubUser();
+        stubSingles();
+        stubSeries();
+        final Reservation clash = single(10L, userAsTutor, other, OffsetDateTime.parse("2026-11-17T18:00:00Z"), ReservationState.CONFIRMED);
+        lenient().when(recurringReservationService.getPendingConflictsForTutor(USER_ID))
+                .thenReturn(Collections.singletonMap(5L, Collections.singletonList(clash)));
+
+        // Act
+        final CalendarMonthDTO result = calendarService.getMonth(USER_ID, NOVEMBER, ZoneOffset.UTC, null, ReservationState.CONFIRMED);
+
+        // Assert
+        assertTrue(result.getConflicts().isEmpty());
     }
 
     @Test

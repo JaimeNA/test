@@ -52,6 +52,7 @@ public class CalendarServiceImpl implements CalendarService {
         final OffsetDateTime from = month.atDay(1).atStartOfDay(zone).toOffsetDateTime();
         final OffsetDateTime to = month.plusMonths(1).atDay(1).atStartOfDay(zone).toOffsetDateTime();
 
+        final OffsetDateTime now = OffsetDateTime.now();
         final List<CalendarEntryDTO> entries = new ArrayList<>();
         for (final Reservation reservation : reservationService.findByUserBetween(user, from, to, state, role)) {
             entries.add(new CalendarEntryDTO(roleOf(user, reservation.getTutor().getId()),
@@ -60,7 +61,7 @@ public class CalendarServiceImpl implements CalendarService {
         final LocalDate lastUtcDay = to.withOffsetSameInstant(ZoneOffset.UTC).toLocalDate().plusDays(1);
         for (final RecurringReservation series
                 : recurringReservationService.findActiveByUser(user, role, state, lastUtcDay)) {
-            entries.addAll(occurrencesOf(user, series, from, to));
+            entries.addAll(occurrencesOf(user, series, from, to, lastUtcDay, now));
         }
 
         final Map<LocalDate, List<CalendarEntryDTO>> byDay = new TreeMap<>();
@@ -70,7 +71,7 @@ public class CalendarServiceImpl implements CalendarService {
                         .computeIfAbsent(entry.getStart().atZoneSameInstant(zone).toLocalDate(), d -> new ArrayList<>())
                         .add(entry));
 
-        final Map<Long, List<Reservation>> conflicts = role == CalendarRole.STUDENT
+        final Map<Long, List<Reservation>> conflicts = role == CalendarRole.STUDENT || state == ReservationState.CONFIRMED
                 ? Collections.emptyMap()
                 : recurringReservationService.getPendingConflictsForTutor(userId);
         return new CalendarMonthDTO(month, byDay, conflicts);
@@ -82,14 +83,13 @@ public class CalendarServiceImpl implements CalendarService {
 
     /** The dated classes of a weekly series starting in {@code [from, to)}; the series is stored in UTC. */
     private static List<CalendarEntryDTO> occurrencesOf(final User user, final RecurringReservation series,
-                                                        final OffsetDateTime from, final OffsetDateTime to) {
+                                                        final OffsetDateTime from, final OffsetDateTime to,
+                                                        final LocalDate lastUtcDay, final OffsetDateTime now) {
         final WeeklyTimeRange range = series.toWeeklyTimeRange();
         final CalendarRole role = roleOf(user, series.getTutor().getId());
-        final OffsetDateTime now = OffsetDateTime.now();
         final List<CalendarEntryDTO> occurrences = new ArrayList<>();
-        final LocalDate lastDay = to.withOffsetSameInstant(ZoneOffset.UTC).toLocalDate().plusDays(1);
         for (LocalDate day = from.withOffsetSameInstant(ZoneOffset.UTC).toLocalDate().minusDays(1);
-             !day.isAfter(lastDay); day = day.plusDays(1)) {
+             !day.isAfter(lastUtcDay); day = day.plusDays(1)) {
             if (!range.fallsOn(day) || day.isBefore(series.getFirstClassDate())) {
                 continue;
             }
