@@ -2469,3 +2469,129 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 @media (max-width: 700px) {
     .paw-report-card { grid-template-columns: 1fr; }
 }
+
+/* ============================================================
+   Month calendar (/calendar): calendarMonth, calendarEntry.
+   Side is colour (student orange, tutor teal); pending is a
+   tenuous fill with a dashed border; weekly is a stacked card.
+   ============================================================ */
+.paw-cal-month { display: flex; flex-direction: column; gap: 16px; }
+
+.paw-cal-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.paw-cal-nav { display: flex; align-items: center; gap: 12px; }
+.paw-cal-title {
+    margin: 0; min-width: 10ch; text-align: center; text-transform: capitalize;
+    font-family: var(--paw-font-serif); font-size: 30px; font-weight: 400; color: var(--paw-ink);
+}
+.paw-cal-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 0; }
+.paw-cal-filter-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.paw-cal-filter-legend {
+    float: left; width: auto; margin: 0 4px 0 0; padding: 0;
+    font-family: var(--paw-font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--paw-muted);
+}
+.paw-cal-pill { position: relative; margin: 0; cursor: pointer; }
+.paw-cal-pill input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.paw-cal-pill span {
+    display: inline-block; padding: 5px 12px; font-size: 13px; color: var(--paw-ink);
+    border: 1px solid var(--paw-border-strong); border-radius: 999px;
+}
+.paw-cal-pill input:checked + span { background: var(--paw-ink); border-color: var(--paw-ink); color: var(--paw-surface); }
+.paw-cal-pill input:focus-visible + span { outline: 2px solid var(--paw-ink); outline-offset: 2px; }
+
+.paw-cal-grid { background: var(--paw-surface); border: 1px solid var(--paw-line); }
+.paw-cal-weekdays, .paw-cal-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.paw-cal-weekday {
+    padding: 8px 10px; border-bottom: 1px solid var(--paw-line);
+    font-family: var(--paw-font-mono); font-size: 11px; text-transform: uppercase; color: var(--paw-muted);
+}
+.paw-cal-days { margin: 0; padding: 0; list-style: none; }
+.paw-cal-day {
+    position: relative; min-width: 0; min-height: 120px; padding: 6px 6px 10px; box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 6px;
+    border-right: 1px solid var(--paw-line); border-bottom: 1px solid var(--paw-line);
+}
+.paw-cal-day:nth-child(7n) { border-right: 0; }
+.paw-cal-day-outside { background: color-mix(in srgb, var(--paw-cream) 60%, var(--paw-surface)); }
+.paw-cal-day-number { align-self: flex-start; padding: 1px 7px; font-family: var(--paw-font-mono); font-size: 12px; color: var(--paw-muted); }
+.paw-cal-day-today .paw-cal-day-number { background: var(--paw-ink); color: var(--paw-surface); border-radius: 999px; }
+/* the right/bottom padding leaves room for the weekly card's 8px stack */
+.paw-cal-entries { margin: 0; padding: 0 8px 8px 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+
+.paw-cal-entry { --paw-cal-color: var(--paw-orange); position: relative; }
+.paw-cal-entry-tutor { --paw-cal-color: var(--paw-teal); }
+/* a class lasts at most 3 h (180 min, ~131px); 40px keeps a 30-minute one readable */
+.paw-cal-entry-face {
+    display: flex; align-items: center; gap: 7px; width: 100%; box-sizing: border-box;
+    height: max(40px, calc(var(--paw-cal-minutes) * 0.73px)); padding: 5px 8px; overflow: hidden;
+    font-family: var(--paw-font-sans); font-size: 12px; line-height: 1.25; text-align: left;
+    background: var(--paw-cal-color); color: var(--paw-surface);
+    border: 1.5px solid var(--paw-cal-color); border-radius: 4px; cursor: pointer;
+    transition: filter 0.12s ease;
+}
+.paw-cal-entry-face:hover { filter: brightness(0.94); }
+.paw-cal-entry-face:focus-visible,
+.paw-cal-entry-face[aria-expanded="true"] { outline: 2px solid var(--paw-ink); outline-offset: 2px; }
+.paw-cal-entry-face .paw-lang-flag,
+.paw-cal-pop-sub .paw-lang-flag { background-color: transparent; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18); }
+.paw-cal-entry-text { display: flex; flex-direction: column; min-width: 0; }
+.paw-cal-entry-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.paw-cal-entry-time { font-size: 11px; opacity: 0.9; white-space: nowrap; }
+.paw-cal-entry-pending .paw-cal-entry-face {
+    background: color-mix(in srgb, var(--paw-cal-color) 14%, var(--paw-surface));
+    color: var(--paw-cal-color); border-style: dashed;
+}
+.paw-cal-entry-recurring .paw-cal-entry-face {
+    box-shadow: 4px 4px 0 -1px var(--paw-cream), 4px 4px 0 0 var(--paw-cal-color),
+                8px 8px 0 -1px var(--paw-cream), 8px 8px 0 0 var(--paw-cal-color);
+}
+
+/* Information window: to the right of the card, clear of its stack; paw-cal-pop-left opens it to the left. */
+.paw-cal-pop {
+    position: absolute; top: -6px; left: calc(100% + 14px); z-index: 20;
+    width: 262px; box-sizing: border-box;
+    background: var(--paw-surface); color: var(--paw-ink);
+    border: 1px solid var(--paw-ink); box-shadow: 0 6px 18px rgba(22, 21, 15, 0.18);
+    font-size: 12.5px; line-height: 1.35;
+}
+.paw-cal-pop[hidden] { display: none; }
+.paw-cal-pop::before {
+    content: ""; position: absolute; top: 18px; left: -7px; width: 12px; height: 12px;
+    background: var(--paw-surface); border-left: 1px solid var(--paw-ink); border-bottom: 1px solid var(--paw-ink);
+    transform: rotate(45deg);
+}
+.paw-cal-pop-left { left: auto; right: calc(100% + 14px); }
+.paw-cal-pop-left::before {
+    left: auto; right: -7px; border-left: 0; border-bottom: 0;
+    border-right: 1px solid var(--paw-ink); border-top: 1px solid var(--paw-ink);
+}
+.paw-cal-pop p { margin: 0; }
+.paw-cal-pop-who { display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px; }
+.paw-cal-pop-avatar {
+    width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; object-fit: cover;
+    background: var(--paw-cal-color); color: var(--paw-surface); font-size: 12px;
+}
+.paw-cal-pop-person { min-width: 0; }
+.paw-cal-pop-name { font-weight: 600; overflow-wrap: anywhere; }
+.paw-cal-pop-sub { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--paw-muted); }
+.paw-cal-pop-row { display: flex; justify-content: space-between; gap: 8px; padding: 0 12px 8px; color: var(--paw-ink-soft); }
+.paw-cal-pop-row .paw-price { font-family: inherit; font-size: inherit; color: inherit; }
+.paw-cal-pop-status { text-align: right; }
+.paw-cal-pop .paw-cal-pop-warn {
+    margin: 0 12px 8px; padding: 6px 8px; font-size: 11.5px;
+    background: color-mix(in srgb, var(--paw-orange) 10%, var(--paw-surface)); border-left: 3px solid var(--paw-orange);
+}
+.paw-cal-pop .paw-cal-pop-contact { padding: 0 12px 8px; font-size: 11.5px; overflow-wrap: anywhere; }
+.paw-cal-pop-contact a { color: var(--paw-ink-soft); }
+.paw-cal-pop-actions { display: flex; gap: 6px; padding: 8px 12px 10px; border-top: 1px solid var(--paw-line); }
+.paw-cal-pop-actions > * { flex: 1 1 0; min-width: 0; }
+.paw-cal-pop-form { display: flex; margin: 0; }
+.paw-cal-pop-actions .paw-btn { width: 100%; padding: 6px 4px; font-size: 11.5px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .paw-cal-entry-face { transition: none; }
+}
+/* narrow screens scroll the month sideways instead of squeezing seven columns */
+@media (max-width: 760px) {
+    .paw-cal-grid { overflow-x: auto; }
+    .paw-cal-weekdays, .paw-cal-days { min-width: 720px; }
+}
