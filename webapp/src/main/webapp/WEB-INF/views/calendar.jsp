@@ -41,4 +41,7 @@
               confirmText="${confirmYes}" cancelText="${confirmNo}" />
 
 </div>
+
+<script src="<c:url value='/assets/js/confirm-submit.js'/>"></script>
+<script src="<c:url value='/assets/js/calendar.js'/>"></script>
 <ui:footer/>

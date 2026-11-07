@@ -2595,3 +2595,4 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     .paw-cal-grid { overflow-x: auto; }
     .paw-cal-weekdays, .paw-cal-days { min-width: 720px; }
 }
+.paw-navbar-avatar-toggle.paw-navbar-link-active { border-color: var(--paw-teal); }
