@@ -111,6 +111,16 @@
         return window.pageYOffset <= 0;
     }
 
+    // A burst ends after WHEEL_IDLE_MS without wheel events.
+    function armWheelIdle() {
+        clearTimeout(wheelTimer);
+        wheelTimer = setTimeout(function () {
+            wheelBurst = false;
+            burstAtEdge = false;
+            wheelSum = 0;
+        }, WHEEL_IDLE_MS);
+    }
+
     function blocked() {
         return busy || Date.now() - lastSwitch < COOLDOWN_MS || document.querySelector('.modal.show');
     }
@@ -148,6 +158,11 @@
                 busy = false;
                 lastSwitch = Date.now();
                 wheelSum = 0;
+                // The rest of the gesture that caused the switch (momentum)
+                // is ignored until the wheel goes idle.
+                wheelBurst = true;
+                burstAtEdge = false;
+                armWheelIdle();
             });
     }
 
@@ -164,19 +179,19 @@
             wheelBurst = true;
             burstAtEdge = event.deltaY > 0 ? atBottom() : atTop();
         }
-        clearTimeout(wheelTimer);
-        wheelTimer = setTimeout(function () {
-            wheelBurst = false;
-            burstAtEdge = false;
-            wheelSum = 0;
-        }, WHEEL_IDLE_MS);
+        armWheelIdle();
         if (!burstAtEdge) {
             return;
         }
         wheelSum += event.deltaY;
         if (Math.abs(wheelSum) >= WHEEL_THRESHOLD) {
+            var direction = wheelSum > 0 ? 1 : -1;
             wheelSum = 0;
-            switchMonth(event.deltaY > 0 ? 1 : -1);
+            // A reversed swipe must not switch the other way unless the page
+            // is really at that edge.
+            if (direction > 0 ? atBottom() : atTop()) {
+                switchMonth(direction);
+            }
         }
     }, { passive: true });
 
