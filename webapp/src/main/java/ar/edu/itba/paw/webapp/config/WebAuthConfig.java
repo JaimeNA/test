@@ -82,6 +82,7 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
                 // by GlobalExceptionHandler, so that page can't be a 403.
                 .antMatchers(NOT_VERIFIED_PAGE, "/send-verification-email").authenticated()
                 .antMatchers(HttpMethod.GET, "/classes").access(VERIFIED)
+                .antMatchers(HttpMethod.GET, "/calendar", "/calendar/month").access(VERIFIED)
                 // No method filter: the GET form and its POST share the rule.
                 .antMatchers("/new-tutor").access(VERIFIED)
                 // The caller's own profile: no id in the URL, so being a tutor is the whole rule.
