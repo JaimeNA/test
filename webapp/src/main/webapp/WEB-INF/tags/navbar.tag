@@ -47,6 +47,9 @@
                         <a class="paw-navbar-link <c:if test="${section == '/review-reports'}">paw-navbar-link-active</c:if>"
                         <c:if test="${section == '/review-reports'}">aria-current="page"</c:if>
                         href="<c:url value='/review-reports'/>"><spring:message code="nav.adminReviewReports" /></a>
+                        <a class="paw-navbar-link <c:if test="${section == '/admin'}">paw-navbar-link-active</c:if>"
+                        <c:if test="${section == '/admin'}">aria-current="page"</c:if>
+                        href="<c:url value='/admin'/>"><spring:message code="nav.adminPanel" /></a>
                     </sec:authorize>
                 </sec:authorize>
             </div>

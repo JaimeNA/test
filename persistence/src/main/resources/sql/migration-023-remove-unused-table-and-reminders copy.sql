@@ -1,4 +1,4 @@
--- Migration 022: remove unused table
+-- Migration 023
 --
 -- NOT run at application startup: migrations are not startup logic. Run
 -- once, by hand, against an existing database and BEFORE deploying the new

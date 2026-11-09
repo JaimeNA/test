@@ -168,6 +168,22 @@ public class EmailServiceImpl implements EmailService {
 
     @Async
     @Override
+    public void sendAdminAssignedEmail(
+        User recipient) {
+        final Context context = new Context(localeOf(recipient));
+        context.setVariable("recipientName", recipient.getName());
+        context.setVariable("actionUrl", appLink("/admin"));
+        final String htmlBody = thymeleafTemplateEngine.process("admin-assigned", context);
+        final String subject = messageSource.getMessage("email.adminAssigned.title", null, context.getLocale());
+        try {
+            sendHtmlMessage(recipient.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send admin assigned email to {}", recipient.getEmail(), e);
+        }
+    }
+ 
+    @Async
+    @Override
     public void sendReservationConfirmedStudentEmail(User student, User tutor, RecurringReservation recurringReservation) {
         final Context context = reservationContext(student, tutor, recurringReservation);
         context.setVariable("tutorEmail", tutor.getEmail());
@@ -250,8 +266,13 @@ public class EmailServiceImpl implements EmailService {
      * makes "//verify-email", which Spring Security's firewall rejects with a 500.
      */
     private String tokenLink(final String path, final String token) {
+        return appLink(path) + "?token=" + token;
+    }
+ 
+    /** Absolute link to a page of the app, tolerant of a trailing "/" in app.base-url. */
+    private String appLink(final String path) {
         final String root = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
-        return root + path + "?token=" + token;
+        return root + path;
     }
 
     /** What the reservation mails share: who reads it and who the other party is, is all that changes. */

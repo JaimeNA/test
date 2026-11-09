@@ -159,6 +159,12 @@ public class NotificationServiceImpl implements NotificationService {
         return createOne(new Notification(tutor, student, NotificationType.REVIEW_RECEIVED));
     }
 
+    @Transactional
+    @Override
+    public Notification notifyMadeAdmin(User user) {
+        return createOne(new Notification(user, user, NotificationType.MADE_ADMIN));
+    }
+
     @Transactional(readOnly = true)
     @Override
     public Notification getById(final long notificationId) {

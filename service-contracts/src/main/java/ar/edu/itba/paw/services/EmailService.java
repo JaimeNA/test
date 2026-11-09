@@ -34,6 +34,9 @@ public interface EmailService {
         User recipient, 
         User otherParty);
 
+    void sendAdminAssignedEmail(
+        User recipient);
+
     /**
      * Tells the student their booking request was accepted, with the
      * tutor's contact details so they can coordinate the class. The only

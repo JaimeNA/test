@@ -68,6 +68,9 @@ public interface NotificationService {
     /** Tells the tutor a student reviewed them. */
     Notification notifyReviewReceived(User tutor, User student);
 
+    /** Tells the user they have been made admin. */
+    Notification notifyMadeAdmin(User user);
+
     /**
      * Returns a notification by its id.
      *

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{email.adminAssigned.title}">Ahora sos administrador en Parla</title>
+    <th:block th:replace="~{email-fragments :: emailStyles}"></th:block>
+ 
+    <style type="text/css">
+        .admin-heading { color: #1f3d34; font-size: 22px; font-weight: 700; margin: 0 0 16px;
+        font-family: Georgia, 'Times New Roman', serif; font-style: italic; }
+        .callout { background-color: #f2f0ea; border-left: 5px solid #1f3d34; padding: 16px 18px; margin: 22px 0;
+        font-style: italic; color: #1f2a24; font-size: 15px; line-height: 1.55; font-family: Arial, Helvetica, sans-serif; }
+        .cta-admin { display: inline-block; background-color: #1f3d34; color: #f2f0ea !important; text-decoration: none;
+        padding: 14px 28px; border-radius: 8px; font-weight: 700; font-family: Arial, Helvetica, sans-serif; font-size: 15px; }
+    </style>
+</head>
+ 
+<body style="margin:0;padding:0;background-color:#f2f0ea;">
+ 
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f2f0ea;padding:24px 16px;">
+        <tr>
+            <td align="center">
+ 
+                <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.06);border:1px solid #e4e1d7;">
+ 
+                    <tr>
+                        <td th:replace="~{email-fragments :: emailHeader}"></td>
+                    </tr>
+ 
+                    <tr>
+                        <td style="padding:28px 24px 32px;font-family:Arial,Helvetica,sans-serif;color:#1f2a24;font-size:16px;line-height:1.55;">
+ 
+                            <h1 class="admin-heading"
+                                th:text="#{email.adminAssigned.heading(${recipientName})}">
+                                Hola, usuario
+                            </h1>
+ 
+                            <p th:text="#{email.adminAssigned.intro}">
+                                Te informamos que se te asignó el rol de administrador en Parla.
+                            </p>
+ 
+                            <p th:text="#{email.adminAssigned.instruction}">
+                                Desde ahora podés acceder al panel de administración y gestionar los reportes de la plataforma:
+                            </p>
+ 
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:28px;">
+                                <tr>
+                                    <td align="center">
+                                        <table role="presentation" cellpadding="0" cellspacing="0">
+                                            <tr>
+                                                <td align="center" bgcolor="#1f3d34" style="background-color:#1f3d34;border-radius:8px;">
+                                                    <a th:href="${actionUrl}"
+                                                       target="_blank"
+                                                       class="cta-admin"
+                                                       style="display:inline-block;background-color:#1f3d34;color:#f2f0ea;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:700;font-family:Arial,Helvetica,sans-serif;font-size:15px;"
+                                                       th:text="#{email.adminAssigned.cta}">
+                                                        Ir al panel de administración
+                                                    </a>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>
+ 
+                            <div class="callout"
+                                 th:text="#{email.adminAssigned.callout}">
+                                Si no esperabas este cambio, contactá a soporte de inmediato.
+                            </div>
+ 
+                            <p style="color:#8a8578;font-size:13px;line-height:1.5;margin:24px 0 0;text-align:center;font-family:Arial,Helvetica,sans-serif;">
+                                <span th:text="#{email.adminAssigned.altText}">¿Problemas con el botón?</span>
+                                <span th:text="#{email.adminAssigned.copyLink}">Copiá y pegá este enlace en tu navegador:</span><br>
+                                <a th:href="${actionUrl}" th:text="${actionUrl}"
+                                   style="color:#1f2a24;word-break:break-all;">https://pawserver.it.itba.edu.ar/paw-2026b-02/admin</a>
+                            </p>
+ 
+                        </td>
+                    </tr>
+ 
+                    <tr>
+                        <td th:replace="~{email-fragments :: emailFooter}"></td>
+                    </tr>
+ 
+                </table>
+ 
+            </td>
+        </tr>
+    </table>
+ 
+</body>
+</html>

@@ -47,18 +47,26 @@ public class UserServiceImpl implements UserService {
 
     private final TokenService tokenService;
 
+    private final EmailService emailService;
+
+    private final NotificationService notificationService;
+
     @Autowired
     public UserServiceImpl(
         final UserDao userDao,
         final PasswordEncoder passwordEncoder,
         final RoleService roleService,
         final ImageService imageService,
-        @Lazy final TokenService tokenService) {
+        @Lazy final TokenService tokenService,
+        final EmailService emailService,
+        final NotificationService notificationService) {
         this.userDao = userDao;
         this.passwordEncoder = passwordEncoder;
         this.roleService = roleService;
         this.imageService = imageService;
         this.tokenService = tokenService;
+        this.emailService = emailService;
+        this.notificationService = notificationService;
     }
 
     /**
@@ -226,6 +234,19 @@ public class UserServiceImpl implements UserService {
         roleService.assign(userId, role);
         LOGGER.info("Role assigned: userId={}, role={}", userId, role);
         return withRoles(user);
+    }
+
+    @Transactional
+    @Override
+    public void assignRoleByEmail(String email, Role role) {
+        final User user = userDao.findByEmail(email)
+            .orElseThrow(() -> new UserNotFoundException(email));
+
+        roleService.assign(user.getUserId(), role);
+
+        // Notify the user
+        emailService.sendAdminAssignedEmail(user);
+        notificationService.notifyMadeAdmin(user);
     }
 
     @Transactional

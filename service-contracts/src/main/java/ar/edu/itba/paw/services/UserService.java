@@ -84,6 +84,8 @@ public interface UserService {
      * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if there is no user with that id.
      */
     User assignRole(long userId, Role role);
+    
+    void assignRoleByEmail(String email, Role role);
 
     /**
      * Enables the account and returns the user as it now reads, roles

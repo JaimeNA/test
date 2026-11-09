@@ -2,6 +2,7 @@ package ar.edu.itba.paw.webapp.controller;
 
 import javax.validation.Valid;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -16,6 +17,7 @@ import ar.edu.itba.paw.services.ReviewReportService;
 import ar.edu.itba.paw.webapp.form.PageForm;
 
 @Controller
+@PreAuthorize("hasPermission(null, 'user', 'admin')")
 public class ReviewReportController {
 
     private static final int REVIEW_REPORTS_PAGE_SIZE = 20;
