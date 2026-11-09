@@ -134,6 +134,19 @@ public class TutorLanguage {
         this.currency = currency;
     }
 
+    /** For the admin review: the certificate on file backs the stated levels. */
+    public void verifyCertificate() {
+        if (!hasCertificate()) {
+            throw new IllegalStateException("Language " + id + " has no certificate to verify");
+        }
+        this.certificateVerified = true;
+    }
+
+    /** For the admin review: the certificate on file is rejected. */
+    public void unverifyCertificate() {
+        this.certificateVerified = false;
+    }
+    
     // Through the getter: on a lazy proxy only the getter answers with the id.
     @Override
     public boolean equals(Object o) {

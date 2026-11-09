@@ -243,6 +243,12 @@ public class Tutor {
                 .findFirst();
     }
 
+    public Optional<TutorLanguage> findLanguageById(final Language language) {
+        return languages.stream()
+                .filter(offered -> offered.getLanguage() == language)
+                .findFirst();
+    }
+
     public List<WeeklyTimeRange> getAvailability() {
         return Collections.unmodifiableList(availability);
     }

@@ -236,4 +236,18 @@ public interface TutorService {
     boolean isFavorite(User student, Tutor tutor);
 
     void delete(long tutorId);
+
+    /**
+     * Admin review of a certificate: marks the one the tutor uploaded for that
+     * language as verified or rejected. Works on a published or a paused
+     * profile. Idempotent: setting the state it already has changes nothing.
+     * Who may call it (admins only) is decided by the security configuration.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
+     *         if there is no tutor profile with that id.
+     * @throws ar.edu.itba.paw.model.exceptions.CertificateNotFoundException
+     *         if the tutor does not teach that language or has no certificate for it.
+     */
+    void setCertificateVerified(long tutorId, long tutorLanguageId, boolean verified);
+ 
 }

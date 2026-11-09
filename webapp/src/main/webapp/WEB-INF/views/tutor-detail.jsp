@@ -140,12 +140,73 @@
                 <div class="paw-detail-langs">
                     <c:forEach var="lang" items="${tutor.languages}">
                         <span class="paw-detail-lang">
-                            <ui:languageChip language="${lang.language}" minLevel="${lang.minLevel}" maxLevel="${lang.maxLevel}" />
+                            <ui:languageChip
+                                language="${lang.language}"
+                                minLevel="${lang.minLevel}"
+                                maxLevel="${lang.maxLevel}" />
+
                             <c:if test="${not empty lang.certificateId}">
-                                <a class="paw-cert-link" target="_blank" rel="noopener"
-                                   href="<c:url value='/tutors/${tutor.id}/certificates/${lang.language}'/>"><spring:message code="tutor.certificate.view" /></a>
+
+                                <a class="paw-cert-link"
+                                target="_blank"
+                                rel="noopener"
+                                href="<c:url value='/tutors/${tutor.id}/certificates/${lang.language}'/>">
+                                    <spring:message code="tutor.certificate.view" />
+                                </a>
+
+                                <c:choose>
+                                    <c:when test="${lang.certificateVerified}">
+                                        <span class="paw-lang-chip">
+                                            <spring:message code="tutor.detail.cetificate.verified" />
+                                        </span>
+                                    </c:when>
+                                    <c:otherwise>
+                                        <span class="paw-lang-chip">
+                                            <spring:message code="tutor.detail.cetificate.unverified" />
+                                        </span>
+                                    </c:otherwise>
+                                </c:choose>
                             </c:if>
                         </span>
+
+                        <c:if test="${not empty lang.certificateId}">
+
+                            <!-- Allow admins to verify/unverify certificates -->
+                            <sec:authorize access="hasRole('ROLE_ADMIN')">
+
+                                <c:choose>
+                                    <c:when test="${lang.certificateVerified}">
+                                        <c:set var="verificationUrl"
+                                            value="/tutors/${tutor.id}/unverify/${lang.id}" />
+                                        <spring:message
+                                            var="verificationButtonAction"
+                                            code="tutor.detail.cetificate.unverify" />
+                                    </c:when>
+                                    <c:otherwise>
+                                        <c:set var="verificationUrl"
+                                            value="/tutors/${tutor.id}/verify/${lang.id}" />
+                                        <spring:message
+                                            var="verificationButtonAction"
+                                            code="tutor.detail.cetificate.verify" />
+                                    </c:otherwise>
+                                </c:choose>
+
+                                <form method="POST"
+                                    action="<c:url value='${verificationUrl}'/>"
+                                    style="display:inline;">
+
+                                    <input type="hidden"
+                                        name="${_csrf.parameterName}"
+                                        value="${_csrf.token}" />
+
+                                    <button type="submit" class="paw-btn paw-btn-oncolor paw-btn-sm">
+                                        <c:out value="${verificationButtonAction}" />
+                                    </button>
+                                </form>
+
+                            </sec:authorize>
+
+                        </c:if>
                     </c:forEach>
                 </div>
                 <div class="paw-detail-meta">

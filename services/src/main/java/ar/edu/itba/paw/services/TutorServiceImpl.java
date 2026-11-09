@@ -45,6 +45,7 @@ import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
+import ar.edu.itba.paw.model.exceptions.TutorLanguageNotFoundException;
 import ar.edu.itba.paw.persistence.TutorDao;
 
 @Service
@@ -472,5 +473,25 @@ public class TutorServiceImpl implements TutorService {
     @Override
     public boolean isFavorite(final User student, final Tutor tutor) {
         return tutorDao.isFavorite(student, tutor);
+    }
+
+    @Transactional
+    @Override
+    public void setCertificateVerified(long tutorId, long tutorLanguageId, boolean verified) {
+
+        final Tutor tutor = tutorDao.findById(tutorId)
+            .orElseThrow(() -> new TutorNotFoundException(tutorId));
+
+        // Look for the language
+        TutorLanguage language = tutor.getLanguages().stream()
+            .filter(offered -> offered.getId() == tutorLanguageId)
+            .findFirst()
+            .orElseThrow(() -> new TutorLanguageNotFoundException(tutorLanguageId));
+
+        if (verified) {
+            language.verifyCertificate();
+        } else {
+            language.unverifyCertificate();
+        }
     }
 }
