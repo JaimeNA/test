@@ -2478,6 +2478,14 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 .paw-cal-month { display: flex; flex-direction: column; gap: 16px; }
 
 .paw-cal-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.paw-cal-toolbar-start { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+.paw-cal-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--paw-soft); }
+.paw-cal-legend li { display: flex; align-items: center; gap: 6px; }
+.paw-cal-legend-swatch { --paw-cal-color: var(--paw-orange); width: 18px; height: 12px; box-sizing: border-box; border-radius: 3px; background: var(--paw-cal-color); border: 1.5px solid var(--paw-cal-color); }
+.paw-cal-legend-tutor { --paw-cal-color: var(--paw-teal); }
+.paw-cal-legend-pending { background: color-mix(in srgb, var(--paw-ink) 10%, var(--paw-surface)); border: 1.5px dashed var(--paw-ink); }
+.paw-cal-legend-recurring { --paw-cal-color: var(--paw-ink); margin-right: 6px;
+    box-shadow: 3px 3px 0 -1px var(--paw-cream), 3px 3px 0 0 var(--paw-cal-color), 6px 6px 0 -1px var(--paw-cream), 6px 6px 0 0 var(--paw-cal-color); }
 .paw-cal-nav { display: flex; align-items: center; gap: 12px; }
 .paw-cal-title {
     margin: 0; min-width: 10ch; text-align: center; text-transform: capitalize;

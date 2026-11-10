@@ -21,7 +21,6 @@ public interface ReservationDao {
             Tutor tutor,
             User student,
             Language language,
-            Long availabilityId,
             OffsetDateTime timeStart,
             OffsetDateTime timeEnd,
             BigDecimal price,
@@ -30,19 +29,19 @@ public interface ReservationDao {
     Optional<Reservation> findById(long reservationId);
 
 
-    PageDTO<Reservation> findByStudentId(long studentId, int page, int pageSize);
-    
-    PageDTO<Reservation> findByTutorId(long tutorId, int page, int pageSize,
-                                                                    ReservationState stateFilter);
+    PageDTO<Reservation> findByStudent(User student, int page, int pageSize);
 
-    /** How many reservations the student has, for {@link PageDTO}: same 2-query rule as any listing. */
-    int countByStudentId(long studentId);
-
-    /** How many reservations the tutor has, for {@link PageDTO}, under the same {@code stateFilter} as the listing. */
-    int countByTutorId(long tutorId, ReservationState stateFilter);
+    /**
+     * The reservations booked with the tutor whose user is {@code tutorUser} (a tutor's id is its user's
+     * id), narrowed by {@code stateFilter} when it is not null. A user who is not a tutor has none.
+     */
+    PageDTO<Reservation> findByTutor(User tutorUser, int page, int pageSize, ReservationState stateFilter);
 
     /** Cancelling a reservation deletes it: a cancelled class is not kept around. */
-    void delete(long reservationId);
+    void delete(Reservation reservation);
+
+    /** Deletes all these reservations in one statement. */
+    void deleteAll(Collection<Reservation> reservations);
 
     /**
      * Confirms a PENDING reservation. Guarded on {@code state = 'PENDING'} in
@@ -53,20 +52,20 @@ public interface ReservationDao {
      *
      * @return how many rows were updated: 0 or 1.
      */
-    int confirm(long reservationId);
+    int confirm(Reservation reservation);
 
     /**
      * The pending or confirmed reservations of a tutor that touch the
      * {@code [from, to)} window: what the booking grid paints as taken for the
      * days it shows.
      */
-    List<Reservation> findActiveByTutorIdBetween(long tutorId, OffsetDateTime from, OffsetDateTime to);
+    List<Reservation> findActiveByTutorBetween(Tutor tutor, OffsetDateTime from, OffsetDateTime to);
 
     /**
      * The active (PENDING or CONFIRMED) reservations of a tutor ending after
      * {@code from}, ordered by start time.
      */
-    List<Reservation> findActiveByTutorIdFrom(long tutorId, OffsetDateTime from);
+    List<Reservation> findActiveByTutorFrom(Tutor tutor, OffsetDateTime from);
 
     /**
      * The PENDING or CONFIRMED reservations of the user starting in {@code [from, to)}, ordered by
@@ -87,12 +86,12 @@ public interface ReservationDao {
      * that the overlap check and the insert that follow it run without another
      * booking for the same tutor slipping in between.
      */
-    void lockForBooking(long tutorId);
+    void lockForBooking(Tutor tutor);
 
-    boolean hasOverlappingReservation(long tutorId, OffsetDateTime timeStart, OffsetDateTime timeEnd);
+    boolean hasOverlappingReservation(Tutor tutor, OffsetDateTime timeStart, OffsetDateTime timeEnd);
 
     /** How many PENDING requests this exact student has open against this exact tutor. */
-    int countPendingByTutorAndStudent(long tutorId, long studentId);
+    int countPendingByTutorAndStudent(Tutor tutor, User student);
 
     /**
      * Deletes every PENDING reservation created before {@code cutoff}: a
@@ -126,7 +125,10 @@ public interface ReservationDao {
     void markReviewPrompted(Collection<ClassRecord> records, OffsetDateTime now);
 
     /** No-op if the class already happened by {@code now}: cancelling something already over does not erase the record. */
-    void deleteClassRecordIfUpcoming(long reservationId, OffsetDateTime now);
+    void deleteClassRecordIfUpcoming(Reservation reservation, OffsetDateTime now);
+
+    /** {@link #deleteClassRecordIfUpcoming} for all these reservations, in one statement. */
+    void deleteClassRecordsIfUpcoming(Collection<Reservation> reservations, OffsetDateTime now);
 
     /** Whether the student has at least one CONFIRMED class with this tutor whose time_end is at or before {@code now}. */
     boolean hasCompletedClass(long studentId, long tutorId, OffsetDateTime now);

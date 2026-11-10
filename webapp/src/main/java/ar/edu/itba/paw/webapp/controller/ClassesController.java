@@ -57,20 +57,20 @@ public class ClassesController {
             @Valid @ModelAttribute("pageForm") final ClassesPageForm pageForm,
             @ModelAttribute("currentUser") final User currentUser
     ) {
-        final PageDTO<Reservation> studentClasses = reservationService.getByStudentId(
-                currentUser.getUserId(), pageForm.getStudentPage(), pageForm.getStudentPageSize());
-        final PageDTO<Reservation> tutorClasses = reservationService.getByTutorId(
-                currentUser.getUserId(), pageForm.getTutorPage(), pageForm.getTutorPageSize(), state);
+        final PageDTO<Reservation> studentClasses = reservationService.getByStudent(
+                currentUser, pageForm.getStudentPage(), pageForm.getStudentPageSize());
+        final PageDTO<Reservation> tutorClasses = reservationService.getByTutor(
+                currentUser, pageForm.getTutorPage(), pageForm.getTutorPageSize(), state);
 
         final PageDTO<RecurringReservation> studentRecurringClasses =
-                recurringReservationService.getByStudentId(
-                        currentUser.getUserId(), 1, 50);
+                recurringReservationService.getByStudent(
+                        currentUser, 1, 50);
         final PageDTO<RecurringReservation> tutorRecurringClasses =
-                recurringReservationService.getByTutorId(
-                        currentUser.getUserId(), 1, 50);
+                recurringReservationService.getByTutor(
+                        currentUser, 1, 50);
 
         final Map<Long, List<Reservation>> recurringConflicts =
-                recurringReservationService.getPendingConflictsForTutor(currentUser.getUserId());
+                recurringReservationService.getPendingConflictsForTutor(currentUser, null);
 
         return new ModelAndView(VIEW)
                 .addObject("tab", tab)

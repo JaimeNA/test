@@ -8,6 +8,14 @@
     // Without this script the prev/next links and the filter's Apply button
     // keep working as plain links and a plain GET form.
 
+    // Filters apply as soon as one is picked.
+    document.addEventListener('change', function (event) {
+        var form = event.target.closest && event.target.closest('.paw-cal-filters');
+        if (form) {
+            form.requestSubmit();
+        }
+    });
+
     var MONTH_ID = 'paw-calendar-month';
     var COOLDOWN_MS = 600;
     var WHEEL_THRESHOLD = 120;

@@ -19,9 +19,11 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import ar.edu.itba.paw.model.dto.ClassesTabDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
+import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.RecurringReservationService;
 import ar.edu.itba.paw.services.ReservationService;
+import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.webapp.form.CalendarReturnForm;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 
@@ -33,16 +35,19 @@ public class ReservationController {
 
     private final ReservationService reservationService;
     private final RecurringReservationService recurringReservationService;
+    private final TutorService tutorService;
     private final TutorDetailView tutorDetailView;
 
     @Autowired
     public ReservationController(
             final ReservationService reservationService,
             final RecurringReservationService recurringReservationService,
+            final TutorService tutorService,
             final TutorDetailView tutorDetailView
     ) {
         this.reservationService = reservationService;
         this.recurringReservationService = recurringReservationService;
+        this.tutorService = tutorService;
         this.tutorDetailView = tutorDetailView;
     }
 
@@ -76,10 +81,11 @@ public class ReservationController {
         final OffsetDateTime startAt = form.startAt(viewerZone);
         final OffsetDateTime endAt = form.endAt(viewerZone);
 
+        final Tutor tutor = tutorService.getPublishedById(id);
         if (form.isRecurring()) {
             final RecurringReservation recurring = recurringReservationService.bookRecurringClass(
-                    id,
-                    currentUser.getUserId(),
+                    tutor,
+                    currentUser,
                     form.getLanguage(),
                     startAt,
                     endAt
@@ -88,8 +94,8 @@ public class ReservationController {
             redirectAttributes.addFlashAttribute("recurringFirstClassDate", recurring.getFirstClassStartInstant());
         } else {
             reservationService.createReservation(
-                    id,
-                    currentUser.getUserId(),
+                    tutor,
+                    currentUser,
                     form.getLanguage(),
                     startAt,
                     endAt
@@ -111,7 +117,7 @@ public class ReservationController {
             final RedirectAttributes redirectAttributes,
             @ModelAttribute final CalendarReturnForm returnForm
     ) {
-        reservationService.confirmReservation(reservationId);
+        reservationService.confirmReservation(reservationService.getById(reservationId));
         return afterAction(redirectAttributes, ClassesTabDTO.TUTOR, "myclasses.action.confirmed", returnForm);
     }
 
@@ -127,7 +133,7 @@ public class ReservationController {
             final RedirectAttributes redirectAttributes,
             @ModelAttribute final CalendarReturnForm returnForm
     ) {
-        reservationService.cancelByTutor(reservationId);
+        reservationService.cancelByTutor(reservationService.getById(reservationId));
         return afterAction(redirectAttributes, ClassesTabDTO.TUTOR, "myclasses.action.cancelled", returnForm);
     }
 
@@ -142,7 +148,7 @@ public class ReservationController {
             final RedirectAttributes redirectAttributes,
             @ModelAttribute final CalendarReturnForm returnForm
     ) {
-        reservationService.cancelByStudent(reservationId);
+        reservationService.cancelByStudent(reservationService.getById(reservationId));
         return afterAction(redirectAttributes, ClassesTabDTO.STUDENT, "myclasses.action.cancelled", returnForm);
     }
 
@@ -153,7 +159,7 @@ public class ReservationController {
             final RedirectAttributes redirectAttributes,
             @ModelAttribute final CalendarReturnForm returnForm
     ) {
-        recurringReservationService.confirmReservation(reservationId);
+        recurringReservationService.confirmReservation(recurringReservationService.getById(reservationId));
         return afterAction(redirectAttributes, ClassesTabDTO.TUTOR, "myclasses.action.confirmed", returnForm);
     }
 
@@ -164,7 +170,7 @@ public class ReservationController {
             final RedirectAttributes redirectAttributes,
             @ModelAttribute final CalendarReturnForm returnForm
     ) {
-        recurringReservationService.cancelByTutor(reservationId);
+        recurringReservationService.cancelByTutor(recurringReservationService.getById(reservationId));
         return afterAction(redirectAttributes, ClassesTabDTO.TUTOR, "myclasses.action.cancelled", returnForm);
     }
 
@@ -175,7 +181,7 @@ public class ReservationController {
             final RedirectAttributes redirectAttributes,
             @ModelAttribute final CalendarReturnForm returnForm
     ) {
-        recurringReservationService.cancelByStudent(reservationId);
+        recurringReservationService.cancelByStudent(recurringReservationService.getById(reservationId));
         return afterAction(redirectAttributes, ClassesTabDTO.STUDENT, "myclasses.action.cancelled", returnForm);
     }
 

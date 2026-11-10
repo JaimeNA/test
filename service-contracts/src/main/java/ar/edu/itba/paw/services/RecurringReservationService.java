@@ -24,8 +24,8 @@ public interface RecurringReservationService {
      * Evaluates availability against the tutor's weekly recurring calendar.
      */
     RecurringReservation bookRecurringClass(
-            long tutorId,
-            long studentId,
+            Tutor tutor,
+            User student,
             Language language,
             OffsetDateTime timeStart,
             OffsetDateTime timeEnd
@@ -34,16 +34,13 @@ public interface RecurringReservationService {
     RecurringReservation getById(long recurringReservationId);
 
     /** The active recurring reservations of a tutor projected onto the seven days starting on firstDay. */
-    WeeklyGrid getRecurringBookedGrid(long tutorId, ZoneId zone, LocalDate firstDay);
+    WeeklyGrid getRecurringBookedGrid(Tutor tutor, ZoneId zone, LocalDate firstDay);
 
     /** The active recurring reservations of a tutor projected onto the seven days starting on firstDay, on or after their first class date. */
-    WeeklyGrid getEffectiveRecurringBookedGrid(long tutorId, ZoneId zone, LocalDate firstDay);
-
-    /** Whether an active recurring reservation overlaps with the slot. */
-    boolean hasOverlappingRecurringReservation(long tutorId, short weekday, LocalTime timeStart, LocalTime timeEnd);
+    WeeklyGrid getEffectiveRecurringBookedGrid(Tutor tutor, ZoneId zone, LocalDate firstDay);
 
     /** Whether an active recurring reservation overlaps with the slot on or after its first class date. */
-    boolean hasOverlappingRecurringReservationOnDate(long tutorId, LocalDate date, short weekday, LocalTime timeStart, LocalTime timeEnd);
+    boolean hasOverlappingRecurringReservationOnDate(Tutor tutor, LocalDate date, short weekday, LocalTime timeStart, LocalTime timeEnd);
 
     /**
      * Calculates the first upcoming date when the recurring class can take place,
@@ -55,13 +52,15 @@ public interface RecurringReservationService {
      * Finds active single reservations that conflict with this recurring reservation
      * on or after its first class date.
      */
-    List<Reservation> getConflictingSingleReservations(long recurringReservationId);
+    List<Reservation> getConflictingSingleReservations(RecurringReservation recurringReservation);
 
     /**
-     * Finds active single reservations that conflict with any of the tutor's pending recurring reservations,
-     * keyed by recurringReservationId. Recurring reservations without conflicts are omitted from the map.
+     * Finds active single reservations that conflict with any of the pending recurring reservations of the
+     * tutor behind {@code tutorUser}, keyed by recurringReservationId. Recurring reservations without conflicts
+     * are omitted from the map. A non-null {@code until} keeps only the singles starting before it (and the
+     * series that can reach them); null means no bound.
      */
-    Map<Long, List<Reservation>> getPendingConflictsForTutor(long tutorId);
+    Map<Long, List<Reservation>> getPendingConflictsForTutor(User tutorUser, OffsetDateTime until);
 
     /**
      * The PENDING or CONFIRMED recurring reservations of the user whose first class is on or before the given date.
@@ -70,15 +69,16 @@ public interface RecurringReservationService {
     List<RecurringReservation> findActiveByUser(User user, CalendarRole role, ReservationState state,
                                                 LocalDate firstClassOnOrBefore);
 
-    PageDTO<RecurringReservation> getByStudentId(long studentId, int page, int pageSize);
+    PageDTO<RecurringReservation> getByStudent(User student, int page, int pageSize);
 
-    PageDTO<RecurringReservation> getByTutorId(long tutorId, int page, int pageSize);
+    /** The series booked with the tutor behind {@code tutorUser}; empty for a user who is not a tutor. */
+    PageDTO<RecurringReservation> getByTutor(User tutorUser, int page, int pageSize);
 
-    RecurringReservation confirmReservation(long recurringReservationId);
+    RecurringReservation confirmReservation(RecurringReservation recurringReservation);
 
-    RecurringReservation cancelByStudent(long recurringReservationId);
+    RecurringReservation cancelByStudent(RecurringReservation recurringReservation);
 
-    RecurringReservation cancelByTutor(long recurringReservationId);
+    RecurringReservation cancelByTutor(RecurringReservation recurringReservation);
 
     int notifyNextDayReservations();
 }

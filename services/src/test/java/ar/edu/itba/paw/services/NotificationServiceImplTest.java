@@ -69,7 +69,7 @@ class NotificationServiceImplTest {
     }
 
     private Reservation reservation(final ReservationState state) {
-        return new Reservation(10L, tutor, student, Language.EN, null, CLASS_START, CLASS_END, state,
+        return new Reservation(10L, tutor, student, Language.EN, CLASS_START, CLASS_END, state,
                 new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
     }
 

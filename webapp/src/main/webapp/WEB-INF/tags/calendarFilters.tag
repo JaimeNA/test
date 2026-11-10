@@ -24,6 +24,7 @@
 <fmt:formatDate var="monthTitle" value="${paw:asDateFromLocalDate(month.atDay(15))}" pattern="MMMM yyyy" />
 
 <div class="paw-cal-toolbar">
+  <div class="paw-cal-toolbar-start">
     <nav class="paw-cal-nav" aria-label="<spring:message code='calendar.nav.aria' />">
         <a class="paw-btn paw-btn-ghost paw-btn-sm paw-cal-nav-prev" href="<c:out value='${previousHref}' />"
            rel="prev" aria-label="<c:out value='${previousText}' />"><span aria-hidden="true">&#8592;</span></a>
@@ -31,6 +32,15 @@
         <a class="paw-btn paw-btn-ghost paw-btn-sm paw-cal-nav-next" href="<c:out value='${nextHref}' />"
            rel="next" aria-label="<c:out value='${nextText}' />"><span aria-hidden="true">&#8594;</span></a>
     </nav>
+
+    <%-- What the colours and shapes of the cards mean, next to the month. --%>
+    <ul class="paw-cal-legend" aria-label="<spring:message code='calendar.legend.aria' />">
+        <li><span class="paw-cal-legend-swatch paw-cal-legend-tutor" aria-hidden="true"></span><spring:message code="calendar.legend.tutor" /></li>
+        <li><span class="paw-cal-legend-swatch paw-cal-legend-student" aria-hidden="true"></span><spring:message code="calendar.legend.student" /></li>
+        <li><span class="paw-cal-legend-swatch paw-cal-legend-pending" aria-hidden="true"></span><spring:message code="calendar.legend.pending" /></li>
+        <li><span class="paw-cal-legend-swatch paw-cal-legend-recurring" aria-hidden="true"></span><spring:message code="calendar.legend.recurring" /></li>
+    </ul>
+  </div>
 
     <%-- Both filters combine, so they are one GET form (AGENTS.md): the URL
          stays shareable and the browser does the encoding. "All" is the empty
@@ -71,6 +81,7 @@
             </label>
         </fieldset>
 
-        <button type="submit" class="paw-btn paw-btn-primary paw-btn-sm paw-cal-filter-apply"><spring:message code="calendar.filter.apply" /></button>
+        <%-- calendar.js submits on every change; without JavaScript this button applies them. --%>
+        <noscript><button type="submit" class="paw-btn paw-btn-primary paw-btn-sm paw-cal-filter-apply"><spring:message code="calendar.filter.apply" /></button></noscript>
     </form>
 </div>

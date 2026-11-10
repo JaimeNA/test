@@ -55,22 +55,11 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
     }
 
     @Override
-    public List<RecurringReservation> findActiveByTutorId(final long tutorId) {
+    public List<RecurringReservation> findActiveByTutor(final Tutor tutor) {
         return em.createQuery(
                 "SELECT r FROM RecurringReservation r WHERE r.tutor.id = :tutorId AND r.state IN :states "
                 + "ORDER BY r.weekday ASC, r.timeStart ASC", RecurringReservation.class)
-                .setParameter("tutorId", tutorId)
-                .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
-                .getResultList();
-    }
-
-    @Override
-    public List<RecurringReservation> findActiveByTutorIdAndWeekday(final long tutorId, final short weekday) {
-        return em.createQuery(
-                "SELECT r FROM RecurringReservation r WHERE r.tutor.id = :tutorId AND r.weekday = :weekday "
-                + "AND r.state IN :states ORDER BY r.timeStart ASC", RecurringReservation.class)
-                .setParameter("tutorId", tutorId)
-                .setParameter("weekday", weekday)
+                .setParameter("tutorId", tutor.getId())
                 .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
                 .getResultList();
     }
@@ -84,7 +73,10 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
                 + "JOIN FETCH r.tutor t "
                 + "JOIN FETCH t.user "
                 + "JOIN FETCH r.student s "
-                + "WHERE r.firstClassDate <= :firstClassOnOrBefore AND r.state IN :states");
+                + "WHERE r.state IN :states");
+        if (firstClassOnOrBefore != null) {
+            jpql.append(" AND r.firstClassDate <= :firstClassOnOrBefore");
+        }
         if (role == CalendarRole.TUTOR) {
             jpql.append(" AND t.id = :userId");
         } else if (role == CalendarRole.STUDENT) {
@@ -98,23 +90,15 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
         jpql.append(" ORDER BY r.weekday ASC, r.timeStart ASC, r.recurringReservationId ASC");
 
         final TypedQuery<RecurringReservation> query = em.createQuery(jpql.toString(), RecurringReservation.class)
-                .setParameter("firstClassOnOrBefore", firstClassOnOrBefore)
                 .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
                 .setParameter("userId", user.getUserId());
+        if (firstClassOnOrBefore != null) {
+            query.setParameter("firstClassOnOrBefore", firstClassOnOrBefore);
+        }
         if (state != null) {
             query.setParameter("state", state);
         }
         return query.getResultList();
-    }
-
-    @Override
-    public List<RecurringReservation> findActiveByStudentId(final long studentId) {
-        return em.createQuery(
-                "SELECT r FROM RecurringReservation r WHERE r.student.userId = :studentId AND r.state IN :states "
-                + "ORDER BY r.weekday ASC, r.timeStart ASC", RecurringReservation.class)
-                .setParameter("studentId", studentId)
-                .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
-                .getResultList();
     }
 
     @Override
@@ -197,12 +181,12 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
     }
 
     @Override
-    public boolean hasOverlappingReservation(final long tutorId, final short weekday,
+    public boolean hasOverlappingReservation(final Tutor tutor, final short weekday,
                                              final LocalTime timeStart, final LocalTime timeEnd) {
         final long count = (Long) em.createQuery(
                 "SELECT COUNT(r) FROM RecurringReservation r WHERE r.tutor.id = :tutorId AND r.weekday = :weekday "
                 + "AND r.state <> :cancelled AND r.timeStart < :timeEnd AND r.timeEnd > :timeStart")
-                .setParameter("tutorId", tutorId)
+                .setParameter("tutorId", tutor.getId())
                 .setParameter("weekday", weekday)
                 .setParameter("cancelled", ReservationState.CANCELLED)
                 .setParameter("timeStart", timeStart)
@@ -212,13 +196,13 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
     }
 
     @Override
-    public boolean hasOverlappingReservationOnDate(final long tutorId, final LocalDate date, final short weekday,
+    public boolean hasOverlappingReservationOnDate(final Tutor tutor, final LocalDate date, final short weekday,
                                                    final LocalTime timeStart, final LocalTime timeEnd) {
         final long count = (Long) em.createQuery(
                 "SELECT COUNT(r) FROM RecurringReservation r WHERE r.tutor.id = :tutorId AND r.weekday = :weekday "
                 + "AND r.state <> :cancelled AND r.timeStart < :timeEnd AND r.timeEnd > :timeStart "
                 + "AND r.firstClassDate <= :date")
-                .setParameter("tutorId", tutorId)
+                .setParameter("tutorId", tutor.getId())
                 .setParameter("weekday", weekday)
                 .setParameter("cancelled", ReservationState.CANCELLED)
                 .setParameter("timeStart", timeStart)
@@ -229,20 +213,21 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
     }
 
     @Override
-    public int countPendingByTutorAndStudent(final long tutorId, final long studentId) {
+    public int countPendingByTutorAndStudent(final Tutor tutor, final User student) {
         return ((Long) em.createQuery(
                 "SELECT COUNT(r) FROM RecurringReservation r "
                 + "WHERE r.tutor.id = :tutorId AND r.student.userId = :studentId AND r.state = :pending")
-                .setParameter("tutorId", tutorId)
-                .setParameter("studentId", studentId)
+                .setParameter("tutorId", tutor.getId())
+                .setParameter("studentId", student.getUserId())
                 .setParameter("pending", ReservationState.PENDING)
                 .getSingleResult()).intValue();
     }
 
 	@Override
-	public PageDTO<RecurringReservation> findByStudentId(final long studentId,
+	public PageDTO<RecurringReservation> findByStudent(final User student,
 														final int page,
 														final int pageSize) {
+		final long studentId = student.getUserId();
 		final Number total = (Number) em.createNativeQuery("""
 				SELECT COUNT(*)
 				FROM recurring_reservations
@@ -292,9 +277,10 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
 	}
 
 	@Override
-	public PageDTO<RecurringReservation> findByTutorId(final long tutorId,
+	public PageDTO<RecurringReservation> findByTutor(final User tutorUser,
 													final int page,
 													final int pageSize) {
+		final long tutorId = tutorUser.getUserId();
 		final Number total = (Number) em.createNativeQuery("""
 				SELECT COUNT(*)
 				FROM recurring_reservations
@@ -343,36 +329,20 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
 	}
 
     @Override
-    public int countByStudentId(final long studentId) {
-        return ((Long) em.createQuery(
-                "SELECT COUNT(r) FROM RecurringReservation r WHERE r.student.userId = :studentId")
-                .setParameter("studentId", studentId)
-                .getSingleResult()).intValue();
-    }
-
-    @Override
-    public int countByTutorId(final long tutorId) {
-        return ((Long) em.createQuery(
-                "SELECT COUNT(r) FROM RecurringReservation r WHERE r.tutor.id = :tutorId")
-                .setParameter("tutorId", tutorId)
-                .getSingleResult()).intValue();
-    }
-
-    @Override
-    public int confirm(final long recurringReservationId) {
+    public int confirm(final RecurringReservation recurringReservation) {
         return em.createQuery(
                 "UPDATE RecurringReservation r SET r.state = :confirmed "
                 + "WHERE r.recurringReservationId = :recurringReservationId AND r.state = :pending")
                 .setParameter("confirmed", ReservationState.CONFIRMED)
                 .setParameter("pending", ReservationState.PENDING)
-                .setParameter("recurringReservationId", recurringReservationId)
+                .setParameter("recurringReservationId", recurringReservation.getRecurringReservationId())
                 .executeUpdate();
     }
 
     @Override
-    public void delete(final long recurringReservationId) {
+    public void delete(final RecurringReservation recurringReservation) {
         em.createQuery("DELETE FROM RecurringReservation r WHERE r.recurringReservationId = :recurringReservationId")
-                .setParameter("recurringReservationId", recurringReservationId)
+                .setParameter("recurringReservationId", recurringReservation.getRecurringReservationId())
                 .executeUpdate();
     }
 }

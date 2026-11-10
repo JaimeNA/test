@@ -2,7 +2,6 @@ package ar.edu.itba.paw.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
@@ -20,7 +19,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,7 +37,6 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.CalendarEntryDTO;
 import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
-import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class CalendarServiceImplTest {
@@ -52,8 +49,6 @@ class CalendarServiceImplTest {
     private static final short TUESDAY = 1;
     private static final short WEDNESDAY = 2;
 
-    @Mock
-    private UserService userService;
     @Mock
     private ReservationService reservationService;
     @Mock
@@ -77,7 +72,7 @@ class CalendarServiceImplTest {
 
     private Reservation single(final long id, final Tutor tutor, final User student, final OffsetDateTime start,
                                final ReservationState state) {
-        return new Reservation(id, tutor, student, Language.EN, null, start, start.plusHours(1), state,
+        return new Reservation(id, tutor, student, Language.EN, start, start.plusHours(1), state,
                 new BigDecimal("1000"), "ARS", OffsetDateTime.parse("2026-11-01T10:00:00Z"), null);
     }
 
@@ -86,10 +81,6 @@ class CalendarServiceImplTest {
                                         final ReservationState state) {
         return new RecurringReservation(id, tutor, student, Language.EN, weekday, from, to, firstClass, state,
                 new BigDecimal("1000"), "ARS", OffsetDateTime.parse("2020-01-01T00:00:00Z"), null);
-    }
-
-    private void stubUser() {
-        when(userService.findById(USER_ID)).thenReturn(Optional.of(user));
     }
 
     private void stubSingles(final Reservation... reservations) {
@@ -107,22 +98,8 @@ class CalendarServiceImplTest {
     }
 
     @Test
-    void getMonthThrowsWhenTheUserDoesNotExist() {
-        // Arrange
-        when(userService.findById(USER_ID)).thenReturn(Optional.empty());
-
-        // Act
-        final UserNotFoundException ex = assertThrows(UserNotFoundException.class,
-                () -> calendarService.getMonth(USER_ID, NOVEMBER, BUENOS_AIRES, null, null));
-
-        // Assert
-        assertEquals(USER_ID, ex.getUserId());
-    }
-
-    @Test
     void getMonthAsksForTheMonthWindowInTheViewerZone() {
         // Arrange
-        stubUser();
         final OffsetDateTime from = OffsetDateTime.parse("2026-11-01T00:00:00-03:00");
         final OffsetDateTime to = OffsetDateTime.parse("2026-12-01T00:00:00-03:00");
         when(reservationService.findByUserBetween(user, from, to, null, null)).thenReturn(Collections.singletonList(
@@ -130,7 +107,7 @@ class CalendarServiceImplTest {
         stubSeries();
 
         // Act
-        final CalendarMonthDTO result = calendarService.getMonth(USER_ID, NOVEMBER, BUENOS_AIRES, null, null);
+        final CalendarMonthDTO result = calendarService.getMonth(user, NOVEMBER, BUENOS_AIRES, null, null);
 
         // Assert
         assertEquals(Collections.singletonList(LocalDate.of(2026, 11, 30)), days(result));
@@ -139,13 +116,12 @@ class CalendarServiceImplTest {
     @Test
     void getMonthExpandsAWeeklySeriesIntoEveryMatchingWeekday() {
         // Arrange
-        stubUser();
         stubSingles();
         stubSeries(series(5L, otherAsTutor, user, TUESDAY, LocalTime.of(18, 0), LocalTime.of(19, 0),
                 LocalDate.of(2026, 10, 1), ReservationState.CONFIRMED));
 
         // Act
-        final CalendarMonthDTO result = calendarService.getMonth(USER_ID, NOVEMBER, ZoneOffset.UTC, null, null);
+        final CalendarMonthDTO result = calendarService.getMonth(user, NOVEMBER, ZoneOffset.UTC, null, null);
 
         // Assert
         assertEquals(Arrays.asList(LocalDate.of(2026, 11, 3), LocalDate.of(2026, 11, 10),
@@ -157,13 +133,12 @@ class CalendarServiceImplTest {
     @Test
     void getMonthPlacesASeriesCrossingMidnightOnTheViewersLocalDay() {
         // Arrange
-        stubUser();
         stubSingles();
         stubSeries(series(5L, otherAsTutor, user, WEDNESDAY, LocalTime.of(1, 0), LocalTime.of(2, 0),
                 LocalDate.of(2026, 10, 1), ReservationState.CONFIRMED));
 
         // Act
-        final CalendarMonthDTO result = calendarService.getMonth(USER_ID, NOVEMBER, BUENOS_AIRES, null, null);
+        final CalendarMonthDTO result = calendarService.getMonth(user, NOVEMBER, BUENOS_AIRES, null, null);
 
         // Assert: Wednesday 01:00 UTC is Tuesday 22:00 in Buenos Aires
         assertEquals(Arrays.asList(LocalDate.of(2026, 11, 3), LocalDate.of(2026, 11, 10),
@@ -173,13 +148,12 @@ class CalendarServiceImplTest {
     @Test
     void getMonthSkipsOccurrencesBeforeTheFirstClassDate() {
         // Arrange
-        stubUser();
         stubSingles();
         stubSeries(series(5L, otherAsTutor, user, TUESDAY, LocalTime.of(18, 0), LocalTime.of(19, 0),
                 LocalDate.of(2026, 11, 17), ReservationState.CONFIRMED));
 
         // Act
-        final CalendarMonthDTO result = calendarService.getMonth(USER_ID, NOVEMBER, ZoneOffset.UTC, null, null);
+        final CalendarMonthDTO result = calendarService.getMonth(user, NOVEMBER, ZoneOffset.UTC, null, null);
 
         // Assert
         assertEquals(Arrays.asList(LocalDate.of(2026, 11, 17), LocalDate.of(2026, 11, 24)), days(result));
@@ -188,13 +162,12 @@ class CalendarServiceImplTest {
     @Test
     void getMonthShowsNoOccurrencesOfASeriesBeforeItsFirstClassDateMonth() {
         // Arrange
-        stubUser();
         stubSingles();
         stubSeries(series(5L, otherAsTutor, user, TUESDAY, LocalTime.of(18, 0), LocalTime.of(19, 0),
                 LocalDate.of(2026, 10, 6), ReservationState.CONFIRMED));
 
         // Act
-        final CalendarMonthDTO result = calendarService.getMonth(USER_ID, YearMonth.of(2026, 9), ZoneOffset.UTC, null, null);
+        final CalendarMonthDTO result = calendarService.getMonth(user, YearMonth.of(2026, 9), ZoneOffset.UTC, null, null);
 
         // Assert
         assertTrue(result.getEntriesByDay().isEmpty());
@@ -203,13 +176,12 @@ class CalendarServiceImplTest {
     @Test
     void getMonthDropsPastOccurrencesOfAPendingSeries() {
         // Arrange
-        stubUser();
         stubSingles();
         stubSeries(series(5L, otherAsTutor, user, TUESDAY, LocalTime.of(18, 0), LocalTime.of(19, 0),
                 LocalDate.of(2020, 3, 3), ReservationState.PENDING));
 
         // Act
-        final CalendarMonthDTO result = calendarService.getMonth(USER_ID, MARCH_2020, ZoneOffset.UTC, null, null);
+        final CalendarMonthDTO result = calendarService.getMonth(user, MARCH_2020, ZoneOffset.UTC, null, null);
 
         // Assert
         assertTrue(result.getEntriesByDay().isEmpty());
@@ -218,13 +190,12 @@ class CalendarServiceImplTest {
     @Test
     void getMonthKeepsPastOccurrencesOfAConfirmedSeries() {
         // Arrange
-        stubUser();
         stubSingles();
         stubSeries(series(5L, otherAsTutor, user, TUESDAY, LocalTime.of(18, 0), LocalTime.of(19, 0),
                 LocalDate.of(2020, 3, 3), ReservationState.CONFIRMED));
 
         // Act
-        final CalendarMonthDTO result = calendarService.getMonth(USER_ID, MARCH_2020, ZoneOffset.UTC, null, null);
+        final CalendarMonthDTO result = calendarService.getMonth(user, MARCH_2020, ZoneOffset.UTC, null, null);
 
         // Assert
         assertEquals(5, result.getEntriesByDay().size());
@@ -233,7 +204,6 @@ class CalendarServiceImplTest {
     @Test
     void getMonthMarksTheRoleOfEachEntry() {
         // Arrange
-        stubUser();
         stubSingles(
                 single(10L, userAsTutor, other, OffsetDateTime.parse("2026-11-05T12:00:00Z"), ReservationState.CONFIRMED),
                 single(11L, otherAsTutor, user, OffsetDateTime.parse("2026-11-06T12:00:00Z"), ReservationState.CONFIRMED));
@@ -244,7 +214,7 @@ class CalendarServiceImplTest {
                         LocalDate.of(2026, 11, 25), ReservationState.CONFIRMED));
 
         // Act
-        final CalendarMonthDTO result = calendarService.getMonth(USER_ID, NOVEMBER, ZoneOffset.UTC, null, null);
+        final CalendarMonthDTO result = calendarService.getMonth(user, NOVEMBER, ZoneOffset.UTC, null, null);
 
         // Assert
         final Map<LocalDate, List<CalendarEntryDTO>> byDay = result.getEntriesByDay();
@@ -257,12 +227,11 @@ class CalendarServiceImplTest {
     @Test
     void getMonthReturnsAnEmptyMonthWhenThereAreNoClasses() {
         // Arrange
-        stubUser();
         stubSingles();
         stubSeries();
 
         // Act
-        final CalendarMonthDTO result = calendarService.getMonth(USER_ID, NOVEMBER, BUENOS_AIRES, null, null);
+        final CalendarMonthDTO result = calendarService.getMonth(user, NOVEMBER, BUENOS_AIRES, null, null);
 
         // Assert
         assertTrue(result.getEntriesByDay().isEmpty());
@@ -272,13 +241,12 @@ class CalendarServiceImplTest {
     @Test
     void getMonthSortsEntriesOfADayByStart() {
         // Arrange
-        stubUser();
         stubSingles(single(10L, otherAsTutor, user, OffsetDateTime.parse("2026-11-17T20:00:00Z"), ReservationState.CONFIRMED));
         stubSeries(series(5L, otherAsTutor, user, TUESDAY, LocalTime.of(9, 0), LocalTime.of(10, 0),
                 LocalDate.of(2026, 11, 17), ReservationState.CONFIRMED));
 
         // Act
-        final CalendarMonthDTO result = calendarService.getMonth(USER_ID, NOVEMBER, ZoneOffset.UTC, null, null);
+        final CalendarMonthDTO result = calendarService.getMonth(user, NOVEMBER, ZoneOffset.UTC, null, null);
 
         // Assert
         final List<CalendarEntryDTO> day = result.getEntriesByDay().get(LocalDate.of(2026, 11, 17));
@@ -290,15 +258,14 @@ class CalendarServiceImplTest {
     @Test
     void getMonthIncludesPendingConflictsOfTheTutor() {
         // Arrange
-        stubUser();
         stubSingles();
         stubSeries();
         final Reservation clash = single(10L, userAsTutor, other, OffsetDateTime.parse("2026-11-17T18:00:00Z"), ReservationState.CONFIRMED);
-        when(recurringReservationService.getPendingConflictsForTutor(USER_ID))
+        when(recurringReservationService.getPendingConflictsForTutor(user, OffsetDateTime.parse("2026-12-01T00:00:00Z")))
                 .thenReturn(Collections.singletonMap(5L, Collections.singletonList(clash)));
 
         // Act
-        final CalendarMonthDTO result = calendarService.getMonth(USER_ID, NOVEMBER, ZoneOffset.UTC, null, null);
+        final CalendarMonthDTO result = calendarService.getMonth(user, NOVEMBER, ZoneOffset.UTC, null, null);
 
         // Assert
         assertEquals(Collections.singletonList(clash), result.getConflicts().get(5L));
@@ -307,15 +274,14 @@ class CalendarServiceImplTest {
     @Test
     void getMonthHasNoConflictsWhenFilteringConfirmedClasses() {
         // Arrange
-        stubUser();
         stubSingles();
         stubSeries();
         final Reservation clash = single(10L, userAsTutor, other, OffsetDateTime.parse("2026-11-17T18:00:00Z"), ReservationState.CONFIRMED);
-        lenient().when(recurringReservationService.getPendingConflictsForTutor(USER_ID))
+        lenient().when(recurringReservationService.getPendingConflictsForTutor(any(), any()))
                 .thenReturn(Collections.singletonMap(5L, Collections.singletonList(clash)));
 
         // Act
-        final CalendarMonthDTO result = calendarService.getMonth(USER_ID, NOVEMBER, ZoneOffset.UTC, null, ReservationState.CONFIRMED);
+        final CalendarMonthDTO result = calendarService.getMonth(user, NOVEMBER, ZoneOffset.UTC, null, ReservationState.CONFIRMED);
 
         // Assert
         assertTrue(result.getConflicts().isEmpty());
@@ -324,12 +290,11 @@ class CalendarServiceImplTest {
     @Test
     void getMonthHasNoConflictsWhenViewingOnlyTheStudentRole() {
         // Arrange
-        stubUser();
         stubSingles();
         stubSeries();
 
         // Act
-        final CalendarMonthDTO result = calendarService.getMonth(USER_ID, NOVEMBER, ZoneOffset.UTC, CalendarRole.STUDENT, null);
+        final CalendarMonthDTO result = calendarService.getMonth(user, NOVEMBER, ZoneOffset.UTC, CalendarRole.STUDENT, null);
 
         // Assert
         assertTrue(result.getConflicts().isEmpty());

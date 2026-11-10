@@ -61,7 +61,7 @@ public class CalendarController {
                                    final CalendarRole role, final User currentUser, final ZoneId viewerZone) {
         final YearMonth month = requestedMonth != null ? requestedMonth : YearMonth.now(viewerZone);
         final CalendarMonthDTO calendarMonth =
-                calendarService.getMonth(currentUser.getUserId(), month, viewerZone, role, state);
+                calendarService.getMonth(currentUser, month, viewerZone, role, state);
 
         return new ModelAndView(view)
                 .addObject("calendarMonth", calendarMonth)

@@ -86,7 +86,7 @@ class ReservationJpaDaoTest {
 
         // Act
         final Reservation reservation = reservationDao.create(
-                tutor, student, Language.EN, null, start, end, PRICE, CURRENCY);
+                tutor, student, Language.EN, start, end, PRICE, CURRENCY);
 
         // Assert
         em.flush();
@@ -140,7 +140,7 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final boolean overlapping = reservationDao.hasOverlappingReservation(tutorId, utc(10, 30), utc(11, 30));
+        final boolean overlapping = reservationDao.hasOverlappingReservation(tutor, utc(10, 30), utc(11, 30));
 
         // Assert
         assertTrue(overlapping);
@@ -152,7 +152,7 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CANCELLED);
 
         // Act
-        final boolean overlapping = reservationDao.hasOverlappingReservation(tutorId, utc(10, 30), utc(11, 30));
+        final boolean overlapping = reservationDao.hasOverlappingReservation(tutor, utc(10, 30), utc(11, 30));
 
         // Assert
         assertFalse(overlapping);
@@ -164,7 +164,7 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final boolean overlapping = reservationDao.hasOverlappingReservation(tutorId, utc(11, 0), utc(12, 0));
+        final boolean overlapping = reservationDao.hasOverlappingReservation(tutor, utc(11, 0), utc(12, 0));
 
         // Assert
         assertFalse(overlapping);
@@ -176,7 +176,7 @@ class ReservationJpaDaoTest {
         // Arrange: the tutor profile to lock is inserted in @BeforeEach
 
         // Act
-        reservationDao.lockForBooking(tutorId);
+        reservationDao.lockForBooking(tutor);
 
         // Assert
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
@@ -189,7 +189,7 @@ class ReservationJpaDaoTest {
         // Arrange: nothing to insert, no tutor profile has UNKNOWN_TUTOR_ID
 
         // Act
-        reservationDao.lockForBooking(UNKNOWN_TUTOR_ID);
+        reservationDao.lockForBooking(Tutor.builder(UNKNOWN_TUTOR_ID).build());
 
         // Assert
         final Integer profiles = jdbcTemplate.getJdbcOperations().queryForObject(
@@ -202,7 +202,7 @@ class ReservationJpaDaoTest {
      * must not paint them busy, and one that merely touches them must.
      */
     @Test
-    void findActiveByTutorIdBetweenKeepsOnlyTheReservationsTouchingTheWindow() {
+    void findActiveByTutorBetweenKeepsOnlyTheReservationsTouchingTheWindow() {
         // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);                          // inside
         insertReservation(tutorId, studentId, utc(10, 0).plusDays(7), utc(11, 0).plusDays(7), CONFIRMED); // a week later
@@ -210,8 +210,8 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(12, 0), utc(13, 0), CANCELLED);                         // inside but cancelled
 
         // Act
-        final List<Reservation> active = reservationDao.findActiveByTutorIdBetween(
-                tutorId, utc(0, 0), utc(0, 0).plusDays(7));
+        final List<Reservation> active = reservationDao.findActiveByTutorBetween(
+                tutor, utc(0, 0), utc(0, 0).plusDays(7));
 
         // Assert
         assertEquals(2, active.size());
@@ -220,20 +220,20 @@ class ReservationJpaDaoTest {
     }
 
     @Test
-    void findActiveByTutorIdBetweenTreatsAReservationEndingAtTheWindowStartAsOutside() {
+    void findActiveByTutorBetweenTreatsAReservationEndingAtTheWindowStartAsOutside() {
         // Arrange
         insertReservation(tutorId, studentId, utc(23, 0).minusDays(1), utc(0, 0), PENDING);
 
         // Act
-        final List<Reservation> active = reservationDao.findActiveByTutorIdBetween(
-                tutorId, utc(0, 0), utc(0, 0).plusDays(7));
+        final List<Reservation> active = reservationDao.findActiveByTutorBetween(
+                tutor, utc(0, 0), utc(0, 0).plusDays(7));
 
         // Assert
         assertTrue(active.isEmpty());
     }
 
     @Test
-    void findActiveByTutorIdFromReturnsActiveReservationsEndingAfterFromDate() {
+    void findActiveByTutorFromReturnsActiveReservationsEndingAfterFromDate() {
         // Arrange
         final long otherTutorId = insertUser("other-tutor-from@example.com", "Other Tutor From");
         insertTutorProfile(otherTutorId);
@@ -244,7 +244,7 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(16, 0), utc(17, 0), CANCELLED);
 
         // Act
-        final List<Reservation> active = reservationDao.findActiveByTutorIdFrom(tutorId, utc(9, 30));
+        final List<Reservation> active = reservationDao.findActiveByTutorFrom(tutor, utc(9, 30));
 
         // Assert
         assertEquals(2, active.size());
@@ -255,12 +255,12 @@ class ReservationJpaDaoTest {
     }
 
     @Test
-    void findByStudentIdJoinsTheTutorsName() {
+    void findByStudentJoinsTheTutorsName() {
         // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final PageDTO<Reservation> page = reservationDao.findByStudentId(studentId, 1, 1);
+        final PageDTO<Reservation> page = reservationDao.findByStudent(student, 1, 1);
 
         // Assert
         assertEquals(1, page.getItems().size());
@@ -270,12 +270,12 @@ class ReservationJpaDaoTest {
     }
 
     @Test
-    void findByTutorIdJoinsTheStudentsName() {
+    void findByTutorJoinsTheStudentsName() {
         // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final PageDTO<Reservation> page = reservationDao.findByTutorId(tutorId, 1, 1, null);
+        final PageDTO<Reservation> page = reservationDao.findByTutor(tutorUser, 1, 1, null);
 
         // Assert
         assertEquals(1, page.getItems().size());
@@ -285,7 +285,7 @@ class ReservationJpaDaoTest {
     }
 
     @Test
-    void findByTutorIdLoadsTheLevelTheStudentHasInTheClassLanguage() {
+    void findByTutorLoadsTheLevelTheStudentHasInTheClassLanguage() {
         // Arrange
         insertStudentLanguage(studentId, "en", "B1");
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
@@ -293,7 +293,7 @@ class ReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final PageDTO<Reservation> page = reservationDao.findByTutorId(tutorId, 1, 10, null);
+        final PageDTO<Reservation> page = reservationDao.findByTutor(tutorUser, 1, 10, null);
 
         // Assert
         em.clear(); // detach, so lazy loading cannot mask a missing fetch
@@ -302,7 +302,7 @@ class ReservationJpaDaoTest {
     }
 
     @Test
-    void findByTutorIdLoadsNoLevelWhenTheStudentDoesNotStudyTheClassLanguage() {
+    void findByTutorLoadsNoLevelWhenTheStudentDoesNotStudyTheClassLanguage() {
         // Arrange
         insertStudentLanguage(studentId, "fr", "A2");
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
@@ -310,7 +310,7 @@ class ReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final PageDTO<Reservation> page = reservationDao.findByTutorId(tutorId, 1, 10, null);
+        final PageDTO<Reservation> page = reservationDao.findByTutor(tutorUser, 1, 10, null);
 
         // Assert
         em.clear(); // detach, so lazy loading cannot mask a missing fetch
@@ -318,7 +318,7 @@ class ReservationJpaDaoTest {
     }
 
     @Test
-    void findByStudentIdLoadsTheTutorWithItsUserAndTheLevelsItTeaches() {
+    void findByStudentLoadsTheTutorWithItsUserAndTheLevelsItTeaches() {
         // Arrange
         insertTutorLanguage(tutorId, "en", "A1", "B2");
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
@@ -326,7 +326,7 @@ class ReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final PageDTO<Reservation> page = reservationDao.findByStudentId(studentId, 1, 10);
+        final PageDTO<Reservation> page = reservationDao.findByStudent(student, 1, 10);
 
         // Assert
         em.clear(); // detach, so lazy loading cannot mask a missing fetch
@@ -338,7 +338,7 @@ class ReservationJpaDaoTest {
     }
 
     @Test
-    void findByTutorIdReturnsOneItemPerReservationWhenTheStudentStudiesSeveralLanguages() {
+    void findByTutorReturnsOneItemPerReservationWhenTheStudentStudiesSeveralLanguages() {
         // Arrange
         insertStudentLanguage(studentId, "en", "B1");
         insertStudentLanguage(studentId, "fr", "A2");
@@ -349,7 +349,7 @@ class ReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final PageDTO<Reservation> page = reservationDao.findByTutorId(tutorId, 1, 10, null);
+        final PageDTO<Reservation> page = reservationDao.findByTutor(tutorUser, 1, 10, null);
 
         // Assert
         assertEquals(2, page.getItems().size());
@@ -357,7 +357,7 @@ class ReservationJpaDaoTest {
     }
 
     @Test
-    void findByStudentIdReturnsOneItemPerReservationWhenTheTutorOffersSeveralLanguages() {
+    void findByStudentReturnsOneItemPerReservationWhenTheTutorOffersSeveralLanguages() {
         // Arrange
         insertTutorLanguage(tutorId, "en", "A1", "B2");
         insertTutorLanguage(tutorId, "fr", "A1", "B1");
@@ -368,7 +368,7 @@ class ReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final PageDTO<Reservation> page = reservationDao.findByStudentId(studentId, 1, 10);
+        final PageDTO<Reservation> page = reservationDao.findByStudent(student, 1, 10);
 
         // Assert
         assertEquals(2, page.getItems().size());
@@ -376,62 +376,17 @@ class ReservationJpaDaoTest {
     }
 
     @Test
-    void findByTutorIdOnlyReturnsTheFilteredState() {
+    void findByTutorOnlyReturnsTheFilteredState() {
         // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
         final long confirmed = insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), CONFIRMED);
 
         // Act
-        final PageDTO<Reservation> page = reservationDao.findByTutorId(tutorId, 1, 10, ReservationState.CONFIRMED);
+        final PageDTO<Reservation> page = reservationDao.findByTutor(tutorUser, 1, 10, ReservationState.CONFIRMED);
 
         // Assert
         assertEquals(1, page.getItems().size());
         assertEquals(confirmed, page.getItems().get(0).getReservationId());
-    }
-
-    @Test
-    void countByStudentIdCountsAllOfTheStudentsReservationsRegardlessOfState() {
-        // Arrange
-        final long otherStudentId = insertUser("other-student@example.com", "Other Student");
-        insertReservation(tutorId, otherStudentId, utc(10, 0), utc(11, 0), PENDING);
-        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
-        insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), CONFIRMED);
-
-        // Act
-        final int count = reservationDao.countByStudentId(studentId);
-
-        // Assert
-        assertEquals(2, count);
-    }
-
-    @Test
-    void countByTutorIdCountsAllOfTheTutorsReservationsRegardlessOfState() {
-        // Arrange
-        final long otherTutorId = insertUser("other-tutor@example.com", "Other Tutor");
-        insertTutorProfile(otherTutorId);
-        insertReservation(otherTutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
-        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
-        insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), CONFIRMED);
-
-        // Act
-        final int count = reservationDao.countByTutorId(tutorId, null);
-
-        // Assert
-        assertEquals(2, count);
-    }
-
-    @Test
-    void countByTutorIdCountsOnlyTheFilteredState() {
-        // Arrange
-        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
-        insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), CONFIRMED);
-        insertReservation(tutorId, studentId, utc(16, 0), utc(17, 0), CONFIRMED);
-
-        // Act
-        final int count = reservationDao.countByTutorId(tutorId, ReservationState.CONFIRMED);
-
-        // Assert
-        assertEquals(2, count);
     }
 
     @Test
@@ -444,7 +399,7 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, otherStudentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final int count = reservationDao.countPendingByTutorAndStudent(tutorId, studentId);
+        final int count = reservationDao.countPendingByTutorAndStudent(tutor, student);
 
         // Assert
         assertEquals(2, count);
@@ -473,14 +428,14 @@ class ReservationJpaDaoTest {
 
     /** Nothing exercised the OFFSET before this test: page 1 and page 2 with pageSize 1 must not return the same row. */
     @Test
-    void findByStudentIdPageTwoSkipsTheNewestReservation() {
+    void findByStudentPageTwoSkipsTheNewestReservation() {
         // Arrange
         insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), PENDING);
         final long middle = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
         insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING); // newest, page 1
 
         // Act
-        final PageDTO<Reservation> page2 = reservationDao.findByStudentId(studentId, 2, 1);
+        final PageDTO<Reservation> page2 = reservationDao.findByStudent(student, 2, 1);
 
         // Assert
         assertEquals(1, page2.getItems().size());
@@ -488,14 +443,14 @@ class ReservationJpaDaoTest {
     }
 
     @Test
-    void findByTutorIdPageTwoSkipsTheNewestReservation() {
+    void findByTutorPageTwoSkipsTheNewestReservation() {
         // Arrange
         insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), PENDING);
         final long middle = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
         insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING); // newest, page 1
 
         // Act
-        final PageDTO<Reservation> page2 = reservationDao.findByTutorId(tutorId, 2, 1, null);
+        final PageDTO<Reservation> page2 = reservationDao.findByTutor(tutorUser, 2, 1, null);
 
         // Assert
         assertEquals(1, page2.getItems().size());
@@ -504,13 +459,13 @@ class ReservationJpaDaoTest {
 
     /** Two reservations tied on time_start must break the tie by id, or a page can skip or repeat a row. */
     @Test
-    void findByStudentIdBreaksTimeStartTiesByIdDescending() {
+    void findByStudentBreaksTimeStartTiesByIdDescending() {
         // Arrange
         final long lowerId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
         final long higherId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final PageDTO<Reservation> page2 = reservationDao.findByStudentId(studentId, 2, 1);
+        final PageDTO<Reservation> page2 = reservationDao.findByStudent(student, 2, 1);
 
         // Assert
         assertEquals(1, page2.getItems().size());
@@ -520,13 +475,13 @@ class ReservationJpaDaoTest {
 
     /** Mirror of the student-side tiebreaker test, for the tutor-side listing. */
     @Test
-    void findByTutorIdBreaksTimeStartTiesByIdDescending() {
+    void findByTutorBreaksTimeStartTiesByIdDescending() {
         // Arrange
         final long lowerId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
         final long higherId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
 
         // Act
-        final PageDTO<Reservation> page2 = reservationDao.findByTutorId(tutorId, 2, 1, null);
+        final PageDTO<Reservation> page2 = reservationDao.findByTutor(tutorUser, 2, 1, null);
 
         // Assert
         assertEquals(1, page2.getItems().size());
@@ -538,9 +493,10 @@ class ReservationJpaDaoTest {
     void confirmChangesTheStateToConfirmedAndReportsOneRowAffected() {
         // Arrange
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        final Reservation reservation = em.find(Reservation.class, reservationId);
 
         // Act
-        final int affected = reservationDao.confirm(reservationId);
+        final int affected = reservationDao.confirm(reservation);
 
         // Assert
         assertEquals(1, affected);
@@ -561,9 +517,10 @@ class ReservationJpaDaoTest {
     void confirmReportsZeroRowsWhenTheReservationIsNoLongerPending() {
         // Arrange
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
+        final Reservation reservation = em.find(Reservation.class, reservationId);
 
         // Act
-        final int affected = reservationDao.confirm(reservationId);
+        final int affected = reservationDao.confirm(reservation);
 
         // Assert
         assertEquals(0, affected);
@@ -574,12 +531,44 @@ class ReservationJpaDaoTest {
     void deleteRemovesTheRow() {
         // Arrange
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        final Reservation reservation = em.find(Reservation.class, reservationId);
 
         // Act
-        reservationDao.delete(reservationId);
+        reservationDao.delete(reservation);
 
         // Assert
         assertEquals(0, countReservations(reservationId));
+    }
+
+    @Test
+    void deleteAllRemovesEveryGivenReservationAndNoOther() {
+        // Arrange
+        final long first = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        final long second = insertReservation(tutorId, studentId, utc(12, 0), utc(13, 0), CONFIRMED);
+        final long untouched = insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING);
+        final List<Reservation> toDelete =
+                List.of(em.find(Reservation.class, first), em.find(Reservation.class, second));
+
+        // Act
+        reservationDao.deleteAll(toDelete);
+
+        // Assert
+        assertEquals(0, countReservations(first));
+        assertEquals(0, countReservations(second));
+        assertEquals(1, countReservations(untouched));
+    }
+
+    @Test
+    void findByTutorIsEmptyForAUserWhoIsNotATutor() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.findByTutor(student, 1, 10, null);
+
+        // Assert
+        assertTrue(page.getItems().isEmpty());
+        assertEquals(0, page.getTotalItems());
     }
 
     @Test
@@ -720,9 +709,10 @@ class ReservationJpaDaoTest {
         // Arrange
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
         insertClassRecord(reservationId, tutorId, studentId, utc(11, 0));
+        final Reservation reservation = em.find(Reservation.class, reservationId);
 
         // Act
-        reservationDao.deleteClassRecordIfUpcoming(reservationId, utc(11, 0).minusSeconds(1));
+        reservationDao.deleteClassRecordIfUpcoming(reservation, utc(11, 0).minusSeconds(1));
 
         // Assert
         assertEquals(0, countClassRecords(reservationId));
@@ -733,12 +723,34 @@ class ReservationJpaDaoTest {
         // Arrange
         final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
         insertClassRecord(reservationId, tutorId, studentId, utc(11, 0));
+        final Reservation reservation = em.find(Reservation.class, reservationId);
 
         // Act
-        reservationDao.deleteClassRecordIfUpcoming(reservationId, utc(11, 0).plusSeconds(1));
+        reservationDao.deleteClassRecordIfUpcoming(reservation, utc(11, 0).plusSeconds(1));
 
         // Assert
         assertEquals(1, countClassRecords(reservationId));
+    }
+
+    @Test
+    void deleteClassRecordsIfUpcomingRemovesOnlyTheUpcomingRecordsOfTheGivenReservations() {
+        // Arrange
+        final long upcoming = insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), CONFIRMED);
+        insertClassRecord(upcoming, tutorId, studentId, utc(15, 0));
+        final long past = insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), CONFIRMED);
+        insertClassRecord(past, tutorId, studentId, utc(9, 0));
+        final long notGiven = insertReservation(tutorId, studentId, utc(16, 0), utc(17, 0), CONFIRMED);
+        insertClassRecord(notGiven, tutorId, studentId, utc(17, 0));
+        final List<Reservation> given =
+                List.of(em.find(Reservation.class, upcoming), em.find(Reservation.class, past));
+
+        // Act
+        reservationDao.deleteClassRecordsIfUpcoming(given, utc(12, 0));
+
+        // Assert
+        assertEquals(0, countClassRecords(upcoming));
+        assertEquals(1, countClassRecords(past));
+        assertEquals(1, countClassRecords(notGiven));
     }
 
     @Test

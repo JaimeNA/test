@@ -17,9 +17,6 @@ import javax.persistence.PersistenceContext;
 import javax.persistence.TypedQuery;
 import javax.persistence.Query;
 
-import org.hibernate.query.NativeQuery;
-import org.hibernate.type.OffsetDateTimeType;
-import org.hibernate.type.StandardBasicTypes;
 import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.dto.PageDTO;
@@ -32,11 +29,9 @@ import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
 
 /**
- * {@code reservations} and {@code class_records} stay native SQL only where
- * a listing joins a second table (1-to-1, so a single LIMIT/OFFSET query
- * already pages entities — see AGENTS.md's pagination rules): the id-level
- * writes, counts and bulk statements are plain JPQL, exactly like
- * {@code TokenJpaDao}/{@code TutorJpaDao}.
+ * The id pages of the listings are native SQL; the entity loads, writes, counts and bulk statements are plain
+ * JPQL, exactly like {@code TokenJpaDao}/{@code TutorJpaDao}. Every query binds the id of the entity it
+ * receives ({@code tutor.getId()}, {@code user.getUserId()}): the caller may hand over a detached copy.
  *
  * {@code lockForBooking} reads {@code tutor_profiles}, a table
  * {@code TutorJpaDao} owns, directly — pre-existing in the JDBC version this
@@ -49,40 +44,15 @@ public class ReservationJpaDao implements ReservationDao {
     private static final String LOCK_TUTOR_FOR_BOOKING =
             "SELECT tutor_id FROM tutor_profiles WHERE tutor_id = :tutorId FOR UPDATE";
 
-    // "r." prefix on every reservation column: both queries below join
-    // "users" under a second alias, so the reservation columns need to be
-    // disambiguated from that second table too. Single query, not 1 + 1: the
-    // join is 1-to-1 (one reservation, one counterpart user), so LIMIT/OFFSET
-    // here already pages entities, not rows.
-    private static final String SELECT_BY_STUDENT_ID_WITH_TUTOR_NAME =
-            "SELECT r.reservation_id, r.tutor_id, r.student_id, r.language_code, r.availability_id, "
-            + "r.time_start, r.time_end, r.state, r.price, r.currency, r.created_at, r.cancelled_at, "
-            + "t.name AS counterpart_name, t.email AS counterpart_email "
-            + "FROM reservations r JOIN users t ON t.user_id = r.tutor_id "
-            + "WHERE r.student_id = :studentId "
-            + "ORDER BY r.time_start DESC, r.reservation_id DESC "
-            + "LIMIT :limit OFFSET :offset";
-
-    private static final String SELECT_BY_TUTOR_ID_WITH_STUDENT_NAME =
-            "SELECT r.reservation_id, r.tutor_id, r.student_id, r.language_code, r.availability_id, "
-            + "r.time_start, r.time_end, r.state, r.price, r.currency, r.created_at, r.cancelled_at, "
-            + "s.name AS counterpart_name, s.email AS counterpart_email "
-            + "FROM reservations r JOIN users s ON s.user_id = r.student_id "
-            + "WHERE r.tutor_id = :tutorId";
-
-    private static final String ORDER_LIMIT_OFFSET =
-            " ORDER BY r.time_start DESC, r.reservation_id DESC LIMIT :limit OFFSET :offset";
-
     @PersistenceContext
     private EntityManager em;
 
     @Override
     public Reservation create(final Tutor tutor, final User student, final Language language,
-                              final Long availabilityId, final OffsetDateTime timeStart,
-                              final OffsetDateTime timeEnd, final BigDecimal price,
-                              final String currency) {
+                              final OffsetDateTime timeStart, final OffsetDateTime timeEnd,
+                              final BigDecimal price, final String currency) {
         final Reservation reservation =
-            new Reservation(tutor, student, language, availabilityId, timeStart, timeEnd, price, currency);
+            new Reservation(tutor, student, language, timeStart, timeEnd, price, currency);
         em.persist(reservation);
         return reservation;
     }
@@ -93,7 +63,8 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
-    public PageDTO<Reservation> findByStudentId(final long studentId, final int page, final int pageSize) {
+    public PageDTO<Reservation> findByStudent(final User student, final int page, final int pageSize) {
+        final long studentId = student.getUserId();
         final Number total = (Number) em.createNativeQuery("""
                 SELECT COUNT(*)
                 FROM reservations
@@ -143,8 +114,9 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
-    public PageDTO<Reservation> findByTutorId(final long tutorId, final int page, final int pageSize,
+    public PageDTO<Reservation> findByTutor(final User tutorUser, final int page, final int pageSize,
                                             final ReservationState stateFilter) {
+        final long tutorId = tutorUser.getUserId();
         final String stateClause = stateFilter != null ? " AND state = :state" : "";
 
         final Query countQuery = em.createNativeQuery(
@@ -195,45 +167,39 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
-    public int countByStudentId(final long studentId) {
-        return count("SELECT COUNT(r) FROM Reservation r WHERE r.student.userId = :studentId", "studentId", studentId);
-    }
-
-    @Override
-    public int countByTutorId(final long tutorId, final ReservationState stateFilter) {
-        final String jpql = "SELECT COUNT(r) FROM Reservation r WHERE r.tutor.id = :tutorId"
-                + (stateFilter != null ? " AND r.state = :state" : "");
-        final TypedQuery<Long> query = em.createQuery(jpql, Long.class).setParameter("tutorId", tutorId);
-        if (stateFilter != null) {
-            query.setParameter("state", stateFilter);
-        }
-        return query.getSingleResult().intValue();
-    }
-
-    @Override
-    public int countPendingByTutorAndStudent(final long tutorId, final long studentId) {
+    public int countPendingByTutorAndStudent(final Tutor tutor, final User student) {
         return (int) (long) (Long) em.createQuery(
                 "SELECT COUNT(r) FROM Reservation r "
                 + "WHERE r.tutor.id = :tutorId AND r.student.userId = :studentId AND r.state = :pending")
-                .setParameter("tutorId", tutorId)
-                .setParameter("studentId", studentId)
+                .setParameter("tutorId", tutor.getId())
+                .setParameter("studentId", student.getUserId())
                 .setParameter("pending", ReservationState.PENDING)
                 .getSingleResult();
     }
 
-    private int count(final String jpql, final String param, final long value) {
-        return ((Long) em.createQuery(jpql).setParameter(param, value).getSingleResult()).intValue();
-    }
-
     @Override
-    public void delete(final long reservationId) {
+    public void delete(final Reservation reservation) {
         em.createQuery("DELETE FROM Reservation r WHERE r.reservationId = :reservationId")
-                .setParameter("reservationId", reservationId)
+                .setParameter("reservationId", reservation.getReservationId())
                 .executeUpdate();
     }
 
     @Override
-    public int confirm(final long reservationId) {
+    public void deleteAll(final Collection<Reservation> reservations) {
+        if (reservations.isEmpty()) {
+            return;
+        }
+        em.createQuery("DELETE FROM Reservation r WHERE r.reservationId IN :ids")
+                .setParameter("ids", idsOf(reservations))
+                .executeUpdate();
+    }
+
+    private static List<Long> idsOf(final Collection<Reservation> reservations) {
+        return reservations.stream().map(Reservation::getReservationId).collect(Collectors.toList());
+    }
+
+    @Override
+    public int confirm(final Reservation reservation) {
         // Bulk UPDATE, not em.find + save: the WHERE clause re-checks the
         // state itself, which a load-then-save cannot do atomically against
         // a concurrent cancel or the stale-PENDING sweep.
@@ -242,12 +208,12 @@ public class ReservationJpaDao implements ReservationDao {
                 + "WHERE r.reservationId = :reservationId AND r.state = :pending")
                 .setParameter("confirmed", ReservationState.CONFIRMED)
                 .setParameter("pending", ReservationState.PENDING)
-                .setParameter("reservationId", reservationId)
+                .setParameter("reservationId", reservation.getReservationId())
                 .executeUpdate();
     }
 
     @Override
-    public List<Reservation> findActiveByTutorIdBetween(final long tutorId, final OffsetDateTime from,
+    public List<Reservation> findActiveByTutorBetween(final Tutor tutor, final OffsetDateTime from,
                                                          final OffsetDateTime to) {
         final StringBuilder jpql = new StringBuilder(
                 "SELECT r FROM Reservation r "
@@ -261,7 +227,7 @@ public class ReservationJpaDao implements ReservationDao {
         jpql.append(" ORDER BY r.timeStart ASC, r.reservationId ASC");
 
         final TypedQuery<Reservation> query = em.createQuery(jpql.toString(), Reservation.class)
-                .setParameter("tutorId", tutorId)
+                .setParameter("tutorId", tutor.getId())
                 .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
                 .setParameter("from", from);
         if (to != null) {
@@ -271,8 +237,8 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
-    public List<Reservation> findActiveByTutorIdFrom(final long tutorId, final OffsetDateTime from) {
-        return findActiveByTutorIdBetween(tutorId, from, null);
+    public List<Reservation> findActiveByTutorFrom(final Tutor tutor, final OffsetDateTime from) {
+        return findActiveByTutorBetween(tutor, from, null);
     }
 
     @Override
@@ -363,19 +329,19 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
-    public void lockForBooking(final long tutorId) {
+    public void lockForBooking(final Tutor tutor) {
         // Tolerates an unknown tutor (no row to lock, no error): the service
         // still throws TutorNotFoundException from its own lookup right after.
-        em.createNativeQuery(LOCK_TUTOR_FOR_BOOKING).setParameter("tutorId", tutorId).getResultList();
+        em.createNativeQuery(LOCK_TUTOR_FOR_BOOKING).setParameter("tutorId", tutor.getId()).getResultList();
     }
 
     @Override
-    public boolean hasOverlappingReservation(final long tutorId, final OffsetDateTime timeStart,
+    public boolean hasOverlappingReservation(final Tutor tutor, final OffsetDateTime timeStart,
                                              final OffsetDateTime timeEnd) {
         final long count = (Long) em.createQuery(
                 "SELECT COUNT(r) FROM Reservation r WHERE r.tutor.id = :tutorId AND r.state <> :cancelled "
                 + "AND r.timeStart < :timeEnd AND r.timeEnd > :timeStart")
-                .setParameter("tutorId", tutorId)
+                .setParameter("tutorId", tutor.getId())
                 .setParameter("cancelled", ReservationState.CANCELLED)
                 .setParameter("timeStart", timeStart)
                 .setParameter("timeEnd", timeEnd)
@@ -470,9 +436,17 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
-    public void deleteClassRecordIfUpcoming(final long reservationId, final OffsetDateTime now) {
-        em.createQuery("DELETE FROM ClassRecord c WHERE c.reservationId = :reservationId AND c.timeEnd > :now")
-                .setParameter("reservationId", reservationId)
+    public void deleteClassRecordIfUpcoming(final Reservation reservation, final OffsetDateTime now) {
+        deleteClassRecordsIfUpcoming(List.of(reservation), now);
+    }
+
+    @Override
+    public void deleteClassRecordsIfUpcoming(final Collection<Reservation> reservations, final OffsetDateTime now) {
+        if (reservations.isEmpty()) {
+            return;
+        }
+        em.createQuery("DELETE FROM ClassRecord c WHERE c.reservationId IN :ids AND c.timeEnd > :now")
+                .setParameter("ids", idsOf(reservations))
                 .setParameter("now", now)
                 .executeUpdate();
     }

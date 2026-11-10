@@ -24,38 +24,33 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.dto.CalendarEntryDTO;
 import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
-import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 
 @Service
 @Transactional(readOnly = true)
 public class CalendarServiceImpl implements CalendarService {
 
-    private final UserService userService;
     private final ReservationService reservationService;
     private final RecurringReservationService recurringReservationService;
 
     @Autowired
     public CalendarServiceImpl(
-            final UserService userService,
             final ReservationService reservationService,
             final RecurringReservationService recurringReservationService
     ) {
-        this.userService = userService;
         this.reservationService = reservationService;
         this.recurringReservationService = recurringReservationService;
     }
 
     @Override
-    public CalendarMonthDTO getMonth(final long userId, final YearMonth month, final ZoneId zone,
+    public CalendarMonthDTO getMonth(final User user, final YearMonth month, final ZoneId zone,
                                      final CalendarRole role, final ReservationState state) {
-        final User user = userService.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
         final OffsetDateTime from = month.atDay(1).atStartOfDay(zone).toOffsetDateTime();
         final OffsetDateTime to = month.plusMonths(1).atDay(1).atStartOfDay(zone).toOffsetDateTime();
 
         final OffsetDateTime now = OffsetDateTime.now();
         final List<CalendarEntryDTO> entries = new ArrayList<>();
         for (final Reservation reservation : reservationService.findByUserBetween(user, from, to, state, role)) {
-            entries.add(new CalendarEntryDTO(roleOf(user, reservation.getTutor().getId()),
+            entries.add(new CalendarEntryDTO(roleOf(user, reservation.getTutor().getUser()),
                     reservation.getTimeStart(), reservation.getTimeEnd(), reservation, null));
         }
         final LocalDate lastUtcDay = to.withOffsetSameInstant(ZoneOffset.UTC).toLocalDate().plusDays(1);
@@ -73,12 +68,12 @@ public class CalendarServiceImpl implements CalendarService {
 
         final Map<Long, List<Reservation>> conflicts = role == CalendarRole.STUDENT || state == ReservationState.CONFIRMED
                 ? Collections.emptyMap()
-                : recurringReservationService.getPendingConflictsForTutor(userId);
+                : recurringReservationService.getPendingConflictsForTutor(user, to);
         return new CalendarMonthDTO(month, byDay, conflicts);
     }
 
-    private static CalendarRole roleOf(final User user, final long tutorId) {
-        return tutorId == user.getUserId() ? CalendarRole.TUTOR : CalendarRole.STUDENT;
+    private static CalendarRole roleOf(final User user, final User tutorUser) {
+        return tutorUser.equals(user) ? CalendarRole.TUTOR : CalendarRole.STUDENT;
     }
 
     /** The dated classes of a weekly series starting in {@code [from, to)}; the series is stored in UTC. */
@@ -86,7 +81,7 @@ public class CalendarServiceImpl implements CalendarService {
                                                         final OffsetDateTime from, final OffsetDateTime to,
                                                         final LocalDate lastUtcDay, final OffsetDateTime now) {
         final WeeklyTimeRange range = series.toWeeklyTimeRange();
-        final CalendarRole role = roleOf(user, series.getTutor().getId());
+        final CalendarRole role = roleOf(user, series.getTutor().getUser());
         final List<CalendarEntryDTO> occurrences = new ArrayList<>();
         for (LocalDate day = from.withOffsetSameInstant(ZoneOffset.UTC).toLocalDate().minusDays(1);
              !day.isAfter(lastUtcDay); day = day.plusDays(1)) {

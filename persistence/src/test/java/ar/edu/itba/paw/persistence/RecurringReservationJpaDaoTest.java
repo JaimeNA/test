@@ -60,6 +60,7 @@ class RecurringReservationJpaDaoTest {
     private long studentId;
     private Tutor tutor;
     private User student;
+    private User tutorUser;
 
     @BeforeEach
     void insertParticipants() {
@@ -68,6 +69,7 @@ class RecurringReservationJpaDaoTest {
         insertTutorProfile(tutorId);
         tutor = em.find(Tutor.class, tutorId);
         student = em.find(User.class, studentId);
+        tutorUser = em.find(User.class, tutorId);
     }
 
     @Test
@@ -126,14 +128,14 @@ class RecurringReservationJpaDaoTest {
     }
 
     @Test
-    void findActiveByTutorIdIncludesPendingAndConfirmedExcludesCancelled() {
+    void findActiveByTutorIncludesPendingAndConfirmedExcludesCancelled() {
         // Arrange
         insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
         insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(14, 0), LocalTime.of(15, 0), CONFIRMED);
         insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(16, 0), LocalTime.of(17, 0), CANCELLED);
 
         // Act
-        final List<RecurringReservation> active = recurringReservationDao.findActiveByTutorId(tutorId);
+        final List<RecurringReservation> active = recurringReservationDao.findActiveByTutor(tutor);
 
         // Assert
         assertEquals(2, active.size());
@@ -142,28 +144,13 @@ class RecurringReservationJpaDaoTest {
     }
 
     @Test
-    void findActiveByTutorIdAndWeekdayFiltersByDay() {
-        // Arrange
-        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
-        insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
-
-        // Act
-        final List<RecurringReservation> mondays = recurringReservationDao.findActiveByTutorIdAndWeekday(tutorId, MONDAY);
-
-        // Assert
-        assertEquals(1, mondays.size());
-        assertEquals(MONDAY, mondays.get(0).getWeekday());
-    }
-
-
-    @Test
     void hasOverlappingReservationIsTrueWhenStartingInside() {
         // Arrange
         insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(12, 0), CONFIRMED);
 
         // Act
         final boolean overlaps = recurringReservationDao.hasOverlappingReservation(
-                tutorId, MONDAY, LocalTime.of(11, 0), LocalTime.of(13, 0));
+                tutor, MONDAY, LocalTime.of(11, 0), LocalTime.of(13, 0));
 
         // Assert
         assertTrue(overlaps);
@@ -176,7 +163,7 @@ class RecurringReservationJpaDaoTest {
 
         // Act
         final boolean overlaps = recurringReservationDao.hasOverlappingReservation(
-                tutorId, MONDAY, LocalTime.of(9, 0), LocalTime.of(11, 0));
+                tutor, MONDAY, LocalTime.of(9, 0), LocalTime.of(11, 0));
 
         // Assert
         assertTrue(overlaps);
@@ -189,7 +176,7 @@ class RecurringReservationJpaDaoTest {
 
         // Act
         final boolean overlaps = recurringReservationDao.hasOverlappingReservation(
-                tutorId, MONDAY, LocalTime.of(10, 30), LocalTime.of(11, 30));
+                tutor, MONDAY, LocalTime.of(10, 30), LocalTime.of(11, 30));
 
         // Assert
         assertTrue(overlaps);
@@ -202,7 +189,7 @@ class RecurringReservationJpaDaoTest {
 
         // Act
         final boolean overlaps = recurringReservationDao.hasOverlappingReservation(
-                tutorId, MONDAY, LocalTime.of(12, 0), LocalTime.of(13, 0));
+                tutor, MONDAY, LocalTime.of(12, 0), LocalTime.of(13, 0));
 
         // Assert
         assertFalse(overlaps);
@@ -215,7 +202,7 @@ class RecurringReservationJpaDaoTest {
 
         // Act
         final boolean overlaps = recurringReservationDao.hasOverlappingReservation(
-                tutorId, TUESDAY, LocalTime.of(10, 0), LocalTime.of(12, 0));
+                tutor, TUESDAY, LocalTime.of(10, 0), LocalTime.of(12, 0));
 
         // Assert
         assertFalse(overlaps);
@@ -228,19 +215,19 @@ class RecurringReservationJpaDaoTest {
         insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
 
         // Act
-        final int count = recurringReservationDao.countPendingByTutorAndStudent(tutorId, studentId);
+        final int count = recurringReservationDao.countPendingByTutorAndStudent(tutor, student);
 
         // Assert
         assertEquals(1, count);
     }
 
     @Test
-    void findByStudentIdJoinsTutorInfo() {
+    void findByStudentJoinsTutorInfo() {
         // Arrange
         insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
 
         // Act
-        final PageDTO<RecurringReservation> page = recurringReservationDao.findByStudentId(studentId, 1, 10);
+        final PageDTO<RecurringReservation> page = recurringReservationDao.findByStudent(student, 1, 10);
 
         // Assert
         assertEquals(1, page.getItems().size());
@@ -249,12 +236,12 @@ class RecurringReservationJpaDaoTest {
     }
 
     @Test
-    void findByTutorIdJoinsStudentInfo() {
+    void findByTutorJoinsStudentInfo() {
         // Arrange
         insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
 
         // Act
-        final PageDTO<RecurringReservation> page = recurringReservationDao.findByTutorId(tutorId, 1, 10);
+        final PageDTO<RecurringReservation> page = recurringReservationDao.findByTutor(tutorUser, 1, 10);
 
         // Assert
         assertEquals(1, page.getItems().size());
@@ -263,7 +250,7 @@ class RecurringReservationJpaDaoTest {
     }
 
     @Test
-    void findByTutorIdReturnsOneItemPerReservationWhenTheStudentStudiesSeveralLanguages() {
+    void findByTutorReturnsOneItemPerReservationWhenTheStudentStudiesSeveralLanguages() {
         // Arrange
         insertStudentLanguage(studentId, "en", "B1");
         insertStudentLanguage(studentId, "fr", "A2");
@@ -274,7 +261,7 @@ class RecurringReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final PageDTO<RecurringReservation> page = recurringReservationDao.findByTutorId(tutorId, 1, 10);
+        final PageDTO<RecurringReservation> page = recurringReservationDao.findByTutor(tutorUser, 1, 10);
 
         // Assert
         assertEquals(2, page.getItems().size());
@@ -282,7 +269,7 @@ class RecurringReservationJpaDaoTest {
     }
 
     @Test
-    void findByStudentIdReturnsOneItemPerReservationWhenTheTutorOffersSeveralLanguages() {
+    void findByStudentReturnsOneItemPerReservationWhenTheTutorOffersSeveralLanguages() {
         // Arrange
         insertTutorLanguage(tutorId, "en", "A1", "B2");
         insertTutorLanguage(tutorId, "fr", "A1", "B1");
@@ -293,7 +280,7 @@ class RecurringReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final PageDTO<RecurringReservation> page = recurringReservationDao.findByStudentId(studentId, 1, 10);
+        final PageDTO<RecurringReservation> page = recurringReservationDao.findByStudent(student, 1, 10);
 
         // Assert
         assertEquals(2, page.getItems().size());
@@ -301,7 +288,7 @@ class RecurringReservationJpaDaoTest {
     }
 
     @Test
-    void findByTutorIdLoadsTheLevelTheStudentHasInTheClassLanguage() {
+    void findByTutorLoadsTheLevelTheStudentHasInTheClassLanguage() {
         // Arrange
         insertStudentLanguage(studentId, "en", "B1");
         insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
@@ -309,7 +296,7 @@ class RecurringReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final PageDTO<RecurringReservation> page = recurringReservationDao.findByTutorId(tutorId, 1, 10);
+        final PageDTO<RecurringReservation> page = recurringReservationDao.findByTutor(tutorUser, 1, 10);
 
         // Assert
         em.clear(); // detach, so lazy loading cannot mask a missing fetch
@@ -318,7 +305,7 @@ class RecurringReservationJpaDaoTest {
     }
 
     @Test
-    void findByTutorIdLoadsNoLevelWhenTheStudentDoesNotStudyTheClassLanguage() {
+    void findByTutorLoadsNoLevelWhenTheStudentDoesNotStudyTheClassLanguage() {
         // Arrange
         insertStudentLanguage(studentId, "fr", "A2");
         insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
@@ -326,7 +313,7 @@ class RecurringReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final PageDTO<RecurringReservation> page = recurringReservationDao.findByTutorId(tutorId, 1, 10);
+        final PageDTO<RecurringReservation> page = recurringReservationDao.findByTutor(tutorUser, 1, 10);
 
         // Assert
         em.clear(); // detach, so lazy loading cannot mask a missing fetch
@@ -334,7 +321,7 @@ class RecurringReservationJpaDaoTest {
     }
 
     @Test
-    void findByStudentIdLoadsTheTutorWithItsUserAndTheLevelsItTeaches() {
+    void findByStudentLoadsTheTutorWithItsUserAndTheLevelsItTeaches() {
         // Arrange
         insertTutorLanguage(tutorId, "en", "A1", "B2");
         insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
@@ -342,7 +329,7 @@ class RecurringReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final PageDTO<RecurringReservation> page = recurringReservationDao.findByStudentId(studentId, 1, 10);
+        final PageDTO<RecurringReservation> page = recurringReservationDao.findByStudent(student, 1, 10);
 
         // Assert
         em.clear(); // detach, so lazy loading cannot mask a missing fetch
@@ -354,38 +341,14 @@ class RecurringReservationJpaDaoTest {
     }
 
     @Test
-    void countByStudentIdReturnsCorrectCount() {
-        // Arrange
-        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
-        insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(14, 0), LocalTime.of(15, 0), PENDING);
-
-        // Act
-        final int count = recurringReservationDao.countByStudentId(studentId);
-
-        // Assert
-        assertEquals(2, count);
-    }
-
-    @Test
-    void countByTutorIdReturnsCorrectCount() {
-        // Arrange
-        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
-
-        // Act
-        final int count = recurringReservationDao.countByTutorId(tutorId);
-
-        // Assert
-        assertEquals(1, count);
-    }
-
-    @Test
     void confirmUpdatesPendingToConfirmed() {
         // Arrange
         final long id = insertRecurringReservation(tutorId, studentId, MONDAY,
                 LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+        final RecurringReservation reservation = em.find(RecurringReservation.class, id);
 
         // Act
-        final int updated = recurringReservationDao.confirm(id);
+        final int updated = recurringReservationDao.confirm(reservation);
 
         // Assert
         assertEquals(1, updated);
@@ -400,9 +363,10 @@ class RecurringReservationJpaDaoTest {
         // Arrange
         final long id = insertRecurringReservation(tutorId, studentId, MONDAY,
                 LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
+        final RecurringReservation reservation = em.find(RecurringReservation.class, id);
 
         // Act
-        final int updated = recurringReservationDao.confirm(id);
+        final int updated = recurringReservationDao.confirm(reservation);
 
         // Assert
         assertEquals(0, updated);
@@ -413,9 +377,10 @@ class RecurringReservationJpaDaoTest {
         // Arrange
         final long id = insertRecurringReservation(tutorId, studentId, MONDAY,
                 LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+        final RecurringReservation reservation = em.find(RecurringReservation.class, id);
 
         // Act
-        recurringReservationDao.delete(id);
+        recurringReservationDao.delete(reservation);
 
         // Assert
         final Integer count = jdbcTemplate.getJdbcOperations().queryForObject(
@@ -525,6 +490,37 @@ class RecurringReservationJpaDaoTest {
     }
 
     @Test
+    void findActiveByUserWithoutABoundReturnsSeriesStartingAnyTime() {
+        // Arrange
+        final long soon = insertRecurringReservation(tutorId, studentId, MONDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), LocalDate.of(2026, 11, 30), CONFIRMED);
+        final long later = insertRecurringReservation(tutorId, studentId, TUESDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), LocalDate.of(2030, 1, 1), CONFIRMED);
+        em.flush();
+        em.clear();
+
+        // Act
+        final List<RecurringReservation> result = recurringReservationDao.findActiveByUser(
+                em.find(User.class, studentId), null, null, null);
+
+        // Assert
+        assertEquals(List.of(soon, later), ids(result));
+    }
+
+    @Test
+    void findByTutorIsEmptyForAUserWhoIsNotATutor() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
+
+        // Act
+        final PageDTO<RecurringReservation> page = recurringReservationDao.findByTutor(student, 1, 10);
+
+        // Assert
+        assertTrue(page.getItems().isEmpty());
+        assertEquals(0, page.getTotalItems());
+    }
+
+    @Test
     void findActiveByUserExcludesOtherUsers() {
         // Arrange
         final long otherId = insertUser("other@example.com", "Carla Gomez");
@@ -603,7 +599,7 @@ class RecurringReservationJpaDaoTest {
 
         // Act
         final boolean overlaps = recurringReservationDao.hasOverlappingReservationOnDate(
-                tutorId, firstClass, TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0));
+                tutor, firstClass, TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0));
 
         // Assert
         assertTrue(overlaps);
@@ -617,7 +613,7 @@ class RecurringReservationJpaDaoTest {
 
         // Act
         final boolean overlaps = recurringReservationDao.hasOverlappingReservationOnDate(
-                tutorId, firstClass.plusWeeks(1), TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0));
+                tutor, firstClass.plusWeeks(1), TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0));
 
         // Assert
         assertTrue(overlaps);
@@ -631,7 +627,7 @@ class RecurringReservationJpaDaoTest {
 
         // Act
         final boolean overlaps = recurringReservationDao.hasOverlappingReservationOnDate(
-                tutorId, LocalDate.of(2026, 10, 20), TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0));
+                tutor, LocalDate.of(2026, 10, 20), TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0));
 
         // Assert
         assertFalse(overlaps);
