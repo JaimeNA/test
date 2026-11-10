@@ -7,16 +7,27 @@ package ar.edu.itba.paw.model;
  * and the page the notification leads to follow from the type alone.
  */
 public enum NotificationType {
-    RESERVATION_REQUESTED,
-    RESERVATION_CONFIRMED,
-    RESERVATION_REJECTED,
-    RESERVATION_CANCELLED_BY_TUTOR,
-    RESERVATION_CANCELLED_BY_STUDENT,
-    RESERVATION_REMINDER_STUDENT,
-    RESERVATION_REMINDER_TUTOR,
-    REQUEST_EXPIRED_STUDENT,
-    REQUEST_EXPIRED_TUTOR,
-    CLASS_COMPLETED_REVIEW,
-    REVIEW_RECEIVED,
-    MADE_ADMIN
+    RESERVATION_REQUESTED(NotificationCategory.RESERVATIONS),
+    RESERVATION_CONFIRMED(NotificationCategory.RESERVATIONS),
+    RESERVATION_REJECTED(NotificationCategory.CANCELLATIONS),
+    RESERVATION_CANCELLED_BY_TUTOR(NotificationCategory.CANCELLATIONS),
+    RESERVATION_CANCELLED_BY_STUDENT(NotificationCategory.CANCELLATIONS),
+    RESERVATION_REMINDER_STUDENT(NotificationCategory.REMINDERS),
+    RESERVATION_REMINDER_TUTOR(NotificationCategory.REMINDERS),
+    REQUEST_EXPIRED_STUDENT(NotificationCategory.RESERVATIONS),
+    REQUEST_EXPIRED_TUTOR(NotificationCategory.RESERVATIONS),
+    CLASS_COMPLETED_REVIEW(NotificationCategory.REVIEWS),
+    REVIEW_RECEIVED(NotificationCategory.REVIEWS),
+    MADE_ADMIN(NotificationCategory.ACCOUNT);
+
+    private final NotificationCategory category;
+
+    NotificationType(final NotificationCategory category) {
+        this.category = category;
+    }
+
+    /** The switch that decides whether its recipient gets it. */
+    public NotificationCategory getCategory() {
+        return category;
+    }
 }

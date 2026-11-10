@@ -21,6 +21,7 @@ import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Image;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
@@ -176,9 +177,9 @@ class UserServiceImplTest {
         // Arrange
         final FileContentDTO photo = new FileContentDTO(new byte[] {1, 2, 3}, "image/png");
         final User current = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
-                OffsetDateTime.now(), null, null, true, true);
+                OffsetDateTime.now(), null, null, true, NotificationPreferences.allEnabled());
         final User reloaded = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
-                OffsetDateTime.now(), PHOTO_ID, null, true, true);
+                OffsetDateTime.now(), PHOTO_ID, null, true, NotificationPreferences.allEnabled());
         when(imageService.store(photo)).thenReturn(new Image(PHOTO_ID, photo.getBytes(), photo.getContentType()));
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(current), Optional.of(reloaded));
         when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
@@ -214,7 +215,7 @@ class UserServiceImplTest {
         // Act
         final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
                 () -> userService.updateProfile(USER_ID, NAME, LOCALE, User.DEFAULT_TIMEZONE, null,
-                        null, List.of(), true));
+                        null, List.of()));
 
         // Assert
         assertEquals(USER_ID, thrown.getUserId().longValue());
@@ -226,6 +227,19 @@ class UserServiceImplTest {
      * User must be the latter, not a hand-built one, with its roles attached.
      */
     @Test
+    void updateNotificationPreferencesThrowsWhenTheUserDoesNotExist() {
+        // Arrange
+        when(userDao.findById(USER_ID)).thenReturn(Optional.empty());
+
+        // Act
+        final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
+                () -> userService.updateNotificationPreferences(USER_ID, NotificationPreferences.allEnabled()));
+
+        // Assert
+        assertEquals(USER_ID, thrown.getUserId().longValue());
+    }
+
+    @Test
     void updateProfileReturnsTheReloadedUser() {
         // Arrange
         final User current = persistedUser();
@@ -236,7 +250,7 @@ class UserServiceImplTest {
 
         // Act
         final User updated = userService.updateProfile(USER_ID, "New Name", LOCALE, User.DEFAULT_TIMEZONE,
-                null, null, List.of(), true);
+                null, null, List.of());
 
         // Assert
         assertEquals("New Name", updated.getName());
@@ -308,7 +322,7 @@ class UserServiceImplTest {
         // Act
         final DuplicateStudentLanguageException thrown = assertThrows(DuplicateStudentLanguageException.class,
                 () -> userService.updateProfile(USER_ID, NAME, LOCALE, User.DEFAULT_TIMEZONE, null,
-                        null, repeated, true));
+                        null, repeated));
 
         // Assert
         assertEquals(Language.EN, thrown.getLanguage());

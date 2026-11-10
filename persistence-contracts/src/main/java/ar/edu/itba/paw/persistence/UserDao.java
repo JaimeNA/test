@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 
@@ -31,7 +32,10 @@ public interface UserDao {
      * photo / no native language said yet).
      */
     void update(long userId, String name, AppLocale locale, ZoneId timezone,
-                Long profileImageId, Language nativeLanguage, final boolean reminderMails);
+                Long profileImageId, Language nativeLanguage);
+
+    /** Replaces every notification switch of the user at once. */
+    void updateNotificationPreferences(User user, NotificationPreferences preferences);
 
     /**
      * Replaces only the profile photo. Every flow that uploads one (the

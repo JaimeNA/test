@@ -11,6 +11,7 @@ import javax.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
@@ -22,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
@@ -244,7 +246,7 @@ class UserJpaDaoTest {
         final long id = insertUser("update@test.com");
 
         // Act
-        userDao.update(id, "New Name", AppLocale.EN, MADRID, null, null, true);
+        userDao.update(id, "New Name", AppLocale.EN, MADRID, null, null);
 
         // Assert
         em.flush();
@@ -262,7 +264,7 @@ class UserJpaDaoTest {
         final long imageId = insertImage();
 
         // Act
-        userDao.update(id, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, imageId, Language.FR, true);
+        userDao.update(id, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, imageId, Language.FR);
 
         // Assert
         em.flush();
@@ -301,7 +303,7 @@ class UserJpaDaoTest {
         jdbcTemplate.getJdbcOperations().update("UPDATE users SET password = ? WHERE user_id = ?", "original-hash", id);
 
         // Act
-        userDao.update(id, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, null, null, true);
+        userDao.update(id, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, null, null);
 
         // Assert
         em.flush();
@@ -324,6 +326,50 @@ class UserJpaDaoTest {
                 "SELECT password, name FROM users WHERE user_id = ?", id);
         assertEquals("new-hashed-pw", row.get("password"));
         assertEquals("Original Name", row.get("name"));
+    }
+
+    /** Each switch lands in its own column: a pair of crossed booleans would fail one of the cases. */
+    @ParameterizedTest
+    @CsvSource({
+            "false, true, true, true",
+            "true, false, true, true",
+            "true, true, false, true",
+            "true, true, true, false"
+    })
+    void updateNotificationPreferencesStoresEachSwitchInItsColumn(final boolean reservations,
+            final boolean cancellations, final boolean reminders, final boolean reviews) {
+        // Arrange
+        final long id = insertUser("prefs@test.com");
+        final User user = em.find(User.class, id);
+
+        // Act
+        userDao.updateNotificationPreferences(user,
+                new NotificationPreferences(reservations, cancellations, reminders, reviews));
+
+        // Assert
+        em.flush();
+        final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
+                "SELECT notify_reservations, notify_cancellations, notify_reminders, notify_reviews "
+                + "FROM users WHERE user_id = ?", id);
+        assertEquals(reservations, row.get("notify_reservations"));
+        assertEquals(cancellations, row.get("notify_cancellations"));
+        assertEquals(reminders, row.get("notify_reminders"));
+        assertEquals(reviews, row.get("notify_reviews"));
+    }
+
+    @Test
+    void createStartsWithEveryNotificationEnabled() {
+        // Arrange (nothing: the account is new)
+
+        // Act
+        final User created = userDao.create("new@test.com", "Ana", "hashed-pw", AppLocale.ES,
+                User.DEFAULT_TIMEZONE, null);
+
+        // Assert
+        em.flush();
+        assertEquals(1, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate.getJdbcTemplate(), "users",
+                "user_id = " + created.getUserId() + " AND notify_reservations AND notify_cancellations"
+                + " AND notify_reminders AND notify_reviews"));
     }
 
     @Test

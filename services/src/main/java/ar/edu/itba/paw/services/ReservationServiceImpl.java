@@ -21,6 +21,7 @@ import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.NotificationCategory;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.Reservation;
@@ -121,7 +122,9 @@ public class ReservationServiceImpl implements ReservationService {
         LOGGER.info("Reservation created: id={}, tutorId={}, studentId={}",
                 reservation.getReservationId(), tutor.getId(), student.getUserId());
 
-        emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), reservation, goalOf(student, language));
+        if (tutor.getUser().wantsNotification(NotificationCategory.RESERVATIONS)) {
+            emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), reservation, goalOf(student, language));
+        }
         notificationService.notifyReservationRequested(reservation);
 
         return reservation;
@@ -212,12 +215,12 @@ public class ReservationServiceImpl implements ReservationService {
             result = reservationDao.findConfirmedBetween(from, to, page, NotificationService.NOTIFICATION_PAGE_SIZE);
 
             for (final Reservation reservation : result.getItems()) {
-                // Send a mail to each of them, but only if they have the option enabled
-                if (reservation.getStudent().isReminderMailsEnabled()) {
+                // Send a mail to each of them, but only if they have reminders enabled
+                if (reservation.getStudent().wantsNotification(NotificationCategory.REMINDERS)) {
                     emailService.sendReminderEmail(reservation, reservation.getStudent(), reservation.getTutor().getUser());
                 }
 
-                if (reservation.getTutor().getUser().isReminderMailsEnabled()) {
+                if (reservation.getTutor().getUser().wantsNotification(NotificationCategory.REMINDERS)) {
                     emailService.sendReminderEmail(reservation, reservation.getTutor().getUser(), reservation.getStudent());
                 }
                 notified++;
@@ -424,8 +427,10 @@ public class ReservationServiceImpl implements ReservationService {
         reservationDao.deleteClassRecordIfUpcoming(reservation, OffsetDateTime.now());
         LOGGER.info("Reservation cancelled by tutor: id={}", reservation.getReservationId());
 
-        emailService.sendReservationCancelledStudentEmail(
-                reservation.getStudent(), reservation.getTutor().getUser(), reservation);
+        if (reservation.getStudent().wantsNotification(NotificationCategory.CANCELLATIONS)) {
+            emailService.sendReservationCancelledStudentEmail(
+                    reservation.getStudent(), reservation.getTutor().getUser(), reservation);
+        }
 
         return reservation;
     }
@@ -445,8 +450,10 @@ public class ReservationServiceImpl implements ReservationService {
         reservationDao.deleteClassRecordsIfUpcoming(reservations, OffsetDateTime.now());
         LOGGER.info("{} reservation(s) cancelled by tutor", reservations.size());
 
-        reservations.forEach(reservation -> emailService.sendReservationCancelledStudentEmail(
-                reservation.getStudent(), reservation.getTutor().getUser(), reservation));
+        reservations.stream()
+                .filter(reservation -> reservation.getStudent().wantsNotification(NotificationCategory.CANCELLATIONS))
+                .forEach(reservation -> emailService.sendReservationCancelledStudentEmail(
+                        reservation.getStudent(), reservation.getTutor().getUser(), reservation));
 
         return reservations;
     }
@@ -462,8 +469,10 @@ public class ReservationServiceImpl implements ReservationService {
         reservationDao.deleteClassRecordIfUpcoming(reservation, OffsetDateTime.now());
         LOGGER.info("Reservation cancelled by student: id={}", reservation.getReservationId());
 
-        emailService.sendReservationCancelledTutorEmail(
-                reservation.getStudent(), reservation.getTutor().getUser(), reservation);
+        if (reservation.getTutor().getUser().wantsNotification(NotificationCategory.CANCELLATIONS)) {
+            emailService.sendReservationCancelledTutorEmail(
+                    reservation.getStudent(), reservation.getTutor().getUser(), reservation);
+        }
 
         return reservation;
     }
@@ -484,8 +493,10 @@ public class ReservationServiceImpl implements ReservationService {
 
             // Notify the student only on initial confirmation, with the
             // tutor's contact details so they can coordinate the class.
-            emailService.sendReservationConfirmedStudentEmail(
-                    reservation.getStudent(), reservation.getTutor().getUser(), reservation);
+            if (reservation.getStudent().wantsNotification(NotificationCategory.RESERVATIONS)) {
+                emailService.sendReservationConfirmedStudentEmail(
+                        reservation.getStudent(), reservation.getTutor().getUser(), reservation);
+            }
             notificationService.notifyReservationConfirmed(reservation);
         }
 

@@ -24,6 +24,7 @@ import ar.edu.itba.paw.services.UserService;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 import ar.edu.itba.paw.webapp.form.ChangePasswordForm;
 import ar.edu.itba.paw.webapp.form.EditProfileForm;
+import ar.edu.itba.paw.webapp.form.NotificationPreferencesForm;
 import ar.edu.itba.paw.webapp.form.StudentLanguageForm;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import ar.edu.itba.paw.webapp.i18n.TimeZones;
@@ -39,6 +40,8 @@ public class ProfileController {
     private static final String VIEW = "profile";
     private static final String EDIT_FORM_ATTRIBUTE = "editProfileForm";
     private static final String PASSWORD_FORM_ATTRIBUTE = "changePasswordForm";
+    private static final String NOTIFICATIONS_FORM_ATTRIBUTE = "notificationPreferencesForm";
+    private static final String NOTIFICATIONS_TAB = "notifications";
 
     private final UserService userService;
     private final SessionPrincipalRefresher sessionPrincipalRefresher;
@@ -69,12 +72,18 @@ public class ProfileController {
         return EditProfileForm.of(currentUser);
     }
 
-    // profile.jsp renders both tabs on every request this controller handles,
-    // so both model attributes must exist regardless of which endpoint ran —
+    // profile.jsp renders every tab on every request this controller handles,
+    // so every model attribute must exist regardless of which endpoint ran —
     // not just the one whose form a request actually submitted.
     @ModelAttribute(PASSWORD_FORM_ATTRIBUTE)
     public ChangePasswordForm changePasswordForm() {
         return new ChangePasswordForm();
+    }
+
+    @ModelAttribute(NOTIFICATIONS_FORM_ATTRIBUTE)
+    public NotificationPreferencesForm notificationPreferencesForm(
+            @ModelAttribute("currentUser") final User currentUser) {
+        return NotificationPreferencesForm.of(currentUser);
     }
 
     // Plain methods, not class-level @ModelAttribute: those run on every
@@ -137,7 +146,7 @@ public class ProfileController {
 
         final User updatedUser = userService.updateProfile(currentUser.getUserId(), form.getName(),
                 form.getLocale(), form.getTimezone(), form.getProfilePhotoContent(),
-                form.getNativeLanguage(), languages, form.isReminderMails());
+                form.getNativeLanguage(), languages);
 
         // The session's Authentication still carries the pre-edit User until
         // re-login: without this, the next request's currentUser (resolved
@@ -173,6 +182,38 @@ public class ProfileController {
         sessionPrincipalRefresher.refresh(updatedUser);
 
         return new ModelAndView("redirect:/profile");
+    }
+
+    @RequestMapping(value = "/notifications", method = RequestMethod.GET)
+    public ModelAndView notificationSettings(
+            @ModelAttribute(EDIT_FORM_ATTRIBUTE) final EditProfileForm editProfileForm,
+            @ModelAttribute("currentUser") final User currentUser
+    ) {
+        // The account tab is in the same page (hidden): it needs its languages too.
+        loadLanguages(editProfileForm, currentUser.getUserId());
+        return viewWithCatalogs().addObject("activeTab", NOTIFICATIONS_TAB);
+    }
+
+    @PostMapping("/notifications")
+    public ModelAndView updateNotificationPreferences(
+            @Valid @ModelAttribute(NOTIFICATIONS_FORM_ATTRIBUTE) final NotificationPreferencesForm form,
+            final BindingResult errors,
+            @ModelAttribute(EDIT_FORM_ATTRIBUTE) final EditProfileForm editProfileForm,
+            @ModelAttribute("currentUser") final User currentUser
+    ) {
+        if (errors.hasErrors()) {
+            loadLanguages(editProfileForm, currentUser.getUserId());
+            return viewWithCatalogs().addObject("activeTab", NOTIFICATIONS_TAB);
+        }
+
+        final User updatedUser = userService.updateNotificationPreferences(currentUser.getUserId(),
+                form.toPreferences());
+
+        // Same staleness as updateProfile: the session principal still carries the old switches,
+        // and the next GET prefills this form from it.
+        sessionPrincipalRefresher.refresh(updatedUser);
+
+        return new ModelAndView("redirect:/profile/notifications");
     }
 
     private void loadLanguages(final EditProfileForm form, final long userId) {

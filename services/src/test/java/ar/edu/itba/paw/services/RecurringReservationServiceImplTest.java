@@ -183,7 +183,7 @@ public class RecurringReservationServiceImplTest {
         assertEquals(TUESDAY, r.getWeekday(ZONE));
 
         // Tutor changes their profile timezone to Madrid (UTC+1, 4 hours ahead of Argentina)
-        mockTutor.getUser().updateProfile("Tutor Test", AppLocale.ES, MADRID, null, null, true);
+        mockTutor.getUser().updateProfile("Tutor Test", AppLocale.ES, MADRID, null, null);
 
         // The absolute physical instant in UTC has NOT changed
         assertEquals(ZonedDateTime.of(firstClassDateUtc, TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime(),

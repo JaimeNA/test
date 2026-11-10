@@ -7,6 +7,7 @@ import java.util.Optional;
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
@@ -50,7 +51,15 @@ public interface UserService {
      */
     User updateProfile(final long userId, final String name, final AppLocale locale,
                           final ZoneId timezone, final FileContentDTO profilePhoto, final Language nativeLanguage,
-                          final List<StudentLanguage> languages, final boolean reminderMails);
+                          final List<StudentLanguage> languages);
+
+    /**
+     * Replaces the user's notification switches and returns the user as it is now, so the caller can
+     * refresh the session.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if the user does not exist.
+     */
+    User updateNotificationPreferences(long userId, NotificationPreferences preferences);
 
     /**
      * Stores {@code profilePhoto} and makes it the user's one profile photo,

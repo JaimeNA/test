@@ -46,7 +46,12 @@ CREATE TABLE IF NOT EXISTS users (
     native_language_code VARCHAR(8),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 	enabled BOOLEAN NOT NULL DEFAULT false,
-	reminder_mails BOOLEAN NOT NULL DEFAULT true
+	-- Notification switches, one per category (NotificationPreferences);
+	-- migration-025-notification-preferences.sql adds them to an existing database.
+	notify_reservations BOOLEAN NOT NULL DEFAULT true,
+	notify_cancellations BOOLEAN NOT NULL DEFAULT true,
+	notify_reminders BOOLEAN NOT NULL DEFAULT true,
+	notify_reviews BOOLEAN NOT NULL DEFAULT true
 );
 
 CREATE TABLE IF NOT EXISTS roles (

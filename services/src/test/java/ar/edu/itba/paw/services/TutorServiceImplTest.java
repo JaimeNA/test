@@ -26,6 +26,7 @@ import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Neighborhood;
@@ -138,7 +139,7 @@ class TutorServiceImplTest {
 
     private static User userWithPhoto() {
         return new User(USER_ID, EMAIL, null, NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(),
-                PHOTO_ID, null, Set.of(), true, true);
+                PHOTO_ID, null, Set.of(), true, NotificationPreferences.allEnabled());
     }
 
     private static Tutor publishedTutor() {
@@ -338,7 +339,7 @@ class TutorServiceImplTest {
     void publishReturnsATutorWhoseUserHoldsTheTutorRole() {
         // Arrange
         final User withTutorRole = new User(USER_ID, EMAIL, null, NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE,
-                OffsetDateTime.now(), null, null, Set.of(Role.STUDENT, Role.TUTOR), true, true);
+                OffsetDateTime.now(), null, null, Set.of(Role.STUDENT, Role.TUTOR), true, NotificationPreferences.allEnabled());
         final Tutor created = Tutor.builder(USER_ID).published(true).user(withTutorRole).build();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(withTutorRole);
         when(tutorDao.createProfile(same(withTutorRole), any(), any(), anyBoolean(), anyShort(), any(), any(), anyInt(), anyInt()))

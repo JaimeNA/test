@@ -41,6 +41,9 @@ public class EmailServiceImpl implements EmailService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(EmailServiceImpl.class);
 
+    /** Where the mails the user can turn off point to, so they can do it. */
+    private static final String NOTIFICATION_SETTINGS_PATH = "/profile/notifications";
+
     @Value("${mail.from:${mail.address}}")
     private String mailFrom;
 
@@ -280,6 +283,7 @@ public class EmailServiceImpl implements EmailService {
         final Locale locale = localeOf(recipient);
         final Context context = new Context(locale);
         context.setVariable("baseUrl", baseUrl);
+        context.setVariable("manageNotificationsUrl", appLink(NOTIFICATION_SETTINGS_PATH));
         context.setVariable("recipientName", recipient.getName());
         context.setVariable("otherPartyName", otherParty.getName());
         context.setVariable("otherPartyContact", otherParty.getEmail());
@@ -295,6 +299,7 @@ public class EmailServiceImpl implements EmailService {
         final Locale locale = localeOf(recipient);
         final Context context = new Context(locale);
         context.setVariable("baseUrl", baseUrl);
+        context.setVariable("manageNotificationsUrl", appLink(NOTIFICATION_SETTINGS_PATH));
         context.setVariable("recipientName", recipient.getName());
         context.setVariable("otherPartyName", otherParty.getName());
         context.setVariable("otherPartyContact", otherParty.getEmail());

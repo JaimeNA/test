@@ -9,7 +9,9 @@
      the URL, ever). Which tab opens first: the "password" tab when the
      controller sends it back that way (bean-validation errors on the
      password form, or GlobalExceptionHandler after a wrong current
-     password) — "account" otherwise, so a plain GET always lands there. --%>
+     password), or the "notifications" tab when the controller opens it
+     (GET and POST of /profile/notifications, which the bell and the mails link
+     to) — "account" otherwise, so a plain GET always lands there. --%>
 <c:set var="tab" value="${not empty activeTab ? activeTab : 'account'}" />
 
 <spring:message var="pageTitle" code="profile.pageTitle" htmlEscape="false" />
@@ -42,10 +44,13 @@
     <div class="paw-tabs" data-tabs role="tablist">
         <spring:message var="accountTabText" code="profile.tabs.account" htmlEscape="false" />
         <spring:message var="passwordTabText" code="profile.tabs.password" htmlEscape="false" />
+        <spring:message var="notificationsTabText" code="profile.tabs.notifications" htmlEscape="false" />
         <button type="button" class="paw-tab" id="profile-tab-account" data-tab="account" role="tab"
                 aria-selected="${tab == 'account'}" aria-controls="profile-panel-account"><c:out value="${accountTabText}" /></button>
         <button type="button" class="paw-tab" id="profile-tab-password" data-tab="password" role="tab"
                 aria-selected="${tab == 'password'}" aria-controls="profile-panel-password"><c:out value="${passwordTabText}" /></button>
+        <button type="button" class="paw-tab" id="profile-tab-notifications" data-tab="notifications" role="tab"
+                aria-selected="${tab == 'notifications'}" aria-controls="profile-panel-notifications"><c:out value="${notificationsTabText}" /></button>
     </div>
 
     <div class="paw-tab-panel" id="profile-panel-account" data-tab-panel="account" role="tabpanel"
@@ -180,15 +185,6 @@
                 <form:errors path="locale" element="span" cssClass="paw-field-error" />
             </div>
 
-            <div class="paw-field paw-form-span">
-                <label class="paw-checkbox-label" for="profile-reminder-mails">
-                    <form:checkbox path="reminderMails" id="profile-reminder-mails" />
-                    <spring:message code="profile.account.reminderMailsLabel" />
-                </label>
-                <span class="paw-field-hint"><spring:message code="profile.account.reminderMailsHint" /></span>
-                <form:errors path="reminderMails" element="span" cssClass="paw-field-error" />
-            </div>
-
             <div class="paw-newtutor-footer paw-form-span">
                 <spring:message var="cancelBtnText" code="profile.account.cancelBtn" htmlEscape="false" />
                 <ui:button text="${cancelBtnText}" type="ghost" size="md" href="${pageContext.request.contextPath}/" />
@@ -267,6 +263,110 @@
                 <ui:button text="${passwordCancelBtnText}" type="ghost" size="md" href="${pageContext.request.contextPath}/" />
                 <button type="submit" class="paw-btn paw-btn-primary paw-btn-md" id="profile-password-save">
                     <spring:message code="profile.password.saveBtn" />
+                </button>
+            </div>
+            </div>
+        </form:form>
+    </div>
+
+    <div class="paw-tab-panel" id="profile-panel-notifications" data-tab-panel="notifications" role="tabpanel"
+         aria-labelledby="profile-tab-notifications" <c:if test="${tab != 'notifications'}">hidden</c:if>>
+
+        <c:url var="notificationsAction" value="/profile/notifications" />
+        <form:form method="post" modelAttribute="notificationPreferencesForm"
+                    action="${notificationsAction}"
+                    id="profile-notifications-form" cssClass="paw-auth-form">
+
+            <c:if test="${not empty _csrf}">
+                <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+            </c:if>
+
+            <div class="paw-notif-panel">
+            <p class="paw-notif-intro"><spring:message code="profile.notifications.intro" /></p>
+
+            <div class="paw-notif-list">
+                <label class="paw-category-card" for="profile-notify-reservations">
+                    <form:checkbox path="reservations" id="profile-notify-reservations" cssClass="paw-sr-only" />
+                    <div class="paw-category-card-body">
+                        <div class="paw-category-icon" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                        </div>
+                        <div class="paw-notif-text">
+                            <span class="paw-category-title"><spring:message code="profile.notifications.reservations.label" /></span>
+                            <span class="paw-notif-hint"><spring:message code="profile.notifications.reservations.hint" /></span>
+                        </div>
+                    <div class="paw-category-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                    </div>
+                    </div>
+                </label>
+                <label class="paw-category-card" for="profile-notify-cancellations">
+                    <form:checkbox path="cancellations" id="profile-notify-cancellations" cssClass="paw-sr-only" />
+                    <div class="paw-category-card-body">
+                        <div class="paw-category-icon" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+                        </div>
+                        <div class="paw-notif-text">
+                            <span class="paw-category-title"><spring:message code="profile.notifications.cancellations.label" /></span>
+                            <span class="paw-notif-hint"><spring:message code="profile.notifications.cancellations.hint" /></span>
+                        </div>
+                    <div class="paw-category-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                    </div>
+                    </div>
+                </label>
+                <label class="paw-category-card" for="profile-notify-reminders">
+                    <form:checkbox path="reminders" id="profile-notify-reminders" cssClass="paw-sr-only" />
+                    <div class="paw-category-card-body">
+                        <div class="paw-category-icon" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                        </div>
+                        <div class="paw-notif-text">
+                            <span class="paw-category-title"><spring:message code="profile.notifications.reminders.label" /></span>
+                            <span class="paw-notif-hint"><spring:message code="profile.notifications.reminders.hint" /></span>
+                        </div>
+                    <div class="paw-category-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                    </div>
+                    </div>
+                </label>
+                <label class="paw-category-card" for="profile-notify-reviews">
+                    <form:checkbox path="reviews" id="profile-notify-reviews" cssClass="paw-sr-only" />
+                    <div class="paw-category-card-body">
+                        <div class="paw-category-icon" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                        </div>
+                        <div class="paw-notif-text">
+                            <span class="paw-category-title"><spring:message code="profile.notifications.reviews.label" /></span>
+                            <span class="paw-notif-hint"><spring:message code="profile.notifications.reviews.hint" /></span>
+                        </div>
+                    <div class="paw-category-check" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                    </div>
+                    </div>
+                </label>
+            </div>
+
+            <p class="paw-notif-always">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                <spring:message code="profile.notifications.alwaysSent" />
+            </p>
+
+            <div class="paw-newtutor-footer paw-form-span">
+                <spring:message var="notificationsCancelBtnText" code="profile.notifications.cancelBtn" htmlEscape="false" />
+                <ui:button text="${notificationsCancelBtnText}" type="ghost" size="md" href="${pageContext.request.contextPath}/" />
+                <button type="submit" class="paw-btn paw-btn-primary paw-btn-md" id="profile-notifications-save">
+                    <spring:message code="profile.notifications.saveBtn" />
                 </button>
             </div>
             </div>

@@ -22,6 +22,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 
 import ar.edu.itba.paw.model.CalendarRole;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.NotificationCategory;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
@@ -124,7 +125,9 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
                 .map(StudentLanguage::getGoal)
                 .orElse(null);
 
-        emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), recurringReservation, goal);
+        if (tutor.getUser().wantsNotification(NotificationCategory.RESERVATIONS)) {
+            emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), recurringReservation, goal);
+        }
         notificationService.notifyReservationRequested(recurringReservation);
 
         return recurringReservation;
@@ -283,7 +286,9 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
             }
             LOGGER.info("Recurring reservation confirmed: id={}", r.getRecurringReservationId());
 
-            emailService.sendReservationConfirmedStudentEmail(r.getStudent(), r.getTutor().getUser(), r);
+            if (r.getStudent().wantsNotification(NotificationCategory.RESERVATIONS)) {
+                emailService.sendReservationConfirmedStudentEmail(r.getStudent(), r.getTutor().getUser(), r);
+            }
             notificationService.notifyReservationConfirmed(r);
         }
         return getById(r.getRecurringReservationId());
@@ -296,7 +301,9 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         recurringReservationDao.delete(r);
         LOGGER.info("Recurring reservation cancelled by student: id={}", r.getRecurringReservationId());
 
-        emailService.sendReservationCancelledTutorEmail(r.getStudent(), r.getTutor().getUser(), r);
+        if (r.getTutor().getUser().wantsNotification(NotificationCategory.CANCELLATIONS)) {
+            emailService.sendReservationCancelledTutorEmail(r.getStudent(), r.getTutor().getUser(), r);
+        }
 
         return r;
     }
@@ -309,7 +316,9 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         recurringReservationDao.delete(r);
         LOGGER.info("Recurring reservation cancelled by tutor: id={}", r.getRecurringReservationId());
 
-        emailService.sendReservationCancelledStudentEmail(r.getStudent(), r.getTutor().getUser(), r);
+        if (r.getStudent().wantsNotification(NotificationCategory.CANCELLATIONS)) {
+            emailService.sendReservationCancelledStudentEmail(r.getStudent(), r.getTutor().getUser(), r);
+        }
 
         return r;
     }
@@ -330,11 +339,11 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
                     NotificationService.NOTIFICATION_PAGE_SIZE);
 
             for (final RecurringReservation reservation : result.getItems()) {
-                if (reservation.getStudent().isReminderMailsEnabled()) {
+                if (reservation.getStudent().wantsNotification(NotificationCategory.REMINDERS)) {
                     emailService.sendReminderEmail(reservation, reservation.getStudent(), reservation.getTutor().getUser());
                 }
 
-                if (reservation.getTutor().getUser().isReminderMailsEnabled()) {
+                if (reservation.getTutor().getUser().wantsNotification(NotificationCategory.REMINDERS)) {
                     emailService.sendReminderEmail(reservation, reservation.getTutor().getUser(), reservation.getStudent());
                 }
                 notified++;

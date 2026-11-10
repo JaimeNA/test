@@ -18,6 +18,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
@@ -129,7 +130,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public User updateProfile(final long userId, final String name, final AppLocale locale,
                           final ZoneId timezone, final FileContentDTO profilePhoto, final Language nativeLanguage,
-                          final List<StudentLanguage> languages, final boolean reminderMails) {
+                          final List<StudentLanguage> languages) {
         final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
         requireNoRepeatedLanguage(languages);
 
@@ -142,7 +143,7 @@ public class UserServiceImpl implements UserService {
             profileImageId = oldProfileImageId;
         }
             
-        userDao.update(userId, name, locale, timezone, profileImageId, nativeLanguage, reminderMails);
+        userDao.update(userId, name, locale, timezone, profileImageId, nativeLanguage);
         userDao.replaceLanguages(userId, languages);
 
         if (hasNewPhoto && oldProfileImageId != null) {
@@ -151,6 +152,15 @@ public class UserServiceImpl implements UserService {
 
         LOGGER.info("Profile updated: userId={}", userId);
         return reload(userId);
+    }
+
+    @Transactional
+    @Override
+    public User updateNotificationPreferences(final long userId, final NotificationPreferences preferences) {
+        final User user = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        userDao.updateNotificationPreferences(user, preferences);
+        LOGGER.info("Notification preferences updated: userId={}", userId);
+        return withRoles(user);
     }
 
     @Transactional
