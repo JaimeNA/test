@@ -25,6 +25,9 @@ import ar.edu.itba.paw.model.converter.LanguageCodeConverter;
 @Table(name = "reservations")
 public class Reservation {
 
+    /** How long an unanswered PENDING request may sit before it is auto-expired. */
+    public static final int PENDING_EXPIRATION_HOURS = 48;
+
     private static final long MINUTES_PER_HOUR = 60;
 
     @Id
@@ -43,9 +46,6 @@ public class Reservation {
     @Convert(converter = LanguageCodeConverter.class)
     @Column(name = "language_code", length = 8, nullable = false)
     private Language language;
-
-    @Column(name = "availability_id")
-    private Long availabilityId;
 
     @Column(name = "time_start", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
     private OffsetDateTime timeStart;
@@ -78,7 +78,6 @@ public class Reservation {
             Tutor tutor,
             User student,
             Language language,
-            Long availabilityId,
             OffsetDateTime timeStart,
             OffsetDateTime timeEnd,
             ReservationState state,
@@ -91,7 +90,6 @@ public class Reservation {
         this.tutor = tutor;
         this.student = student;
         this.language = language;
-        this.availabilityId = availabilityId;
         this.timeStart = timeStart;
         this.timeEnd = timeEnd;
         this.state = state;
@@ -106,13 +104,12 @@ public class Reservation {
             final Tutor tutor,
             final User student,
             final Language language,
-            final Long availabilityId,
             final OffsetDateTime timeStart,
             final OffsetDateTime timeEnd,
             final BigDecimal price,
             final String currency
     ) {
-        this(0, tutor, student, language, availabilityId, timeStart, timeEnd,
+        this(0, tutor, student, language, timeStart, timeEnd,
                 ReservationState.PENDING, price, currency, OffsetDateTime.now(), null);
     }
 
@@ -130,10 +127,6 @@ public class Reservation {
 
     public Language getLanguage() {
         return language;
-    }
-
-    public Long getAvailabilityId() {
-        return availabilityId;
     }
 
     public OffsetDateTime getTimeStart() {

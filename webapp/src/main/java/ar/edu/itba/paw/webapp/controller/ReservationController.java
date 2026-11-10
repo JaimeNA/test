@@ -15,12 +15,16 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import ar.edu.itba.paw.model.dto.ClassesTabDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
+import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.services.RecurringReservationService;
 import ar.edu.itba.paw.services.ReservationService;
+import ar.edu.itba.paw.services.TutorService;
+import ar.edu.itba.paw.webapp.form.CalendarReturnForm;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 
 @Controller
@@ -31,16 +35,19 @@ public class ReservationController {
 
     private final ReservationService reservationService;
     private final RecurringReservationService recurringReservationService;
+    private final TutorService tutorService;
     private final TutorDetailView tutorDetailView;
 
     @Autowired
     public ReservationController(
             final ReservationService reservationService,
             final RecurringReservationService recurringReservationService,
+            final TutorService tutorService,
             final TutorDetailView tutorDetailView
     ) {
         this.reservationService = reservationService;
         this.recurringReservationService = recurringReservationService;
+        this.tutorService = tutorService;
         this.tutorDetailView = tutorDetailView;
     }
 
@@ -74,10 +81,11 @@ public class ReservationController {
         final OffsetDateTime startAt = form.startAt(viewerZone);
         final OffsetDateTime endAt = form.endAt(viewerZone);
 
+        final Tutor tutor = tutorService.getPublishedById(id);
         if (form.isRecurring()) {
             final RecurringReservation recurring = recurringReservationService.bookRecurringClass(
-                    id,
-                    currentUser.getUserId(),
+                    tutor,
+                    currentUser,
                     form.getLanguage(),
                     startAt,
                     endAt
@@ -86,8 +94,8 @@ public class ReservationController {
             redirectAttributes.addFlashAttribute("recurringFirstClassDate", recurring.getFirstClassStartInstant());
         } else {
             reservationService.createReservation(
-                    id,
-                    currentUser.getUserId(),
+                    tutor,
+                    currentUser,
                     form.getLanguage(),
                     startAt,
                     endAt
@@ -106,10 +114,11 @@ public class ReservationController {
     @PreAuthorize("hasPermission(#reservationId, 'reservation', 'tutor')")
     public ModelAndView confirmReservation(
             @PathVariable("reservationId") final long reservationId,
-            final RedirectAttributes redirectAttributes
+            final RedirectAttributes redirectAttributes,
+            @ModelAttribute final CalendarReturnForm returnForm
     ) {
-        reservationService.confirmReservation(reservationId);
-        return toTutorClasses(redirectAttributes, "myclasses.action.confirmed");
+        reservationService.confirmReservation(reservationService.getById(reservationId));
+        return afterAction(redirectAttributes, ClassesTabDTO.TUTOR, "myclasses.action.confirmed", returnForm);
     }
 
     /**
@@ -121,10 +130,11 @@ public class ReservationController {
     @PreAuthorize("hasPermission(#reservationId, 'reservation', 'tutor')")
     public ModelAndView cancelByTutor(
             @PathVariable("reservationId") final long reservationId,
-            final RedirectAttributes redirectAttributes
+            final RedirectAttributes redirectAttributes,
+            @ModelAttribute final CalendarReturnForm returnForm
     ) {
-        reservationService.cancelByTutor(reservationId);
-        return toTutorClasses(redirectAttributes, "myclasses.action.cancelled");
+        reservationService.cancelByTutor(reservationService.getById(reservationId));
+        return afterAction(redirectAttributes, ClassesTabDTO.TUTOR, "myclasses.action.cancelled", returnForm);
     }
 
     /**
@@ -135,56 +145,69 @@ public class ReservationController {
     @PreAuthorize("hasPermission(#reservationId, 'reservation', 'student')")
     public ModelAndView cancelByStudent(
             @PathVariable("reservationId") final long reservationId,
-            final RedirectAttributes redirectAttributes
+            final RedirectAttributes redirectAttributes,
+            @ModelAttribute final CalendarReturnForm returnForm
     ) {
-        reservationService.cancelByStudent(reservationId);
-        return toClassesTab(redirectAttributes, ClassesTabDTO.STUDENT, "myclasses.action.cancelled");
+        reservationService.cancelByStudent(reservationService.getById(reservationId));
+        return afterAction(redirectAttributes, ClassesTabDTO.STUDENT, "myclasses.action.cancelled", returnForm);
     }
 
     @PostMapping("/recurring-reservations/{reservationId:\\d+}/confirm")
     @PreAuthorize("hasPermission(#reservationId, 'recurringReservation', 'tutor')")
     public ModelAndView confirmRecurringReservation(
             @PathVariable("reservationId") final long reservationId,
-            final RedirectAttributes redirectAttributes
+            final RedirectAttributes redirectAttributes,
+            @ModelAttribute final CalendarReturnForm returnForm
     ) {
-        recurringReservationService.confirmReservation(reservationId);
-        return toTutorClasses(redirectAttributes, "myclasses.action.confirmed");
+        recurringReservationService.confirmReservation(recurringReservationService.getById(reservationId));
+        return afterAction(redirectAttributes, ClassesTabDTO.TUTOR, "myclasses.action.confirmed", returnForm);
     }
 
     @PostMapping("/recurring-reservations/{reservationId:\\d+}/cancel-tutor")
     @PreAuthorize("hasPermission(#reservationId, 'recurringReservation', 'tutor')")
     public ModelAndView cancelRecurringByTutor(
             @PathVariable("reservationId") final long reservationId,
-            final RedirectAttributes redirectAttributes
+            final RedirectAttributes redirectAttributes,
+            @ModelAttribute final CalendarReturnForm returnForm
     ) {
-        recurringReservationService.cancelByTutor(reservationId);
-        return toTutorClasses(redirectAttributes, "myclasses.action.cancelled");
+        recurringReservationService.cancelByTutor(recurringReservationService.getById(reservationId));
+        return afterAction(redirectAttributes, ClassesTabDTO.TUTOR, "myclasses.action.cancelled", returnForm);
     }
 
     @PostMapping("/recurring-reservations/{reservationId:\\d+}/cancel-student")
     @PreAuthorize("hasPermission(#reservationId, 'recurringReservation', 'student')")
     public ModelAndView cancelRecurringByStudent(
             @PathVariable("reservationId") final long reservationId,
-            final RedirectAttributes redirectAttributes
+            final RedirectAttributes redirectAttributes,
+            @ModelAttribute final CalendarReturnForm returnForm
     ) {
-        recurringReservationService.cancelByStudent(reservationId);
-        return toClassesTab(redirectAttributes, ClassesTabDTO.STUDENT, "myclasses.action.cancelled");
-    }
-
-    private static ModelAndView toTutorClasses(final RedirectAttributes redirectAttributes, final String messageKey) {
-        return toClassesTab(redirectAttributes, ClassesTabDTO.TUTOR, messageKey);
+        recurringReservationService.cancelByStudent(recurringReservationService.getById(reservationId));
+        return afterAction(redirectAttributes, ClassesTabDTO.STUDENT, "myclasses.action.cancelled", returnForm);
     }
 
     /**
-     * Back to the side of the classes screen the action was taken from: a
-     * tutor who just accepted a class keeps looking at the classes booked with
-     * them, not at the ones they booked themselves. The tab travels in the URL
-     * (not as a flash attribute) so that reloading the page, or sharing it,
-     * still lands on the same side.
+     * Back to where the action was taken from. From the calendar (the form
+     * carries a month) that is the same month with its filters; otherwise the
+     * side of the classes screen: a tutor who just accepted a class keeps
+     * looking at the classes booked with them, not at the ones they booked
+     * themselves. Either way the place travels in the URL (not as a flash
+     * attribute) so that reloading the page, or sharing it, still lands on
+     * the same view.
      */
-    private static ModelAndView toClassesTab(final RedirectAttributes redirectAttributes, final ClassesTabDTO tab,
-                                              final String messageKey) {
+    private static ModelAndView afterAction(final RedirectAttributes redirectAttributes, final ClassesTabDTO tab,
+                                            final String messageKey, final CalendarReturnForm returnForm) {
         redirectAttributes.addFlashAttribute(CLASS_ACTION_MESSAGE_ATTRIBUTE, messageKey);
-        return new ModelAndView("redirect:/classes?tab=" + tab);
+        if (returnForm.getMonth() == null) {
+            return new ModelAndView("redirect:/classes?tab=" + tab);
+        }
+        final UriComponentsBuilder target = UriComponentsBuilder.fromPath("/calendar")
+                .queryParam("month", returnForm.getMonth());
+        if (returnForm.getState() != null) {
+            target.queryParam("state", returnForm.getState());
+        }
+        if (returnForm.getRole() != null) {
+            target.queryParam("role", returnForm.getRole());
+        }
+        return new ModelAndView("redirect:" + target.build().toUriString());
     }
 }

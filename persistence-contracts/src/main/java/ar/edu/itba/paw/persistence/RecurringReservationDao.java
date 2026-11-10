@@ -6,6 +6,8 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
+import ar.edu.itba.paw.model.CalendarRole;
+import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Language;
@@ -29,13 +31,15 @@ public interface RecurringReservationDao {
     Optional<RecurringReservation> findById(long recurringReservationId);
 
     /** All pending or confirmed recurring reservations for a tutor. */
-    List<RecurringReservation> findActiveByTutorId(long tutorId);
+    List<RecurringReservation> findActiveByTutor(Tutor tutor);
 
-    /** All pending or confirmed recurring reservations for a tutor on a given weekday. */
-    List<RecurringReservation> findActiveByTutorIdAndWeekday(long tutorId, short weekday);
-
-    /** All pending or confirmed recurring reservations for a student. */
-    List<RecurringReservation> findActiveByStudentId(long studentId);
+    /**
+     * The PENDING/CONFIRMED recurring reservations of a user whose first class is on or before the given date.
+     * A null role means either side; a non-null state narrows further; a null date means no bound on the first class.
+     * Tutor, tutor user and student are fetched.
+     */
+    List<RecurringReservation> findActiveByUser(User user, CalendarRole role, ReservationState state,
+                                                LocalDate firstClassOnOrBefore);
 
     /**
      * The confirmed reservations of a user that is scheduled for the weekday on or before the given date.
@@ -48,32 +52,26 @@ public interface RecurringReservationDao {
     PageDTO<RecurringReservation> findConfirmedInWeekday(short weekday, final int page, final int pageSize);
 
     /** True if an active (PENDING or CONFIRMED) recurring reservation overlaps with the slot. */
-    boolean hasOverlappingReservation(long tutorId, short weekday, LocalTime timeStart, LocalTime timeEnd);
+    boolean hasOverlappingReservation(Tutor tutor, short weekday, LocalTime timeStart, LocalTime timeEnd);
 
     /** True if an active (PENDING or CONFIRMED) recurring reservation overlaps with the slot on or after its first class date. */
-    boolean hasOverlappingReservationOnDate(long tutorId, LocalDate date, short weekday, LocalTime timeStart, LocalTime timeEnd);
+    boolean hasOverlappingReservationOnDate(Tutor tutor, LocalDate date, short weekday, LocalTime timeStart, LocalTime timeEnd);
 
     /** How many PENDING recurring requests this student has open against this tutor. */
-    int countPendingByTutorAndStudent(long tutorId, long studentId);
+    int countPendingByTutorAndStudent(Tutor tutor, User student);
 
     /** Paged recurring classes for the student tab, joined with tutor name and email. */
-    PageDTO<RecurringReservation> findByStudentId(long studentId, int page, int pageSize);
+    PageDTO<RecurringReservation> findByStudent(User student, int page, int pageSize);
 
-    /** Paged recurring classes for the tutor tab, joined with student name and email. */
-    PageDTO<RecurringReservation> findByTutorId(long tutorId, int page, int pageSize);
-
-    /** Total count of recurring reservations for a student. */
-    int countByStudentId(long studentId);
-
-    /** Total count of recurring reservations for a tutor. */
-    int countByTutorId(long tutorId);
+    /** Paged recurring classes for the tutor tab; the tutor's id is its user's id, so a non-tutor has none. */
+    PageDTO<RecurringReservation> findByTutor(User tutorUser, int page, int pageSize);
 
     /**
      * Confirms a PENDING recurring reservation.
      * @return how many rows were updated: 0 or 1.
      */
-    int confirm(long recurringReservationId);
+    int confirm(RecurringReservation recurringReservation);
 
     /** Deletes a recurring reservation. */
-    void delete(long recurringReservationId);
+    void delete(RecurringReservation recurringReservation);
 }
