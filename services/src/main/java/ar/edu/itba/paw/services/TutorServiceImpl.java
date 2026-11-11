@@ -219,10 +219,9 @@ public class TutorServiceImpl implements TutorService {
                 .map(forYou::withQueryLanguage)
                 .orElse(forYou);
 
-        final int totalItems = tutorDao.count(resolved);
-        final List<Tutor> tutors = totalItems == 0 ? Collections.emptyList() : tutorDao.search(resolved);
+        final PageDTO<Tutor> page = tutorDao.search(resolved);
 
-        return new PageDTO<>(withRatings(tutors), resolved.getPage(), resolved.getPageSize(), totalItems);
+        return new PageDTO<>(withRatings(page.getItems()), page.getPage(), page.getPageSize(), page.getTotalItems());
     }
 
     /**

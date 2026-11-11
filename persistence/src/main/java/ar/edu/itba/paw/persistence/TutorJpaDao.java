@@ -27,6 +27,7 @@ import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
@@ -208,8 +209,12 @@ public class TutorJpaDao implements TutorDao {
     }
 
     @Override
-    public List<Tutor> search(final TutorSearchCriteriaDTO criteria) {
+    public PageDTO<Tutor> search(final TutorSearchCriteriaDTO criteria) {
         final TutorSearchQuery query = new TutorSearchQuery(criteria);
+
+        // Total of tutors matching the filters, built from the same WHERE as the page
+        final int totalItems = ((Number) bind(em.createNativeQuery(COUNT_SEARCH + query.whereClause()),
+                query.filterParams()).getSingleResult()).intValue();
 
         // 1 + 1 queries
 
@@ -225,8 +230,8 @@ public class TutorJpaDao implements TutorDao {
                 .map(id -> ((Number) id).longValue())
                 .collect(Collectors.toList());
 
-        // Second query, get the actual objects
-        return findByIdsInOrder(ids);
+        // Second query, get the actual objects (an empty page yields no items)
+        return new PageDTO<>(findByIdsInOrder(ids), criteria.getPage(), criteria.getPageSize(), totalItems);
     }
 
     /**

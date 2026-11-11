@@ -357,8 +357,7 @@ class TutorServiceImplTest {
         // Arrange
         final TutorSearchCriteriaDTO criteria = TutorSearchCriteriaDTO.builder().page(2).pageSize(2).build();
         final List<Tutor> found = Arrays.asList(Tutor.builder(1L).build(), Tutor.builder(2L).build());
-        when(tutorDao.count(criteria)).thenReturn(5);
-        when(tutorDao.search(criteria)).thenReturn(found);
+        when(tutorDao.search(criteria)).thenReturn(new PageDTO<>(found, 2, 2, 5));
 
         // Act
         final PageDTO<Tutor> page = tutorService.search(criteria);
@@ -372,26 +371,6 @@ class TutorServiceImplTest {
         assertTrue(page.isHasPrevious());
     }
 
-    /**
-     * With a zero count the page query is skipped altogether (search is not
-     * stubbed).
-     */
-    @Test
-    void searchReturnsAnEmptyPageWhenNoTutorMatches() {
-        // Arrange
-        final TutorSearchCriteriaDTO criteria = TutorSearchCriteriaDTO.builder().build();
-        when(tutorDao.count(criteria)).thenReturn(0);
-
-        // Act
-        final PageDTO<Tutor> page = tutorService.search(criteria);
-
-        // Assert
-        assertTrue(page.isEmpty());
-        assertEquals(0, page.getTotalItems());
-        assertEquals(0, page.getTotalPages());
-        assertFalse(page.isHasNext());
-    }
-
     @Test
     void searchComposesRatingSummariesForEveryTutorInThePage() {
         // Arrange
@@ -399,8 +378,8 @@ class TutorServiceImplTest {
         final Tutor tutorA = Tutor.builder(1L).build();
         final Tutor tutorB = Tutor.builder(2L).build();
         final RatingSummaryDTO summaryA = new RatingSummaryDTO(new BigDecimal("4.5"), 8);
-        when(tutorDao.count(criteria)).thenReturn(2);
-        when(tutorDao.search(criteria)).thenReturn(List.of(tutorA, tutorB));
+        when(tutorDao.search(criteria)).thenReturn(
+                new PageDTO<>(List.of(tutorA, tutorB), criteria.getPage(), criteria.getPageSize(), 2));
         when(reviewService.getSummaries(eq(List.of(1L, 2L)))).thenReturn(Map.of(1L, summaryA));
 
         // Act
@@ -412,7 +391,6 @@ class TutorServiceImplTest {
         assertEquals(summaryA, byId.get(1L).getRating());
         assertEquals(RatingSummaryDTO.EMPTY, byId.get(2L).getRating());
     }
-
     @Test
     void searchForYouReplacesTheChosenLanguageFiltersWithTheStudentLanguages() {
         // Arrange
@@ -424,10 +402,9 @@ class TutorServiceImplTest {
                 .build();
         final List<Tutor> found = List.of(Tutor.builder(1L).build());
         when(userService.getLanguages(USER_ID)).thenReturn(studying);
-        when(tutorDao.count(argThat(c -> c.getLanguage() == null && c.getMinLevel() == null
-                && c.getStudentLanguages().equals(studying)))).thenReturn(1);
         when(tutorDao.search(argThat(c -> c.getLanguage() == null && c.getMinLevel() == null
-                && c.getStudentLanguages().equals(studying)))).thenReturn(found);
+                && c.getStudentLanguages().equals(studying))))
+                .thenReturn(new PageDTO<>(found, criteria.getPage(), criteria.getPageSize(), 1));
 
         // Act
         final PageDTO<Tutor> page = tutorService.search(criteria);
@@ -445,8 +422,8 @@ class TutorServiceImplTest {
                 .build();
         final List<Tutor> found = List.of(Tutor.builder(1L).build());
         when(userService.getLanguages(USER_ID)).thenReturn(Collections.emptyList());
-        when(tutorDao.count(criteria)).thenReturn(1);
-        when(tutorDao.search(criteria)).thenReturn(found);
+        when(tutorDao.search(criteria)).thenReturn(
+                new PageDTO<>(found, criteria.getPage(), criteria.getPageSize(), 1));
 
         // Act
         final PageDTO<Tutor> page = tutorService.search(criteria);

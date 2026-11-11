@@ -319,7 +319,14 @@ mapear filas a objetos del dominio.
 - Un listado paginado necesita el total (`COUNT`, para saber cuántas páginas hay) y la página. Las dos
   queries se arman con el **mismo** constructor de `WHERE` (como `TutorSearchQuery`), para que no puedan
   filtrar distinto.
-- Cuando se pagina, se usa `PageDTO`, hecho específicamente para eso.
+- **Todo resultado cuya cantidad puede ser arbitraria se pagina.** Si el resultado crece con los datos
+  (tutores, reservas, reseñas), traerlo entero hace que la memoria, la latencia y el tamaño de la
+  respuesta crezcan con la tabla en vez de con lo que el usuario ve. Sólo se devuelve una lista sin
+  paginar cuando su tamaño está acotado por diseño (el catálogo de barrios, las categorías de un tutor).
+- **Lo que se pagina devuelve un `PageDTO`**, hecho específicamente para eso: la página y el total
+  viajan juntos desde el DAO hasta el service y la vista. No se devuelven `List` sueltas con el total
+  por otro lado, ni tuplas o contenedores ad hoc, porque quien consume el resultado necesitaría
+  conocer cómo se armaron para calcular las páginas.
 - **Todo listado paginado usa la técnica 1 + 1, tenga o no JOINs.** Un `LIMIT/OFFSET` sobre una query
   con JOINs a relaciones 1-N (un tutor con sus idiomas, categorías y disponibilidad) corta filas y no
   entidades: páginas con menos elementos, o con entidades incompletas, y la única salida sería paginar en

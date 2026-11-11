@@ -15,6 +15,7 @@ import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 
@@ -94,7 +95,7 @@ public interface TutorDao {
      * SQL. Each tutor comes with its user, all its languages and its
      * categories; the availability does not (the listing does not show it).
      */
-    List<Tutor> search(TutorSearchCriteriaDTO criteria);
+    PageDTO<Tutor> search(TutorSearchCriteriaDTO criteria);
 
     /** How many tutors match the criteria, ignoring page and order. */
     int count(TutorSearchCriteriaDTO criteria);

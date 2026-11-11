@@ -51,8 +51,6 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.webapp.form.validation.CertificateFileValidator;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import ar.edu.itba.paw.webapp.i18n.ViewerLocaleContextResolver;
-import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
-import ar.edu.itba.paw.webapp.interceptor.NotificationsInterceptor;
 
 /**
  * Web layer configuration, and the only place in the repo where the database
@@ -66,7 +64,6 @@ import ar.edu.itba.paw.webapp.interceptor.NotificationsInterceptor;
 @EnableScheduling
 @ComponentScan({
     "ar.edu.itba.paw.webapp.controller",
-    "ar.edu.itba.paw.webapp.interceptor",
     "ar.edu.itba.paw.services",
     "ar.edu.itba.paw.persistence"
 })
@@ -97,9 +94,6 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Value("${mail.password}")
     private String mailPassword;
-
-    @Autowired
-    private NotificationsInterceptor notificationsInterceptor;
 
     /**
      * Static assets, served with {@code Cache-Control: no-cache}: the browser
@@ -307,11 +301,5 @@ public class WebConfig implements WebMvcConfigurer {
         templateEngine.setTemplateResolver(templateResolver);
         templateEngine.setTemplateEngineMessageSource(messageSource());
         return templateEngine;
-    }
-
-    @Override
-    public void addInterceptors(InterceptorRegistry registry) {
-        // Every path: the interceptor itself skips requests with no page or no signed-in user.
-        registry.addInterceptor(notificationsInterceptor).addPathPatterns("/**");
     }
 }

@@ -44,6 +44,7 @@ import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
@@ -477,10 +478,10 @@ class TutorJpaDaoTest {
         insertCategory(bruno, TutorCategory.HEALTH);
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().build());
 
         // Assert
-        final Map<Long, Tutor> byId = found.stream().collect(Collectors.toMap(Tutor::getId, tutor -> tutor));
+        final Map<Long, Tutor> byId = found.getItems().stream().collect(Collectors.toMap(Tutor::getId, tutor -> tutor));
         assertEquals(EnumSet.of(TutorCategory.BUSINESS), byId.get(carla).getCategories());
         assertEquals(EnumSet.of(TutorCategory.LEGAL, TutorCategory.HEALTH), byId.get(bruno).getCategories());
     }
@@ -494,10 +495,11 @@ class TutorJpaDaoTest {
         final long withoutCategory = tutorWith(BRUNO_EMAIL, "Bruno Lima", true, Modality.VIRTUAL, "en");
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().build());
 
         // Assert
-        assertEquals(2, found.size());
+        assertEquals(2, found.getItems().size()
+);
         assertTrue(idsOf(found).contains(withoutCategory));
     }
 
@@ -510,10 +512,11 @@ class TutorJpaDaoTest {
         insertBusinessLegalAndUncategorizedTutors();
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().categories(categoriesOf(chosen)).build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().categories(categoriesOf(chosen)).build());
 
         // Assert
-        assertEquals(expected, found.size());
+        assertEquals(expected, found.getItems().size()
+);
     }
 
     @ParameterizedTest
@@ -535,10 +538,11 @@ class TutorJpaDaoTest {
         insertBusinessLegalAndUncategorizedTutors();
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().categories(EnumSet.noneOf(TutorCategory.class)).build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().categories(EnumSet.noneOf(TutorCategory.class)).build());
 
         // Assert
-        assertEquals(3, found.size());
+        assertEquals(3, found.getItems().size()
+);
     }
 
     /** Matching two of the chosen categories must not list the tutor twice. */
@@ -550,7 +554,7 @@ class TutorJpaDaoTest {
         insertCategory(id, TutorCategory.LEGAL);
 
         // Act
-        final List<Tutor> found = tutorDao.search(
+        final PageDTO<Tutor> found = tutorDao.search(
                 criteria().categories(EnumSet.of(TutorCategory.BUSINESS, TutorCategory.LEGAL)).build());
 
         // Assert
@@ -581,7 +585,7 @@ class TutorJpaDaoTest {
         insertCategory(germanBusiness, TutorCategory.BUSINESS);
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria()
+        final PageDTO<Tutor> found = tutorDao.search(criteria()
                 .categories(EnumSet.of(TutorCategory.BUSINESS)).language(Language.DE).build());
 
         // Assert
@@ -657,7 +661,7 @@ class TutorJpaDaoTest {
         tutorWith("draft@example.com", "Draft", false, Modality.VIRTUAL, "en");
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().build());
 
         // Assert
         assertEquals(Collections.singletonList(visible), idsOf(found));
@@ -685,7 +689,7 @@ class TutorJpaDaoTest {
         tutorWith(BRUNO_EMAIL, "Bruno Lima", true, Modality.VIRTUAL, "pt");
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().language(Language.EN).build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().language(Language.EN).build());
 
         // Assert
         assertEquals(Collections.singletonList(english), idsOf(found));
@@ -715,7 +719,7 @@ class TutorJpaDaoTest {
         insertLanguage(beginner, "en", "A1", "B1", "5000");
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().minLevel(ProficiencyLevel.C1).build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().minLevel(ProficiencyLevel.C1).build());
 
         // Assert
         assertEquals(Collections.singletonList(advanced), idsOf(found));
@@ -727,7 +731,7 @@ class TutorJpaDaoTest {
         final long[] ids = insertForYouScenario();
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().studentLanguages(learningEnAndPt()).build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().studentLanguages(learningEnAndPt()).build());
 
         // Assert
         assertEquals(Arrays.asList(ids[1], ids[0]), idsOf(found));
@@ -751,7 +755,7 @@ class TutorJpaDaoTest {
         final long[] ids = insertForYouScenario();
 
         // Act
-        final List<Tutor> found = tutorDao.search(
+        final PageDTO<Tutor> found = tutorDao.search(
                 criteria().studentLanguages(learningEnAndPt()).forYouUserId(ids[0]).build());
 
         // Assert
@@ -780,7 +784,7 @@ class TutorJpaDaoTest {
         final long presencial = tutorWith(BRUNO_EMAIL, "Bruno Lima", true, Modality.PRESENCIAL, "en");
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().modalities(EnumSet.of(Modality.PRESENCIAL)).build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().modalities(EnumSet.of(Modality.PRESENCIAL)).build());
 
         // Assert
         assertEquals(Collections.singletonList(presencial), idsOf(found));
@@ -796,7 +800,7 @@ class TutorJpaDaoTest {
         tutorWith(BRUNO_EMAIL, "Bruno Lima", true, Modality.VIRTUAL, "en");
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().modalities(EnumSet.of(Modality.PRESENCIAL)).build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().modalities(EnumSet.of(Modality.PRESENCIAL)).build());
 
         // Assert
         assertEquals(Collections.singletonList(both), idsOf(found));
@@ -809,7 +813,7 @@ class TutorJpaDaoTest {
         tutorInNeighborhood(BRUNO_EMAIL, "Bruno Lima", BELGRANO.getId());
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().neighborhoodId(PALERMO.getId()).build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().neighborhoodId(PALERMO.getId()).build());
 
         // Assert
         assertEquals(Collections.singletonList(palermo), idsOf(found));
@@ -834,11 +838,11 @@ class TutorJpaDaoTest {
         final long virtual = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().build());
 
         // Assert
         assertEquals(Collections.singletonList(virtual), idsOf(found));
-        assertNull(found.get(0).getNeighborhood());
+        assertNull(found.getItems().get(0).getNeighborhood());
     }
 
     // ---- search / count: price -------------------------------------------
@@ -854,7 +858,7 @@ class TutorJpaDaoTest {
         insertLanguage(expensive, "en", "A1", "B1", "12000");
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().maxHourlyRate(new BigDecimal("8000")).build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().maxHourlyRate(new BigDecimal("8000")).build());
 
         // Assert
         assertEquals(Collections.singletonList(cheap), idsOf(found));
@@ -888,10 +892,11 @@ class TutorJpaDaoTest {
         insertLanguage(id, "en", "A1", "C2", "8000");
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().query(query).build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().query(query).build());
 
         // Assert
-        assertEquals(matches ? 1 : 0, found.size());
+        assertEquals(matches ? 1 : 0, found.getItems().size()
+);
     }
 
     @ParameterizedTest
@@ -922,7 +927,7 @@ class TutorJpaDaoTest {
         tutorWith(BRUNO_EMAIL, "Bruno Lima", true, Modality.VIRTUAL, "en");
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().query("aleman").queryLanguage(Language.DE).build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().query("aleman").queryLanguage(Language.DE).build());
 
         // Assert
         assertEquals(Collections.singletonList(german), idsOf(found));
@@ -953,7 +958,7 @@ class TutorJpaDaoTest {
         insertLanguage(id, "en", "A1", "C2", "8000");
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().query(wildcard).build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().query(wildcard).build());
 
         // Assert
         assertTrue(found.isEmpty());
@@ -971,11 +976,12 @@ class TutorJpaDaoTest {
         insertMondayMorningAndTuesdayEveningTutors();
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().weekday(weekday).timeBand(timeBand).build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().weekday(weekday).timeBand(timeBand).build());
 
         // Assert
-        assertEquals(1, found.size());
-        assertEquals(expectedEmail, found.get(0).getUser().getEmail());
+        assertEquals(1, found.getItems().size()
+);
+        assertEquals(expectedEmail, found.getItems().get(0).getUser().getEmail());
     }
 
     /**
@@ -988,7 +994,7 @@ class TutorJpaDaoTest {
         insertMondayMorningAndTuesdayEveningTutors();
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().weekday(MONDAY).timeBand(TimeBand.EVENING).build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().weekday(MONDAY).timeBand(TimeBand.EVENING).build());
 
         // Assert
         assertTrue(found.isEmpty());
@@ -1011,12 +1017,13 @@ class TutorJpaDaoTest {
         insertLanguage(ana, "en", "A1", "C2", "7000");
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().sortField(sortField)
+        final PageDTO<Tutor> found = tutorDao.search(criteria().sortField(sortField)
                 .sortDirection(sortField.getDefaultDirection()).build());
 
         // Assert
-        assertEquals(3, found.size());
-        assertEquals(firstName, found.get(0).getUser().getName());
+        assertEquals(3, found.getItems().size()
+);
+        assertEquals(firstName, found.getItems().get(0).getUser().getName());
     }
 
     /**
@@ -1031,12 +1038,13 @@ class TutorJpaDaoTest {
         insertTwoTutorsOneWithTwoLanguages();
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().pageSize(1).page(page).build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().pageSize(1).page(page).build());
 
         // Assert
-        assertEquals(1, found.size());
-        assertEquals(expectedEmail, found.get(0).getUser().getEmail());
-        assertEquals(expectedLanguages, found.get(0).getLanguages().size());
+        assertEquals(1, found.getItems().size()
+);
+        assertEquals(expectedEmail, found.getItems().get(0).getUser().getEmail());
+        assertEquals(expectedLanguages, found.getItems().get(0).getLanguages().size());
     }
 
     /**
@@ -1055,12 +1063,12 @@ class TutorJpaDaoTest {
         tutorWith("dora@example.com", "Dora Ruiz", true, Modality.VIRTUAL, "en");
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().sortField(sortField)
+        final PageDTO<Tutor> found = tutorDao.search(criteria().sortField(sortField)
                 .sortDirection(sortField.getDefaultDirection()).pageSize(1).page(page).build());
 
         // Assert
-        assertEquals(1, found.size());
-        assertEquals(expectedEmail, found.get(0).getUser().getEmail());
+        assertEquals(1, found.getItems().size());
+        assertEquals(expectedEmail, found.getItems().get(0).getUser().getEmail());
     }
 
     @Test
@@ -1085,12 +1093,13 @@ class TutorJpaDaoTest {
         insertLanguage(carla, "de", "A1", "A2", "6000");
 
         // Act
-        final List<Tutor> found = tutorDao.search(criteria().language(Language.DE).build());
+        final PageDTO<Tutor> found = tutorDao.search(criteria().language(Language.DE).build());
 
         // Assert
-        assertEquals(1, found.size());
-        assertEquals(2, found.get(0).getLanguages().size());
-        assertEquals(0, new BigDecimal("6000").compareTo(found.get(0).getHourlyRate()));
+        assertEquals(1, found.getItems().size()
+);
+        assertEquals(2, found.getItems().get(0).getLanguages().size());
+        assertEquals(0, new BigDecimal("6000").compareTo(found.getItems().get(0).getHourlyRate()));
     }
 
     // ---- findPublishedById -----------------------------------------------
@@ -1485,8 +1494,8 @@ class TutorJpaDaoTest {
         return TutorSearchCriteriaDTO.builder();
     }
 
-    private static List<Long> idsOf(final List<Tutor> tutors) {
-        return tutors.stream().map(Tutor::getId).collect(Collectors.toList());
+    private static List<Long> idsOf(final PageDTO<Tutor> tutors) {
+        return tutors.getItems().stream().map(Tutor::getId).collect(Collectors.toList());
     }
 
     private List<String> storedModalities() {
