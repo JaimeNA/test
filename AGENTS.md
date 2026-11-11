@@ -414,10 +414,13 @@ La vista sólo presenta: recibe el modelo y lo renderiza.
 
 - La app entera está en dos idiomas (español e inglés): pantallas, mails, mensajes de error,
   `aria-label`s y valores de enums visibles. Todo texto sale de un bundle y existe en los dos.
-- El idioma de la interfaz se negocia con el browser (`Accept-Language`). No se elige por query param,
-  que se pierde en la siguiente navegación.
-- La zona horaria del request la resuelve el mismo `LocaleResolver` (`ViewerLocaleContextResolver`): la
-  del perfil si hay sesión; si no, la que el browser reporta en una cookie; si no, la de por defecto.
+- El idioma y la zona horaria del request los resuelve un único `LocaleResolver`
+  (`ViewerLocaleContextResolver`). Con sesión, son los del perfil: el idioma elegido ahí es el de la
+  página y el de los mails, así que el usuario ve un solo idioma sin importar lo que pida su browser.
+  Sin sesión, el idioma se negocia con el browser (`Accept-Language`), y una cuenta nueva arranca con
+  ese idioma. No se elige por query param, que se pierde en la siguiente navegación.
+- Para la zona horaria, sin sesión se usa la que el browser reporta en una cookie; si no, la de por
+  defecto.
   HTTP no informa la zona, y sin un resolver que la dé Spring usa la de la JVM, así que la página se
   vería en el reloj del servidor. Los controllers la reciben como `ZoneId`: la grilla que se muestra y
   la reserva que se envía se leen con la misma zona.

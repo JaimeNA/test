@@ -143,7 +143,8 @@ public class WebConfig implements WebMvcConfigurer {
      * Only ES/EN are negotiated from {@code Accept-Language}: without
      * restricting it, any browser locale (e.g. "fr") would be accepted,
      * and a new account would get a language {@link AppLocale#fromLocale} cannot map.
-     * The time zone comes along (see {@link ViewerLocaleContextResolver}).
+     * With a session, the profile's language wins over the browser's, and the
+     * time zone comes along (see {@link ViewerLocaleContextResolver}).
      */
     @Bean
     public LocaleResolver localeResolver() {
