@@ -17,6 +17,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Role;
+import ar.edu.itba.paw.model.dto.PageDTO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -125,6 +126,70 @@ class RoleJpaDaoTest {
         // Assert
         em.flush();
         assertEquals(List.of(Role.STUDENT.authority()), storedRoles());
+    }
+
+    @Test
+    void findUserIdsByRoleReturnsOnlyUsersWithThatRole() {
+        // Arrange
+        final long firstAdmin = insertUserWithRole("admin1@test.com", Role.ADMIN);
+        final long secondAdmin = insertUserWithRole("admin2@test.com", Role.ADMIN);
+        insertUserWithRole("other-student@test.com", Role.STUDENT);
+
+        // Act
+        final PageDTO<Long> page = roleDao.findUserIdsByRole(Role.ADMIN, 1, 10);
+
+        // Assert
+        assertEquals(List.of(firstAdmin, secondAdmin), page.getItems());
+        assertEquals(2, page.getTotalItems());
+    }
+
+    @Test
+    void findUserIdsByRoleOrdersByUserId() {
+        // Arrange
+        final long first = insertUserWithRole("a@test.com", Role.ADMIN);
+        final long second = insertUserWithRole("b@test.com", Role.ADMIN);
+        final long third = insertUserWithRole("c@test.com", Role.ADMIN);
+        jdbcTemplate.getJdbcOperations().update("DELETE FROM user_roles WHERE user_id IN (?, ?, ?)",
+                first, second, third);
+        insertRoleFor(third, Role.ADMIN);
+        insertRoleFor(first, Role.ADMIN);
+        insertRoleFor(second, Role.ADMIN);
+
+        // Act
+        final PageDTO<Long> page = roleDao.findUserIdsByRole(Role.ADMIN, 1, 10);
+
+        // Assert
+        assertEquals(List.of(first, second, third), page.getItems());
+    }
+
+    @Test
+    void findUserIdsByRolePaginates() {
+        // Arrange
+        insertUserWithRole("a@test.com", Role.ADMIN);
+        insertUserWithRole("b@test.com", Role.ADMIN);
+        final long last = insertUserWithRole("c@test.com", Role.ADMIN);
+
+        // Act
+        final PageDTO<Long> page = roleDao.findUserIdsByRole(Role.ADMIN, 2, 2);
+
+        // Assert
+        assertEquals(List.of(last), page.getItems());
+        assertEquals(3, page.getTotalItems());
+    }
+
+    private long insertUserWithRole(final String email, final Role role) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO users (email, name, locale) VALUES (?, ?, ?)", email, "Name", "es");
+        final long id = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT user_id FROM users WHERE email = ?", Long.class, email);
+        insertRoleFor(id, role);
+        return id;
+    }
+
+    private void insertRoleFor(final long id, final Role role) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO user_roles (user_id, role_id) SELECT ?, role_id FROM roles WHERE role_name = ?",
+                id, role.authority());
     }
 
     private void insertRole(final Role role) {
