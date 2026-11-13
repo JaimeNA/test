@@ -2446,9 +2446,9 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
 
 .paw-tutor-empty-compact { padding: 24px 16px; border: 0; }
 
-/* ---------- Admin: reported reviews ---------- */
-.paw-report-list { display: flex; flex-direction: column; gap: 12px; }
-.paw-report-card {
+/* ---------- Admin panel: shared row (adminRow tag) and tab links ---------- */
+.paw-admin-row-list { display: flex; flex-direction: column; gap: 12px; }
+.paw-admin-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 12px 24px;
@@ -2458,10 +2458,10 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     border-radius: 12px;
     padding: 16px 20px;
 }
-.paw-report-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.paw-report-review-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.paw-report-author { font-weight: 600; font-size: 15px; }
-.paw-report-text {
+.paw-admin-row-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.paw-admin-row-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.paw-admin-row-title { font-weight: 600; font-size: 15px; }
+.paw-admin-row-secondary {
     margin: 0;
     font-size: 14px;
     line-height: 1.5;
@@ -2469,14 +2469,19 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     white-space: pre-line;
     overflow-wrap: anywhere;
 }
-.paw-report-tutor { font-size: 13px; color: var(--paw-muted); }
-.paw-report-actions { display: flex; gap: 8px; align-items: center; }
-.paw-report-actions form { margin: 0; }
+.paw-admin-row-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.paw-admin-row-actions form { margin: 0; }
 /* the star rating is styled for teal; unfilled stars vanish on a light card */
-.paw-report-card .paw-rating-star { color: var(--paw-line); }
-.paw-report-card .paw-rating-star.filled { color: var(--paw-gold); }
+.paw-admin-row .paw-rating-star { color: var(--paw-line); }
+.paw-admin-row .paw-rating-star.filled { color: var(--paw-gold); }
 @media (max-width: 700px) {
-    .paw-report-card { grid-template-columns: 1fr; }
+    .paw-admin-row { grid-template-columns: 1fr; }
+}
+/* tabs that are links: same look as the profile tabs, current one marked by aria-current */
+a.paw-tab { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
+.paw-tab[aria-current="page"] {
+    color: var(--paw-ink);
+    border-bottom-color: var(--paw-teal);
 }
 
 /* ============================================================
