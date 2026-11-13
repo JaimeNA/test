@@ -1,6 +1,6 @@
 package ar.edu.itba.paw.services;
 
-import java.util.Collections;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -89,8 +89,14 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Transactional(readOnly = true)
     @Override
-    public Optional<Review> findById(long reviewId) {
-        return reviewDao.findById(reviewId);
+    public Review getById(final long reviewId) {
+        return reviewDao.findById(reviewId).orElseThrow(() -> new ReviewNotFoundException(reviewId));
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<Review> findByIds(final Collection<Long> reviewIds) {
+        return reviewDao.findByIds(reviewIds);
     }
 
     @Transactional(readOnly = true)
@@ -116,11 +122,13 @@ public class ReviewServiceImpl implements ReviewService {
     public Map<Long, RatingSummaryDTO> getSummaries(final List<Long> tutorIds) {
         return reviewDao.getSummaries(tutorIds);
     }
+
     @Override
     @Transactional
-    public void deleteReview(final long reviewId) {
-        if (!reviewDao.delete(reviewId)) {
-            throw new ReviewNotFoundException(reviewId);
+    public void deleteReview(final Review review) {
+        if (!reviewDao.delete(review.getReviewId())) {
+            throw new ReviewNotFoundException(review.getReviewId());
         }
+        LOGGER.info("Review deleted: reviewId={}", review.getReviewId());
     }
 }

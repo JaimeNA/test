@@ -42,7 +42,7 @@ public class ReviewReportController {
     @RequestMapping(value = "/review-reports/{reviewId:\\d+}/dismiss", method = RequestMethod.POST)
     public ModelAndView dismiss(@PathVariable("reviewId") final long reviewId,
                                 final RedirectAttributes redirectAttributes) {
-        reviewReportService.deleteByReviewId(reviewId);
+        reviewReportService.dismiss(reviewService.getById(reviewId));
         redirectAttributes.addFlashAttribute("reportDismissed", true);
         return new ModelAndView("redirect:/review-reports");
     }
@@ -50,7 +50,7 @@ public class ReviewReportController {
     @RequestMapping(value = "/reviews/{reviewId:\\d+}/delete", method = RequestMethod.POST)
     public ModelAndView deleteReview(@PathVariable("reviewId") final long reviewId,
                                      final RedirectAttributes redirectAttributes) {
-        reviewService.deleteReview(reviewId);   // cascade removes its reports
+        reviewService.deleteReview(reviewService.getById(reviewId));   // cascade removes its reports
         redirectAttributes.addFlashAttribute("reviewDeleted", true);
         return new ModelAndView("redirect:/review-reports");
     }

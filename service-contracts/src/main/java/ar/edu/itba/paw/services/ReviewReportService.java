@@ -1,9 +1,18 @@
 package ar.edu.itba.paw.services;
 
+import ar.edu.itba.paw.model.Review;
 import ar.edu.itba.paw.model.ReviewReport;
+import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.ReportedReviewDTO;
 
 public interface ReviewReportService {
     ReviewReport reportReview(long reviewId, long reporterUserId);
 
-    void deleteByReviewId(long reviewId);
+    /** The reviews with reports, in the order the DAO ranks them, one page at a time. */
+    PageDTO<ReportedReviewDTO> findReportedReviews(int page, int pageSize);
+
+    int countReportedReviews();
+
+    /** Discards every report of the review, keeping the review. */
+    void dismiss(Review review);
 }

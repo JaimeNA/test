@@ -20,9 +20,11 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.ReviewAlreadyExistsException;
 import ar.edu.itba.paw.model.exceptions.ReviewNotAllowedException;
+import ar.edu.itba.paw.model.exceptions.ReviewNotFoundException;
 import ar.edu.itba.paw.persistence.ReviewDao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
@@ -138,5 +140,45 @@ class ReviewServiceImplTest {
 
         // Assert
         assertEquals(summary, found);
+    }
+
+    @Test
+    void getByIdReturnsTheReview() {
+        // Arrange
+        final Review review = review(5);
+        when(reviewDao.findById(REVIEW_ID)).thenReturn(Optional.of(review));
+
+        // Act
+        final Review found = reviewService.getById(REVIEW_ID);
+
+        // Assert
+        assertSame(review, found);
+    }
+
+    @Test
+    void getByIdThrowsWhenReviewDoesNotExist() {
+        // Arrange
+        when(reviewDao.findById(REVIEW_ID)).thenReturn(Optional.empty());
+
+        // Act
+        final ReviewNotFoundException thrown =
+                assertThrows(ReviewNotFoundException.class, () -> reviewService.getById(REVIEW_ID));
+
+        // Assert
+        assertEquals(REVIEW_ID, thrown.getReviewId());
+    }
+
+    @Test
+    void deleteReviewThrowsWhenTheReviewWasAlreadyDeleted() {
+        // Arrange
+        final Review review = review(5);
+        when(reviewDao.delete(REVIEW_ID)).thenReturn(false);
+
+        // Act
+        final ReviewNotFoundException thrown =
+                assertThrows(ReviewNotFoundException.class, () -> reviewService.deleteReview(review));
+
+        // Assert
+        assertEquals(REVIEW_ID, thrown.getReviewId());
     }
 }
