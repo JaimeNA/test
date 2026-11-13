@@ -22,6 +22,14 @@ Contraseña: Userparlag02$
 Email: admin_parla@proton.me
 Contraseña: Adminparla02$
 
+El panel de administración se abre con el botón **Admin** de la barra de navegación (`/admin`). Tiene
+tres solapas:
+
+- **Denuncias**: descartar denuncias o borrar la reseña denunciada.
+- **Certificados**: ver, verificar o rechazar certificados pendientes; al rechazar se avisa al tutor por
+  mail.
+- **Administradores**: agregar un administrador por email y ver la lista.
+
 ## Entorno local
 
 ### Requerimientos
