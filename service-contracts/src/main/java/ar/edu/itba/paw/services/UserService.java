@@ -96,7 +96,8 @@ public interface UserService {
     User assignRole(long userId, Role role);
     
     /**
-     * Makes the account with that email an administrator and returns it. The
+     * Makes the account with that email an administrator and returns it, roles
+     * included. The
      * email is matched case-insensitively. Idempotent: an account that is
      * already an administrator is returned unchanged, with no notification.
      *

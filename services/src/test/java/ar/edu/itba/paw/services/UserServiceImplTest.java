@@ -72,6 +72,12 @@ class UserServiceImplTest {
     @Mock
     private TokenService tokenService;
 
+    @Mock
+    private EmailService emailService;
+
+    @Mock
+    private NotificationService notificationService;
+
     @InjectMocks
     private UserServiceImpl userService;
 
@@ -469,7 +475,7 @@ class UserServiceImplTest {
     }
 
     @Test
-    void findAdminsReturnsEmptyPageWithoutReadingUsers() {
+    void findAdminsReturnsEmptyPageWhenNobodyHasTheRole() {
         // Arrange
         when(roleService.findUserIdsByRole(Role.ADMIN, 1, 20)).thenReturn(new PageDTO<>(List.of(), 1, 20, 0));
 
@@ -478,6 +484,7 @@ class UserServiceImplTest {
 
         // Assert
         assertTrue(page.getItems().isEmpty());
+        assertEquals(0, page.getTotalItems());
     }
 
     @Test
@@ -504,6 +511,21 @@ class UserServiceImplTest {
 
         // Assert
         assertEquals(3L, result.getUserId());
+        assertTrue(result.getRoles().contains(Role.ADMIN));
+    }
+
+    @Test
+    void makeAdminReturnsTheUserWithAdminRoleWhenNotYetAdmin() {
+        // Arrange
+        when(userDao.findByEmail("ana@mail.com")).thenReturn(Optional.of(userWithId(3L)));
+        when(roleService.findByUser(3L)).thenReturn(EnumSet.noneOf(Role.class), EnumSet.of(Role.ADMIN));
+
+        // Act
+        final User result = userService.makeAdmin("ana@mail.com");
+
+        // Assert
+        assertEquals(3L, result.getUserId());
+        assertTrue(result.getRoles().contains(Role.ADMIN));
     }
 
     @Test

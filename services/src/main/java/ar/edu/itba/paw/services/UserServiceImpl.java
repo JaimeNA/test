@@ -256,8 +256,9 @@ public class UserServiceImpl implements UserService {
         final User user = userDao.findByEmail(User.normalizeEmail(email))
             .orElseThrow(() -> new UserNotFoundException(email));
 
-        if (roleService.findByUser(user.getUserId()).contains(Role.ADMIN)) {
-            return user;
+        final Set<Role> roles = roleService.findByUser(user.getUserId());
+        if (roles.contains(Role.ADMIN)) {
+            return user.withRoles(roles);
         }
 
         roleService.assign(user.getUserId(), Role.ADMIN);
