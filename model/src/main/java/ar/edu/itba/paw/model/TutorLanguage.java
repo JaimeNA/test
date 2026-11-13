@@ -136,9 +136,6 @@ public class TutorLanguage {
 
     /** For the admin review: the certificate on file backs the stated levels. */
     public void verifyCertificate() {
-        if (!hasCertificate()) {
-            throw new IllegalStateException("Language " + id + " has no certificate to verify");
-        }
         this.certificateVerified = true;
     }
 
