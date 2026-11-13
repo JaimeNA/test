@@ -2,6 +2,7 @@ package ar.edu.itba.paw.persistence;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -108,6 +109,22 @@ public class ReviewJpaDao implements ReviewDao {
         return Optional.ofNullable(em.find(Review.class, reviewId));
     }
     
+    @Override
+    public List<Review> findByIds(final Collection<Long> reviewIds) {
+        if (reviewIds.isEmpty()) {
+            return List.of();
+        }
+        return em.createQuery("""
+                    SELECT DISTINCT r FROM Review r
+                    JOIN FETCH r.tutor t
+                    JOIN FETCH t.user
+                    JOIN FETCH r.student
+                    WHERE r.reviewId IN :ids
+                    """, Review.class)
+                .setParameter("ids", reviewIds)
+                .getResultList();
+    }
+
     @Override
     public PageDTO<Review> findByTutor(final long tutorId, final int page, final int pageSize) {
         final Number total = (Number) em.createNativeQuery("""

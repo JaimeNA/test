@@ -36,7 +36,6 @@ public class ReviewReportController {
     @RequestMapping(value = "/review-reports", method = RequestMethod.GET)
     public ModelAndView list(@Valid @ModelAttribute final PageForm pageForm) {
         final ModelAndView mav = new ModelAndView("review-reports");
-        mav.addObject("reports", reviewReportService.findAll(pageForm.getPage(), REVIEW_REPORTS_PAGE_SIZE));
         return mav;
     }
 

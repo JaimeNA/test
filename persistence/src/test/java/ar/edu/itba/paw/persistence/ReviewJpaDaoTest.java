@@ -278,6 +278,41 @@ class ReviewJpaDaoTest {
         assertEquals(2, page.getTotalItems());
     }
 
+    @Test
+    void findByIdsReturnsTheRequestedReviewsWithStudentAndTutorUser() {
+        // Arrange
+        final long studentB = insertUser("b@example.com", "Beto");
+        final long studentC = insertUser("c@example.com", "Carla");
+        insertReview(tutorId, studentId, 4, "A");
+        insertReview(tutorId, studentB, 3, "B");
+        insertReview(tutorId, studentC, 2, "C");
+        final long reviewA = reviewIdFor(tutorId, studentId);
+        final long reviewB = reviewIdFor(tutorId, studentB);
+        em.flush();
+        em.clear();
+
+        // Act
+        final List<Review> found = reviewDao.findByIds(List.of(reviewA, reviewB));
+
+        // Assert
+        assertEquals(2, found.size());
+        final Review a = found.stream().filter(r -> r.getReviewId() == reviewA).findFirst().orElseThrow(AssertionError::new);
+        assertEquals("Ana Perez", a.getStudent().getName());
+        assertEquals("Bruno Diaz", a.getTutor().getUser().getName());
+    }
+
+    @Test
+    void findByIdsReturnsEmptyForEmptyInput() {
+        // Arrange
+        insertReview(tutorId, studentId, 4, "A");
+
+        // Act
+        final List<Review> found = reviewDao.findByIds(List.of());
+
+        // Assert
+        assertTrue(found.isEmpty());
+    }
+
     // --- fixture helpers (raw SQL only) ---
 
     private long insertUser(final String email, final String name) {
