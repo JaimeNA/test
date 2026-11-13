@@ -36,6 +36,11 @@ public class PageDTO<T> {
         return page > 1;
     }
 
+    /** A page past the first with nothing in it: the listing shrank since the link was made. */
+    public boolean isOutOfRange() {
+        return page > 1 && items.isEmpty();
+    }
+
     public boolean isEmpty() {
         return items.isEmpty();
     }

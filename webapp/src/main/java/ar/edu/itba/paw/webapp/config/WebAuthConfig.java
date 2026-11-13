@@ -88,6 +88,10 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
                 // The caller's own profile: no id in the URL, so being a tutor is the whole rule.
                 .antMatchers("/tutor/profile/**").hasRole(Role.TUTOR.name())
                 .antMatchers(HttpMethod.POST, "/tutors/*/favorite", "/tutors/*/unfavorite").access(VERIFIED)
+                // Admin-only, here and not in the controllers so every access rule is in one place.
+                // The /tutors/** permitAll above is GET only, so it does not cover these POSTs.
+                .antMatchers("/admin", "/admin/**").hasRole(Role.ADMIN.name())
+                .antMatchers(HttpMethod.POST, "/tutors/*/delete", "/tutors/*/reviews/*/delete").hasRole(Role.ADMIN.name())
                 .antMatchers(HttpMethod.POST, "/notifications/*/open", "/notifications/read-all").access(VERIFIED)
                 .anyRequest().access(VERIFIED)
             .and().formLogin()

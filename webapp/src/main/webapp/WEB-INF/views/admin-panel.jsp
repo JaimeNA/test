@@ -15,7 +15,7 @@
         <ui:heading level="1" text="${pageTitle}" />
     </header>
 
-    <c:if test="${param.success}">
+    <c:if test="${adminMessage == 'adminAdded'}">
         <div class="paw-form-success" role="status"><spring:message code="adminPanel.makeAdmin.success" /></div>
     </c:if>
 
@@ -31,7 +31,7 @@
         <spring:message var="makeAdminHeading" code="adminPanel.makeAdmin.title" htmlEscape="false" />
         <ui:heading level="2" text="${makeAdminHeading}" />
 
-        <c:url var="makeAdminUrl" value="/admin/make-admin" />
+        <c:url var="makeAdminUrl" value="/admin/admins" />
         <form:form modelAttribute="assignAdminForm" action="${makeAdminUrl}" method="post" cssClass="paw-form">
 
             <c:if test="${not empty _csrf}">

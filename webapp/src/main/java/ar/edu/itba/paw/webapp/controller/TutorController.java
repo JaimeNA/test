@@ -3,7 +3,6 @@ package ar.edu.itba.paw.webapp.controller;
 import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.validation.BindingResult;
@@ -176,7 +175,6 @@ public class TutorController {
     }
 
     @RequestMapping(value = "/tutors/{id:\\d+}/reviews/{reviewId:\\d+}/delete", method = RequestMethod.POST)
-    @PreAuthorize("hasPermission(#reviewId, 'review', 'admin')")
     public ModelAndView deleteReview(
             @PathVariable("id") final long id,
             @PathVariable("reviewId") final long reviewId) {
@@ -292,7 +290,6 @@ public class TutorController {
     }
 
     @RequestMapping(value = "/tutors/{id:\\d+}/delete", method = RequestMethod.POST)
-    @PreAuthorize("hasPermission(#id, 'tutorProfile', 'admin')")
     public ModelAndView deleteTutor(@PathVariable("id") final long id) {
         tutorService.delete(id);
         return new ModelAndView("redirect:/");
