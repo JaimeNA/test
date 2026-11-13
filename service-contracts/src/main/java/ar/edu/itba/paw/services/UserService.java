@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.Role;
@@ -94,7 +95,17 @@ public interface UserService {
      */
     User assignRole(long userId, Role role);
     
-    void assignRoleByEmail(String email, Role role);
+    /**
+     * Makes the account with that email an administrator and returns it. The
+     * email is matched case-insensitively. Idempotent: an account that is
+     * already an administrator is returned unchanged, with no notification.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException if no account has that email.
+     */
+    User makeAdmin(String email);
+
+    /** One page of the administrators, ordered by user id; the users carry no roles. */
+    PageDTO<User> findAdmins(int page, int pageSize);
 
     /**
      * Enables the account and returns the user as it now reads, roles

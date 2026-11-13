@@ -2,6 +2,9 @@ package ar.edu.itba.paw.services;
 
 import java.time.ZoneId;
 import java.util.HashSet;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -17,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.Role;
@@ -248,15 +252,34 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public void assignRoleByEmail(String email, Role role) {
-        final User user = userDao.findByEmail(email)
+    public User makeAdmin(final String email) {
+        final User user = userDao.findByEmail(User.normalizeEmail(email))
             .orElseThrow(() -> new UserNotFoundException(email));
 
-        roleService.assign(user.getUserId(), role);
+        if (roleService.findByUser(user.getUserId()).contains(Role.ADMIN)) {
+            return user;
+        }
 
-        // Notify the user
+        roleService.assign(user.getUserId(), Role.ADMIN);
         emailService.sendAdminAssignedEmail(user);
         notificationService.notifyMadeAdmin(user);
+        LOGGER.info("Admin granted: userId={}", user.getUserId());
+        return withRoles(user);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public PageDTO<User> findAdmins(final int page, final int pageSize) {
+        final PageDTO<Long> ids = roleService.findUserIdsByRole(Role.ADMIN, page, pageSize);
+        if (ids.isEmpty()) {
+            return new PageDTO<>(List.of(), ids.getPage(), ids.getPageSize(), ids.getTotalItems());
+        }
+        // The ids are already in SQL order; the bulk read has none, so the
+        // page order is restored from them.
+        final Map<Long, User> byId = userDao.findByIds(ids.getItems()).stream()
+            .collect(Collectors.toMap(User::getUserId, Function.identity()));
+        final List<User> users = ids.getItems().stream().map(byId::get).toList();
+        return new PageDTO<>(users, ids.getPage(), ids.getPageSize(), ids.getTotalItems());
     }
 
     @Transactional

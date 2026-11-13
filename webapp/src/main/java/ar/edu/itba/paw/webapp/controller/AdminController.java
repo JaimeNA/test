@@ -19,7 +19,6 @@ import ar.edu.itba.paw.webapp.form.AssignAdminForm;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import ar.edu.itba.paw.webapp.auth.SessionPrincipalRefresher;
 
-import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 
 @Controller
@@ -54,7 +53,7 @@ public class AdminController {
         }
  
         try {
-            userService.assignRoleByEmail(form.getEmail(), Role.ADMIN);
+            userService.makeAdmin(form.getEmail());
         } catch (final UserNotFoundException e) {
             errors.rejectValue("email", "adminPanel.makeAdmin.error.userNotFound");
             return new ModelAndView("admin-panel");
