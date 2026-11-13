@@ -16,6 +16,7 @@ import org.springframework.dao.annotation.PersistenceExceptionTranslationPostPro
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
+import org.springframework.format.FormatterRegistry;
 import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.ViewResolver;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
@@ -24,9 +25,7 @@ import org.springframework.web.multipart.commons.CommonsMultipartResolver;
 import org.springframework.web.servlet.view.JstlView;
 import org.springframework.web.servlet.LocaleResolver;
 import org.springframework.web.multipart.MultipartResolver;
-import org.springframework.format.FormatterRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
-import ar.edu.itba.paw.webapp.controller.AdminTab;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -50,6 +49,7 @@ import org.thymeleaf.templateresolver.ITemplateResolver;
 
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.webapp.controller.AdminTab;
 import ar.edu.itba.paw.webapp.form.validation.CertificateFileValidator;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import ar.edu.itba.paw.webapp.i18n.ViewerLocaleContextResolver;
@@ -97,6 +97,11 @@ public class WebConfig implements WebMvcConfigurer {
     @Value("${mail.password}")
     private String mailPassword;
 
+    @Override
+    public void addFormatters(final FormatterRegistry registry) {
+        registry.addConverter(String.class, AdminTab.class, AdminTab::fromParam);
+    }
+
     /**
      * Static assets, served with {@code Cache-Control: no-cache}: the browser
      * revalidates each one and gets a 304 back while the file has not changed.
@@ -105,11 +110,6 @@ public class WebConfig implements WebMvcConfigurer {
      * running the current script against a days-old copy of a shared helper it
      * calls into - a failure that no amount of reloading the page explains.
      */
-    @Override
-    public void addFormatters(final FormatterRegistry registry) {
-        registry.addConverter(String.class, AdminTab.class, AdminTab::fromParam);
-    }
-
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         registry.addResourceHandler("/assets/**")

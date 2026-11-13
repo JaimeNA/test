@@ -90,8 +90,10 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
                 .antMatchers(HttpMethod.POST, "/tutors/*/favorite", "/tutors/*/unfavorite").access(VERIFIED)
                 // Admin-only, here and not in the controllers so every access rule is in one place.
                 // The /tutors/** permitAll above is GET only, so it does not cover these POSTs.
+                // mvcMatchers, not antMatchers: it matches like the handler mapping, so a trailing slash
+                // (/tutors/5/delete/) cannot slip past to the weaker anyRequest() rule.
                 .antMatchers("/admin", "/admin/**").hasRole(Role.ADMIN.name())
-                .antMatchers(HttpMethod.POST, "/tutors/*/delete", "/tutors/*/reviews/*/delete").hasRole(Role.ADMIN.name())
+                .mvcMatchers(HttpMethod.POST, "/tutors/{id}/delete", "/tutors/{id}/reviews/{reviewId}/delete").hasRole(Role.ADMIN.name())
                 .antMatchers(HttpMethod.POST, "/notifications/*/open", "/notifications/read-all").access(VERIFIED)
                 .anyRequest().access(VERIFIED)
             .and().formLogin()
