@@ -298,28 +298,6 @@ public class TutorController {
         return new ModelAndView("redirect:/");
     }
     
-    @RequestMapping(value = "/tutors/{id:\\d+}/verify/{tutorLanguageId:\\d+}", method = RequestMethod.POST)
-    @PreAuthorize("hasPermission(#id, 'tutorProfile', 'admin')")
-    public ModelAndView verifyCertificate(
-        @PathVariable("id") final long id, 
-        @PathVariable("tutorLanguageId") final long tutorLanguageId
-    ) {
-
-        tutorService.setCertificateVerified(id, tutorLanguageId, true);
-        
-        return new ModelAndView("redirect:/tutors/" + id);
-    }
-
-    @RequestMapping(value = "/tutors/{id:\\d+}/unverify/{tutorLanguageId:\\d+}", method = RequestMethod.POST)
-    @PreAuthorize("hasPermission(#id, 'tutorProfile', 'admin')")
-    public ModelAndView unverifyCertificate(
-        @PathVariable("id") final long id, 
-        @PathVariable("tutorLanguageId") final long tutorLanguageId
-    ) {
-        tutorService.setCertificateVerified(id, tutorLanguageId, false);
-        
-        return new ModelAndView("redirect:/tutors/" + id);
-    }
     /**
      * tutor-edit.jsp needs the raw {@link Tutor} too (e.g. its existing photo
      * id: {@code profilePhoto} is an upload-only {@code MultipartFile} and

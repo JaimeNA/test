@@ -94,7 +94,7 @@ class TutorDetailView {
     ModelAndView of(final long tutorId, final ZoneId viewerZone, final User viewer, final int reviewPage,
                     final ReviewForm boundForm, final java.time.LocalDate requestedWeek) {
         final Long viewerId = viewer == null ? null : viewer.getUserId();
-        final Tutor tutor = tutorService.getVisibleById(tutorId, viewerId);
+        final Tutor tutor = tutorService.getVisibleById(tutorId, viewer);
         final BookingCalendarDTO calendar = reservationService.getBookingCalendar(tutor, viewerZone, requestedWeek);
 
         final boolean canReview = viewer != null && reviewService.canReview(viewer.getUserId(), tutorId);

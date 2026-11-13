@@ -139,11 +139,6 @@ public class TutorLanguage {
         this.certificateVerified = true;
     }
 
-    /** For the admin review: the certificate on file is rejected. */
-    public void unverifyCertificate() {
-        this.certificateVerified = false;
-    }
-    
     // Through the getter: on a lazy proxy only the getter answers with the id.
     @Override
     public boolean equals(Object o) {
