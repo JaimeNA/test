@@ -1,7 +1,8 @@
 <%@ tag language="java" pageEncoding="UTF-8" trimDirectiveWhitespaces="true" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags" %>
-<%@ attribute name="page" required="true" rtexprvalue="true" description="the PageDTO being paginated" %>
+<%@ attribute name="page" required="true" rtexprvalue="true" type="ar.edu.itba.paw.model.dto.PageDTO"
+              description="the PageDTO being paginated" %>
 <%@ attribute name="ariaLabel" required="true" rtexprvalue="true" description="accessible name of the navigation" %>
 <%@ attribute name="prevUrl" required="true" rtexprvalue="true"
               description="full URL of the previous page, with the listing's active filters" %>
