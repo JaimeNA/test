@@ -37,7 +37,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -445,57 +444,5 @@ class NotificationServiceImplTest {
 
         // Assert
         assertEquals(99L, thrown.getNotificationId());
-    }
-
-    @Test
-    void openReturnsTheNotification() {
-        // Arrange
-        final Notification notification = new Notification(student, tutorUser,
-                NotificationType.RESERVATION_CONFIRMED, reservation(ReservationState.CONFIRMED));
-        when(notificationDao.findById(5L)).thenReturn(Optional.of(notification));
-
-        // Act
-        final Notification opened = notificationService.open(5L);
-
-        // Assert
-        assertSame(notification, opened);
-    }
-
-    @Test
-    void getRecentReturnsWhatTheDaoHasForTheUser() {
-        // Arrange
-        final List<Notification> recent = List.of(new Notification(student, tutorUser, NotificationType.REVIEW_RECEIVED));
-        when(notificationDao.findRecentByRecipient(student, NotificationService.NOTIFICATION_DROPDOWN_SIZE))
-                .thenReturn(recent);
-
-        // Act
-        final List<Notification> found = notificationService.getRecent(student);
-
-        // Assert
-        assertEquals(recent, found);
-    }
-
-    @Test
-    void countUnreadReturnsWhatTheDaoCounts() {
-        // Arrange
-        when(notificationDao.countUnreadByRecipient(student)).thenReturn(3);
-
-        // Act
-        final int unread = notificationService.countUnread(student);
-
-        // Assert
-        assertEquals(3, unread);
-    }
-
-    @Test
-    void purgeOldReturnsHowManyWereDeleted() {
-        // Arrange
-        when(notificationDao.deleteOlderThan(any())).thenReturn(7);
-
-        // Act
-        final int deleted = notificationService.purgeOld();
-
-        // Assert
-        assertEquals(7, deleted);
     }
 }

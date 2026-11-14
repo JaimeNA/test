@@ -221,11 +221,6 @@ class UserServiceImplTest {
         assertEquals(USER_ID, thrown.getUserId().longValue());
     }
 
-    /**
-     * findById is stubbed to return the pre-edit user first (for the photo
-     * fallback logic) and the reloaded one on the second call: the returned
-     * User must be the latter, not a hand-built one, with its roles attached.
-     */
     @Test
     void updateNotificationPreferencesThrowsWhenTheUserDoesNotExist() {
         // Arrange
@@ -239,6 +234,11 @@ class UserServiceImplTest {
         assertEquals(USER_ID, thrown.getUserId().longValue());
     }
 
+    /**
+     * findById is stubbed to return the pre-edit user first (for the photo
+     * fallback logic) and the reloaded one on the second call: the returned
+     * User must be the latter, not a hand-built one, with its roles attached.
+     */
     @Test
     void updateProfileReturnsTheReloadedUser() {
         // Arrange

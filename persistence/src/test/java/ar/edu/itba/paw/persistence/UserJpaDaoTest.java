@@ -29,7 +29,6 @@ import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -135,11 +134,10 @@ class UserJpaDaoTest {
         insertUser(email);
 
         // Act
-        final DuplicateKeyException thrown = assertThrows(DuplicateKeyException.class,
+        assertThrows(DuplicateKeyException.class,
                 () -> userDao.create(email, "Ana", "hashed-pw", AppLocale.ES, User.DEFAULT_TIMEZONE, null));
 
         // Assert
-        assertNotNull(thrown);
         assertEquals(1, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate.getJdbcTemplate(), "users",
                 "email = '" + email + "'"));
     }

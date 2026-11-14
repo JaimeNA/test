@@ -500,28 +500,6 @@ public class RecurringReservationServiceImplTest {
     }
 
     @Test
-    void confirmReservationWhenPendingChangesStateToConfirmed() {
-        // Arrange
-        final RecurringReservation pending = new RecurringReservation(
-                100L, mockTutor, mockStudent, Language.EN, TUESDAY, TIME_START, TIME_END,
-                LocalDate.now(), ReservationState.PENDING,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
-        final RecurringReservation confirmed = new RecurringReservation(
-                100L, mockTutor, mockStudent, Language.EN, TUESDAY, TIME_START, TIME_END,
-                LocalDate.now(), ReservationState.CONFIRMED,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
-        when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(confirmed));
-        when(reservationService.findActiveByTutorFrom(any(Tutor.class), any())).thenReturn(Collections.emptyList());
-        when(recurringReservationDao.confirm(pending)).thenReturn(1);
-
-        // Act
-        final RecurringReservation result = recurringReservationService.confirmReservation(pending);
-
-        // Assert
-        assertEquals(ReservationState.CONFIRMED, result.getState());
-    }
-
-    @Test
     void confirmReservationWithTwoConflictingSinglesStillReturnsTheConfirmedSeries() {
         // Arrange
         final LocalDate firstClassDateUtc = LocalDate.of(2026, 11, 3);

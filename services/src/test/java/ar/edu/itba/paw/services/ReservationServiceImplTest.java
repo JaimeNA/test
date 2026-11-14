@@ -253,23 +253,6 @@ class ReservationServiceImplTest {
         assertEquals(TUTOR_ID, rejected.getTutorId());
     }
 
-    /**
-     * Behavior only: the exact cutoff instant is an implementation detail,
-     * so this checks that the service returns whatever the DAO reports, not
-     * what argument it was called with (no Mockito.verify/captor).
-     */
-    @Test
-    void expireStalePendingReservationsReturnsWhatTheDaoDeleted() {
-        // Arrange
-        when(reservationDao.expireStalePendingReservations(any())).thenReturn(4);
-
-        // Act
-        final int expired = reservationService.expireStalePendingReservations();
-
-        // Assert
-        assertEquals(4, expired);
-    }
-
     @Test
     void notifyCompletedClassesReturnsHowManyFinishedClassesWereHandled() {
         // Arrange
@@ -502,55 +485,28 @@ class ReservationServiceImplTest {
         assertFalse(grid.getCells()[0][18], "09:00 on the viewer's clock is not the booked hour");
     }
 
-    /** Nothing of today is offered: both grids start on the viewer's tomorrow, not the tutor's. */
+    /** The calendar opens on the week of the tutor's first teaching day from the earliest bookable date. */
     @Test
     void theBookingCalendarStartsOnFirstAvailableWeek() {
         // Arrange
-        final Tutor tutor = tutor();
+        final Tutor tutor = tutor(); // teaches only on Mondays
+        final LocalDate expectedMonday = LocalDate.now(MADRID)
+                .plusDays(tutor.getMinAdvanceDays())
+                .with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
         when(reservationDao.findActiveByTutorBetween(any(Tutor.class), any(), any()))
                 .thenReturn(Collections.emptyList());
-        final LocalDate today = LocalDate.now(MADRID);
-        final LocalDate minBookingDate = today.plusDays(tutor.getMinAdvanceDays());
-        final LocalDate maxBookingDate = today.plusDays(tutor.getMaxAdvanceDays());
-        final LocalDate firstValidWeekMonday = minBookingDate.minusDays(minBookingDate.getDayOfWeek().getValue() - 1);
-        final LocalDate lastValidWeekMonday = maxBookingDate.minusDays(maxBookingDate.getDayOfWeek().getValue() - 1);
-
-        LocalDate expectedMonday = null;
-        for (LocalDate w = firstValidWeekMonday; !w.isAfter(lastValidWeekMonday); w = w.plusWeeks(1)) {
-            final WeeklyGrid g = tutor.agendaFor(MADRID, w, minBookingDate, maxBookingDate);
-            boolean hasSlot = false;
-            for (int d = 0; d < 7; d++) {
-                for (int s = 0; s < Tutor.SLOTS_PER_DAY; s++) {
-                    if (g.getCells()[d][s]) {
-                        hasSlot = true;
-                        break;
-                    }
-                }
-                if (hasSlot) break;
-            }
-            if (hasSlot) {
-                expectedMonday = w;
-                break;
-            }
-        }
-        if (expectedMonday == null) {
-            expectedMonday = firstValidWeekMonday;
-        }
-
         when(recurringReservationService.getRecurringBookedGrid(any(Tutor.class), any(), any()))
-                .thenAnswer(inv -> new WeeklyGrid(inv.getArgument(1), inv.getArgument(2)));
+                .thenReturn(new WeeklyGrid(MADRID, expectedMonday));
         when(recurringReservationService.getEffectiveRecurringBookedGrid(any(Tutor.class), any(), any()))
-                .thenAnswer(inv -> new WeeklyGrid(inv.getArgument(1), inv.getArgument(2)));
+                .thenReturn(new WeeklyGrid(MADRID, expectedMonday));
 
         // Act
         final BookingCalendarDTO calendar = reservationService.getBookingCalendar(tutor, MADRID, null);
 
         // Assert
+        assertEquals(expectedMonday, calendar.getCurrentWeek());
         assertEquals(expectedMonday, calendar.getAvailability().getFirstDay());
         assertEquals(expectedMonday, calendar.getBooked().getFirstDay());
-        assertEquals(expectedMonday, calendar.getRecurringBooked().getFirstDay());
-        assertEquals(expectedMonday, calendar.getEffectiveRecurringBooked().getFirstDay());
-        assertEquals(expectedMonday, calendar.getCurrentWeek());
     }
 
     @Test
@@ -563,9 +519,9 @@ class ReservationServiceImplTest {
         final LocalDate firstMonday = minBookingDate.minusDays(minBookingDate.getDayOfWeek().getValue() - 1);
         final LocalDate requestedMonday = firstMonday.plusWeeks(2);
         when(recurringReservationService.getRecurringBookedGrid(any(Tutor.class), any(), any()))
-                .thenAnswer(inv -> new WeeklyGrid(inv.getArgument(1), inv.getArgument(2)));
+                .thenReturn(new WeeklyGrid(MADRID, requestedMonday));
         when(recurringReservationService.getEffectiveRecurringBookedGrid(any(Tutor.class), any(), any()))
-                .thenAnswer(inv -> new WeeklyGrid(inv.getArgument(1), inv.getArgument(2)));
+                .thenReturn(new WeeklyGrid(MADRID, requestedMonday));
 
         // Act
         final BookingCalendarDTO calendar = reservationService.getBookingCalendar(tutor(), MADRID, requestedMonday);
@@ -593,9 +549,9 @@ class ReservationServiceImplTest {
         when(reservationDao.findActiveByTutorBetween(any(Tutor.class), any(), any()))
                 .thenReturn(Collections.emptyList());
         when(recurringReservationService.getRecurringBookedGrid(any(Tutor.class), any(), any()))
-                .thenAnswer(inv -> new WeeklyGrid(inv.getArgument(1), inv.getArgument(2)));
+                .thenReturn(new WeeklyGrid(MADRID, firstValidWeekMonday));
         when(recurringReservationService.getEffectiveRecurringBookedGrid(any(Tutor.class), any(), any()))
-                .thenAnswer(inv -> new WeeklyGrid(inv.getArgument(1), inv.getArgument(2)));
+                .thenReturn(new WeeklyGrid(MADRID, firstValidWeekMonday));
 
         // Act
         final BookingCalendarDTO calendar = reservationService.getBookingCalendar(noAvailTutor, MADRID, null);

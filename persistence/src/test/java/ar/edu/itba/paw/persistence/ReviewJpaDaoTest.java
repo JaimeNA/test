@@ -130,11 +130,10 @@ class ReviewJpaDaoTest {
         insertReview(tutorId, studentId, 3, null);
 
         // Act
-        final DuplicateKeyException thrown = assertThrows(DuplicateKeyException.class,
+        assertThrows(DuplicateKeyException.class,
                 () -> reviewDao.create(tutorId, studentId, 4, "Otra vez"));
 
         // Assert
-        assertNotNull(thrown);
         final int stored = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT rating FROM reviews WHERE tutor_id = ? AND student_id = ?", Integer.class, tutorId, studentId);
         assertEquals(3, stored);
