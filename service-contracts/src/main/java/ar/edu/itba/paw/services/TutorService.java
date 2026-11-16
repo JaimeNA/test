@@ -227,7 +227,7 @@ public interface TutorService {
      * @throws ar.edu.itba.paw.model.exceptions.FavoriteAlreadyExistsException
      *         if a concurrent request marked it first.
      */
-    void addFavorite(User student, Tutor tutor);
+    void addFavorite(User student, long tutorId);
 
     /** The tutor stops being one of the student's favorites; a no-op if it was not. */
     void removeFavorite(User student, Tutor tutor);

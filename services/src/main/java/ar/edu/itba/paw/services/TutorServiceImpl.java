@@ -438,7 +438,11 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional
     @Override
-    public void addFavorite(final User student, final Tutor tutor) {
+    public void addFavorite(final User student, final long tutorId) {
+
+        final Tutor tutor = tutorDao.findById(tutorId)
+            .orElseThrow(() -> new TutorNotFoundException(tutorId));
+
         if (tutor.getId() == student.getUserId()) {
             throw new SelfFavoriteException(tutor.getId());
         }

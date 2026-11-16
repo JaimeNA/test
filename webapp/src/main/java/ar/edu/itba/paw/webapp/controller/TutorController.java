@@ -205,7 +205,7 @@ public class TutorController {
     public ModelAndView favorite(
             @PathVariable("id") final long id,
             @ModelAttribute("currentUser") final User currentUser) {
-        tutorService.addFavorite(currentUser, tutorService.getPublishedById(id));
+        tutorService.addFavorite(currentUser, id);
         return new ModelAndView("redirect:/tutors/" + id);
     }
 

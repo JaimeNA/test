@@ -1015,10 +1015,11 @@ class TutorServiceImplTest {
         // Arrange
         final User student = user();
         final Tutor own = Tutor.builder(USER_ID).published(true).build();
+        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(own));
 
         // Act
         final SelfFavoriteException thrown = assertThrows(SelfFavoriteException.class,
-                () -> tutorService.addFavorite(student, own));
+                () -> tutorService.addFavorite(student, USER_ID));
 
         // Assert
         assertEquals(USER_ID, thrown.getTutorId());
@@ -1029,11 +1030,12 @@ class TutorServiceImplTest {
         // Arrange
         final User student = user();
         final Tutor tutor = Tutor.builder(USER_ID + 1).published(true).build();
+        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(tutor));
         doThrow(new DuplicateKeyException("duplicate")).when(tutorDao).addFavorite(student, tutor);
 
         // Act
         final FavoriteAlreadyExistsException thrown = assertThrows(FavoriteAlreadyExistsException.class,
-                () -> tutorService.addFavorite(student, tutor));
+                () -> tutorService.addFavorite(student, USER_ID));
 
         // Assert
         assertEquals(USER_ID + 1, thrown.getTutorId());
