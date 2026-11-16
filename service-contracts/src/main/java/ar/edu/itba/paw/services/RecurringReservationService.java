@@ -24,7 +24,7 @@ public interface RecurringReservationService {
      * Evaluates availability against the tutor's weekly recurring calendar.
      */
     RecurringReservation bookRecurringClass(
-            Tutor tutor,
+            long tutorId,
             User student,
             Language language,
             OffsetDateTime timeStart,
@@ -74,11 +74,11 @@ public interface RecurringReservationService {
     /** The series booked with the tutor behind {@code tutorUser}; empty for a user who is not a tutor. */
     PageDTO<RecurringReservation> getByTutor(User tutorUser, int page, int pageSize);
 
-    RecurringReservation confirmReservation(RecurringReservation recurringReservation);
+    RecurringReservation confirmReservation(long reservationId);
 
-    RecurringReservation cancelByStudent(RecurringReservation recurringReservation);
+    RecurringReservation cancelByStudent(long reservationId);
 
-    RecurringReservation cancelByTutor(RecurringReservation recurringReservation);
+    RecurringReservation cancelByTutor(long reservationId);
 
     int notifyNextDayReservations();
 }

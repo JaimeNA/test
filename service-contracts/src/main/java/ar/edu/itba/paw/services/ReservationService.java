@@ -58,7 +58,7 @@ public interface ReservationService {
      *         already has {@link #MAX_PENDING_PER_STUDENT_TUTOR} PENDING requests with this tutor.
      */
     Reservation createReservation(
-            Tutor tutor,
+            long tutorId,
             User student,
             Language language,
             OffsetDateTime timeStart,
@@ -115,7 +115,7 @@ public interface ReservationService {
      *
      * @throws ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException if the class already happened.
      */
-    Reservation cancelByTutor(Reservation reservation);
+    Reservation cancelByTutor(long reservationId);
 
     /**
      * Cancels (deletes) all these reservations on behalf of the tutor, as one operation: the rows go in
@@ -131,7 +131,7 @@ public interface ReservationService {
      *
      * @throws ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException if the class already happened.
      */
-    Reservation cancelByStudent(Reservation reservation);
+    Reservation cancelByStudent(long reservationId);
 
     /**
      * Confirms a pending reservation. Notifies the student by email, with the
@@ -140,7 +140,7 @@ public interface ReservationService {
      * @throws ar.edu.itba.paw.model.exceptions.ReservationNotFoundException if the reservation is no longer
      *         pending (it was cancelled or expired meanwhile).
      */
-    Reservation confirmReservation(Reservation reservation);
+    Reservation confirmReservation(long reservationId);
 
     /** Whether the student has at least one CONFIRMED, already-ended class with this tutor. */
     boolean hasCompletedClassWith(long studentId, long tutorId);

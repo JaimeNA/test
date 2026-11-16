@@ -50,6 +50,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     private final ReservationDao reservationDao;
     private final UserService userService;
+    private final TutorService tutorService;
     private final EmailService emailService;
     private final NotificationService notificationService;
     private final RecurringReservationService recurringReservationService;
@@ -58,12 +59,14 @@ public class ReservationServiceImpl implements ReservationService {
     public ReservationServiceImpl(
             final ReservationDao reservationDao,
             final UserService userService,
+            final TutorService tutorService,
             final EmailService emailService,
             final NotificationService notificationService,
             @Lazy final RecurringReservationService recurringReservationService
     ) {
         this.reservationDao = reservationDao;
         this.userService = userService;
+        this.tutorService = tutorService;
         this.emailService = emailService;
         this.notificationService = notificationService;
         this.recurringReservationService = recurringReservationService;
@@ -84,12 +87,14 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional
     @Override
     public Reservation createReservation(
-            final Tutor tutor,
+            long tutorId,
             final User student,
             final Language language,
             final OffsetDateTime timeStart,
             final OffsetDateTime timeEnd
     ) {
+        final Tutor tutor = tutorService.getPublishedById(tutorId);
+
         // Serialize concurrent bookings for this tutor: the overlap check and
         // the insert below must be atomic, and a row lock on the tutor is the
         // portable way to get that (no EXCLUDE constraint on the HSQLDB the
@@ -417,7 +422,8 @@ public class ReservationServiceImpl implements ReservationService {
      */
     @Transactional
     @Override
-    public Reservation cancelByTutor(final Reservation reservation) {
+    public Reservation cancelByTutor(final long reservationId) {
+        final Reservation reservation = getById(reservationId);
         if (reservation.getState() == ReservationState.CONFIRMED) {
             requireNotAlreadyPast(reservation);
         }
@@ -460,7 +466,8 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Transactional
     @Override
-    public Reservation cancelByStudent(final Reservation reservation) {
+    public Reservation cancelByStudent(final long reservationId) {
+        final Reservation reservation = getById(reservationId);
         if (reservation.getState() == ReservationState.CONFIRMED) {
             requireNotAlreadyPast(reservation);
         }
@@ -479,7 +486,8 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Transactional
     @Override
-    public Reservation confirmReservation(final Reservation reservation) {
+    public Reservation confirmReservation(final long reservationId) {
+        final Reservation reservation = getById(reservationId);
         if (reservation.getState() != ReservationState.CONFIRMED) {
             // A concurrent cancel or the stale-PENDING sweep can remove or
             // change this row between the caller's read and this write: a 0-row

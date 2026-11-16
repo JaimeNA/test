@@ -50,6 +50,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
     private final RecurringReservationDao recurringReservationDao;
     private final UserService userService;
+    private final TutorService tutorService;
     private final ReservationService reservationService;
     private final EmailService emailService;
     private final NotificationService notificationService;
@@ -58,12 +59,14 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     public RecurringReservationServiceImpl(
             final RecurringReservationDao recurringReservationDao,
             final UserService userService,
+            final TutorService tutorService, 
             @Lazy final ReservationService reservationService,
             final EmailService emailService,
             final NotificationService notificationService
     ) {
         this.recurringReservationDao = recurringReservationDao;
         this.userService = userService;
+        this.tutorService = tutorService;
         this.reservationService = reservationService;
         this.emailService = emailService;
         this.notificationService = notificationService;
@@ -79,12 +82,15 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     @Transactional
     @Override
     public RecurringReservation bookRecurringClass(
-            final Tutor tutor,
+            final long tutorId,
             final User student,
             final Language language,
             final OffsetDateTime timeStart,
             final OffsetDateTime timeEnd
     ) {
+
+        final Tutor tutor = tutorService.getPublishedById(tutorId);
+
         if (tutor.getUser().equals(student)) {
             throw new ReservationSelfBookingException(tutor.getId());
         }
@@ -271,7 +277,8 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
     @Transactional
     @Override
-    public RecurringReservation confirmReservation(final RecurringReservation r) {
+    public RecurringReservation confirmReservation(final long reservationId) {
+        final RecurringReservation r = getById(reservationId);
         if (r.getState() != ReservationState.CONFIRMED) {
             // The single classes in the way make room for the series.
             final List<Reservation> conflicting = getConflictingSingleReservations(r);
@@ -296,7 +303,8 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
     @Transactional
     @Override
-    public RecurringReservation cancelByStudent(final RecurringReservation r) {
+    public RecurringReservation cancelByStudent(final long reservationId) {
+        final RecurringReservation r = getById(reservationId);
         notificationService.notifyReservationCancelledByStudent(r);
         recurringReservationDao.delete(r);
         LOGGER.info("Recurring reservation cancelled by student: id={}", r.getRecurringReservationId());
@@ -310,7 +318,8 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
     @Transactional
     @Override
-    public RecurringReservation cancelByTutor(final RecurringReservation r) {
+    public RecurringReservation cancelByTutor(final long reservationId) {
+        final RecurringReservation r = getById(reservationId);
         // Before the delete: the type (declined vs cancelled) depends on the state it has now.
         notificationService.notifyReservationCancelledByTutor(r);
         recurringReservationDao.delete(r);

@@ -10,6 +10,7 @@ import java.time.ZonedDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Optional;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -110,6 +111,9 @@ class ReservationServiceImplTest {
     private UserService userService;
 
     @Mock
+    private TutorService tutorService;
+
+    @Mock
     private EmailService emailService;
 
     @Mock
@@ -175,7 +179,8 @@ class ReservationServiceImplTest {
 	}
 
     private Reservation book(final OffsetDateTime start, final OffsetDateTime end) {
-        return reservationService.createReservation(tutor(), student(), Language.EN, start, end);
+		when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+        return reservationService.createReservation(TUTOR_ID, student(), Language.EN, start, end);
     }
 
     @Test
@@ -387,11 +392,12 @@ class ReservationServiceImplTest {
     void aTutorCannotBookAClassWithThemselves() {
         // Arrange
         givenBookingsPersist();
+		when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
 
         // Act
         final ReservationRejectedException rejected = assertThrows(
                 ReservationSelfBookingException.class,
-                () -> reservationService.createReservation(tutor(), tutor().getUser(), Language.EN,
+                () -> reservationService.createReservation(TUTOR_ID, tutor().getUser(), Language.EN,
                         MONDAY_MORNING, MONDAY_MORNING.plusHours(1)));
 
         // Assert
@@ -403,10 +409,11 @@ class ReservationServiceImplTest {
         // Arrange
         givenBookingsPersist();
         final Tutor paused = tutor().toBuilder().published(false).build();
+		when(tutorService.getPublishedById(paused.getId())).thenReturn(paused);
 
         // Act
         final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
-                () -> reservationService.createReservation(paused, student(), Language.EN,
+                () -> reservationService.createReservation(paused.getId(), student(), Language.EN,
                         NEAR_MONDAY_MORNING, NEAR_MONDAY_MORNING.plusHours(1)));
 
         // Assert
@@ -433,11 +440,12 @@ class ReservationServiceImplTest {
     void aLanguageTheTutorDoesNotTeachIsRefused() {
         // Arrange
         givenBookingsPersist();
+		when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
 
         // Act
         final ReservationRejectedException rejected = assertThrows(
                 TutorLanguageNotOfferedException.class,
-                () -> reservationService.createReservation(tutor(), student(), Language.FR,
+                () -> reservationService.createReservation(TUTOR_ID, student(), Language.FR,
                         MONDAY_MORNING, MONDAY_MORNING.plusHours(1)));
 
         // Assert
@@ -582,10 +590,12 @@ class ReservationServiceImplTest {
                 .build();
         final OffsetDateTime startAt = ZonedDateTime.of(tooSoonMonday, LocalTime.of(9, 0), TUTOR_ZONE).toOffsetDateTime();
 
+		when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(customTutor);
+
         // Act
         final ReservationRejectedException rejected = assertThrows(
                 ReservationOutsideBookingWindowException.class,
-                () -> reservationService.createReservation(customTutor, student(), Language.EN,
+                () -> reservationService.createReservation(TUTOR_ID, student(), Language.EN,
                         startAt, startAt.plusHours(1)));
 
         // Assert
@@ -602,10 +612,11 @@ class ReservationServiceImplTest {
     void cancelByTutorThrowsWhenTheClassAlreadyEnded() {
         // Arrange
         final Reservation past = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.CONFIRMED);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(past));
 
         // Act
         final ReservationAlreadyPastException thrown = assertThrows(ReservationAlreadyPastException.class,
-                () -> reservationService.cancelByTutor(past));
+                () -> reservationService.cancelByTutor(RESERVATION_ID));
 
         // Assert
         assertEquals(RESERVATION_ID, thrown.getReservationId());
@@ -620,9 +631,10 @@ class ReservationServiceImplTest {
     void cancelByTutorSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed() {
         // Arrange
         final Reservation pastPending = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.PENDING);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pastPending));
 
         // Act
-        final Reservation cancelled = reservationService.cancelByTutor(pastPending);
+        final Reservation cancelled = reservationService.cancelByTutor(RESERVATION_ID);
 
         // Assert
         assertEquals(RESERVATION_ID, cancelled.getReservationId());
@@ -659,10 +671,11 @@ class ReservationServiceImplTest {
     void cancelByStudentThrowsWhenTheClassAlreadyEnded() {
         // Arrange
         final Reservation past = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.CONFIRMED);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(past));
 
         // Act
         final ReservationAlreadyPastException thrown = assertThrows(ReservationAlreadyPastException.class,
-                () -> reservationService.cancelByStudent(past));
+                () -> reservationService.cancelByStudent(RESERVATION_ID));
 
         // Assert
         assertEquals(RESERVATION_ID, thrown.getReservationId());
@@ -678,9 +691,10 @@ class ReservationServiceImplTest {
     void cancelByStudentSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed() {
         // Arrange
         final Reservation pastPending = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.PENDING);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pastPending));
 
         // Act
-        final Reservation cancelled = reservationService.cancelByStudent(pastPending);
+        final Reservation cancelled = reservationService.cancelByStudent(RESERVATION_ID);
 
         // Assert
         assertEquals(RESERVATION_ID, cancelled.getReservationId());
@@ -690,9 +704,10 @@ class ReservationServiceImplTest {
     void cancelByTutorSucceedsForAConfirmedClassThatHasNotHappenedYet() {
         // Arrange
         final Reservation future = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.CONFIRMED);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(future));
 
         // Act
-        final Reservation cancelled = reservationService.cancelByTutor(future);
+        final Reservation cancelled = reservationService.cancelByTutor(RESERVATION_ID);
 
         // Assert
         assertEquals(RESERVATION_ID, cancelled.getReservationId());
@@ -710,11 +725,12 @@ class ReservationServiceImplTest {
     void confirmReservationThrowsWhenTheRowIsNoLongerPendingAtConfirmTime() {
         // Arrange
         final Reservation pending = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.PENDING);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pending));
         when(reservationDao.confirm(pending)).thenReturn(0);
 
         // Act
         final ReservationNotFoundException thrown = assertThrows(ReservationNotFoundException.class,
-                () -> reservationService.confirmReservation(pending));
+                () -> reservationService.confirmReservation(RESERVATION_ID));
 
         // Assert
         assertEquals(RESERVATION_ID, thrown.getReservationId());

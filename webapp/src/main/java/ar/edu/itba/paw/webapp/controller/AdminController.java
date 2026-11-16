@@ -39,7 +39,6 @@ public class AdminController {
     }
 
     @RequestMapping(value = "/admin")
-    @PreAuthorize("hasPermission(null, 'admin', 'admin')")
     public ModelAndView adminPanel(@ModelAttribute final AssignAdminForm form) {
         return new ModelAndView("admin-panel").addObject("assignAdminForm", form);
     }
@@ -50,7 +49,7 @@ public class AdminController {
             final BindingResult errors) {
  
         if (errors.hasErrors()) {
-            new ModelAndView("admin-panel").addObject("assignAdminForm", form);
+            return new ModelAndView("admin-panel").addObject("assignAdminForm", form);
         }
  
         try {
