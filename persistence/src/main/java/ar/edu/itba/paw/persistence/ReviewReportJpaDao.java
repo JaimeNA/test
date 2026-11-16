@@ -1,20 +1,19 @@
 package ar.edu.itba.paw.persistence;
 
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
+
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 
-import java.util.Collections;
-import java.util.Arrays;
-import java.util.Map;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-
+import org.hibernate.query.NativeQuery;
+import org.hibernate.type.OffsetDateTimeType;
+import org.hibernate.type.StandardBasicTypes;
 import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.ReviewReportSummaryDTO;
 import ar.edu.itba.paw.model.ReviewReport;
 import ar.edu.itba.paw.model.Review;
 import ar.edu.itba.paw.model.User;
@@ -36,122 +35,47 @@ public class ReviewReportJpaDao implements ReviewReportDao {
         return report;
     }
 
+    // The grouped rows are all the DAO owns, so there is no second query to
+    // load entities: ReviewService does that "+ 1" for the reviews. The
+    // scalar types are declared because HSQLDB's TIMESTAMPTZ has no
+    // auto-discoverable Hibernate type (same as ReviewJpaDao#scalarQuery).
     @Override
-    public PageDTO<ReviewReport> findAll(int page, int pageSize) {
-        final Number total = (Number) em.createNativeQuery("""
-                    SELECT COUNT(*)
+    @SuppressWarnings("unchecked")
+    public PageDTO<ReviewReportSummaryDTO> findReportedReviews(final int page, final int pageSize) {
+        final NativeQuery<Object[]> query = em.createNativeQuery("""
+                    SELECT review_id AS review_id,
+                           COUNT(DISTINCT reporter_user_id) AS reporter_count,
+                           MAX(created_at) AS last_reported_at
                     FROM review_reports
-                    """)
-                .getSingleResult();
+                    GROUP BY review_id
+                    ORDER BY MAX(created_at) DESC, review_id
+                    """).unwrap(NativeQuery.class);
+        query.addScalar("review_id", StandardBasicTypes.LONG);
+        query.addScalar("reporter_count", StandardBasicTypes.INTEGER);
+        query.addScalar("last_reported_at", OffsetDateTimeType.INSTANCE);
 
-        // 1: only the ids for this page (page is 1-based)
-        @SuppressWarnings("unchecked")
-        final List<Number> rawIds = em.createNativeQuery("""
-                    SELECT review_report_id
-                    FROM review_reports
-                    ORDER BY created_at DESC, review_report_id DESC
-                    """)
+        final List<Object[]> rows = query
                 .setFirstResult((page - 1) * pageSize)
                 .setMaxResults(pageSize)
                 .getResultList();
 
-        if (rawIds.isEmpty()) {
-            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
-        }
-
-        final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
-
-        // +1: load the entities with their review and reporter fetched, restore order via map
-        final Map<Long, ReviewReport> byId = em.createQuery("""
-                    SELECT DISTINCT r FROM ReviewReport r
-                    JOIN FETCH r.review
-                    JOIN FETCH r.reporterUser
-                    WHERE r.reviewReportId IN :ids
-                    """, ReviewReport.class)
-                .setParameter("ids", ids)
-                .getResultList()
-                .stream()
-                .collect(Collectors.toMap(ReviewReport::getReviewReportId, Function.identity()));
-
-        final List<ReviewReport> items = ids.stream()
-                .map(byId::get)
-                .filter(Objects::nonNull)
+        final List<ReviewReportSummaryDTO> items = rows.stream()
+                .map(row -> new ReviewReportSummaryDTO((Long) row[0], (Integer) row[1], (OffsetDateTime) row[2]))
                 .collect(Collectors.toList());
 
-        return new PageDTO<>(items, page, pageSize, total.intValue());
+        return new PageDTO<>(items, page, pageSize, countReportedReviews());
     }
 
     @Override
-    public PageDTO<ReviewReport> findByReporterUserId(long reporterUserId, int page, int pageSize) {
-        final Number total = (Number) em.createNativeQuery("""
-                SELECT COUNT(*)
-                FROM review_reports
-                WHERE reporter_user_id = :reporterUserId
-                """)
-            .setParameter("reporterUserId", reporterUserId)
-            .getSingleResult();
-
-        // 1: only the ids for this page (page is 1-based)
-        @SuppressWarnings("unchecked")
-        final List<Number> rawIds = em.createNativeQuery("""
-                SELECT review_report_id
-                FROM review_reports
-                WHERE reporter_user_id = :reporterUserId
-                ORDER BY created_at DESC, review_report_id DESC
-                """)
-            .setParameter("reporterUserId", reporterUserId)
-            .setFirstResult((page - 1) * pageSize)
-            .setMaxResults(pageSize)
-            .getResultList();
-
-        if (rawIds.isEmpty()) {
-            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
-        }
-
-        final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
-
-        // +1: load the entities with the tutor, its user and its languages fetched, restore order via map
-        final Map<Long, ReviewReport> byId = em.createQuery("""
-                SELECT DISTINCT r FROM ReviewReport r
-                JOIN FETCH r.review
-                JOIN FETCH r.reporterUser
-                WHERE r.reviewReportId IN :ids
-                """, ReviewReport.class)
-            .setParameter("ids", ids)
-            .getResultList()
-            .stream()
-            .collect(Collectors.toMap(ReviewReport::getReviewReportId, Function.identity()));
-
-        final List<ReviewReport> items = ids.stream()
-            .map(byId::get)
-            .filter(Objects::nonNull)
-            .collect(Collectors.toList());
-
-        return new PageDTO<>(items, page, pageSize, total.intValue());
+    public int countReportedReviews() {
+        return ((Number) em.createNativeQuery("SELECT COUNT(DISTINCT review_id) FROM review_reports")
+                .getSingleResult()).intValue();
     }
 
     @Override
-    public boolean reportByUserExists(long reviewId, long reporterUserId) {
-        final long count = em.createQuery(
-                "SELECT COUNT(r) FROM ReviewReport r WHERE r.review.reviewId = :reviewId AND r.reporterUser.userId = :reporterUserId",
-                Long.class).setParameter("reviewId", reviewId)
-                .setParameter("reporterUserId", reporterUserId)
-                .getSingleResult();
-
-        return count > 0;
-    }
-
-    @Override
-    public void deleteByReviewId(long reviewId) {
-        em.createQuery("DELETE FROM ReviewReport WHERE review.reviewId = :reviewId")
-                .setParameter("reviewId", reviewId)
-                .executeUpdate();
-    }
-
-    @Override
-    public void deleteByReporterUserId(long reporterUserId) {
-        em.createQuery("DELETE FROM ReviewReport WHERE reporterUser.userId = :reporterUserId")
-                .setParameter("reporterUserId", reporterUserId)
+    public void deleteByReview(final Review review) {
+        em.createQuery("DELETE FROM ReviewReport WHERE review = :review")
+                .setParameter("review", review)
                 .executeUpdate();
     }
 }

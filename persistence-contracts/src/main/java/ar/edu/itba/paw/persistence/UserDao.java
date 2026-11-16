@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.persistence;
 
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +26,9 @@ public interface UserDao {
     Optional<User> findByEmail(String email);
 
     Optional<User> findById(long id);
+
+    /** The users with the given ids, in no particular order, without their roles; empty for no ids. */
+    List<User> findByIds(Collection<Long> userIds);
 
     /**
      * Updates the editable profile fields; never touches the password.

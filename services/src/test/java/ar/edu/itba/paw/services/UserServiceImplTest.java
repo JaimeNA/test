@@ -20,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Image;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.ProficiencyLevel;
@@ -38,6 +39,7 @@ import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.persistence.UserDao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
@@ -69,6 +71,12 @@ class UserServiceImplTest {
 
     @Mock
     private TokenService tokenService;
+
+    @Mock
+    private EmailService emailService;
+
+    @Mock
+    private NotificationService notificationService;
 
     @InjectMocks
     private UserServiceImpl userService;
@@ -444,5 +452,92 @@ class UserServiceImplTest {
 
         // Assert
         assertEquals(VERIFICATION_TOKEN, thrown.getToken());
+    }
+
+    private static User userWithId(final long id) {
+        return new User(id, "user" + id + "@mail.com", HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
+                OffsetDateTime.now(), true);
+    }
+
+    @Test
+    void findAdminsKeepsTheRoleServiceOrder() {
+        // Arrange
+        when(roleService.findUserIdsByRole(Role.ADMIN, 1, 20))
+                .thenReturn(new PageDTO<>(List.of(5L, 2L), 1, 20, 2));
+        when(userDao.findByIds(List.of(5L, 2L))).thenReturn(List.of(userWithId(2L), userWithId(5L)));
+
+        // Act
+        final PageDTO<User> page = userService.findAdmins(1, 20);
+
+        // Assert
+        assertEquals(List.of(5L, 2L), page.getItems().stream().map(User::getUserId).toList());
+        assertEquals(2, page.getTotalItems());
+    }
+
+    @Test
+    void findAdminsReturnsEmptyPageWhenNobodyHasTheRole() {
+        // Arrange
+        when(roleService.findUserIdsByRole(Role.ADMIN, 1, 20)).thenReturn(new PageDTO<>(List.of(), 1, 20, 0));
+
+        // Act
+        final PageDTO<User> page = userService.findAdmins(1, 20);
+
+        // Assert
+        assertTrue(page.getItems().isEmpty());
+        assertEquals(0, page.getTotalItems());
+    }
+
+    @Test
+    void makeAdminFindsTheUserRegardlessOfEmailCase() {
+        // Arrange
+        when(userDao.findByEmail("ana@mail.com")).thenReturn(Optional.of(userWithId(3L)));
+        when(roleService.findByUser(3L)).thenReturn(EnumSet.of(Role.ADMIN));
+
+        // Act
+        final User result = userService.makeAdmin("  Ana@Mail.com ");
+
+        // Assert
+        assertEquals(3L, result.getUserId());
+    }
+
+    @Test
+    void makeAdminReturnsTheUserWithoutChangesWhenAlreadyAdmin() {
+        // Arrange
+        when(userDao.findByEmail("ana@mail.com")).thenReturn(Optional.of(userWithId(3L)));
+        when(roleService.findByUser(3L)).thenReturn(EnumSet.of(Role.STUDENT, Role.ADMIN));
+
+        // Act
+        final User result = userService.makeAdmin("ana@mail.com");
+
+        // Assert
+        assertEquals(3L, result.getUserId());
+        assertTrue(result.getRoles().contains(Role.ADMIN));
+    }
+
+    @Test
+    void makeAdminReturnsTheUserWithAdminRoleWhenNotYetAdmin() {
+        // Arrange
+        when(userDao.findByEmail("ana@mail.com")).thenReturn(Optional.of(userWithId(3L)));
+        when(roleService.findByUser(3L)).thenReturn(EnumSet.noneOf(Role.class), EnumSet.of(Role.ADMIN));
+
+        // Act
+        final User result = userService.makeAdmin("ana@mail.com");
+
+        // Assert
+        assertEquals(3L, result.getUserId());
+        assertTrue(result.getRoles().contains(Role.ADMIN));
+    }
+
+    @Test
+    void makeAdminThrowsWhenNoAccountHasThatEmail() {
+        // Arrange
+        when(userDao.findByEmail("ghost@mail.com")).thenReturn(Optional.empty());
+
+        // Act
+        final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
+                () -> userService.makeAdmin("ghost@mail.com"));
+
+        // Assert
+        assertEquals("ghost@mail.com", thrown.getEmail());
     }
 }

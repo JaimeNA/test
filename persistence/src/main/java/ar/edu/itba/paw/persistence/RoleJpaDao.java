@@ -10,6 +10,7 @@ import javax.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.Role;
+import ar.edu.itba.paw.model.dto.PageDTO;
 
 /**
  * Sole owner of {@code roles} and {@code user_roles}: reads and writes the
@@ -43,6 +44,9 @@ public class RoleJpaDao implements RoleDao {
                     + "  WHERE ur.user_id = :userId AND ur.role_id = r.role_id"
                     + ")";
 
+    private static final String USER_IDS_FROM_WHERE =
+            "FROM user_roles ur JOIN roles r ON r.role_id = ur.role_id WHERE r.role_name = :roleName";
+
     @PersistenceContext
     private EntityManager em;
 
@@ -56,6 +60,23 @@ public class RoleJpaDao implements RoleDao {
         final Set<Role> roles = EnumSet.noneOf(Role.class);
         authorities.forEach(authority -> roles.add(Role.fromAuthority(authority)));
         return roles;
+    }
+
+    @Override
+    public PageDTO<Long> findUserIdsByRole(final Role role, final int page, final int pageSize) {
+        final Number total = (Number) em.createNativeQuery("SELECT COUNT(*) " + USER_IDS_FROM_WHERE)
+                .setParameter("roleName", role.authority())
+                .getSingleResult();
+
+        @SuppressWarnings("unchecked")
+        final List<Number> ids = em.createNativeQuery(
+                        "SELECT ur.user_id " + USER_IDS_FROM_WHERE + " ORDER BY ur.user_id")
+                .setParameter("roleName", role.authority())
+                .setFirstResult((page - 1) * pageSize)
+                .setMaxResults(pageSize)
+                .getResultList();
+
+        return new PageDTO<>(ids.stream().map(Number::longValue).toList(), page, pageSize, total.intValue());
     }
 
     @Override

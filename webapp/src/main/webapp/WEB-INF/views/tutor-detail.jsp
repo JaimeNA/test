@@ -169,44 +169,6 @@
                             </c:if>
                         </span>
 
-                        <c:if test="${not empty lang.certificateId}">
-
-                            <!-- Allow admins to verify/unverify certificates -->
-                            <sec:authorize access="hasRole('ROLE_ADMIN')">
-
-                                <c:choose>
-                                    <c:when test="${lang.certificateVerified}">
-                                        <c:set var="verificationUrl"
-                                            value="/tutors/${tutor.id}/unverify/${lang.id}" />
-                                        <spring:message
-                                            var="verificationButtonAction"
-                                            code="tutor.detail.cetificate.unverify" />
-                                    </c:when>
-                                    <c:otherwise>
-                                        <c:set var="verificationUrl"
-                                            value="/tutors/${tutor.id}/verify/${lang.id}" />
-                                        <spring:message
-                                            var="verificationButtonAction"
-                                            code="tutor.detail.cetificate.verify" />
-                                    </c:otherwise>
-                                </c:choose>
-
-                                <form method="POST"
-                                    action="<c:url value='${verificationUrl}'/>"
-                                    style="display:inline;">
-
-                                    <input type="hidden"
-                                        name="${_csrf.parameterName}"
-                                        value="${_csrf.token}" />
-
-                                    <button type="submit" class="paw-btn paw-btn-oncolor paw-btn-sm">
-                                        <c:out value="${verificationButtonAction}" />
-                                    </button>
-                                </form>
-
-                            </sec:authorize>
-
-                        </c:if>
                     </c:forEach>
                 </div>
                 <div class="paw-detail-meta">
@@ -364,30 +326,10 @@
                         </div>
                     </c:forEach>
 
-                    <c:if test="${reviews.totalPages > 1}">
-                        <spring:message var="reviewsPaginationAria" code="tutors.paginationAria" htmlEscape="false" />
-                        <nav class="paw-pagination" aria-label="${reviewsPaginationAria}">
-                            <c:choose>
-                                <c:when test="${reviews.hasPrevious}">
-                                    <c:url var="reviewPrevUrl" value="/tutors/${tutor.id}"><c:param name="page" value="${reviews.page - 1}" /></c:url>
-                                    <a class="paw-btn paw-btn-ghost paw-btn-sm" href="${reviewPrevUrl}">&#8592; <spring:message code="tutors.paginationPrev" /></a>
-                                </c:when>
-                                <c:otherwise>
-                                    <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true">&#8592; <spring:message code="tutors.paginationPrev" /></span>
-                                </c:otherwise>
-                            </c:choose>
-                            <span class="paw-pagination-status"><spring:message code="tutors.paginationStatus" arguments="${reviews.page},${reviews.totalPages}" /></span>
-                            <c:choose>
-                                <c:when test="${reviews.hasNext}">
-                                    <c:url var="reviewNextUrl" value="/tutors/${tutor.id}"><c:param name="page" value="${reviews.page + 1}" /></c:url>
-                                    <a class="paw-btn paw-btn-ghost paw-btn-sm" href="${reviewNextUrl}"><spring:message code="tutors.paginationNext" /> &#8594;</a>
-                                </c:when>
-                                <c:otherwise>
-                                    <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true"><spring:message code="tutors.paginationNext" /> &#8594;</span>
-                                </c:otherwise>
-                            </c:choose>
-                        </nav>
-                    </c:if>
+                    <spring:message var="reviewsPaginationAria" code="tutors.paginationAria" htmlEscape="false" />
+                    <c:url var="reviewPrevUrl" value="/tutors/${tutor.id}"><c:param name="page" value="${reviews.page - 1}" /></c:url>
+                    <c:url var="reviewNextUrl" value="/tutors/${tutor.id}"><c:param name="page" value="${reviews.page + 1}" /></c:url>
+                    <ui:pagination page="${reviews}" ariaLabel="${reviewsPaginationAria}" prevUrl="${reviewPrevUrl}" nextUrl="${reviewNextUrl}" />
                 </div>
             </c:if>
         </section>

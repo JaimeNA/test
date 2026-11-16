@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Role;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.persistence.RoleDao;
 
 @Service
@@ -36,5 +37,11 @@ public class RoleServiceImpl implements RoleService {
     @Override
     public void remove(long userId, Role role) {
         roleDao.remove(userId, role);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public PageDTO<Long> findUserIdsByRole(final Role role, final int page, final int pageSize) {
+        return roleDao.findUserIdsByRole(role, page, pageSize);
     }
 }

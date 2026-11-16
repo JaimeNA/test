@@ -29,6 +29,7 @@ import org.thymeleaf.spring5.SpringTemplateEngine;
 
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.Reservation;
+import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.User;
 
 /**
@@ -89,6 +90,24 @@ public class EmailServiceImpl implements EmailService {
             sendHtmlMessage(recipient.getEmail(), subject, htmlBody);
         } catch (MessagingException e) {
             LOGGER.error("Failed to send reservation reminder email to {}", recipient.getEmail(), e);
+        }
+    }
+
+    @Async
+    @Override
+    public void sendCertificateRejectedEmail(final User tutor, final Language language) {
+        final Locale locale = localeOf(tutor);
+        final Context context = new Context(locale);
+        final String languageName = messageSource.getMessage("language." + language.name(), null, locale);
+        context.setVariable("languageName", languageName);
+        context.setVariable("actionUrl", appLink("/tutor/profile/edit"));
+        final String htmlBody = thymeleafTemplateEngine.process("certificate-rejected", context);
+        final String subject = messageSource.getMessage("email.certificateRejected.subject",
+                new Object[] { languageName }, locale);
+        try {
+            sendHtmlMessage(tutor.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send certificate rejected email to {}", tutor.getEmail(), e);
         }
     }
 

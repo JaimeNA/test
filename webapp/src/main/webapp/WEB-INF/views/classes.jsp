@@ -170,6 +170,10 @@
             </c:choose>
         </nav>
     </c:if>
+    <spring:message var="paginationAria" code="myclasses.paginationAria" htmlEscape="false" />
+    <c:set var="prevUrl"><ui:classesLink form='${pageForm}' tab='${activeTab}' page='${activePage.page - 1}' state='${tutorState}'/></c:set>
+    <c:set var="nextUrl"><ui:classesLink form='${pageForm}' tab='${activeTab}' page='${activePage.page + 1}' state='${tutorState}'/></c:set>
+    <ui:pagination page="${activePage}" ariaLabel="${paginationAria}" prevUrl="${prevUrl}" nextUrl="${nextUrl}" />
 
     <%-- One dialog for every destructive action on the page: the JS fills
          its body with the submitting form's data-confirm-message. --%>

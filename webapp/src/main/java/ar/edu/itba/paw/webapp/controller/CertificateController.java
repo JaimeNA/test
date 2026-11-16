@@ -40,8 +40,7 @@ public class CertificateController {
     public ResponseEntity<byte[]> certificate(@PathVariable final long tutorId,
                                               @PathVariable final Language language,
                                               @ModelAttribute("currentUser") final User currentUser) {
-        final Long viewerId = currentUser == null ? null : currentUser.getUserId();
-        final Certificate certificate = tutorService.getCertificate(tutorId, language, viewerId);
+        final Certificate certificate = tutorService.getCertificate(tutorId, language, currentUser);
 
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(certificate.getContentType()))

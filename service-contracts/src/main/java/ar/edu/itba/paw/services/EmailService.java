@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services;
 
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.Reservation;
+import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.User;
 
 public interface EmailService {
@@ -36,6 +37,9 @@ public interface EmailService {
 
     void sendAdminAssignedEmail(
         User recipient);
+
+    /** Tells a tutor that the certificate they uploaded for that language was rejected and removed. */
+    void sendCertificateRejectedEmail(User tutor, Language language);
 
     /**
      * Tells the student their booking request was accepted, with the

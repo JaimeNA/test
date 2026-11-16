@@ -3,6 +3,7 @@ package ar.edu.itba.paw.persistence;
 import java.util.Set;
 
 import ar.edu.itba.paw.model.Role;
+import ar.edu.itba.paw.model.dto.PageDTO;
 
 /**
  * Sole owner of {@code roles} and {@code user_roles}: reads and writes the
@@ -21,4 +22,7 @@ public interface RoleDao {
     void assign(long userId, Role role);
 
     void remove(long userId, Role role);
+
+    /** One page (1-based) of the ids of the users holding {@code role}, ordered by id ascending. */
+    PageDTO<Long> findUserIdsByRole(Role role, int page, int pageSize);
 }

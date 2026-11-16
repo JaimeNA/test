@@ -3,7 +3,6 @@ package ar.edu.itba.paw.webapp.controller;
 import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.validation.BindingResult;
@@ -176,11 +175,10 @@ public class TutorController {
     }
 
     @RequestMapping(value = "/tutors/{id:\\d+}/reviews/{reviewId:\\d+}/delete", method = RequestMethod.POST)
-    @PreAuthorize("hasPermission(#reviewId, 'review', 'admin')")
     public ModelAndView deleteReview(
             @PathVariable("id") final long id,
             @PathVariable("reviewId") final long reviewId) {
-        reviewService.deleteReview(reviewId);
+        reviewService.deleteReview(reviewService.getById(reviewId));
         return new ModelAndView("redirect:/tutors/" + id + "#reviews");
     }
 
@@ -292,34 +290,11 @@ public class TutorController {
     }
 
     @RequestMapping(value = "/tutors/{id:\\d+}/delete", method = RequestMethod.POST)
-    @PreAuthorize("hasPermission(#id, 'tutorProfile', 'admin')")
     public ModelAndView deleteTutor(@PathVariable("id") final long id) {
         tutorService.delete(id);
         return new ModelAndView("redirect:/");
     }
     
-    @RequestMapping(value = "/tutors/{id:\\d+}/verify/{tutorLanguageId:\\d+}", method = RequestMethod.POST)
-    @PreAuthorize("hasPermission(#id, 'tutorProfile', 'admin')")
-    public ModelAndView verifyCertificate(
-        @PathVariable("id") final long id, 
-        @PathVariable("tutorLanguageId") final long tutorLanguageId
-    ) {
-
-        tutorService.setCertificateVerified(id, tutorLanguageId, true);
-        
-        return new ModelAndView("redirect:/tutors/" + id);
-    }
-
-    @RequestMapping(value = "/tutors/{id:\\d+}/unverify/{tutorLanguageId:\\d+}", method = RequestMethod.POST)
-    @PreAuthorize("hasPermission(#id, 'tutorProfile', 'admin')")
-    public ModelAndView unverifyCertificate(
-        @PathVariable("id") final long id, 
-        @PathVariable("tutorLanguageId") final long tutorLanguageId
-    ) {
-        tutorService.setCertificateVerified(id, tutorLanguageId, false);
-        
-        return new ModelAndView("redirect:/tutors/" + id);
-    }
     /**
      * tutor-edit.jsp needs the raw {@link Tutor} too (e.g. its existing photo
      * id: {@code profilePhoto} is an upload-only {@code MultipartFile} and
