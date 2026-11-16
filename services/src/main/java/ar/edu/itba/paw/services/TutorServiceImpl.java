@@ -456,7 +456,11 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional
     @Override
-    public void removeFavorite(final User student, final Tutor tutor) {
+    public void removeFavorite(final User student, final long tutorId) {
+
+        final Tutor tutor = tutorDao.findById(tutorId)
+            .orElseThrow(() -> new TutorNotFoundException(tutorId));
+
         tutorDao.removeFavorite(student, tutor);
         LOGGER.info("Tutor unfavorited: studentId={}, tutorId={}", student.getUserId(), tutor.getId());
     }

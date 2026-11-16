@@ -213,7 +213,7 @@ public class TutorController {
     public ModelAndView unfavorite(
             @PathVariable("id") final long id,
             @ModelAttribute("currentUser") final User currentUser) {
-        tutorService.removeFavorite(currentUser, tutorService.getPublishedById(id));
+        tutorService.removeFavorite(currentUser, id);
         return new ModelAndView("redirect:/tutors/" + id);
     }
 

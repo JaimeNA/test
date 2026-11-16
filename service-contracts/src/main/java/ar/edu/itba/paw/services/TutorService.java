@@ -230,7 +230,7 @@ public interface TutorService {
     void addFavorite(User student, long tutorId);
 
     /** The tutor stops being one of the student's favorites; a no-op if it was not. */
-    void removeFavorite(User student, Tutor tutor);
+    void removeFavorite(User student, long tutorId);
 
     /** Whether the student marked the tutor as favorite. */
     boolean isFavorite(User student, Tutor tutor);
