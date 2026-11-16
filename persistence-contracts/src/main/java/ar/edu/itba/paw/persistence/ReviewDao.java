@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.persistence;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -17,6 +18,9 @@ public interface ReviewDao {
     Optional<Review> findByTutorAndStudent(long tutorId, long studentId);
 
     Optional<Review> findById(long reviewId);
+
+    /** The reviews with those ids, each with its student and its tutor's user loaded; no order guaranteed, absent ids are skipped. */
+    List<Review> findByIds(Collection<Long> reviewIds);
 
     /** A tutor's reviews, most recently edited first. */
     PageDTO<Review> findByTutor(long tutorId, int page, int pageSize);

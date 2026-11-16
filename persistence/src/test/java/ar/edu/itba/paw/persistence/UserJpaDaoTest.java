@@ -4,6 +4,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -482,6 +484,33 @@ class UserJpaDaoTest {
         final List<Map<String, Object>> otherRows = storedLanguages(otherId);
         assertEquals(1, otherRows.size());
         assertEquals("it", otherRows.get(0).get("language_code"));
+    }
+
+    @Test
+    void findByIdsReturnsTheRequestedUsers() {
+        // Arrange
+        final long firstId = insertUser("first@test.com");
+        final long secondId = insertUser("second@test.com");
+        insertUser("third@test.com");
+
+        // Act
+        final List<User> users = userDao.findByIds(List.of(firstId, secondId));
+
+        // Assert
+        assertEquals(Set.of("first@test.com", "second@test.com"),
+                users.stream().map(User::getEmail).collect(Collectors.toSet()));
+    }
+
+    @Test
+    void findByIdsReturnsEmptyForEmptyInput() {
+        // Arrange
+        insertUser("first@test.com");
+
+        // Act
+        final List<User> users = userDao.findByIds(List.of());
+
+        // Assert
+        assertTrue(users.isEmpty());
     }
 
     private long insertUser(final String email) {

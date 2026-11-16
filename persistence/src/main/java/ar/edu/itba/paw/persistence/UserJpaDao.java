@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.persistence;
 
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -47,6 +48,16 @@ public class UserJpaDao implements UserDao {
     @Override
     public Optional<User> findById(final long id) {
         return Optional.ofNullable(em.find(User.class, id));
+    }
+
+    @Override
+    public List<User> findByIds(final Collection<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return List.of();
+        }
+        return em.createQuery("FROM User u WHERE u.userId IN :ids", User.class)
+                .setParameter("ids", userIds)
+                .getResultList();
     }
 
     @Override

@@ -11,11 +11,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -45,6 +47,7 @@ import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
+import ar.edu.itba.paw.model.exceptions.CertificateChangedException;
 import ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException;
 import ar.edu.itba.paw.model.exceptions.CertificateNotFoundException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
@@ -54,6 +57,7 @@ import ar.edu.itba.paw.model.exceptions.SelfFavoriteException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
+import ar.edu.itba.paw.model.exceptions.TutorLanguageNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.persistence.TutorDao;
 
@@ -106,6 +110,9 @@ class TutorServiceImplTest {
 
     @Mock
     private CertificateService certificateService;
+
+    @Mock
+    private EmailService emailService;
 
     @InjectMocks
     private TutorServiceImpl tutorService;
@@ -502,47 +509,127 @@ class TutorServiceImplTest {
         assertEquals(USER_ID, thrown.getTutorId());
     }
 
+    private static User viewer(final long id, final boolean enabled, final Role... roles) {
+        return new User(id, EMAIL, null, NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(),
+                null, null, roles.length == 0 ? EnumSet.noneOf(Role.class) : EnumSet.copyOf(Arrays.asList(roles)),
+                enabled, NotificationPreferences.allEnabled());
+    }
+
+    private static Stream<Arguments> visibleCases() {
+        return Stream.of(
+                Arguments.of(true, null),
+                Arguments.of(true, viewer(OTHER_USER_ID, true)),
+                Arguments.of(false, viewer(USER_ID, true, Role.TUTOR)),
+                Arguments.of(false, viewer(OTHER_USER_ID, true, Role.ADMIN)));
+    }
+
+    private static Stream<Arguments> hiddenCases() {
+        return Stream.of(
+                Arguments.of((Object) null),
+                Arguments.of(viewer(OTHER_USER_ID, true, Role.STUDENT)),
+                Arguments.of(viewer(OTHER_USER_ID, false, Role.ADMIN)));
+    }
+
     @ParameterizedTest
-    @NullSource
-    @ValueSource(longs = { OTHER_USER_ID, USER_ID })
-    void getVisibleByIdShowsAPublishedProfileToAnyViewer(final Long viewerId) {
+    @MethodSource("visibleCases")
+    void getVisibleByIdReturnsTheProfileWhenTheViewerMaySeeIt(final boolean published, final User viewer) {
         // Arrange
-        final Tutor tutor = publishedTutor();
+        final Tutor tutor = Tutor.builder(USER_ID).published(published).build();
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(tutor));
 
         // Act
-        final Tutor found = tutorService.getVisibleById(USER_ID, viewerId);
+        final Tutor found = tutorService.getVisibleById(USER_ID, viewer);
 
         // Assert
         assertEquals(tutor, found);
     }
 
-    @Test
-    void getVisibleByIdShowsAPausedProfileToItsOwnTutor() {
-        // Arrange
-        final Tutor paused = pausedTutor();
-        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(paused));
-
-        // Act
-        final Tutor found = tutorService.getVisibleById(USER_ID, USER_ID);
-
-        // Assert
-        assertEquals(paused, found);
-    }
-
     @ParameterizedTest
-    @NullSource
-    @ValueSource(longs = OTHER_USER_ID)
-    void getVisibleByIdHidesAPausedProfileFromAnyoneElse(final Long viewerId) {
+    @MethodSource("hiddenCases")
+    void getVisibleByIdHidesAPausedProfileFromWhoeverMayNotSeeIt(final User viewer) {
         // Arrange
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(pausedTutor()));
 
         // Act
         final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
-                () -> tutorService.getVisibleById(USER_ID, viewerId));
+                () -> tutorService.getVisibleById(USER_ID, viewer));
 
         // Assert
         assertEquals(USER_ID, thrown.getTutorId());
+    }
+
+    @Test
+    void getLanguageByIdThrowsWhenMissing() {
+        // Arrange
+        when(tutorDao.findLanguageById(LANGUAGE_ROW_ID)).thenReturn(Optional.empty());
+
+        // Act
+        final TutorLanguageNotFoundException thrown = assertThrows(TutorLanguageNotFoundException.class,
+                () -> tutorService.getLanguageById(LANGUAGE_ROW_ID));
+
+        // Assert
+        assertEquals(LANGUAGE_ROW_ID, thrown.getTutorLanguageId());
+    }
+
+    private static final long LANGUAGE_ROW_ID = 7L;
+    private static final long REVIEWED_CERTIFICATE_ID = 5L;
+
+    private static TutorLanguage englishWithCertificate(final Long certificateId) {
+        return new TutorLanguage(LANGUAGE_ROW_ID, USER_ID, Language.EN, ProficiencyLevel.B1,
+                ProficiencyLevel.C1, new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY, certificateId, false);
+    }
+
+    private void review(final boolean verify, final TutorLanguage language, final long reviewedCertificateId) {
+        if (verify) {
+            tutorService.verifyCertificate(language, reviewedCertificateId);
+        } else {
+            tutorService.rejectCertificate(language, reviewedCertificateId);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void certificateReviewThrowsWhenLanguageHasNoCertificate(final boolean verify) {
+        // Arrange
+        final TutorLanguage language = englishWithCertificate(null);
+        when(tutorDao.findLanguageByIdForUpdate(LANGUAGE_ROW_ID)).thenReturn(Optional.of(language));
+
+        // Act
+        final CertificateNotFoundException thrown = assertThrows(CertificateNotFoundException.class,
+                () -> review(verify, language, REVIEWED_CERTIFICATE_ID));
+
+        // Assert
+        assertEquals(USER_ID, thrown.getTutorId());
+        assertEquals(Language.EN, thrown.getLanguage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void certificateReviewThrowsWhenCertificateWasReplaced(final boolean verify) {
+        // Arrange
+        final TutorLanguage language = englishWithCertificate(9L);
+        when(tutorDao.findLanguageByIdForUpdate(LANGUAGE_ROW_ID)).thenReturn(Optional.of(language));
+
+        // Act
+        final CertificateChangedException thrown = assertThrows(CertificateChangedException.class,
+                () -> review(verify, language, REVIEWED_CERTIFICATE_ID));
+
+        // Assert
+        assertEquals(LANGUAGE_ROW_ID, thrown.getTutorLanguageId());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void certificateReviewThrowsWhenLanguageIsGone(final boolean verify) {
+        // Arrange
+        when(tutorDao.findLanguageByIdForUpdate(LANGUAGE_ROW_ID)).thenReturn(Optional.empty());
+
+        // Act
+        final TutorLanguageNotFoundException thrown = assertThrows(TutorLanguageNotFoundException.class,
+                () -> review(verify, englishWithCertificate(REVIEWED_CERTIFICATE_ID), REVIEWED_CERTIFICATE_ID));
+
+        // Assert
+        assertEquals(LANGUAGE_ROW_ID, thrown.getTutorLanguageId());
     }
 
     @Test
@@ -961,7 +1048,7 @@ class TutorServiceImplTest {
         when(certificateService.findById(CERTIFICATE_ID)).thenReturn(Optional.of(certificate));
 
         // Act
-        final Certificate found = tutorService.getCertificate(USER_ID, Language.EN, USER_ID);
+        final Certificate found = tutorService.getCertificate(USER_ID, Language.EN, viewer(USER_ID, true));
 
         // Assert
         assertEquals(certificate, found);
@@ -975,7 +1062,7 @@ class TutorServiceImplTest {
 
         // Act
         final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
-                () -> tutorService.getCertificate(USER_ID, Language.EN, OTHER_USER_ID));
+                () -> tutorService.getCertificate(USER_ID, Language.EN, viewer(OTHER_USER_ID, true)));
 
         // Assert
         assertEquals(USER_ID, thrown.getTutorId());

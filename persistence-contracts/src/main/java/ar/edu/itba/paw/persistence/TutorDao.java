@@ -12,6 +12,7 @@ import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
+import ar.edu.itba.paw.model.dto.PendingCertificateDTO;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
@@ -79,6 +80,25 @@ public interface TutorDao {
 
     /** The language stays offered, without a certificate. */
     void removeCertificate(TutorLanguage language);
+
+    /** The certificate on file backs the language's stated levels. */
+    void verifyCertificate(TutorLanguage language);
+
+    /** The offered language with that id, or empty if there is none. */
+    Optional<TutorLanguage> findLanguageById(long tutorLanguageId);
+
+    /** Same as {@link #findLanguageById}, locking the row until the end of the transaction. */
+    Optional<TutorLanguage> findLanguageByIdForUpdate(long tutorLanguageId);
+
+    /**
+     * Page of the certificates not yet verified, oldest first, whether their
+     * tutor is published or paused. Each item comes with its tutor, with user
+     * and languages.
+     */
+    PageDTO<PendingCertificateDTO> findPendingCertificates(int page, int pageSize);
+
+    /** How many certificates {@link #findPendingCertificates} lists in total. */
+    int countPendingCertificates();
 
     /**
      * Replaces the current weekly availability with the given slots. Unlike

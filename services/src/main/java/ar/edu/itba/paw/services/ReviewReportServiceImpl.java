@@ -1,41 +1,38 @@
 package ar.edu.itba.paw.services;
 
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.Optional;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.stereotype.Service;
-
-import ar.edu.itba.paw.model.ReviewReport;
 import ar.edu.itba.paw.model.Review;
-import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.ReviewReport;
 import ar.edu.itba.paw.model.dto.PageDTO;
-import ar.edu.itba.paw.model.exceptions.ReviewNotFoundException;
-import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
+import ar.edu.itba.paw.model.dto.ReportedReviewDTO;
+import ar.edu.itba.paw.model.dto.ReviewReportSummaryDTO;
 import ar.edu.itba.paw.persistence.ReviewReportDao;
 
 @Service
 public class ReviewReportServiceImpl implements ReviewReportService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(ReviewReportServiceImpl.class);
+
     private final ReviewReportDao reviewReportDao;
     private final ReviewService reviewService;
-    // TODO: Maybe send an email notifying the admin
-    //private final EmailService emailService;
-    private final UserService userService;
 
     @Autowired
     public ReviewReportServiceImpl(
-        final ReviewReportDao reviewReportDao, 
-        final ReviewService reviewService,
-        final UserService userService) {
+        final ReviewReportDao reviewReportDao,
+        final ReviewService reviewService) {
 
         this.reviewReportDao = reviewReportDao;
         this.reviewService = reviewService;
-        this.userService = userService;
     }
 
     @Override
@@ -46,31 +43,35 @@ public class ReviewReportServiceImpl implements ReviewReportService {
 
     @Override
     @Transactional(readOnly = true)
-    public boolean hasReportedReview(long reviewId, long reporterUserId) {
-        return reviewReportDao.reportByUserExists(reviewId, reporterUserId);
+    public PageDTO<ReportedReviewDTO> findReportedReviews(final int page, final int pageSize) {
+        final PageDTO<ReviewReportSummaryDTO> summaries = reviewReportDao.findReportedReviews(page, pageSize);
+        if (summaries.isEmpty()) {
+            return new PageDTO<>(List.of(), summaries.getPage(), summaries.getPageSize(), summaries.getTotalItems());
+        }
+
+        final Map<Long, Review> reviewsById = reviewService
+                .findByIds(summaries.getItems().stream().map(ReviewReportSummaryDTO::getReviewId).toList())
+                .stream()
+                .collect(Collectors.toMap(Review::getReviewId, Function.identity()));
+
+        final List<ReportedReviewDTO> items = summaries.getItems().stream()
+                .filter(summary -> reviewsById.containsKey(summary.getReviewId()))
+                .map(summary -> new ReportedReviewDTO(
+                        reviewsById.get(summary.getReviewId()), summary.getReporterCount(), summary.getLastReportedAt()))
+                .toList();
+        return new PageDTO<>(items, summaries.getPage(), summaries.getPageSize(), summaries.getTotalItems());
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageDTO<ReviewReport> findByReporterUserId(long reporterUserId, int page, int pageSize) {
-        return reviewReportDao.findByReporterUserId(reporterUserId, page, pageSize);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public PageDTO<ReviewReport> findAll(int page, int pageSize) {
-        return reviewReportDao.findAll(page, pageSize);
+    public int countReportedReviews() {
+        return reviewReportDao.countReportedReviews();
     }
 
     @Override
     @Transactional
-    public void deleteByReviewId(long reviewId) {
-        reviewReportDao.deleteByReviewId(reviewId);
-    }
-
-    @Override
-    @Transactional
-    public void deleteByReporterUserId(long reporterUserId) {
-        reviewReportDao.deleteByReporterUserId(reporterUserId);
+    public void dismiss(final Review review) {
+        reviewReportDao.deleteByReview(review);
+        LOGGER.info("Reports dismissed: reviewId={}", review.getReviewId());
     }
 }

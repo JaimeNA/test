@@ -14,6 +14,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
+import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
 import javax.persistence.Query;
 
@@ -28,6 +29,7 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.PendingCertificateDTO;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
@@ -118,6 +120,10 @@ public class TutorJpaDao implements TutorDao {
             + " LEFT JOIN FETCH t.categories"
             + " WHERE t.id IN :ids";
 
+    /** The certificates waiting for review: shared by the page of ids and the count. */
+    private static final String PENDING_CERTIFICATES =
+            " FROM tutor_languages WHERE certificate_id IS NOT NULL AND certificate_verified = FALSE";
+
     @PersistenceContext
     private EntityManager em;
 
@@ -194,6 +200,64 @@ public class TutorJpaDao implements TutorDao {
     @Override
     public void removeCertificate(final TutorLanguage language) {
         language.removeCertificate();
+    }
+
+    @Override
+    public void verifyCertificate(final TutorLanguage language) {
+        language.verifyCertificate();
+    }
+
+    @Override
+    public Optional<TutorLanguage> findLanguageById(final long tutorLanguageId) {
+        return Optional.ofNullable(em.find(TutorLanguage.class, tutorLanguageId));
+    }
+
+    @Override
+    public Optional<TutorLanguage> findLanguageByIdForUpdate(final long tutorLanguageId) {
+        return Optional.ofNullable(em.find(TutorLanguage.class, tutorLanguageId, LockModeType.PESSIMISTIC_WRITE));
+    }
+
+    @Override
+    public PageDTO<PendingCertificateDTO> findPendingCertificates(final int page, final int pageSize) {
+        final int totalItems = countPendingCertificates();
+
+        // 1 + 1 queries: the language ids of the page first...
+        final List<?> rows = em.createNativeQuery("SELECT tutor_language_id" + PENDING_CERTIFICATES
+                + " ORDER BY certificate_id, tutor_language_id")
+                .setFirstResult((page - 1) * pageSize)
+                .setMaxResults(pageSize)
+                .getResultList();
+        final List<Long> ids = rows.stream()
+                .map(id -> ((Number) id).longValue())
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return new PageDTO<>(Collections.emptyList(), page, pageSize, totalItems);
+        }
+
+        // ...then the languages and their tutors, in that same order.
+        final Map<Long, TutorLanguage> languagesById = em.createQuery(
+                "SELECT l FROM TutorLanguage l WHERE l.id IN :ids", TutorLanguage.class)
+                .setParameter("ids", ids)
+                .getResultList().stream()
+                .collect(Collectors.toMap(TutorLanguage::getId, Function.identity()));
+        final List<Long> tutorIds = languagesById.values().stream()
+                .map(TutorLanguage::getTutorId)
+                .distinct()
+                .collect(Collectors.toList());
+        final Map<Long, Tutor> tutorsById = findByIdsInOrder(tutorIds).stream()
+                .collect(Collectors.toMap(Tutor::getId, Function.identity()));
+
+        final List<PendingCertificateDTO> items = ids.stream()
+                .map(languagesById::get)
+                .map(language -> new PendingCertificateDTO(tutorsById.get(language.getTutorId()), language))
+                .collect(Collectors.toList());
+        return new PageDTO<>(items, page, pageSize, totalItems);
+    }
+
+    @Override
+    public int countPendingCertificates() {
+        return ((Number) em.createNativeQuery("SELECT COUNT(*)" + PENDING_CERTIFICATES)
+                .getSingleResult()).intValue();
     }
 
     @Override

@@ -2,7 +2,6 @@ package ar.edu.itba.paw.persistence;
 
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.Optional;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -14,10 +13,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.dto.PageDTO;
-import ar.edu.itba.paw.model.ReviewReport;
+import ar.edu.itba.paw.model.dto.ReviewReportSummaryDTO;
 import ar.edu.itba.paw.model.Review;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Tutor;
@@ -83,14 +83,18 @@ class ReviewReportJpaDaoTest {
     }
 
     @Test
-    void findAllReturnsAllReports() {
+    void findReportedReviewsGroupsReportsByReview() {
         // Arrange
-        final long otherUserId = insertUser("other@test.com", "other");
+        final long reviewB = insertReview(tutor.getId(), insertUser("b@test.com", "b"), 3, "B");
+        final long u1 = insertUser("u1@test.com", "u1");
+        final long u2 = insertUser("u2@test.com", "u2");
         insertReviewReport(review.getReviewId(), student.getUserId());
-        insertReviewReport(review.getReviewId(), otherUserId);
+        insertReviewReport(review.getReviewId(), u1);
+        insertReviewReport(review.getReviewId(), u2);
+        insertReviewReport(reviewB, u1);
 
         // Act
-        final PageDTO<ReviewReport> page = reviewReportDao.findAll(1, 10);
+        final PageDTO<ReviewReportSummaryDTO> page = reviewReportDao.findReportedReviews(1, 10);
 
         // Assert
         assertEquals(2, page.getItems().size());
@@ -98,68 +102,105 @@ class ReviewReportJpaDaoTest {
     }
 
     @Test
-    void findByReporterUserIdReturnsOnlyThatUsersReports() {
+    void findReportedReviewsCountsDistinctReporters() {
         // Arrange
-        final long otherUserId = insertUser("other@test.com", "other");
+        final long other = insertUser("other@test.com", "other");
         insertReviewReport(review.getReviewId(), student.getUserId());
-        insertReviewReport(review.getReviewId(), otherUserId);
+        insertReviewReport(review.getReviewId(), student.getUserId());
+        insertReviewReport(review.getReviewId(), other);
 
         // Act
-        final PageDTO<ReviewReport> page =
-                reviewReportDao.findByReporterUserId(student.getUserId(), 1, 10);
+        final PageDTO<ReviewReportSummaryDTO> page = reviewReportDao.findReportedReviews(1, 10);
 
         // Assert
         assertEquals(1, page.getItems().size());
-        assertEquals(1, page.getTotalItems());
+        assertEquals(2, page.getItems().get(0).getReporterCount());
     }
 
     @Test
-    void reportByUserExistsReturnsTrueWhenReported() {
+    void findReportedReviewsOrdersByLatestReportFirst() {
         // Arrange
-        insertReviewReport(review.getReviewId(), student.getUserId());
+        final long reviewB = insertReview(tutor.getId(), insertUser("b@test.com", "b"), 3, "B");
+        insertReviewReportAt(review.getReviewId(), student.getUserId(), "2026-01-10T00:00:00Z");
+        insertReviewReportAt(reviewB, student.getUserId(), "2026-01-20T00:00:00Z");
 
         // Act
-        final boolean exists = reviewReportDao.reportByUserExists(review.getReviewId(), student.getUserId());
+        final PageDTO<ReviewReportSummaryDTO> page = reviewReportDao.findReportedReviews(1, 10);
 
         // Assert
-        assertTrue(exists);
+        assertEquals(reviewB, page.getItems().get(0).getReviewId());
+        assertEquals(review.getReviewId(), page.getItems().get(1).getReviewId());
+        assertEquals(Instant.parse("2026-01-20T00:00:00Z"), page.getItems().get(0).getLastReportedAt().toInstant());
     }
 
     @Test
-    void deleteByReviewIdRemovesAllReportsOfThatReview() {
+    void findReportedReviewsBreaksTiesByReviewId() {
         // Arrange
-        final long otherUserId = insertUser("other@test.com", "other");
-        insertReviewReport(review.getReviewId(), student.getUserId());
-        insertReviewReport(review.getReviewId(), otherUserId);
+        final long reviewB = insertReview(tutor.getId(), insertUser("b@test.com", "b"), 3, "B");
+        insertReviewReportAt(reviewB, student.getUserId(), "2026-01-10T00:00:00Z");
+        insertReviewReportAt(review.getReviewId(), student.getUserId(), "2026-01-10T00:00:00Z");
 
         // Act
-        reviewReportDao.deleteByReviewId(review.getReviewId());
+        final PageDTO<ReviewReportSummaryDTO> page = reviewReportDao.findReportedReviews(1, 10);
+
+        // Assert
+        assertTrue(review.getReviewId() < reviewB);
+        assertEquals(review.getReviewId(), page.getItems().get(0).getReviewId());
+        assertEquals(reviewB, page.getItems().get(1).getReviewId());
+    }
+
+    @Test
+    void findReportedReviewsPaginates() {
+        // Arrange
+        final long reviewB = insertReview(tutor.getId(), insertUser("b@test.com", "b"), 3, "B");
+        final long reviewC = insertReview(tutor.getId(), insertUser("c@test.com", "c"), 3, "C");
+        insertReviewReport(review.getReviewId(), student.getUserId());
+        insertReviewReport(reviewB, student.getUserId());
+        insertReviewReport(reviewC, student.getUserId());
+
+        // Act
+        final PageDTO<ReviewReportSummaryDTO> page = reviewReportDao.findReportedReviews(2, 2);
+
+        // Assert
+        assertEquals(1, page.getItems().size());
+        assertEquals(3, page.getTotalItems());
+    }
+
+    @Test
+    void countReportedReviewsCountsReviewsNotReports() {
+        // Arrange
+        final long reviewB = insertReview(tutor.getId(), insertUser("b@test.com", "b"), 3, "B");
+        final long other = insertUser("other@test.com", "other");
+        insertReviewReport(review.getReviewId(), student.getUserId());
+        insertReviewReport(review.getReviewId(), other);
+        insertReviewReport(reviewB, student.getUserId());
+        insertReviewReport(reviewB, other);
+
+        // Act
+        final int count = reviewReportDao.countReportedReviews();
+
+        // Assert
+        assertEquals(2, count);
+    }
+
+    @Test
+    void deleteByReviewRemovesAllItsReports() {
+        // Arrange
+        final long reviewB = insertReview(tutor.getId(), insertUser("b@test.com", "b"), 3, "B");
+        final long other = insertUser("other@test.com", "other");
+        insertReviewReport(review.getReviewId(), student.getUserId());
+        insertReviewReport(review.getReviewId(), other);
+        insertReviewReport(reviewB, other);
+
+        // Act
+        reviewReportDao.deleteByReview(review);
 
         // Assert
         em.flush();
-        assertEquals(0, jdbcTemplate.getJdbcOperations().queryForObject(
-                "SELECT COUNT(*) FROM review_reports WHERE review_id = ?",
-                Integer.class, review.getReviewId()));
-    }
-
-    @Test
-    void deleteByReporterUserIdRemovesOnlyThatUsersReports() {
-        // Arrange
-        final long otherUserId = insertUser("other@test.com", "other");
-        insertReviewReport(review.getReviewId(), student.getUserId());
-        insertReviewReport(review.getReviewId(), otherUserId);
-
-        // Act
-        reviewReportDao.deleteByReporterUserId(student.getUserId());
-
-        // Assert
-        em.flush();
-        assertEquals(0, jdbcTemplate.getJdbcOperations().queryForObject(
-                "SELECT COUNT(*) FROM review_reports WHERE reporter_user_id = ?",
-                Integer.class, student.getUserId()));
-        assertEquals(1, jdbcTemplate.getJdbcOperations().queryForObject(
-                "SELECT COUNT(*) FROM review_reports WHERE reporter_user_id = ?",
-                Integer.class, otherUserId));
+        assertEquals(0, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate.getJdbcTemplate(),
+                "review_reports", "review_id = " + review.getReviewId()));
+        assertEquals(1, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate.getJdbcTemplate(),
+                "review_reports", "review_id = " + reviewB));
     }
 
     // --- fixture helpers (raw SQL only) ---
@@ -180,6 +221,12 @@ class ReviewReportJpaDaoTest {
         jdbcTemplate.getJdbcOperations().update(
                 "INSERT INTO review_reports (review_id, reporter_user_id) VALUES (?, ?)",
                 reviewId, reporterUserId);
+    }
+
+    private void insertReviewReportAt(final long reviewId, final long reporterUserId, final String createdAtIso) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO review_reports (review_id, reporter_user_id, created_at) VALUES (?, ?, ?)",
+                reviewId, reporterUserId, Timestamp.from(Instant.parse(createdAtIso)));
     }
 
     private long insertReview(final long forTutorId, final long forStudentId, final int rating, final String comment) {
