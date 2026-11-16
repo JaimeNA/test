@@ -101,8 +101,11 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Transactional(readOnly = true)
     @Override
-    public PageDTO<Review> getReviewsNotReportedByUser(long tutorId, long userId, int page, int pageSize) {
-        return reviewDao.findByTutorNotReportedByUser(tutorId, userId, page, pageSize);
+    public PageDTO<Review> getVisibleById(long tutorId, Long viewerId, int page, int pageSize) {
+        // If the viewer exists, don't show the reported reviews
+        return viewerId == null ? 
+            reviewDao.findByTutor(tutorId, page, pageSize) :
+            reviewDao.findByTutorNotReportedByUser(tutorId, viewerId, page, pageSize);
     }
 
     @Transactional(readOnly = true)

@@ -105,9 +105,7 @@ class TutorDetailView {
                 && tutorService.isFavorite(viewer, tutor);
 
         // If the user is logged in, don't show the reported reviews
-        final PageDTO<Review> reviews = viewer == null ? 
-            reviewService.getReviews(tutorId, reviewPage, REVIEWS_PAGE_SIZE) :
-            reviewService.getReviewsNotReportedByUser(tutorId, viewerId, reviewPage, REVIEWS_PAGE_SIZE);
+        final PageDTO<Review> reviews = reviewService.getVisibleById(tutorId, viewerId, reviewPage, REVIEWS_PAGE_SIZE);
 
         return new ModelAndView(VIEW_NAME)
                 .addObject("tutor", tutor)
