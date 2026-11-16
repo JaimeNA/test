@@ -64,10 +64,15 @@ public class ClassesController {
 
         final PageDTO<RecurringReservation> studentRecurringClasses =
                 recurringReservationService.getByStudent(
-                        currentUser, 1, 50);
+                        currentUser,
+                        pageForm.getStudentRecurringPage(),
+                        pageForm.getStudentRecurringPageSize());
+
         final PageDTO<RecurringReservation> tutorRecurringClasses =
                 recurringReservationService.getByTutor(
-                        currentUser, 1, 50);
+                        currentUser,
+                        pageForm.getTutorRecurringPage(),
+                        pageForm.getTutorRecurringPageSize());
 
         final Map<Long, List<Reservation>> recurringConflicts =
                 recurringReservationService.getPendingConflictsForTutor(currentUser, null);

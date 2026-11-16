@@ -14,6 +14,7 @@
 <c:set var="titleKey" value="${activeTab == 'TUTOR' ? 'classes.pageTitle.tutor' : 'classes.pageTitle.student'}" />
 <c:set var="activePage" value="${activeTab == 'TUTOR' ? tutorClasses : studentClasses}" />
 <c:set var="activeRecurringClasses" value="${activeTab == 'TUTOR' ? tutorRecurringClasses : studentRecurringClasses}" />
+<c:set var="activeRecurringPage" value="${activeRecurringClasses}" />
 
 <spring:message var="pageTitle" code="${titleKey}" htmlEscape="false" />
 <ui:pageHead title="${pageTitle}" />
@@ -46,26 +47,88 @@
 
     <c:if test="${not empty activeRecurringClasses and not empty activeRecurringClasses.items}">
         <div class="paw-section" style="margin-bottom: 2rem;">
-            <h2 class="paw-heading paw-heading-2" style="font-size: 1.25rem; font-weight: 600; margin-bottom: 1rem;">
+            <h2 class="paw-heading paw-heading-2"
+                style="font-size: 1.25rem; font-weight: 600; margin-bottom: 1rem;">
                 <spring:message code="myclasses.recurring.title" />
             </h2>
-            <ui:recurringClassesList rows="${activeRecurringClasses.items}" tutorSide="${activeTab == 'TUTOR' and isTutor}" recurringConflicts="${recurringConflicts}" />
+
+            <ui:recurringClassesList
+                rows="${activeRecurringClasses.items}"
+                tutorSide="${activeTab == 'TUTOR' and isTutor}"
+                recurringConflicts="${recurringConflicts}" />
+
+            <c:if test="${activeRecurringPage.totalPages > 1}">
+                <spring:message var="paginationAria"
+                                code="myclasses.paginationAria"
+                                htmlEscape="false" />
+
+                <nav class="paw-pagination" aria-label="${paginationAria}">
+                    <c:choose>
+                        <c:when test="${activeRecurringPage.hasPrevious}">
+                            <a class="paw-btn paw-btn-ghost paw-btn-sm"
+                                href="<ui:classesLink
+                                    form='${pageForm}'
+                                    tab='${activeTab}'
+                                    page='${activeRecurringPage.page - 1}'
+                                    recurring='true'
+                                    state='${tutorState}'/>">
+                                &#8592; <spring:message code="myclasses.paginationPrev" />
+                            </a>
+                        </c:when>
+                        <c:otherwise>
+                            <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled"
+                                aria-disabled="true">
+                                &#8592; <spring:message code="myclasses.paginationPrev" />
+                            </span>
+                        </c:otherwise>
+                    </c:choose>
+
+                    <span class="paw-pagination-status">
+                        <spring:message code="myclasses.paginationStatus"
+                                        arguments="${activeRecurringPage.page},${activeRecurringPage.totalPages}" />
+                    </span>
+
+                    <c:choose>
+                        <c:when test="${activeRecurringPage.hasNext}">
+
+                            <a class="paw-btn paw-btn-ghost paw-btn-sm"
+                                href="<ui:classesLink
+                                    form='${pageForm}'
+                                    tab='${activeTab}'
+                                    page='${activeRecurringPage.page + 1}'
+                                    recurring='true'
+                                    state='${tutorState}'/>">
+                                <spring:message code="myclasses.paginationNext" /> &#8594;
+                            </a>
+                        </c:when>
+                        <c:otherwise>
+                            <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled"
+                                aria-disabled="true">
+                                <spring:message code="myclasses.paginationNext" /> &#8594;
+                            </span>
+                        </c:otherwise>
+                    </c:choose>
+                </nav>
+            </c:if>
         </div>
-        <c:if test="${not empty activePage.items}">
-            <h2 class="paw-heading paw-heading-2" style="font-size: 1.25rem; font-weight: 600; margin-bottom: 1rem;">
-                <spring:message code="myclasses.single.title" />
-            </h2>
-        </c:if>
     </c:if>
 
     <c:choose>
         <c:when test="${activeTab == 'TUTOR' and isTutor}">
-            <ui:classesList rows="${tutorClasses.items}" totalItems="${tutorClasses.totalItems}"
-                            form="${pageForm}" tab="${activeTab}" tutorSide="true" stateFilter="${tutorState}" />
+            <ui:classesList
+                rows="${tutorClasses.items}"
+                totalItems="${tutorClasses.totalItems}"
+                form="${pageForm}"
+                tab="${activeTab}"
+                tutorSide="true"
+                stateFilter="${tutorState}" />
         </c:when>
         <c:otherwise>
-            <ui:classesList rows="${studentClasses.items}" totalItems="${studentClasses.totalItems}"
-                            form="${pageForm}" tab="${activeTab}" />
+            <ui:classesList
+                rows="${studentClasses.items}"
+                totalItems="${studentClasses.totalItems}"
+                form="${pageForm}"
+                tab="${activeTab}" />
         </c:otherwise>
     </c:choose>
 
@@ -74,7 +137,14 @@
         <nav class="paw-pagination" aria-label="${paginationAria}">
             <c:choose>
                 <c:when test="${activePage.hasPrevious}">
-                    <a class="paw-btn paw-btn-ghost paw-btn-sm" href="<ui:classesLink form='${pageForm}' tab='${activeTab}' page='${activePage.page - 1}' state='${tutorState}'/>">&#8592; <spring:message code="myclasses.paginationPrev" /></a>
+                    <a class="paw-btn paw-btn-ghost paw-btn-sm"
+                        href="<ui:classesLink
+                            form='${pageForm}'
+                            tab='${activeTab}'
+                            page='${activePage.page - 1}'
+                            state='${tutorState}'/>">
+                        &#8592; <spring:message code="myclasses.paginationPrev" />
+                    </a>
                 </c:when>
                 <c:otherwise>
                     <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true">&#8592; <spring:message code="myclasses.paginationPrev" /></span>
@@ -85,7 +155,14 @@
 
             <c:choose>
                 <c:when test="${activePage.hasNext}">
-                    <a class="paw-btn paw-btn-ghost paw-btn-sm" href="<ui:classesLink form='${pageForm}' tab='${activeTab}' page='${activePage.page + 1}' state='${tutorState}'/>"><spring:message code="myclasses.paginationNext" /> &#8594;</a>
+                    <a class="paw-btn paw-btn-ghost paw-btn-sm"
+                        href="<ui:classesLink
+                            form='${pageForm}'
+                            tab='${activeTab}'
+                            page='${activePage.page + 1}'
+                            state='${tutorState}'/>">
+                        <spring:message code="myclasses.paginationNext" /> &#8594;
+                    </a>
                 </c:when>
                 <c:otherwise>
                     <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true"><spring:message code="myclasses.paginationNext" /> &#8594;</span>

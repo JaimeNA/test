@@ -10,7 +10,6 @@
              description="true for the tutor's side (accepts/declines), false/absent for the student's" %>
 <%@ attribute name="zone" required="false" rtexprvalue="true" type="java.time.ZoneId"
              description="viewer zone; defaults to currentUser.timezone" %>
-
 <%@ attribute name="recurringConflicts" required="false" rtexprvalue="true" type="java.util.Map"
              description="map of recurringReservationId to list of conflicting single Reservation" %>
 
