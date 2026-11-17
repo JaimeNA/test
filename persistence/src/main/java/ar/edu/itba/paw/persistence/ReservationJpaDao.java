@@ -242,36 +242,58 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
-    public List<Reservation> findByUserBetween(final User user, final OffsetDateTime from,
-                                               final OffsetDateTime to, final ReservationState state,
-                                               final CalendarRole role) {
-        final StringBuilder jpql = new StringBuilder(
-                "SELECT r FROM Reservation r "
-                + "JOIN FETCH r.tutor t "
-                + "JOIN FETCH t.user "
-                + "JOIN FETCH r.student s "
-                + "WHERE r.timeStart >= :from AND r.timeStart < :to AND r.state IN :states");
-        if (role == CalendarRole.TUTOR) {
-            jpql.append(" AND t.id = :userId");
-        } else if (role == CalendarRole.STUDENT) {
-            jpql.append(" AND s.userId = :userId");
-        } else {
-            jpql.append(" AND (t.id = :userId OR s.userId = :userId)");
-        }
-        if (state != null) {
-            jpql.append(" AND r.state = :state");
-        }
-        jpql.append(" ORDER BY r.timeStart ASC, r.reservationId ASC");
+    public PageDTO<Reservation> findByUserBetween(final User user, final OffsetDateTime from,
+                                                  final OffsetDateTime to, final ReservationState state,
+                                                  final CalendarRole role, final int page, final int pageSize) {
+        final String where = userBetweenWhereClause(role, state);
+        final Number total = (Number) bindUserBetweenParams(
+                em.createNativeQuery("SELECT COUNT(*) FROM reservations " + where),
+                user.getUserId(), from, to, state)
+                .getSingleResult();
 
-        final TypedQuery<Reservation> query = em.createQuery(jpql.toString(), Reservation.class)
-                .setParameter("from", from)
-                .setParameter("to", to)
-                .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
-                .setParameter("userId", user.getUserId());
-        if (state != null) {
-            query.setParameter("state", state);
+        // 1: only the ids for this page (page is 1-based)
+        @SuppressWarnings("unchecked")
+        final List<Number> rawIds = bindUserBetweenParams(
+                em.createNativeQuery("SELECT reservation_id FROM reservations " + where
+                        + " ORDER BY time_start ASC, reservation_id ASC"),
+                user.getUserId(), from, to, state)
+                .setFirstResult((page - 1) * pageSize)
+                .setMaxResults(pageSize)
+                .getResultList();
+
+        if (rawIds.isEmpty()) {
+            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
         }
-        return query.getResultList();
+
+        final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
+        return new PageDTO<>(loadWithPeopleByIds(ids), page, pageSize, total.intValue());
+    }
+
+    private static String userBetweenWhereClause(final CalendarRole role, final ReservationState state) {
+        final StringBuilder where = new StringBuilder(
+                "WHERE time_start >= :from AND time_start < :to AND state IN ('PENDING', 'CONFIRMED')");
+        if (role == CalendarRole.TUTOR) {
+            where.append(" AND tutor_id = :userId");
+        } else if (role == CalendarRole.STUDENT) {
+            where.append(" AND student_id = :userId");
+        } else {
+            where.append(" AND (tutor_id = :userId OR student_id = :userId)");
+        }
+        if (state != null) {
+            where.append(" AND state = :state");
+        }
+        return where.toString();
+    }
+
+    private static Query bindUserBetweenParams(final Query query, final long userId, final OffsetDateTime from,
+                                               final OffsetDateTime to, final ReservationState state) {
+        query.setParameter("from", from)
+                .setParameter("to", to)
+                .setParameter("userId", userId);
+        if (state != null) {
+            query.setParameter("state", state.name());
+        }
+        return query;
     }
 
     @Override
@@ -307,25 +329,7 @@ public class ReservationJpaDao implements ReservationDao {
         }
 
         final List<Long> ids = rawIds.stream().map(Number::longValue).toList();
-
-        // +1: load the entities, restore order via map
-        final Map<Long, Reservation> byId = em.createQuery("""
-                        SELECT r FROM Reservation r
-                        JOIN FETCH r.tutor t
-                        JOIN FETCH t.user
-                        JOIN FETCH r.student
-                        WHERE r.id IN :ids
-                        """, Reservation.class)
-                .setParameter("ids", ids)
-                .getResultStream()
-                .collect(Collectors.toMap(Reservation::getReservationId, Function.identity()));
-
-        final List<Reservation> items = ids.stream()
-                .map(byId::get)
-                .filter(Objects::nonNull)
-                .toList();
-
-        return new PageDTO<>(items, page, pageSize, total.intValue());
+        return new PageDTO<>(loadWithPeopleByIds(ids), page, pageSize, total.intValue());
     }
 
     @Override
@@ -375,6 +379,10 @@ public class ReservationJpaDao implements ReservationDao {
         }
 
         // +1: the entities with their people, no lock (step 1 already holds the rows).
+        return loadWithPeopleByIds(ids);
+    }
+
+    private List<Reservation> loadWithPeopleByIds(final List<Long> ids) {
         final Map<Long, Reservation> byId = em.createQuery("""
                 SELECT r FROM Reservation r
                 JOIN FETCH r.tutor t

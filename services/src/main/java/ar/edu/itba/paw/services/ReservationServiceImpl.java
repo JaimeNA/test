@@ -409,9 +409,10 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Transactional(readOnly = true)
     @Override
-    public List<Reservation> findByUserBetween(final User user, final OffsetDateTime from, final OffsetDateTime to,
-                                               final ReservationState state, final CalendarRole role) {
-        return reservationDao.findByUserBetween(user, from, to, state, role);
+    public PageDTO<Reservation> findByUserBetween(final User user, final OffsetDateTime from, final OffsetDateTime to,
+                                                  final ReservationState state, final CalendarRole role,
+                                                  final int page, final int pageSize) {
+        return reservationDao.findByUserBetween(user, from, to, state, role, page, pageSize);
     }
 
     /**

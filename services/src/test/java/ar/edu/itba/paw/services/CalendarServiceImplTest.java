@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
@@ -36,6 +37,7 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.CalendarEntryDTO;
 import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
+import ar.edu.itba.paw.model.dto.PageDTO;
 
 @ExtendWith(MockitoExtension.class)
 class CalendarServiceImplTest {
@@ -83,8 +85,10 @@ class CalendarServiceImplTest {
     }
 
     private void stubSingles(final Reservation... reservations) {
-        when(reservationService.findByUserBetween(any(), any(), any(), any(), any()))
-                .thenReturn(Arrays.asList(reservations));
+        final List<Reservation> list = Arrays.asList(reservations);
+        when(reservationService.findByUserBetween(
+                any(), any(), any(), any(), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(list, 1, CalendarService.CALENDAR_PAGE_SIZE, list.size()));
     }
 
     private void stubSeries(final RecurringReservation... recurring) {
@@ -101,8 +105,12 @@ class CalendarServiceImplTest {
         // Arrange
         final OffsetDateTime from = OffsetDateTime.parse("2026-11-01T00:00:00-03:00");
         final OffsetDateTime to = OffsetDateTime.parse("2026-12-01T00:00:00-03:00");
-        when(reservationService.findByUserBetween(user, from, to, null, null)).thenReturn(Collections.singletonList(
-                single(10L, otherAsTutor, user, OffsetDateTime.parse("2026-12-01T02:30:00Z"), ReservationState.CONFIRMED)));
+        final Reservation reservation =
+                single(10L, otherAsTutor, user, OffsetDateTime.parse("2026-12-01T02:30:00Z"), ReservationState.CONFIRMED);
+        when(reservationService.findByUserBetween(
+                user, from, to, null, null, 1, CalendarService.CALENDAR_PAGE_SIZE))
+                .thenReturn(new PageDTO<>(
+                        Collections.singletonList(reservation), 1, CalendarService.CALENDAR_PAGE_SIZE, 1));
         stubSeries();
 
         // Act
@@ -110,6 +118,31 @@ class CalendarServiceImplTest {
 
         // Assert
         assertEquals(Collections.singletonList(LocalDate.of(2026, 11, 30)), days(result));
+    }
+
+    @Test
+    void getMonthCollectsSingleReservationsAcrossAllPages() {
+        // Arrange
+        final int total = CalendarService.CALENDAR_PAGE_SIZE + 1;
+        final Reservation firstPageItem =
+                single(10L, otherAsTutor, user, OffsetDateTime.parse("2026-11-05T12:00:00Z"), ReservationState.CONFIRMED);
+        final Reservation secondPageItem =
+                single(11L, otherAsTutor, user, OffsetDateTime.parse("2026-11-20T12:00:00Z"), ReservationState.CONFIRMED);
+        when(reservationService.findByUserBetween(
+                any(), any(), any(), any(), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(
+                        Collections.singletonList(firstPageItem), 1, CalendarService.CALENDAR_PAGE_SIZE, total));
+        when(reservationService.findByUserBetween(
+                any(), any(), any(), any(), any(), eq(2), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(
+                        Collections.singletonList(secondPageItem), 2, CalendarService.CALENDAR_PAGE_SIZE, total));
+        stubSeries();
+
+        // Act
+        final CalendarMonthDTO result = calendarService.getMonth(user, NOVEMBER, ZoneOffset.UTC, null, null);
+
+        // Assert
+        assertEquals(Arrays.asList(LocalDate.of(2026, 11, 5), LocalDate.of(2026, 11, 20)), days(result));
     }
 
     @Test

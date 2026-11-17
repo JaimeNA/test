@@ -68,12 +68,12 @@ public interface ReservationDao {
     List<Reservation> findActiveByTutorFrom(Tutor tutor, OffsetDateTime from);
 
     /**
-     * The PENDING or CONFIRMED reservations of the user starting in {@code [from, to)}, ordered by
-     * start time then id, with tutor, tutor's user and student loaded. A {@code null} {@code state}
-     * means both states; a {@code null} {@code role} means the user on either side.
+     * A page of the PENDING or CONFIRMED reservations of the user starting in {@code [from, to)},
+     * ordered by start time then id, with tutor, tutor's user and student loaded. A {@code null}
+     * {@code state} means both states; a {@code null} {@code role} means the user on either side.
      */
-    List<Reservation> findByUserBetween(User user, OffsetDateTime from, OffsetDateTime to,
-                                        ReservationState state, CalendarRole role);
+    PageDTO<Reservation> findByUserBetween(User user, OffsetDateTime from, OffsetDateTime to,
+                                           ReservationState state, CalendarRole role, int page, int pageSize);
 
     /**
      * The confirmed reservations of a user that is scheduled for the date,

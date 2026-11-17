@@ -10,6 +10,9 @@ import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
 
 public interface CalendarService {
 
+    /** How many reservations each calendar query loads per page. */
+    int CALENDAR_PAGE_SIZE = 200;
+
     /**
      * The classes of a user falling on the given month read in {@code zone}: single reservations plus
      * every occurrence of their weekly series. A null {@code role} or {@code state} means all.

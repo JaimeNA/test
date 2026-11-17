@@ -761,12 +761,13 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(12, 0), utc(13, 0), PENDING);
 
         // Act
-        final List<Reservation> found = reservationDao.findByUserBetween(
-                student, utc(9, 0), utc(12, 0), null, null);
+        final PageDTO<Reservation> found = reservationDao.findByUserBetween(
+                student, utc(9, 0), utc(12, 0), null, null, 1, 10);
 
         // Assert
-        assertEquals(1, found.size());
-        assertEquals(inside, found.get(0).getReservationId());
+        assertEquals(1, found.getItems().size());
+        assertEquals(1, found.getTotalItems());
+        assertEquals(inside, found.getItems().get(0).getReservationId());
     }
 
     @Test
@@ -775,12 +776,12 @@ class ReservationJpaDaoTest {
         final long atFrom = insertReservation(tutorId, studentId, utc(9, 0), utc(10, 0), PENDING);
 
         // Act
-        final List<Reservation> found = reservationDao.findByUserBetween(
-                student, utc(9, 0), utc(12, 0), null, null);
+        final PageDTO<Reservation> found = reservationDao.findByUserBetween(
+                student, utc(9, 0), utc(12, 0), null, null, 1, 10);
 
         // Assert
-        assertEquals(1, found.size());
-        assertEquals(atFrom, found.get(0).getReservationId());
+        assertEquals(1, found.getItems().size());
+        assertEquals(atFrom, found.getItems().get(0).getReservationId());
     }
 
     @Test
@@ -791,12 +792,12 @@ class ReservationJpaDaoTest {
         final long asStudent = insertReservation(studentId, tutorId, utc(12, 0), utc(13, 0), PENDING);
 
         // Act
-        final List<Reservation> found = reservationDao.findByUserBetween(
-                tutorUser, utc(0, 0), utc(23, 0), null, null);
+        final PageDTO<Reservation> found = reservationDao.findByUserBetween(
+                tutorUser, utc(0, 0), utc(23, 0), null, null, 1, 10);
 
         // Assert
         assertEquals(List.of(asTutor, asStudent),
-                found.stream().map(Reservation::getReservationId).collect(Collectors.toList()));
+                found.getItems().stream().map(Reservation::getReservationId).collect(Collectors.toList()));
     }
 
     @Test
@@ -807,12 +808,12 @@ class ReservationJpaDaoTest {
         insertReservation(studentId, tutorId, utc(12, 0), utc(13, 0), PENDING);
 
         // Act
-        final List<Reservation> found = reservationDao.findByUserBetween(
-                tutorUser, utc(0, 0), utc(23, 0), null, CalendarRole.TUTOR);
+        final PageDTO<Reservation> found = reservationDao.findByUserBetween(
+                tutorUser, utc(0, 0), utc(23, 0), null, CalendarRole.TUTOR, 1, 10);
 
         // Assert
-        assertEquals(1, found.size());
-        assertEquals(asTutor, found.get(0).getReservationId());
+        assertEquals(1, found.getItems().size());
+        assertEquals(asTutor, found.getItems().get(0).getReservationId());
     }
 
     @Test
@@ -823,12 +824,12 @@ class ReservationJpaDaoTest {
         final long asStudent = insertReservation(studentId, tutorId, utc(12, 0), utc(13, 0), PENDING);
 
         // Act
-        final List<Reservation> found = reservationDao.findByUserBetween(
-                tutorUser, utc(0, 0), utc(23, 0), null, CalendarRole.STUDENT);
+        final PageDTO<Reservation> found = reservationDao.findByUserBetween(
+                tutorUser, utc(0, 0), utc(23, 0), null, CalendarRole.STUDENT, 1, 10);
 
         // Assert
-        assertEquals(1, found.size());
-        assertEquals(asStudent, found.get(0).getReservationId());
+        assertEquals(1, found.getItems().size());
+        assertEquals(asStudent, found.getItems().get(0).getReservationId());
     }
 
     @Test
@@ -838,12 +839,13 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(12, 0), utc(13, 0), CONFIRMED);
 
         // Act
-        final List<Reservation> found = reservationDao.findByUserBetween(
-                student, utc(0, 0), utc(23, 0), ReservationState.PENDING, null);
+        final PageDTO<Reservation> found = reservationDao.findByUserBetween(
+                student, utc(0, 0), utc(23, 0), ReservationState.PENDING, null, 1, 10);
 
         // Assert
-        assertEquals(1, found.size());
-        assertEquals(pending, found.get(0).getReservationId());
+        assertEquals(1, found.getItems().size());
+        assertEquals(1, found.getTotalItems());
+        assertEquals(pending, found.getItems().get(0).getReservationId());
     }
 
     @Test
@@ -854,12 +856,12 @@ class ReservationJpaDaoTest {
         final long mine = insertReservation(tutorId, studentId, utc(12, 0), utc(13, 0), PENDING);
 
         // Act
-        final List<Reservation> found = reservationDao.findByUserBetween(
-                student, utc(0, 0), utc(23, 0), null, null);
+        final PageDTO<Reservation> found = reservationDao.findByUserBetween(
+                student, utc(0, 0), utc(23, 0), null, null, 1, 10);
 
         // Assert
-        assertEquals(1, found.size());
-        assertEquals(mine, found.get(0).getReservationId());
+        assertEquals(1, found.getItems().size());
+        assertEquals(mine, found.getItems().get(0).getReservationId());
     }
 
     @Test
@@ -870,12 +872,45 @@ class ReservationJpaDaoTest {
         final long earlier = insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), PENDING);
 
         // Act
-        final List<Reservation> found = reservationDao.findByUserBetween(
-                student, utc(0, 0), utc(23, 0), null, null);
+        final PageDTO<Reservation> found = reservationDao.findByUserBetween(
+                student, utc(0, 0), utc(23, 0), null, null, 1, 10);
 
         // Assert
         assertEquals(List.of(earlier, first, second),
-                found.stream().map(Reservation::getReservationId).collect(Collectors.toList()));
+                found.getItems().stream().map(Reservation::getReservationId).collect(Collectors.toList()));
+    }
+
+    @Test
+    void findByUserBetweenPageTwoSkipsTheEarliestReservation() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), PENDING); // earliest, page 1
+        final long middle = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING);
+
+        // Act
+        final PageDTO<Reservation> page2 = reservationDao.findByUserBetween(
+                student, utc(0, 0), utc(23, 0), null, null, 2, 1);
+
+        // Assert
+        assertEquals(1, page2.getItems().size());
+        assertEquals(3, page2.getTotalItems());
+        assertEquals(middle, page2.getItems().get(0).getReservationId());
+    }
+
+    @Test
+    void findByUserBetweenBreaksTimeStartTiesByIdAscending() {
+        // Arrange
+        final long lowerId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        final long higherId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+
+        // Act
+        final PageDTO<Reservation> page2 = reservationDao.findByUserBetween(
+                student, utc(0, 0), utc(23, 0), null, null, 2, 1);
+
+        // Assert
+        assertEquals(1, page2.getItems().size());
+        assertEquals(higherId, page2.getItems().get(0).getReservationId());
+        assertTrue(higherId > lowerId);
     }
 
     @Test
@@ -884,11 +919,12 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CANCELLED);
 
         // Act
-        final List<Reservation> found = reservationDao.findByUserBetween(
-                student, utc(0, 0), utc(23, 0), null, null);
+        final PageDTO<Reservation> found = reservationDao.findByUserBetween(
+                student, utc(0, 0), utc(23, 0), null, null, 1, 10);
 
         // Assert
-        assertTrue(found.isEmpty());
+        assertTrue(found.getItems().isEmpty());
+        assertEquals(0, found.getTotalItems());
     }
 
     // --- fixture helpers (raw SQL only) ---

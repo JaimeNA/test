@@ -24,6 +24,7 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.dto.CalendarEntryDTO;
 import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
+import ar.edu.itba.paw.model.dto.PageDTO;
 
 @Service
 @Transactional(readOnly = true)
@@ -49,10 +50,7 @@ public class CalendarServiceImpl implements CalendarService {
 
         final OffsetDateTime now = OffsetDateTime.now();
         final List<CalendarEntryDTO> entries = new ArrayList<>();
-        for (final Reservation reservation : reservationService.findByUserBetween(user, from, to, state, role)) {
-            entries.add(new CalendarEntryDTO(roleOf(user, reservation.getTutor().getUser()),
-                    reservation.getTimeStart(), reservation.getTimeEnd(), reservation, null));
-        }
+        addSingleReservations(entries, user, from, to, state, role);
         final LocalDate lastUtcDay = to.withOffsetSameInstant(ZoneOffset.UTC).toLocalDate().plusDays(1);
         for (final RecurringReservation series
                 : recurringReservationService.findActiveByUser(user, role, state, lastUtcDay)) {
@@ -70,6 +68,21 @@ public class CalendarServiceImpl implements CalendarService {
                 ? Collections.emptyMap()
                 : recurringReservationService.getPendingConflictsForTutor(user, to);
         return new CalendarMonthDTO(month, byDay, conflicts);
+    }
+
+    private void addSingleReservations(final List<CalendarEntryDTO> entries, final User user,
+                                       final OffsetDateTime from, final OffsetDateTime to,
+                                       final ReservationState state, final CalendarRole role) {
+        int page = 1;
+        PageDTO<Reservation> result;
+        do {
+            result = reservationService.findByUserBetween(user, from, to, state, role, page, CALENDAR_PAGE_SIZE);
+            for (final Reservation reservation : result.getItems()) {
+                entries.add(new CalendarEntryDTO(roleOf(user, reservation.getTutor().getUser()),
+                        reservation.getTimeStart(), reservation.getTimeEnd(), reservation, null));
+            }
+            page++;
+        } while (result.isHasNext());
     }
 
     private static CalendarRole roleOf(final User user, final User tutorUser) {

@@ -103,11 +103,12 @@ public interface ReservationService {
     List<Reservation> findActiveByTutorBetween(Tutor tutor, OffsetDateTime from, OffsetDateTime to);
 
     /**
-     * The PENDING or CONFIRMED reservations of the user starting in {@code [from, to)}, ordered by start.
-     * A null state means both states; a null role means the user on either side.
+     * A page of the PENDING or CONFIRMED reservations of the user starting in {@code [from, to)},
+     * ordered by start time then id. A {@code null} {@code state} means both states; a {@code null}
+     * {@code role} means the user on either side.
      */
-    List<Reservation> findByUserBetween(User user, OffsetDateTime from, OffsetDateTime to,
-                                        ReservationState state, CalendarRole role);
+    PageDTO<Reservation> findByUserBetween(User user, OffsetDateTime from, OffsetDateTime to,
+                                           ReservationState state, CalendarRole role, int page, int pageSize);
 
     /**
      * Cancels (deletes) a reservation on behalf of the tutor, pending or
