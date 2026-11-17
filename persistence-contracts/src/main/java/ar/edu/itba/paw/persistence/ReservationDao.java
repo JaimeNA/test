@@ -55,17 +55,18 @@ public interface ReservationDao {
     int confirm(Reservation reservation);
 
     /**
-     * The pending or confirmed reservations of a tutor that touch the
+     * A page of the pending or confirmed reservations of a tutor that touch the
      * {@code [from, to)} window: what the booking grid paints as taken for the
      * days it shows.
      */
-    List<Reservation> findActiveByTutorBetween(Tutor tutor, OffsetDateTime from, OffsetDateTime to);
+    PageDTO<Reservation> findActiveByTutorBetween(Tutor tutor, OffsetDateTime from, OffsetDateTime to,
+                                                  int page, int pageSize);
 
     /**
-     * The active (PENDING or CONFIRMED) reservations of a tutor ending after
-     * {@code from}, ordered by start time.
+     * A page of the active (PENDING or CONFIRMED) reservations of a tutor ending after
+     * {@code from}, ordered by start time then id.
      */
-    List<Reservation> findActiveByTutorFrom(Tutor tutor, OffsetDateTime from);
+    PageDTO<Reservation> findActiveByTutorFrom(Tutor tutor, OffsetDateTime from, int page, int pageSize);
 
     /**
      * A page of the PENDING or CONFIRMED reservations of the user starting in {@code [from, to)},

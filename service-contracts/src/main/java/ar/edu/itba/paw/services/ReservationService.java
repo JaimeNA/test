@@ -93,14 +93,18 @@ public interface ReservationService {
     /** The reservations booked with the tutor behind {@code tutorUser}; empty for a user who is not a tutor. */
     PageDTO<Reservation> getByTutor(User tutorUser, int page, int pageSize, ReservationState stateFilter);
 
-    /** The active (PENDING or CONFIRMED) reservations of the tutor ending after {@code from}, by start time. */
-    List<Reservation> findActiveByTutorFrom(Tutor tutor, OffsetDateTime from);
+    /**
+     * A page of the active (PENDING or CONFIRMED) reservations of the tutor ending after {@code from},
+     * ordered by start time then id.
+     */
+    PageDTO<Reservation> findActiveByTutorFrom(Tutor tutor, OffsetDateTime from, int page, int pageSize);
 
     /**
-     * The active (PENDING or CONFIRMED) reservations of the tutor touching {@code [from, to)}, by start
-     * time; a {@code null} {@code to} means no upper bound.
+     * A page of the active (PENDING or CONFIRMED) reservations of the tutor touching {@code [from, to)},
+     * ordered by start time then id; a {@code null} {@code to} means no upper bound.
      */
-    List<Reservation> findActiveByTutorBetween(Tutor tutor, OffsetDateTime from, OffsetDateTime to);
+    PageDTO<Reservation> findActiveByTutorBetween(Tutor tutor, OffsetDateTime from, OffsetDateTime to,
+                                                  int page, int pageSize);
 
     /**
      * A page of the PENDING or CONFIRMED reservations of the user starting in {@code [from, to)},

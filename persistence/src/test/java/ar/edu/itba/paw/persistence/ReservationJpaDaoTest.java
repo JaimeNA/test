@@ -210,13 +210,14 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(12, 0), utc(13, 0), CANCELLED);                         // inside but cancelled
 
         // Act
-        final List<Reservation> active = reservationDao.findActiveByTutorBetween(
-                tutor, utc(0, 0), utc(0, 0).plusDays(7));
+        final PageDTO<Reservation> active = reservationDao.findActiveByTutorBetween(
+                tutor, utc(0, 0), utc(0, 0).plusDays(7), 1, 10);
 
         // Assert
-        assertEquals(2, active.size());
-        assertEquals(utc(23, 0).minusDays(1).toInstant(), active.get(0).getTimeStart().toInstant());
-        assertEquals(utc(10, 0).toInstant(), active.get(1).getTimeStart().toInstant());
+        assertEquals(2, active.getItems().size());
+        assertEquals(2, active.getTotalItems());
+        assertEquals(utc(23, 0).minusDays(1).toInstant(), active.getItems().get(0).getTimeStart().toInstant());
+        assertEquals(utc(10, 0).toInstant(), active.getItems().get(1).getTimeStart().toInstant());
     }
 
     @Test
@@ -225,11 +226,45 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(23, 0).minusDays(1), utc(0, 0), PENDING);
 
         // Act
-        final List<Reservation> active = reservationDao.findActiveByTutorBetween(
-                tutor, utc(0, 0), utc(0, 0).plusDays(7));
+        final PageDTO<Reservation> active = reservationDao.findActiveByTutorBetween(
+                tutor, utc(0, 0), utc(0, 0).plusDays(7), 1, 10);
 
         // Assert
-        assertTrue(active.isEmpty());
+        assertTrue(active.getItems().isEmpty());
+        assertEquals(0, active.getTotalItems());
+    }
+
+    @Test
+    void findActiveByTutorBetweenPageTwoSkipsTheEarliestReservation() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), PENDING);
+        final long middle = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
+        insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING);
+
+        // Act
+        final PageDTO<Reservation> page2 = reservationDao.findActiveByTutorBetween(
+                tutor, utc(0, 0), utc(0, 0).plusDays(7), 2, 1);
+
+        // Assert
+        assertEquals(1, page2.getItems().size());
+        assertEquals(3, page2.getTotalItems());
+        assertEquals(middle, page2.getItems().get(0).getReservationId());
+    }
+
+    @Test
+    void findActiveByTutorBetweenBreaksTimeStartTiesByIdAscending() {
+        // Arrange
+        final long lowerId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        final long higherId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+
+        // Act
+        final PageDTO<Reservation> page2 = reservationDao.findActiveByTutorBetween(
+                tutor, utc(0, 0), utc(0, 0).plusDays(7), 2, 1);
+
+        // Assert
+        assertEquals(1, page2.getItems().size());
+        assertEquals(higherId, page2.getItems().get(0).getReservationId());
+        assertTrue(higherId > lowerId);
     }
 
     @Test
@@ -244,14 +279,15 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(16, 0), utc(17, 0), CANCELLED);
 
         // Act
-        final List<Reservation> active = reservationDao.findActiveByTutorFrom(tutor, utc(9, 30));
+        final PageDTO<Reservation> active = reservationDao.findActiveByTutorFrom(tutor, utc(9, 30), 1, 10);
 
         // Assert
-        assertEquals(2, active.size());
-        assertEquals(utc(10, 0).toInstant(), active.get(0).getTimeStart().toInstant());
-        assertEquals(tutorId, active.get(0).getTutor().getId());
-        assertEquals(utc(14, 0).toInstant(), active.get(1).getTimeStart().toInstant());
-        assertEquals(tutorId, active.get(1).getTutor().getId());
+        assertEquals(2, active.getItems().size());
+        assertEquals(2, active.getTotalItems());
+        assertEquals(utc(10, 0).toInstant(), active.getItems().get(0).getTimeStart().toInstant());
+        assertEquals(tutorId, active.getItems().get(0).getTutor().getId());
+        assertEquals(utc(14, 0).toInstant(), active.getItems().get(1).getTimeStart().toInstant());
+        assertEquals(tutorId, active.getItems().get(1).getTutor().getId());
     }
 
     @Test

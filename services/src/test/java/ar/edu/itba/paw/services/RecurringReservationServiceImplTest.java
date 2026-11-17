@@ -50,6 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -336,8 +337,11 @@ public class RecurringReservationServiceImplTest {
                 ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
 
         final OffsetDateTime from = firstClassDateUtc.atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
-        when(reservationService.findActiveByTutorFrom(mockTutor, from))
-                .thenReturn(Arrays.asList(conflictingReservation, nonConflictingDay, nonConflictingTime, pastReservation));
+        final List<Reservation> candidates = Arrays.asList(
+                conflictingReservation, nonConflictingDay, nonConflictingTime, pastReservation);
+        when(reservationService.findActiveByTutorFrom(
+                mockTutor, from, 1, CalendarService.CALENDAR_PAGE_SIZE))
+                .thenReturn(new PageDTO<>(candidates, 1, CalendarService.CALENDAR_PAGE_SIZE, candidates.size()));
 
         // Act
         final List<Reservation> conflicts = recurringReservationService.getConflictingSingleReservations(r);
@@ -345,6 +349,37 @@ public class RecurringReservationServiceImplTest {
         // Assert
         assertEquals(1, conflicts.size());
         assertEquals(conflictingReservation, conflicts.get(0));
+    }
+
+    @Test
+    void getConflictingSingleReservationsCollectsConflictsAcrossAllPages() {
+        // Arrange
+        final int total = CalendarService.CALENDAR_PAGE_SIZE + 1;
+        final LocalDate firstClassDateUtc = LocalDate.of(2026, 11, 3);
+        final RecurringReservation r = new RecurringReservation(
+                100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
+                firstClassDateUtc, ReservationState.PENDING,
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+
+        final OffsetDateTime week1Start = ZonedDateTime.of(firstClassDateUtc, TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime();
+        final Reservation conflictPage1 = new Reservation(
+                1L, mockTutor, mockStudent, Language.EN, week1Start, week1Start.plusHours(1),
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+        final OffsetDateTime week2Start = week1Start.plusWeeks(1);
+        final Reservation conflictPage2 = new Reservation(
+                2L, mockTutor, mockStudent, Language.EN, week2Start, week2Start.plusHours(1),
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+        final OffsetDateTime from = firstClassDateUtc.atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
+        when(reservationService.findActiveByTutorFrom(mockTutor, from, 1, CalendarService.CALENDAR_PAGE_SIZE))
+                .thenReturn(new PageDTO<>(List.of(conflictPage1), 1, CalendarService.CALENDAR_PAGE_SIZE, total));
+        when(reservationService.findActiveByTutorFrom(mockTutor, from, 2, CalendarService.CALENDAR_PAGE_SIZE))
+                .thenReturn(new PageDTO<>(List.of(conflictPage2), 2, CalendarService.CALENDAR_PAGE_SIZE, total));
+
+        // Act
+        final List<Reservation> conflicts = recurringReservationService.getConflictingSingleReservations(r);
+
+        // Assert
+        assertEquals(List.of(conflictPage1, conflictPage2), conflicts);
     }
 
     @Test
@@ -378,8 +413,9 @@ public class RecurringReservationServiceImplTest {
                 20L, mockTutor, mockStudent, Language.EN, singleStart2, singleEnd2,
                 ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
 
-        when(reservationService.findActiveByTutorBetween(any(Tutor.class), any(), isNull()))
-                .thenReturn(Arrays.asList(conflict1, conflict2));
+        when(reservationService.findActiveByTutorBetween(
+                any(Tutor.class), any(), isNull(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(Arrays.asList(conflict1, conflict2), 1, CalendarService.CALENDAR_PAGE_SIZE, 2));
 
         // Act
         final Map<Long, List<Reservation>> conflictsMap =
@@ -427,7 +463,9 @@ public class RecurringReservationServiceImplTest {
                 ZonedDateTime.of(LocalDate.of(2026, 11, 3), TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime(),
                 ZonedDateTime.of(LocalDate.of(2026, 11, 3), TIME_END_UTC, ZoneOffset.UTC).toOffsetDateTime(),
                 ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
-        when(reservationService.findActiveByTutorBetween(mockTutor, from, until)).thenReturn(List.of(beforeUntil));
+        when(reservationService.findActiveByTutorBetween(
+                mockTutor, from, until, 1, CalendarService.CALENDAR_PAGE_SIZE))
+                .thenReturn(new PageDTO<>(List.of(beforeUntil), 1, CalendarService.CALENDAR_PAGE_SIZE, 1));
 
         // Act
         final Map<Long, List<Reservation>> conflictsMap =
@@ -600,8 +638,9 @@ public class RecurringReservationServiceImplTest {
         final Reservation conflict2 = new Reservation(
                 20L, mockTutor, mockStudent, Language.EN, singleStart2, singleEnd2,
                 ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
-        when(reservationService.findActiveByTutorBetween(any(Tutor.class), any(), isNull()))
-                .thenReturn(Arrays.asList(conflict1, conflict2));
+        when(reservationService.findActiveByTutorBetween(
+                any(Tutor.class), any(), isNull(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(Arrays.asList(conflict1, conflict2), 1, CalendarService.CALENDAR_PAGE_SIZE, 2));
 
         // Act
         final Map<Long, List<Reservation>> conflictsMap =
@@ -610,6 +649,42 @@ public class RecurringReservationServiceImplTest {
         // Assert
         assertEquals(List.of(conflict1), conflictsMap.get(100L));
         assertEquals(List.of(conflict2), conflictsMap.get(101L));
+    }
+
+    @Test
+    void getPendingConflictsForTutorCollectsSingleReservationsAcrossAllPages() {
+        // Arrange
+        final int total = CalendarService.CALENDAR_PAGE_SIZE + 1;
+        final LocalDate firstClassDate = LocalDate.of(2026, 11, 3);
+        final RecurringReservation r1 = new RecurringReservation(
+                100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
+                firstClassDate, ReservationState.PENDING,
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+        when(recurringReservationDao.findActiveByUser(mockTutor.getUser(), CalendarRole.TUTOR,
+                ReservationState.PENDING, null, 1, CalendarService.CALENDAR_PAGE_SIZE))
+                .thenReturn(new PageDTO<>(List.of(r1), 1, CalendarService.CALENDAR_PAGE_SIZE, 1));
+
+        final OffsetDateTime week1Start = ZonedDateTime.of(firstClassDate, TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime();
+        final Reservation conflictPage1 = new Reservation(
+                10L, mockTutor, mockStudent, Language.EN, week1Start, week1Start.plusHours(1),
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+        final OffsetDateTime week2Start = week1Start.plusWeeks(1);
+        final Reservation conflictPage2 = new Reservation(
+                11L, mockTutor, mockStudent, Language.EN, week2Start, week2Start.plusHours(1),
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+        when(reservationService.findActiveByTutorBetween(
+                any(Tutor.class), any(), isNull(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(List.of(conflictPage1), 1, CalendarService.CALENDAR_PAGE_SIZE, total));
+        when(reservationService.findActiveByTutorBetween(
+                any(Tutor.class), any(), isNull(), eq(2), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(List.of(conflictPage2), 2, CalendarService.CALENDAR_PAGE_SIZE, total));
+
+        // Act
+        final Map<Long, List<Reservation>> conflictsMap =
+                recurringReservationService.getPendingConflictsForTutor(mockTutor.getUser(), null);
+
+        // Assert
+        assertEquals(List.of(conflictPage1, conflictPage2), conflictsMap.get(100L));
     }
 
     @Test
@@ -659,7 +734,9 @@ public class RecurringReservationServiceImplTest {
                 ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
 
         when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(pending));
-        when(reservationService.findActiveByTutorFrom(any(Tutor.class), any())).thenReturn(Collections.singletonList(conflictingSingle));
+        when(reservationService.findActiveByTutorFrom(
+                any(Tutor.class), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(Collections.singletonList(conflictingSingle), 1, CalendarService.CALENDAR_PAGE_SIZE, 1));
         when(reservationService.cancelAllByTutor(List.of(conflictingSingle)))
                 .thenThrow(new IllegalStateException("Cancellation failed"));
 
@@ -679,7 +756,9 @@ public class RecurringReservationServiceImplTest {
                 LocalDate.now(), ReservationState.PENDING,
                 new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
         when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(pending));
-        when(reservationService.findActiveByTutorFrom(any(Tutor.class), any())).thenReturn(Collections.emptyList());
+        when(reservationService.findActiveByTutorFrom(
+                any(Tutor.class), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(Collections.emptyList(), 1, CalendarService.CALENDAR_PAGE_SIZE, 0));
         when(recurringReservationDao.confirm(pending)).thenReturn(0);
 
         // Act

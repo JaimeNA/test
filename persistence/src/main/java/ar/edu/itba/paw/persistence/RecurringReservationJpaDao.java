@@ -55,36 +55,7 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
 
     @Override
     public PageDTO<RecurringReservation> findActiveByTutor(final Tutor tutor, final int page, final int pageSize) {
-        final long tutorId = tutor.getId();
-        final Number total = (Number) em.createNativeQuery("""
-                SELECT COUNT(*)
-                FROM recurring_reservations
-                WHERE tutor_id = :tutorId
-                  AND state IN ('PENDING', 'CONFIRMED')
-                """)
-                .setParameter("tutorId", tutorId)
-                .getSingleResult();
-
-        // 1: only the ids for this page (page is 1-based)
-        @SuppressWarnings("unchecked")
-        final List<Number> rawIds = em.createNativeQuery("""
-                SELECT recurring_reservation_id
-                FROM recurring_reservations
-                WHERE tutor_id = :tutorId
-                  AND state IN ('PENDING', 'CONFIRMED')
-                ORDER BY weekday ASC, time_start ASC, recurring_reservation_id ASC
-                """)
-                .setParameter("tutorId", tutorId)
-                .setFirstResult((page - 1) * pageSize)
-                .setMaxResults(pageSize)
-                .getResultList();
-
-        if (rawIds.isEmpty()) {
-            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
-        }
-
-        final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
-        return new PageDTO<>(loadWithPeopleByIds(ids), page, pageSize, total.intValue());
+        return findActive(tutor.getId(), CalendarRole.TUTOR, null, null, page, pageSize);
     }
 
     @Override
@@ -92,10 +63,17 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
                                                           final ReservationState state,
                                                           final LocalDate firstClassOnOrBefore,
                                                           final int page, final int pageSize) {
+        return findActive(user.getUserId(), role, state, firstClassOnOrBefore, page, pageSize);
+    }
+
+    private PageDTO<RecurringReservation> findActive(final long userId, final CalendarRole role,
+                                                     final ReservationState state,
+                                                     final LocalDate firstClassOnOrBefore,
+                                                     final int page, final int pageSize) {
         final String where = activeByUserWhereClause(role, state, firstClassOnOrBefore);
         final Number total = (Number) bindActiveByUserParams(
                 em.createNativeQuery("SELECT COUNT(*) FROM recurring_reservations " + where),
-                user.getUserId(), state, firstClassOnOrBefore)
+                userId, state, firstClassOnOrBefore)
                 .getSingleResult();
 
         // 1: only the ids for this page (page is 1-based)
@@ -103,7 +81,7 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
         final List<Number> rawIds = bindActiveByUserParams(
                 em.createNativeQuery("SELECT recurring_reservation_id FROM recurring_reservations " + where
                         + " ORDER BY weekday ASC, time_start ASC, recurring_reservation_id ASC"),
-                user.getUserId(), state, firstClassOnOrBefore)
+                userId, state, firstClassOnOrBefore)
                 .setFirstResult((page - 1) * pageSize)
                 .setMaxResults(pageSize)
                 .getResultList();

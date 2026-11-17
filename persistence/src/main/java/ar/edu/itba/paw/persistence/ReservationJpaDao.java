@@ -2,7 +2,6 @@ package ar.edu.itba.paw.persistence;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Map;
 import java.util.List;
@@ -14,7 +13,6 @@ import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.LockModeType;
 import javax.persistence.PersistenceContext;
-import javax.persistence.TypedQuery;
 import javax.persistence.Query;
 
 import org.springframework.stereotype.Repository;
@@ -213,32 +211,55 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
-    public List<Reservation> findActiveByTutorBetween(final Tutor tutor, final OffsetDateTime from,
-                                                         final OffsetDateTime to) {
-        final StringBuilder jpql = new StringBuilder(
-                "SELECT r FROM Reservation r "
-                + "JOIN FETCH r.tutor t "
-                + "JOIN FETCH t.user "
-                + "JOIN FETCH r.student "
-                + "WHERE r.tutor.id = :tutorId AND r.state IN :states AND r.timeEnd > :from");
-        if (to != null) {
-            jpql.append(" AND r.timeStart < :to");
-        }
-        jpql.append(" ORDER BY r.timeStart ASC, r.reservationId ASC");
+    public PageDTO<Reservation> findActiveByTutorBetween(final Tutor tutor, final OffsetDateTime from,
+                                                         final OffsetDateTime to, final int page, final int pageSize) {
+        final String where = activeByTutorBetweenWhereClause(to);
+        final Number total = (Number) bindActiveByTutorBetweenParams(
+                em.createNativeQuery("SELECT COUNT(*) FROM reservations " + where),
+                tutor.getId(), from, to)
+                .getSingleResult();
 
-        final TypedQuery<Reservation> query = em.createQuery(jpql.toString(), Reservation.class)
-                .setParameter("tutorId", tutor.getId())
-                .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
+        // 1: only the ids for this page (page is 1-based)
+        @SuppressWarnings("unchecked")
+        final List<Number> rawIds = bindActiveByTutorBetweenParams(
+                em.createNativeQuery("SELECT reservation_id FROM reservations " + where
+                        + " ORDER BY time_start ASC, reservation_id ASC"),
+                tutor.getId(), from, to)
+                .setFirstResult((page - 1) * pageSize)
+                .setMaxResults(pageSize)
+                .getResultList();
+
+        if (rawIds.isEmpty()) {
+            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
+        }
+
+        final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
+        return new PageDTO<>(loadWithPeopleByIds(ids), page, pageSize, total.intValue());
+    }
+
+    private static String activeByTutorBetweenWhereClause(final OffsetDateTime to) {
+        final StringBuilder where = new StringBuilder(
+                "WHERE tutor_id = :tutorId AND state IN ('PENDING', 'CONFIRMED') AND time_end > :from");
+        if (to != null) {
+            where.append(" AND time_start < :to");
+        }
+        return where.toString();
+    }
+
+    private static Query bindActiveByTutorBetweenParams(final Query query, final long tutorId,
+                                                        final OffsetDateTime from, final OffsetDateTime to) {
+        query.setParameter("tutorId", tutorId)
                 .setParameter("from", from);
         if (to != null) {
             query.setParameter("to", to);
         }
-        return query.getResultList();
+        return query;
     }
 
     @Override
-    public List<Reservation> findActiveByTutorFrom(final Tutor tutor, final OffsetDateTime from) {
-        return findActiveByTutorBetween(tutor, from, null);
+    public PageDTO<Reservation> findActiveByTutorFrom(final Tutor tutor, final OffsetDateTime from,
+                                                      final int page, final int pageSize) {
+        return findActiveByTutorBetween(tutor, from, null, page, pageSize);
     }
 
     @Override

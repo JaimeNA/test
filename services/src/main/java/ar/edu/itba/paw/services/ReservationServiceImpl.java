@@ -275,10 +275,16 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public WeeklyGrid getBookedGrid(final Tutor tutor, final ZoneId zone, final LocalDate firstDay) {
         final WeeklyGrid grid = new WeeklyGrid(zone, firstDay);
-        final List<Reservation> taken = reservationDao.findActiveByTutorBetween(tutor, grid.getStart(), grid.getEnd());
-        for (final Reservation reservation : taken) {
-            grid.mark(reservation.getTimeStart(), reservation.getTimeEnd());
-        }
+        int page = 1;
+        PageDTO<Reservation> taken;
+        do {
+            taken = reservationDao.findActiveByTutorBetween(
+                    tutor, grid.getStart(), grid.getEnd(), page, CalendarService.CALENDAR_PAGE_SIZE);
+            for (final Reservation reservation : taken.getItems()) {
+                grid.mark(reservation.getTimeStart(), reservation.getTimeEnd());
+            }
+            page++;
+        } while (taken.isHasNext());
         return grid;
     }
 
@@ -396,15 +402,16 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Transactional(readOnly = true)
     @Override
-    public List<Reservation> findActiveByTutorFrom(final Tutor tutor, final OffsetDateTime from) {
-        return reservationDao.findActiveByTutorFrom(tutor, from);
+    public PageDTO<Reservation> findActiveByTutorFrom(final Tutor tutor, final OffsetDateTime from,
+                                                      final int page, final int pageSize) {
+        return reservationDao.findActiveByTutorFrom(tutor, from, page, pageSize);
     }
 
     @Transactional(readOnly = true)
     @Override
-    public List<Reservation> findActiveByTutorBetween(final Tutor tutor, final OffsetDateTime from,
-                                                      final OffsetDateTime to) {
-        return reservationDao.findActiveByTutorBetween(tutor, from, to);
+    public PageDTO<Reservation> findActiveByTutorBetween(final Tutor tutor, final OffsetDateTime from,
+                                                         final OffsetDateTime to, final int page, final int pageSize) {
+        return reservationDao.findActiveByTutorBetween(tutor, from, to, page, pageSize);
     }
 
     @Transactional(readOnly = true)

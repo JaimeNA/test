@@ -245,8 +245,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
                 .min(LocalDate::compareTo)
                 .orElseThrow();
         final OffsetDateTime from = minFirstClassDate.atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
-        final List<Reservation> activeSingles =
-                reservationService.findActiveByTutorBetween(pending.get(0).getTutor(), from, until);
+        final List<Reservation> activeSingles = loadActiveSinglesBetween(pending.get(0).getTutor(), from, until);
 
         final Map<Long, List<Reservation>> conflictsByRecurringId = new HashMap<>();
         for (final RecurringReservation r : pending) {
@@ -273,6 +272,20 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         return pending;
     }
 
+    private List<Reservation> loadActiveSinglesBetween(final Tutor tutor, final OffsetDateTime from,
+                                                       final OffsetDateTime to) {
+        final List<Reservation> singles = new ArrayList<>();
+        int page = 1;
+        PageDTO<Reservation> result;
+        do {
+            result = reservationService.findActiveByTutorBetween(
+                    tutor, from, to, page, CalendarService.CALENDAR_PAGE_SIZE);
+            singles.addAll(result.getItems());
+            page++;
+        } while (result.isHasNext());
+        return singles;
+    }
+
     private List<Reservation> findConflicts(final RecurringReservation r, final List<Reservation> candidateSingles) {
         final WeeklyTimeRange recurringRange = r.toWeeklyTimeRange();
         return candidateSingles.stream()
@@ -292,8 +305,16 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     @Override
     public List<Reservation> getConflictingSingleReservations(final RecurringReservation r) {
         final OffsetDateTime from = r.getFirstClassDate().atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
-        final List<Reservation> active = reservationService.findActiveByTutorFrom(r.getTutor(), from);
-        return findConflicts(r, active);
+        final List<Reservation> conflicts = new ArrayList<>();
+        int page = 1;
+        PageDTO<Reservation> active;
+        do {
+            active = reservationService.findActiveByTutorFrom(
+                    r.getTutor(), from, page, CalendarService.CALENDAR_PAGE_SIZE);
+            conflicts.addAll(findConflicts(r, active.getItems()));
+            page++;
+        } while (active.isHasNext());
+        return conflicts;
     }
 
     @Override
