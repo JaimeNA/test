@@ -92,8 +92,10 @@ class CalendarServiceImplTest {
     }
 
     private void stubSeries(final RecurringReservation... recurring) {
-        when(recurringReservationService.findActiveByUser(any(), any(), any(), any()))
-                .thenReturn(Arrays.asList(recurring));
+        final List<RecurringReservation> list = Arrays.asList(recurring);
+        when(recurringReservationService.findActiveByUser(
+                any(), any(), any(), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(list, 1, CalendarService.CALENDAR_PAGE_SIZE, list.size()));
     }
 
     private static List<LocalDate> days(final CalendarMonthDTO month) {
@@ -143,6 +145,31 @@ class CalendarServiceImplTest {
 
         // Assert
         assertEquals(Arrays.asList(LocalDate.of(2026, 11, 5), LocalDate.of(2026, 11, 20)), days(result));
+    }
+
+    @Test
+    void getMonthCollectsRecurringSeriesAcrossAllPages() {
+        // Arrange
+        stubSingles();
+        final int total = CalendarService.CALENDAR_PAGE_SIZE + 1;
+        final RecurringReservation firstPageSeries = series(5L, otherAsTutor, user, TUESDAY,
+                LocalTime.of(18, 0), LocalTime.of(19, 0), LocalDate.of(2026, 11, 24), ReservationState.CONFIRMED);
+        final RecurringReservation secondPageSeries = series(6L, otherAsTutor, user, WEDNESDAY,
+                LocalTime.of(18, 0), LocalTime.of(19, 0), LocalDate.of(2026, 11, 25), ReservationState.CONFIRMED);
+        when(recurringReservationService.findActiveByUser(
+                any(), any(), any(), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(
+                        Collections.singletonList(firstPageSeries), 1, CalendarService.CALENDAR_PAGE_SIZE, total));
+        when(recurringReservationService.findActiveByUser(
+                any(), any(), any(), any(), eq(2), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(
+                        Collections.singletonList(secondPageSeries), 2, CalendarService.CALENDAR_PAGE_SIZE, total));
+
+        // Act
+        final CalendarMonthDTO result = calendarService.getMonth(user, NOVEMBER, ZoneOffset.UTC, null, null);
+
+        // Assert
+        assertEquals(Arrays.asList(LocalDate.of(2026, 11, 24), LocalDate.of(2026, 11, 25)), days(result));
     }
 
     @Test

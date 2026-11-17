@@ -135,12 +135,47 @@ class RecurringReservationJpaDaoTest {
         insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(16, 0), LocalTime.of(17, 0), CANCELLED);
 
         // Act
-        final List<RecurringReservation> active = recurringReservationDao.findActiveByTutor(tutor);
+        final PageDTO<RecurringReservation> active = recurringReservationDao.findActiveByTutor(tutor, 1, 10);
 
         // Assert
-        assertEquals(2, active.size());
-        assertEquals(ReservationState.PENDING, active.get(0).getState());
-        assertEquals(ReservationState.CONFIRMED, active.get(1).getState());
+        assertEquals(2, active.getItems().size());
+        assertEquals(2, active.getTotalItems());
+        assertEquals(ReservationState.PENDING, active.getItems().get(0).getState());
+        assertEquals(ReservationState.CONFIRMED, active.getItems().get(1).getState());
+    }
+
+    @Test
+    void findActiveByTutorPageTwoSkipsTheFirstItem() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(8, 0), LocalTime.of(9, 0), PENDING);
+        final long middle = insertRecurringReservation(
+                tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
+        insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(14, 0), LocalTime.of(15, 0), PENDING);
+
+        // Act
+        final PageDTO<RecurringReservation> page2 = recurringReservationDao.findActiveByTutor(tutor, 2, 1);
+
+        // Assert
+        assertEquals(1, page2.getItems().size());
+        assertEquals(3, page2.getTotalItems());
+        assertEquals(middle, page2.getItems().get(0).getRecurringReservationId());
+    }
+
+    @Test
+    void findActiveByTutorBreaksWeekdayAndTimeStartTiesByIdAscending() {
+        // Arrange
+        final long lowerId = insertRecurringReservation(
+                tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+        final long higherId = insertRecurringReservation(
+                tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+
+        // Act
+        final PageDTO<RecurringReservation> page2 = recurringReservationDao.findActiveByTutor(tutor, 2, 1);
+
+        // Assert
+        assertEquals(1, page2.getItems().size());
+        assertEquals(higherId, page2.getItems().get(0).getRecurringReservationId());
+        assertTrue(higherId > lowerId);
     }
 
     @Test
@@ -402,8 +437,8 @@ class RecurringReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final List<RecurringReservation> result = recurringReservationDao.findActiveByUser(
-                em.find(User.class, studentId), null, null, bound);
+        final PageDTO<RecurringReservation> result = recurringReservationDao.findActiveByUser(
+                em.find(User.class, studentId), null, null, bound, 1, 10);
 
         // Assert
         assertEquals(List.of(asTutor, asStudent), ids(result));
@@ -422,8 +457,8 @@ class RecurringReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final List<RecurringReservation> result = recurringReservationDao.findActiveByUser(
-                em.find(User.class, studentId), CalendarRole.TUTOR, null, bound);
+        final PageDTO<RecurringReservation> result = recurringReservationDao.findActiveByUser(
+                em.find(User.class, studentId), CalendarRole.TUTOR, null, bound, 1, 10);
 
         // Assert
         assertEquals(List.of(asTutor), ids(result));
@@ -442,8 +477,8 @@ class RecurringReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final List<RecurringReservation> result = recurringReservationDao.findActiveByUser(
-                em.find(User.class, studentId), CalendarRole.STUDENT, null, bound);
+        final PageDTO<RecurringReservation> result = recurringReservationDao.findActiveByUser(
+                em.find(User.class, studentId), CalendarRole.STUDENT, null, bound, 1, 10);
 
         // Assert
         assertEquals(List.of(asStudent), ids(result));
@@ -463,8 +498,8 @@ class RecurringReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final List<RecurringReservation> result = recurringReservationDao.findActiveByUser(
-                em.find(User.class, studentId), null, ReservationState.CONFIRMED, bound);
+        final PageDTO<RecurringReservation> result = recurringReservationDao.findActiveByUser(
+                em.find(User.class, studentId), null, ReservationState.CONFIRMED, bound, 1, 10);
 
         // Assert
         assertEquals(List.of(confirmed), ids(result));
@@ -482,8 +517,8 @@ class RecurringReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final List<RecurringReservation> result = recurringReservationDao.findActiveByUser(
-                em.find(User.class, studentId), null, null, bound);
+        final PageDTO<RecurringReservation> result = recurringReservationDao.findActiveByUser(
+                em.find(User.class, studentId), null, null, bound, 1, 10);
 
         // Assert
         assertEquals(List.of(onBound), ids(result));
@@ -500,8 +535,8 @@ class RecurringReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final List<RecurringReservation> result = recurringReservationDao.findActiveByUser(
-                em.find(User.class, studentId), null, null, null);
+        final PageDTO<RecurringReservation> result = recurringReservationDao.findActiveByUser(
+                em.find(User.class, studentId), null, null, null, 1, 10);
 
         // Assert
         assertEquals(List.of(soon, later), ids(result));
@@ -533,15 +568,53 @@ class RecurringReservationJpaDaoTest {
         em.clear();
 
         // Act
-        final List<RecurringReservation> result = recurringReservationDao.findActiveByUser(
-                em.find(User.class, studentId), null, null, bound);
+        final PageDTO<RecurringReservation> result = recurringReservationDao.findActiveByUser(
+                em.find(User.class, studentId), null, null, bound, 1, 10);
 
         // Assert
         assertEquals(List.of(mine), ids(result));
     }
 
-    private static List<Long> ids(final List<RecurringReservation> reservations) {
-        return reservations.stream().map(RecurringReservation::getRecurringReservationId).toList();
+    @Test
+    void findActiveByUserPageTwoSkipsTheFirstItem() {
+        // Arrange
+        final LocalDate bound = LocalDate.of(2026, 11, 30);
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(8, 0), LocalTime.of(9, 0), bound, PENDING);
+        final long middle = insertRecurringReservation(
+                tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), bound, CONFIRMED);
+        insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(14, 0), LocalTime.of(15, 0), bound, PENDING);
+
+        // Act
+        final PageDTO<RecurringReservation> page2 = recurringReservationDao.findActiveByUser(
+                student, null, null, bound, 2, 1);
+
+        // Assert
+        assertEquals(1, page2.getItems().size());
+        assertEquals(3, page2.getTotalItems());
+        assertEquals(middle, page2.getItems().get(0).getRecurringReservationId());
+    }
+
+    @Test
+    void findActiveByUserBreaksWeekdayAndTimeStartTiesByIdAscending() {
+        // Arrange
+        final LocalDate bound = LocalDate.of(2026, 11, 30);
+        final long lowerId = insertRecurringReservation(
+                tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), bound, PENDING);
+        final long higherId = insertRecurringReservation(
+                tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), bound, PENDING);
+
+        // Act
+        final PageDTO<RecurringReservation> page2 = recurringReservationDao.findActiveByUser(
+                student, null, null, bound, 2, 1);
+
+        // Assert
+        assertEquals(1, page2.getItems().size());
+        assertEquals(higherId, page2.getItems().get(0).getRecurringReservationId());
+        assertTrue(higherId > lowerId);
+    }
+
+    private static List<Long> ids(final PageDTO<RecurringReservation> page) {
+        return page.getItems().stream().map(RecurringReservation::getRecurringReservationId).toList();
     }
 
     // --- fixture helpers (raw SQL only) ---

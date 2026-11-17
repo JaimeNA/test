@@ -30,16 +30,16 @@ public interface RecurringReservationDao {
 
     Optional<RecurringReservation> findById(long recurringReservationId);
 
-    /** All pending or confirmed recurring reservations for a tutor. */
-    List<RecurringReservation> findActiveByTutor(Tutor tutor);
+    /** A page of the PENDING or CONFIRMED recurring reservations for a tutor, ordered by weekday, start time and id. */
+    PageDTO<RecurringReservation> findActiveByTutor(Tutor tutor, int page, int pageSize);
 
     /**
-     * The PENDING/CONFIRMED recurring reservations of a user whose first class is on or before the given date.
+     * A page of the PENDING/CONFIRMED recurring reservations of a user whose first class is on or before the given date.
      * A null role means either side; a non-null state narrows further; a null date means no bound on the first class.
      * Tutor, tutor user and student are fetched.
      */
-    List<RecurringReservation> findActiveByUser(User user, CalendarRole role, ReservationState state,
-                                                LocalDate firstClassOnOrBefore);
+    PageDTO<RecurringReservation> findActiveByUser(User user, CalendarRole role, ReservationState state,
+                                                   LocalDate firstClassOnOrBefore, int page, int pageSize);
 
     /**
      * The confirmed reservations of a user that is scheduled for the weekday on or before the given date.

@@ -63,11 +63,11 @@ public interface RecurringReservationService {
     Map<Long, List<Reservation>> getPendingConflictsForTutor(User tutorUser, OffsetDateTime until);
 
     /**
-     * The PENDING or CONFIRMED recurring reservations of the user whose first class is on or before the given date.
-     * A null role means either side; a non-null state narrows further.
+     * A page of the PENDING or CONFIRMED recurring reservations of the user whose first class is on or before
+     * the given date. A null role means either side; a non-null state narrows further.
      */
-    List<RecurringReservation> findActiveByUser(User user, CalendarRole role, ReservationState state,
-                                                LocalDate firstClassOnOrBefore);
+    PageDTO<RecurringReservation> findActiveByUser(User user, CalendarRole role, ReservationState state,
+                                                   LocalDate firstClassOnOrBefore, int page, int pageSize);
 
     PageDTO<RecurringReservation> getByStudent(User student, int page, int pageSize);
 

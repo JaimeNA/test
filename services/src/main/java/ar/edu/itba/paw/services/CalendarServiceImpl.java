@@ -52,10 +52,7 @@ public class CalendarServiceImpl implements CalendarService {
         final List<CalendarEntryDTO> entries = new ArrayList<>();
         addSingleReservations(entries, user, from, to, state, role);
         final LocalDate lastUtcDay = to.withOffsetSameInstant(ZoneOffset.UTC).toLocalDate().plusDays(1);
-        for (final RecurringReservation series
-                : recurringReservationService.findActiveByUser(user, role, state, lastUtcDay)) {
-            entries.addAll(occurrencesOf(user, series, from, to, lastUtcDay, now));
-        }
+        addRecurringReservations(entries, user, from, to, lastUtcDay, now, role, state);
 
         final Map<LocalDate, List<CalendarEntryDTO>> byDay = new TreeMap<>();
         entries.stream()
@@ -80,6 +77,22 @@ public class CalendarServiceImpl implements CalendarService {
             for (final Reservation reservation : result.getItems()) {
                 entries.add(new CalendarEntryDTO(roleOf(user, reservation.getTutor().getUser()),
                         reservation.getTimeStart(), reservation.getTimeEnd(), reservation, null));
+            }
+            page++;
+        } while (result.isHasNext());
+    }
+
+    private void addRecurringReservations(final List<CalendarEntryDTO> entries, final User user,
+                                          final OffsetDateTime from, final OffsetDateTime to,
+                                          final LocalDate lastUtcDay, final OffsetDateTime now,
+                                          final CalendarRole role, final ReservationState state) {
+        int page = 1;
+        PageDTO<RecurringReservation> result;
+        do {
+            result = recurringReservationService.findActiveByUser(
+                     user, role, state, lastUtcDay, page, CALENDAR_PAGE_SIZE);
+            for (final RecurringReservation series : result.getItems()) {
+                entries.addAll(occurrencesOf(user, series, from, to, lastUtcDay, now));
             }
             page++;
         } while (result.isHasNext());

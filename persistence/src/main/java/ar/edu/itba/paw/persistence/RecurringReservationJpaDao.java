@@ -3,7 +3,6 @@ package ar.edu.itba.paw.persistence;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
 import java.util.List;
@@ -13,7 +12,7 @@ import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
-import javax.persistence.TypedQuery;
+import javax.persistence.Query;
 
 import org.springframework.stereotype.Repository;
 
@@ -55,50 +54,98 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
     }
 
     @Override
-    public List<RecurringReservation> findActiveByTutor(final Tutor tutor) {
-        return em.createQuery(
-                "SELECT r FROM RecurringReservation r WHERE r.tutor.id = :tutorId AND r.state IN :states "
-                + "ORDER BY r.weekday ASC, r.timeStart ASC", RecurringReservation.class)
-                .setParameter("tutorId", tutor.getId())
-                .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
+    public PageDTO<RecurringReservation> findActiveByTutor(final Tutor tutor, final int page, final int pageSize) {
+        final long tutorId = tutor.getId();
+        final Number total = (Number) em.createNativeQuery("""
+                SELECT COUNT(*)
+                FROM recurring_reservations
+                WHERE tutor_id = :tutorId
+                  AND state IN ('PENDING', 'CONFIRMED')
+                """)
+                .setParameter("tutorId", tutorId)
+                .getSingleResult();
+
+        // 1: only the ids for this page (page is 1-based)
+        @SuppressWarnings("unchecked")
+        final List<Number> rawIds = em.createNativeQuery("""
+                SELECT recurring_reservation_id
+                FROM recurring_reservations
+                WHERE tutor_id = :tutorId
+                  AND state IN ('PENDING', 'CONFIRMED')
+                ORDER BY weekday ASC, time_start ASC, recurring_reservation_id ASC
+                """)
+                .setParameter("tutorId", tutorId)
+                .setFirstResult((page - 1) * pageSize)
+                .setMaxResults(pageSize)
                 .getResultList();
+
+        if (rawIds.isEmpty()) {
+            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
+        }
+
+        final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
+        return new PageDTO<>(loadWithPeopleByIds(ids), page, pageSize, total.intValue());
     }
 
     @Override
-    public List<RecurringReservation> findActiveByUser(final User user, final CalendarRole role,
-                                                       final ReservationState state,
-                                                       final LocalDate firstClassOnOrBefore) {
-        final StringBuilder jpql = new StringBuilder(
-                "SELECT r FROM RecurringReservation r "
-                + "JOIN FETCH r.tutor t "
-                + "JOIN FETCH t.user "
-                + "JOIN FETCH r.student s "
-                + "WHERE r.state IN :states");
+    public PageDTO<RecurringReservation> findActiveByUser(final User user, final CalendarRole role,
+                                                          final ReservationState state,
+                                                          final LocalDate firstClassOnOrBefore,
+                                                          final int page, final int pageSize) {
+        final String where = activeByUserWhereClause(role, state, firstClassOnOrBefore);
+        final Number total = (Number) bindActiveByUserParams(
+                em.createNativeQuery("SELECT COUNT(*) FROM recurring_reservations " + where),
+                user.getUserId(), state, firstClassOnOrBefore)
+                .getSingleResult();
+
+        // 1: only the ids for this page (page is 1-based)
+        @SuppressWarnings("unchecked")
+        final List<Number> rawIds = bindActiveByUserParams(
+                em.createNativeQuery("SELECT recurring_reservation_id FROM recurring_reservations " + where
+                        + " ORDER BY weekday ASC, time_start ASC, recurring_reservation_id ASC"),
+                user.getUserId(), state, firstClassOnOrBefore)
+                .setFirstResult((page - 1) * pageSize)
+                .setMaxResults(pageSize)
+                .getResultList();
+
+        if (rawIds.isEmpty()) {
+            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
+        }
+
+        final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
+        return new PageDTO<>(loadWithPeopleByIds(ids), page, pageSize, total.intValue());
+    }
+
+    private static String activeByUserWhereClause(final CalendarRole role, final ReservationState state,
+                                                  final LocalDate firstClassOnOrBefore) {
+        final StringBuilder where = new StringBuilder("WHERE state IN ('PENDING', 'CONFIRMED')");
         if (firstClassOnOrBefore != null) {
-            jpql.append(" AND r.firstClassDate <= :firstClassOnOrBefore");
+            where.append(" AND first_class_date <= :firstClassOnOrBefore");
         }
         if (role == CalendarRole.TUTOR) {
-            jpql.append(" AND t.id = :userId");
+            where.append(" AND tutor_id = :userId");
         } else if (role == CalendarRole.STUDENT) {
-            jpql.append(" AND s.userId = :userId");
+            where.append(" AND student_id = :userId");
         } else {
-            jpql.append(" AND (t.id = :userId OR s.userId = :userId)");
+            where.append(" AND (tutor_id = :userId OR student_id = :userId)");
         }
         if (state != null) {
-            jpql.append(" AND r.state = :state");
+            where.append(" AND state = :state");
         }
-        jpql.append(" ORDER BY r.weekday ASC, r.timeStart ASC, r.recurringReservationId ASC");
+        return where.toString();
+    }
 
-        final TypedQuery<RecurringReservation> query = em.createQuery(jpql.toString(), RecurringReservation.class)
-                .setParameter("states", Arrays.asList(ReservationState.PENDING, ReservationState.CONFIRMED))
-                .setParameter("userId", user.getUserId());
+    private static Query bindActiveByUserParams(final Query query, final long userId,
+                                                final ReservationState state,
+                                                final LocalDate firstClassOnOrBefore) {
+        query.setParameter("userId", userId);
         if (firstClassOnOrBefore != null) {
             query.setParameter("firstClassOnOrBefore", firstClassOnOrBefore);
         }
         if (state != null) {
-            query.setParameter("state", state);
+            query.setParameter("state", state.name());
         }
-        return query.getResultList();
+        return query;
     }
 
     @Override
@@ -140,8 +187,8 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
                 ORDER BY time_start ASC, recurring_reservation_id ASC
                 """;
 
-        final javax.persistence.Query countQuery = em.createNativeQuery(countSql).setParameter("weekday", weekday);
-        final javax.persistence.Query idsQuery = em.createNativeQuery(idsSql).setParameter("weekday", weekday);
+        final Query countQuery = em.createNativeQuery(countSql).setParameter("weekday", weekday);
+        final Query idsQuery = em.createNativeQuery(idsSql).setParameter("weekday", weekday);
         if (date != null) {
             countQuery.setParameter("date", date);
             idsQuery.setParameter("date", date);
@@ -160,7 +207,10 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
         }
 
         final List<Long> ids = rawIds.stream().map(Number::longValue).collect(Collectors.toList());
+        return new PageDTO<>(loadWithPeopleByIds(ids), page, pageSize, total.intValue());
+    }
 
+    private List<RecurringReservation> loadWithPeopleByIds(final List<Long> ids) {
         final Map<Long, RecurringReservation> byId = em.createQuery("""
                 SELECT r FROM RecurringReservation r
                 JOIN FETCH r.tutor t
@@ -172,12 +222,10 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
                 .getResultStream()
                 .collect(Collectors.toMap(RecurringReservation::getRecurringReservationId, Function.identity()));
 
-        final List<RecurringReservation> items = ids.stream()
+        return ids.stream()
                 .map(byId::get)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
-
-        return new PageDTO<>(items, page, pageSize, total.intValue());
     }
 
     @Override
