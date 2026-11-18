@@ -44,6 +44,9 @@
     <c:if test="${not empty classActionMessageKey}">
         <div class="paw-form-success" role="status"><spring:message code="${classActionMessageKey}" /></div>
     </c:if>
+    <c:if test="${not empty classActionErrorKey}">
+        <div class="paw-form-error" role="alert"><spring:message code="${classActionErrorKey}" /></div>
+    </c:if>
 
     <c:if test="${not empty activeRecurringClasses and not empty activeRecurringClasses.items}">
         <div class="paw-section" style="margin-bottom: 2rem;">
