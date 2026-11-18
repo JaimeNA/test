@@ -10,6 +10,9 @@ import ar.edu.itba.paw.model.Reservation;
 /** A month of a user's classes, grouped by the day they fall on in the viewer's zone. */
 public class CalendarMonthDTO {
 
+    public static int CALENDAR_PAGE_SIZE = 200;
+    public static int MAX_CALENDAR_PAGES = 10;
+
     private final YearMonth month;
     private final Map<LocalDate, List<CalendarEntryDTO>> entriesByDay;
     private final Map<Long, List<Reservation>> conflicts;

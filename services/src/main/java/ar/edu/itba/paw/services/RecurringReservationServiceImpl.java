@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.scheduling.annotation.Scheduled;
 
+import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
 import ar.edu.itba.paw.model.CalendarRole;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationCategory;
@@ -46,6 +47,8 @@ import ar.edu.itba.paw.persistence.RecurringReservationDao;
 @Service
 @Transactional(readOnly = true)
 public class RecurringReservationServiceImpl implements RecurringReservationService {
+
+    private static final int MAX_SCAN_PAGES = WeeklyGrid.MAX_GRID_PAGES*5;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RecurringReservationServiceImpl.class);
 
@@ -172,12 +175,13 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         int page = 1;
         PageDTO<RecurringReservation> active;
         do {
-            active = recurringReservationDao.findActiveByTutor(tutor, page, CalendarService.CALENDAR_PAGE_SIZE);
+            active = recurringReservationDao.findActiveByTutor(tutor, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
             for (final RecurringReservation r : active.getItems()) {
                 grid.mark(r.toWeeklyTimeRange(), ZoneOffset.UTC);
             }
             page++;
-        } while (active.isHasNext());
+        } while (active.isHasNext() && page <= WeeklyGrid.MAX_GRID_PAGES);
+
         return grid;
     }
 
@@ -190,12 +194,12 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         int page = 1;
         PageDTO<RecurringReservation> active;
         do {
-            active = recurringReservationDao.findActiveByTutor(tutor, page, CalendarService.CALENDAR_PAGE_SIZE);
+            active = recurringReservationDao.findActiveByTutor(tutor, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
             for (final RecurringReservation r : active.getItems()) {
                 markEffectiveOccurrences(grid, r, eve, dayAfter);
             }
             page++;
-        } while (active.isHasNext());
+        } while (active.isHasNext() && page <= WeeklyGrid.MAX_GRID_PAGES);
         return grid;
     }
 
@@ -265,10 +269,10 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         do {
             result = recurringReservationDao.findActiveByUser(
                     tutorUser, CalendarRole.TUTOR, ReservationState.PENDING,
-                    firstClassOnOrBefore, page, CalendarService.CALENDAR_PAGE_SIZE);
+                    firstClassOnOrBefore, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
             pending.addAll(result.getItems());
             page++;
-        } while (result.isHasNext());
+        } while (result.isHasNext() && page <= MAX_SCAN_PAGES);
         return pending;
     }
 
@@ -279,10 +283,10 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         PageDTO<Reservation> result;
         do {
             result = reservationService.findActiveByTutorBetween(
-                    tutor, from, to, page, CalendarService.CALENDAR_PAGE_SIZE);
+                    tutor, from, to, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
             singles.addAll(result.getItems());
             page++;
-        } while (result.isHasNext());
+        } while (result.isHasNext() && page <= MAX_SCAN_PAGES);
         return singles;
     }
 
@@ -310,10 +314,10 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         PageDTO<Reservation> active;
         do {
             active = reservationService.findActiveByTutorFrom(
-                    r.getTutor(), from, page, CalendarService.CALENDAR_PAGE_SIZE);
+                    r.getTutor(), from, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
             conflicts.addAll(findConflicts(r, active.getItems()));
             page++;
-        } while (active.isHasNext());
+        } while (active.isHasNext() && page <= MAX_SCAN_PAGES);
         return conflicts;
     }
 

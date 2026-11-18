@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
+import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationCategory;
 import ar.edu.itba.paw.model.dto.PageDTO;
@@ -45,6 +46,9 @@ import ar.edu.itba.paw.persistence.ReservationDao;
 
 @Service
 public class ReservationServiceImpl implements ReservationService {
+
+    private static final int MAX_RECURRING_PAGES =
+        (Tutor.SLOTS_PER_DAY*Tutor.DAYS_PER_WEEK + CalendarMonthDTO.CALENDAR_PAGE_SIZE - 1) / CalendarMonthDTO.CALENDAR_PAGE_SIZE + 1; // ceil + 1 page of slack
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservationServiceImpl.class);
 
@@ -279,12 +283,12 @@ public class ReservationServiceImpl implements ReservationService {
         PageDTO<Reservation> taken;
         do {
             taken = reservationDao.findActiveByTutorBetween(
-                    tutor, grid.getStart(), grid.getEnd(), page, CalendarService.CALENDAR_PAGE_SIZE);
+                    tutor, grid.getStart(), grid.getEnd(), page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
             for (final Reservation reservation : taken.getItems()) {
                 grid.mark(reservation.getTimeStart(), reservation.getTimeEnd());
             }
             page++;
-        } while (taken.isHasNext());
+        } while (taken.isHasNext() && page <= WeeklyGrid.MAX_GRID_PAGES);
         return grid;
     }
 

@@ -24,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.ClassRecord;
+import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
@@ -465,8 +466,8 @@ class ReservationServiceImplTest {
         final OffsetDateTime start = atTutorZone(2026, 9, 14, 23, 0);
         final OffsetDateTime end = atTutorZone(2026, 9, 15, 0, 0);
         when(reservationDao.findActiveByTutorBetween(
-                any(Tutor.class), any(), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
-                .thenReturn(new PageDTO<>(List.of(reservation(start, end)), 1, CalendarService.CALENDAR_PAGE_SIZE, 1));
+                any(Tutor.class), any(), any(), eq(1), eq(CalendarMonthDTO.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(List.of(reservation(start, end)), 1, CalendarMonthDTO.CALENDAR_PAGE_SIZE, 1));
 
         // Act
         final WeeklyGrid grid = reservationService.getBookedGrid(tutor(), TUTOR_ZONE, LocalDate.of(2026, 9, 14));
@@ -483,9 +484,9 @@ class ReservationServiceImplTest {
         // Arrange
         final OffsetDateTime start = atTutorZone(2026, 9, 14, 9, 0);
         when(reservationDao.findActiveByTutorBetween(
-                any(Tutor.class), any(), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                any(Tutor.class), any(), any(), eq(1), eq(CalendarMonthDTO.CALENDAR_PAGE_SIZE)))
                 .thenReturn(new PageDTO<>(
-                        List.of(reservation(start, start.plusHours(1))), 1, CalendarService.CALENDAR_PAGE_SIZE, 1));
+                        List.of(reservation(start, start.plusHours(1))), 1, CalendarMonthDTO.CALENDAR_PAGE_SIZE, 1));
 
         // Act
         final WeeklyGrid grid = reservationService.getBookedGrid(tutor(), MADRID, LocalDate.of(2026, 9, 14));
@@ -500,19 +501,19 @@ class ReservationServiceImplTest {
     @Test
     void theBookedGridMarksReservationsAcrossAllPages() {
         // Arrange
-        final int total = CalendarService.CALENDAR_PAGE_SIZE + 1;
+        final int total = CalendarMonthDTO.CALENDAR_PAGE_SIZE + 1;
         final OffsetDateTime morning = atTutorZone(2026, 9, 14, 9, 0);
         final OffsetDateTime afternoon = atTutorZone(2026, 9, 14, 14, 0);
         when(reservationDao.findActiveByTutorBetween(
-                any(Tutor.class), any(), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                any(Tutor.class), any(), any(), eq(1), eq(CalendarMonthDTO.CALENDAR_PAGE_SIZE)))
                 .thenReturn(new PageDTO<>(
                         List.of(reservation(morning, morning.plusHours(1))),
-                        1, CalendarService.CALENDAR_PAGE_SIZE, total));
+                        1, CalendarMonthDTO.CALENDAR_PAGE_SIZE, total));
         when(reservationDao.findActiveByTutorBetween(
-                any(Tutor.class), any(), any(), eq(2), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                any(Tutor.class), any(), any(), eq(2), eq(CalendarMonthDTO.CALENDAR_PAGE_SIZE)))
                 .thenReturn(new PageDTO<>(
                         List.of(reservation(afternoon, afternoon.plusHours(1))),
-                        2, CalendarService.CALENDAR_PAGE_SIZE, total));
+                        2, CalendarMonthDTO.CALENDAR_PAGE_SIZE, total));
 
         // Act
         final WeeklyGrid grid = reservationService.getBookedGrid(tutor(), TUTOR_ZONE, LocalDate.of(2026, 9, 14));
@@ -531,8 +532,8 @@ class ReservationServiceImplTest {
                 .plusDays(tutor.getMinAdvanceDays())
                 .with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
         when(reservationDao.findActiveByTutorBetween(
-                any(Tutor.class), any(), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
-                .thenReturn(new PageDTO<>(Collections.emptyList(), 1, CalendarService.CALENDAR_PAGE_SIZE, 0));
+                any(Tutor.class), any(), any(), eq(1), eq(CalendarMonthDTO.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(Collections.emptyList(), 1, CalendarMonthDTO.CALENDAR_PAGE_SIZE, 0));
         when(recurringReservationService.getRecurringBookedGrid(any(Tutor.class), any(), any()))
                 .thenReturn(new WeeklyGrid(MADRID, expectedMonday));
         when(recurringReservationService.getEffectiveRecurringBookedGrid(any(Tutor.class), any(), any()))
@@ -551,8 +552,8 @@ class ReservationServiceImplTest {
     void getBookingCalendarWithRequestedWeekNavigatesToRequestedMonday() {
         // Arrange
         when(reservationDao.findActiveByTutorBetween(
-                any(Tutor.class), any(), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
-                .thenReturn(new PageDTO<>(Collections.emptyList(), 1, CalendarService.CALENDAR_PAGE_SIZE, 0));
+                any(Tutor.class), any(), any(), eq(1), eq(CalendarMonthDTO.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(Collections.emptyList(), 1, CalendarMonthDTO.CALENDAR_PAGE_SIZE, 0));
         final LocalDate today = LocalDate.now(MADRID);
         final LocalDate minBookingDate = today.plusDays(tutor().getMinAdvanceDays());
         final LocalDate firstMonday = minBookingDate.minusDays(minBookingDate.getDayOfWeek().getValue() - 1);
@@ -586,8 +587,8 @@ class ReservationServiceImplTest {
         final LocalDate minBookingDate = today.plusDays(noAvailTutor.getMinAdvanceDays());
         final LocalDate firstValidWeekMonday = minBookingDate.minusDays(minBookingDate.getDayOfWeek().getValue() - 1);
         when(reservationDao.findActiveByTutorBetween(
-                any(Tutor.class), any(), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
-                .thenReturn(new PageDTO<>(Collections.emptyList(), 1, CalendarService.CALENDAR_PAGE_SIZE, 0));
+                any(Tutor.class), any(), any(), eq(1), eq(CalendarMonthDTO.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(Collections.emptyList(), 1, CalendarMonthDTO.CALENDAR_PAGE_SIZE, 0));
         when(recurringReservationService.getRecurringBookedGrid(any(Tutor.class), any(), any()))
                 .thenReturn(new WeeklyGrid(MADRID, firstValidWeekMonday));
         when(recurringReservationService.getEffectiveRecurringBookedGrid(any(Tutor.class), any(), any()))

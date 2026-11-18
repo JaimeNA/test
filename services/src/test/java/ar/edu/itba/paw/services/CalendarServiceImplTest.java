@@ -87,15 +87,15 @@ class CalendarServiceImplTest {
     private void stubSingles(final Reservation... reservations) {
         final List<Reservation> list = Arrays.asList(reservations);
         when(reservationService.findByUserBetween(
-                any(), any(), any(), any(), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
-                .thenReturn(new PageDTO<>(list, 1, CalendarService.CALENDAR_PAGE_SIZE, list.size()));
+                any(), any(), any(), any(), any(), eq(1), eq(CalendarMonthDTO.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(list, 1, CalendarMonthDTO.CALENDAR_PAGE_SIZE, list.size()));
     }
 
     private void stubSeries(final RecurringReservation... recurring) {
         final List<RecurringReservation> list = Arrays.asList(recurring);
         when(recurringReservationService.findActiveByUser(
-                any(), any(), any(), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
-                .thenReturn(new PageDTO<>(list, 1, CalendarService.CALENDAR_PAGE_SIZE, list.size()));
+                any(), any(), any(), any(), eq(1), eq(CalendarMonthDTO.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(list, 1, CalendarMonthDTO.CALENDAR_PAGE_SIZE, list.size()));
     }
 
     private static List<LocalDate> days(final CalendarMonthDTO month) {
@@ -110,9 +110,9 @@ class CalendarServiceImplTest {
         final Reservation reservation =
                 single(10L, otherAsTutor, user, OffsetDateTime.parse("2026-12-01T02:30:00Z"), ReservationState.CONFIRMED);
         when(reservationService.findByUserBetween(
-                user, from, to, null, null, 1, CalendarService.CALENDAR_PAGE_SIZE))
+                user, from, to, null, null, 1, CalendarMonthDTO.CALENDAR_PAGE_SIZE))
                 .thenReturn(new PageDTO<>(
-                        Collections.singletonList(reservation), 1, CalendarService.CALENDAR_PAGE_SIZE, 1));
+                        Collections.singletonList(reservation), 1, CalendarMonthDTO.CALENDAR_PAGE_SIZE, 1));
         stubSeries();
 
         // Act
@@ -125,19 +125,19 @@ class CalendarServiceImplTest {
     @Test
     void getMonthCollectsSingleReservationsAcrossAllPages() {
         // Arrange
-        final int total = CalendarService.CALENDAR_PAGE_SIZE + 1;
+        final int total = CalendarMonthDTO.CALENDAR_PAGE_SIZE + 1;
         final Reservation firstPageItem =
                 single(10L, otherAsTutor, user, OffsetDateTime.parse("2026-11-05T12:00:00Z"), ReservationState.CONFIRMED);
         final Reservation secondPageItem =
                 single(11L, otherAsTutor, user, OffsetDateTime.parse("2026-11-20T12:00:00Z"), ReservationState.CONFIRMED);
         when(reservationService.findByUserBetween(
-                any(), any(), any(), any(), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                any(), any(), any(), any(), any(), eq(1), eq(CalendarMonthDTO.CALENDAR_PAGE_SIZE)))
                 .thenReturn(new PageDTO<>(
-                        Collections.singletonList(firstPageItem), 1, CalendarService.CALENDAR_PAGE_SIZE, total));
+                        Collections.singletonList(firstPageItem), 1, CalendarMonthDTO.CALENDAR_PAGE_SIZE, total));
         when(reservationService.findByUserBetween(
-                any(), any(), any(), any(), any(), eq(2), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                any(), any(), any(), any(), any(), eq(2), eq(CalendarMonthDTO.CALENDAR_PAGE_SIZE)))
                 .thenReturn(new PageDTO<>(
-                        Collections.singletonList(secondPageItem), 2, CalendarService.CALENDAR_PAGE_SIZE, total));
+                        Collections.singletonList(secondPageItem), 2, CalendarMonthDTO.CALENDAR_PAGE_SIZE, total));
         stubSeries();
 
         // Act
@@ -151,19 +151,19 @@ class CalendarServiceImplTest {
     void getMonthCollectsRecurringSeriesAcrossAllPages() {
         // Arrange
         stubSingles();
-        final int total = CalendarService.CALENDAR_PAGE_SIZE + 1;
+        final int total = CalendarMonthDTO.CALENDAR_PAGE_SIZE + 1;
         final RecurringReservation firstPageSeries = series(5L, otherAsTutor, user, TUESDAY,
                 LocalTime.of(18, 0), LocalTime.of(19, 0), LocalDate.of(2026, 11, 24), ReservationState.CONFIRMED);
         final RecurringReservation secondPageSeries = series(6L, otherAsTutor, user, WEDNESDAY,
                 LocalTime.of(18, 0), LocalTime.of(19, 0), LocalDate.of(2026, 11, 25), ReservationState.CONFIRMED);
         when(recurringReservationService.findActiveByUser(
-                any(), any(), any(), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                any(), any(), any(), any(), eq(1), eq(CalendarMonthDTO.CALENDAR_PAGE_SIZE)))
                 .thenReturn(new PageDTO<>(
-                        Collections.singletonList(firstPageSeries), 1, CalendarService.CALENDAR_PAGE_SIZE, total));
+                        Collections.singletonList(firstPageSeries), 1, CalendarMonthDTO.CALENDAR_PAGE_SIZE, total));
         when(recurringReservationService.findActiveByUser(
-                any(), any(), any(), any(), eq(2), eq(CalendarService.CALENDAR_PAGE_SIZE)))
+                any(), any(), any(), any(), eq(2), eq(CalendarMonthDTO.CALENDAR_PAGE_SIZE)))
                 .thenReturn(new PageDTO<>(
-                        Collections.singletonList(secondPageSeries), 2, CalendarService.CALENDAR_PAGE_SIZE, total));
+                        Collections.singletonList(secondPageSeries), 2, CalendarMonthDTO.CALENDAR_PAGE_SIZE, total));
 
         // Act
         final CalendarMonthDTO result = calendarService.getMonth(user, NOVEMBER, ZoneOffset.UTC, null, null);

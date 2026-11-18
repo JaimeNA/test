@@ -8,6 +8,8 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
+
 /**
  * Seven concrete days in 30' blocks, read on the wall clock of one zone: the
  * picture of an agenda a viewer gets, wherever they are.
@@ -24,14 +26,17 @@ import java.util.List;
  */
 public final class WeeklyGrid {
 
-    private static final int SLOT_SECONDS = Tutor.SLOT_MINUTES*60;
-
     private final ZoneId zone;
     private final LocalDate firstDay;
     private final LocalDate minDate;
     private final LocalDate maxDate;
     private final boolean[][] cells = new boolean[Tutor.DAYS_PER_WEEK][Tutor.SLOTS_PER_DAY];
 
+    public static final int SLOT_SECONDS = Tutor.SLOT_MINUTES*60;
+
+    public static final int MAX_GRID_PAGES =
+        (Tutor.SLOTS_PER_DAY*Tutor.DAYS_PER_WEEK + CalendarMonthDTO.CALENDAR_PAGE_SIZE - 1) / CalendarMonthDTO.CALENDAR_PAGE_SIZE + 1; // ceil + 1 page of slack
+    
     public WeeklyGrid(final ZoneId zone, final LocalDate firstDay) {
         this(zone, firstDay, null, null);
     }
