@@ -208,9 +208,8 @@ CREATE TABLE IF NOT EXISTS reservations (
     currency VARCHAR(3) NOT NULL,
     class_info VARCHAR(200),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    cancelled_at TIMESTAMPTZ,
     FOREIGN KEY(availability_id) REFERENCES availability_rules(availability_id) ON DELETE RESTRICT,
-    CHECK (state IN ('PENDING', 'CONFIRMED', 'CANCELLED')),
+    CHECK (state IN ('PENDING', 'CONFIRMED')),
     CHECK (time_end > time_start),
     CHECK (price IS NULL OR price >= 0)
 );
@@ -229,8 +228,7 @@ CREATE TABLE IF NOT EXISTS recurring_reservations (
     currency VARCHAR(3) NOT NULL,
     class_info VARCHAR(200),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    cancelled_at TIMESTAMPTZ,
-    CHECK (state IN ('PENDING', 'CONFIRMED', 'CANCELLED')),
+    CHECK (state IN ('PENDING', 'CONFIRMED')),
     CHECK (time_end > time_start),
     CHECK (price >= 0)
 );

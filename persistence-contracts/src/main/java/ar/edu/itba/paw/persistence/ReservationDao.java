@@ -103,7 +103,7 @@ public interface ReservationDao {
     /**
      * Deletes every PENDING reservation created before {@code cutoff}: a
      * request the tutor never answered, expiring the same way a cancel does
-     * (the row disappears, no CANCELLED write). One bulk statement, not a
+     * (the row disappears). One bulk statement, not a
      * loop over individually-fetched rows.
      *
      * @return how many rows were deleted.

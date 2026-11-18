@@ -423,10 +423,10 @@ public class ReservationServiceImpl implements ReservationService {
     }
 
     /**
-     * Cancelling (by either party) deletes the row outright rather than
-     * marking it {@code CANCELLED}: a cancelled class is not kept around, it
-     * is gone. Both parties still hear about it, by email, before the row
-     * disappears from their own "my classes" tab.
+     * Cancelling (by either party) deletes the row outright: there is no
+     * cancelled state, a cancelled class is not kept around, it is gone.
+     * Both parties still hear about it, by email, before the row disappears
+     * from their own "my classes" tab.
      */
     @Transactional
     @Override

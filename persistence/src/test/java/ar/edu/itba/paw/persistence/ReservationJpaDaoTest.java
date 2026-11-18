@@ -50,7 +50,6 @@ class ReservationJpaDaoTest {
     private static final BigDecimal PRICE = new BigDecimal("8000.00");
     private static final String PENDING = "PENDING";
     private static final String CONFIRMED = "CONFIRMED";
-    private static final String CANCELLED = "CANCELLED";
     private static final long UNKNOWN_TUTOR_ID = 999_999L;
 
     @Autowired
@@ -147,18 +146,6 @@ class ReservationJpaDaoTest {
     }
 
     @Test
-    void hasOverlappingReservationIgnoresCancelledReservations() {
-        // Arrange
-        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CANCELLED);
-
-        // Act
-        final boolean overlapping = reservationDao.hasOverlappingReservation(tutor, utc(10, 30), utc(11, 30));
-
-        // Assert
-        assertFalse(overlapping);
-    }
-
-    @Test
     void hasOverlappingReservationTreatsBackToBackSpansAsFree() {
         // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
@@ -207,7 +194,6 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);                          // inside
         insertReservation(tutorId, studentId, utc(10, 0).plusDays(7), utc(11, 0).plusDays(7), CONFIRMED); // a week later
         insertReservation(tutorId, studentId, utc(23, 0).minusDays(1), utc(1, 0), CONFIRMED);            // straddles the start
-        insertReservation(tutorId, studentId, utc(12, 0), utc(13, 0), CANCELLED);                         // inside but cancelled
 
         // Act
         final PageDTO<Reservation> active = reservationDao.findActiveByTutorBetween(
@@ -276,7 +262,6 @@ class ReservationJpaDaoTest {
         insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), CONFIRMED);
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
         insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), CONFIRMED);
-        insertReservation(tutorId, studentId, utc(16, 0), utc(17, 0), CANCELLED);
 
         // Act
         final PageDTO<Reservation> active = reservationDao.findActiveByTutorFrom(tutor, utc(9, 30), 1, 10);
@@ -562,6 +547,7 @@ class ReservationJpaDaoTest {
         assertEquals(0, affected);
     }
 
+
     @Test
     void updateClassInfoStoresTheTextOnTheReservation() {
         // Arrange
@@ -579,7 +565,7 @@ class ReservationJpaDaoTest {
         assertEquals(info, stored);
     }
 
-    /** Cancelling deletes the row outright: no CANCELLED state is ever persisted. */
+    /** Cancelling deletes the row outright: there is no cancelled state to write. */
     @Test
     void deleteRemovesTheRow() {
         // Arrange
@@ -964,20 +950,6 @@ class ReservationJpaDaoTest {
         assertEquals(1, page2.getItems().size());
         assertEquals(higherId, page2.getItems().get(0).getReservationId());
         assertTrue(higherId > lowerId);
-    }
-
-    @Test
-    void findByUserBetweenNeverReturnsCancelledReservations() {
-        // Arrange
-        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CANCELLED);
-
-        // Act
-        final PageDTO<Reservation> found = reservationDao.findByUserBetween(
-                student, utc(0, 0), utc(23, 0), null, null, 1, 10);
-
-        // Assert
-        assertTrue(found.getItems().isEmpty());
-        assertEquals(0, found.getTotalItems());
     }
 
     // --- fixture helpers (raw SQL only) ---

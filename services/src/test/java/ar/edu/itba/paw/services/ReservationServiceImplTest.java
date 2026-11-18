@@ -159,13 +159,13 @@ class ReservationServiceImplTest {
 	private static Reservation persisted() {
 	return new Reservation(RESERVATION_ID, tutor(), student(), Language.EN,
 			OffsetDateTime.now(), OffsetDateTime.now(), ReservationState.PENDING,
-			new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
+			new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now());
 	}
 
 	private static Reservation reservationEnding(final OffsetDateTime timeEnd, final ReservationState state) {
 	return new Reservation(RESERVATION_ID, tutor(), student(), Language.EN,
 			timeEnd.minusHours(1), timeEnd, state,
-			new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
+			new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now());
 	}
 
 	/**
@@ -637,7 +637,7 @@ class ReservationServiceImplTest {
 
     private static Reservation reservation(final OffsetDateTime start, final OffsetDateTime end) {
         return new Reservation(1L, tutor(), student(), Language.EN, start, end, ReservationState.PENDING,
-                new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now(), null);
+                new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now());
     }
 
     @Test

@@ -43,7 +43,6 @@ class RecurringReservationJpaDaoTest {
     private static final BigDecimal PRICE = new BigDecimal("8000.00");
     private static final String PENDING = "PENDING";
     private static final String CONFIRMED = "CONFIRMED";
-    private static final String CANCELLED = "CANCELLED";
     private static final short MONDAY = 0;
     private static final short TUESDAY = 1;
 
@@ -128,11 +127,10 @@ class RecurringReservationJpaDaoTest {
     }
 
     @Test
-    void findActiveByTutorIncludesPendingAndConfirmedExcludesCancelled() {
+    void findActiveByTutorIncludesPendingAndConfirmed() {
         // Arrange
         insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
         insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(14, 0), LocalTime.of(15, 0), CONFIRMED);
-        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(16, 0), LocalTime.of(17, 0), CANCELLED);
 
         // Act
         final PageDTO<RecurringReservation> active = recurringReservationDao.findActiveByTutor(tutor, 1, 10);
@@ -511,8 +509,6 @@ class RecurringReservationJpaDaoTest {
                 LocalTime.of(10, 0), LocalTime.of(11, 0), bound, CONFIRMED);
         insertRecurringReservation(tutorId, studentId, TUESDAY,
                 LocalTime.of(10, 0), LocalTime.of(11, 0), bound, PENDING);
-        insertRecurringReservation(tutorId, studentId, MONDAY,
-                LocalTime.of(12, 0), LocalTime.of(13, 0), bound, CANCELLED);
         em.flush();
         em.clear();
 
