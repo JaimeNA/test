@@ -1,16 +1,14 @@
 package ar.edu.itba.paw.model;
 
 /**
- * State of a reservation, as stored verbatim in {@code reservations.state}
- * (the enum name is the column value; schema.sql has a CHECK constraint with
- * the same three values). Cancelling deletes the row instead of writing
- * CANCELLED (see ReservationServiceImpl.cancelByTutor/cancelByStudent), but
- * the value stays part of the contract: it is what the CHECK constraint
- * allows and what {@code hasOverlappingReservation}/{@code
- * findActiveByTutorIdBetween} filter out.
+ * State of a reservation, as stored verbatim in {@code reservations.state} and
+ * {@code recurring_reservations.state} (the enum name is the column value;
+ * schema.sql has a CHECK constraint with the same values). There is no
+ * cancelled state: cancelling, declining or expiring a reservation deletes its
+ * row (see ReservationServiceImpl.cancelByTutor/cancelByStudent), so every
+ * stored reservation is still active.
  */
 public enum ReservationState {
     PENDING,
-    CONFIRMED,
-    CANCELLED
+    CONFIRMED
 }

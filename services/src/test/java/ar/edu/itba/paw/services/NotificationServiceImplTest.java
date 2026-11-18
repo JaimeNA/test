@@ -76,13 +76,13 @@ class NotificationServiceImplTest {
 
     private Reservation reservation(final ReservationState state) {
         return new Reservation(10L, tutor, student, Language.EN, CLASS_START, CLASS_END, state,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
     }
 
     private RecurringReservation series(final ReservationState state) {
         return new RecurringReservation(20L, tutor, student, Language.EN, (short) 1, LocalTime.of(13, 0),
                 LocalTime.of(14, 0), CLASS_START.toLocalDate(), state, new BigDecimal("5000"), "ARS",
-                OffsetDateTime.now(), null);
+                OffsetDateTime.now());
     }
 
     private ClassRecord classRecord(final User forStudent, final User forTutor, final OffsetDateTime end) {

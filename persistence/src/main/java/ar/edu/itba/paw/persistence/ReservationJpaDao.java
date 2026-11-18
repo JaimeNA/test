@@ -239,7 +239,7 @@ public class ReservationJpaDao implements ReservationDao {
 
     private static String activeByTutorBetweenWhereClause(final OffsetDateTime to) {
         final StringBuilder where = new StringBuilder(
-                "WHERE tutor_id = :tutorId AND state IN ('PENDING', 'CONFIRMED') AND time_end > :from");
+                "WHERE tutor_id = :tutorId AND time_end > :from");
         if (to != null) {
             where.append(" AND time_start < :to");
         }
@@ -292,7 +292,7 @@ public class ReservationJpaDao implements ReservationDao {
 
     private static String userBetweenWhereClause(final CalendarRole role, final ReservationState state) {
         final StringBuilder where = new StringBuilder(
-                "WHERE time_start >= :from AND time_start < :to AND state IN ('PENDING', 'CONFIRMED')");
+                "WHERE time_start >= :from AND time_start < :to");
         if (role == CalendarRole.TUTOR) {
             where.append(" AND tutor_id = :userId");
         } else if (role == CalendarRole.STUDENT) {
@@ -364,10 +364,9 @@ public class ReservationJpaDao implements ReservationDao {
     public boolean hasOverlappingReservation(final Tutor tutor, final OffsetDateTime timeStart,
                                              final OffsetDateTime timeEnd) {
         final long count = (Long) em.createQuery(
-                "SELECT COUNT(r) FROM Reservation r WHERE r.tutor.id = :tutorId AND r.state <> :cancelled "
+                "SELECT COUNT(r) FROM Reservation r WHERE r.tutor.id = :tutorId "
                 + "AND r.timeStart < :timeEnd AND r.timeEnd > :timeStart")
                 .setParameter("tutorId", tutor.getId())
-                .setParameter("cancelled", ReservationState.CANCELLED)
                 .setParameter("timeStart", timeStart)
                 .setParameter("timeEnd", timeEnd)
                 .getSingleResult();

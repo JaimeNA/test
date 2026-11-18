@@ -136,7 +136,7 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation created = new RecurringReservation(100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
                 firstClassDate,
                 ReservationState.PENDING,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         when(recurringReservationDao.create(any(), any(), any(), anyShort(), any(), any(), any(), any(), anyString()))
                 .thenReturn(created);
 
@@ -160,7 +160,7 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation created = new RecurringReservation(100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
                 firstClassDate,
                 ReservationState.PENDING,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         when(recurringReservationDao.create(any(), any(), any(), anyShort(), any(), any(), any(), any(), anyString()))
                 .thenReturn(created);
 
@@ -307,34 +307,34 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation r = new RecurringReservation(
                 100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
                 firstClassDateUtc, ReservationState.PENDING,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
 
         final OffsetDateTime singleStart1 = ZonedDateTime.of(LocalDate.of(2026, 11, 3), TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime();
         final OffsetDateTime singleEnd1 = ZonedDateTime.of(LocalDate.of(2026, 11, 3), TIME_END_UTC, ZoneOffset.UTC).toOffsetDateTime();
         final Reservation conflictingReservation = new Reservation(
                 1L, mockTutor, mockStudent, Language.EN, singleStart1, singleEnd1,
-                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
 
         // Reservation on different weekday (e.g. Wednesday Nov 4)
         final OffsetDateTime wedStart = singleStart1.plusDays(1);
         final OffsetDateTime wedEnd = singleEnd1.plusDays(1);
         final Reservation nonConflictingDay = new Reservation(
                 2L, mockTutor, mockStudent, Language.EN, wedStart, wedEnd,
-                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
 
         // Reservation at different time (e.g. Tuesday 15:00-16:00 UTC)
         final OffsetDateTime laterStart = singleStart1.plusHours(4);
         final OffsetDateTime laterEnd = singleEnd1.plusHours(4);
         final Reservation nonConflictingTime = new Reservation(
                 3L, mockTutor, mockStudent, Language.EN, laterStart, laterEnd,
-                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
 
         // Reservation before first class date (e.g. Tuesday Oct 27)
         final OffsetDateTime pastStart = singleStart1.minusWeeks(1);
         final OffsetDateTime pastEnd = singleEnd1.minusWeeks(1);
         final Reservation pastReservation = new Reservation(
                 4L, mockTutor, mockStudent, Language.EN, pastStart, pastEnd,
-                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
 
         final OffsetDateTime from = firstClassDateUtc.atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
         final List<Reservation> candidates = Arrays.asList(
@@ -359,16 +359,16 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation r = new RecurringReservation(
                 100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
                 firstClassDateUtc, ReservationState.PENDING,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
 
         final OffsetDateTime week1Start = ZonedDateTime.of(firstClassDateUtc, TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime();
         final Reservation conflictPage1 = new Reservation(
                 1L, mockTutor, mockStudent, Language.EN, week1Start, week1Start.plusHours(1),
-                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         final OffsetDateTime week2Start = week1Start.plusWeeks(1);
         final Reservation conflictPage2 = new Reservation(
                 2L, mockTutor, mockStudent, Language.EN, week2Start, week2Start.plusHours(1),
-                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         final OffsetDateTime from = firstClassDateUtc.atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
         when(reservationService.findActiveByTutorFrom(mockTutor, from, 1, CalendarService.CALENDAR_PAGE_SIZE))
                 .thenReturn(new PageDTO<>(List.of(conflictPage1), 1, CalendarService.CALENDAR_PAGE_SIZE, total));
@@ -389,13 +389,13 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation r1 = new RecurringReservation(
                 100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
                 firstClassDate1, ReservationState.PENDING,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
 
         final LocalDate firstClassDate2 = LocalDate.of(2026, 11, 4); // Wednesday
         final RecurringReservation r2 = new RecurringReservation(
                 101L, mockTutor, mockStudent, Language.EN, (short) 2, TIME_START_UTC, TIME_END_UTC,
                 firstClassDate2, ReservationState.PENDING,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
 
         when(recurringReservationDao.findActiveByUser(mockTutor.getUser(), CalendarRole.TUTOR,
                 ReservationState.PENDING, null, 1, CalendarService.CALENDAR_PAGE_SIZE))
@@ -405,13 +405,13 @@ public class RecurringReservationServiceImplTest {
         final OffsetDateTime singleEnd1 = ZonedDateTime.of(LocalDate.of(2026, 11, 3), TIME_END_UTC, ZoneOffset.UTC).toOffsetDateTime();
         final Reservation conflict1 = new Reservation(
                 10L, mockTutor, mockStudent, Language.EN, singleStart1, singleEnd1,
-                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
 
         final OffsetDateTime singleStart2 = ZonedDateTime.of(LocalDate.of(2026, 11, 4), TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime();
         final OffsetDateTime singleEnd2 = ZonedDateTime.of(LocalDate.of(2026, 11, 4), TIME_END_UTC, ZoneOffset.UTC).toOffsetDateTime();
         final Reservation conflict2 = new Reservation(
                 20L, mockTutor, mockStudent, Language.EN, singleStart2, singleEnd2,
-                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
 
         when(reservationService.findActiveByTutorBetween(
                 any(Tutor.class), any(), isNull(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
@@ -451,7 +451,7 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation r1 = new RecurringReservation(
                 100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
                 LocalDate.of(2026, 11, 3), ReservationState.PENDING,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         final OffsetDateTime until = ZonedDateTime.of(LocalDate.of(2026, 12, 1), LocalTime.MIDNIGHT, ZoneOffset.UTC)
                 .toOffsetDateTime();
         final OffsetDateTime from = LocalDate.of(2026, 11, 3).atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
@@ -462,7 +462,7 @@ public class RecurringReservationServiceImplTest {
                 10L, mockTutor, mockStudent, Language.EN,
                 ZonedDateTime.of(LocalDate.of(2026, 11, 3), TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime(),
                 ZonedDateTime.of(LocalDate.of(2026, 11, 3), TIME_END_UTC, ZoneOffset.UTC).toOffsetDateTime(),
-                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         when(reservationService.findActiveByTutorBetween(
                 mockTutor, from, until, 1, CalendarService.CALENDAR_PAGE_SIZE))
                 .thenReturn(new PageDTO<>(List.of(beforeUntil), 1, CalendarService.CALENDAR_PAGE_SIZE, 1));
@@ -495,7 +495,7 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation r = new RecurringReservation(
                 100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
                 deferredFirstClass, ReservationState.CONFIRMED,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         when(recurringReservationDao.findActiveByTutor(mockTutor, 1, CalendarService.CALENDAR_PAGE_SIZE))
                 .thenReturn(new PageDTO<>(Collections.singletonList(r), 1, CalendarService.CALENDAR_PAGE_SIZE, 1));
 
@@ -516,7 +516,7 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation r = new RecurringReservation(
                 100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
                 deferredFirstClass, ReservationState.CONFIRMED,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         when(recurringReservationDao.findActiveByTutor(mockTutor, 1, CalendarService.CALENDAR_PAGE_SIZE))
                 .thenReturn(new PageDTO<>(Collections.singletonList(r), 1, CalendarService.CALENDAR_PAGE_SIZE, 1));
 
@@ -537,7 +537,7 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation r = new RecurringReservation(
                 100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
                 deferredFirstClass, ReservationState.CONFIRMED,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         when(recurringReservationDao.findActiveByTutor(mockTutor, 1, CalendarService.CALENDAR_PAGE_SIZE))
                 .thenReturn(new PageDTO<>(Collections.singletonList(r), 1, CalendarService.CALENDAR_PAGE_SIZE, 1));
 
@@ -559,12 +559,12 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation page1Item = new RecurringReservation(
                 100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
                 firstClass, ReservationState.CONFIRMED,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         final RecurringReservation page2Item = new RecurringReservation(
                 101L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC,
                 TIME_START_UTC.plusHours(2), TIME_END_UTC.plusHours(2),
                 firstClass, ReservationState.CONFIRMED,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         when(recurringReservationDao.findActiveByTutor(mockTutor, 1, CalendarService.CALENDAR_PAGE_SIZE))
                 .thenReturn(new PageDTO<>(Collections.singletonList(page1Item), 1, CalendarService.CALENDAR_PAGE_SIZE, total));
         when(recurringReservationDao.findActiveByTutor(mockTutor, 2, CalendarService.CALENDAR_PAGE_SIZE))
@@ -587,12 +587,12 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation page1Item = new RecurringReservation(
                 100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
                 firstClass, ReservationState.CONFIRMED,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         final RecurringReservation page2Item = new RecurringReservation(
                 101L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC,
                 TIME_START_UTC.plusHours(2), TIME_END_UTC.plusHours(2),
                 firstClass, ReservationState.CONFIRMED,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         when(recurringReservationDao.findActiveByTutor(mockTutor, 1, CalendarService.CALENDAR_PAGE_SIZE))
                 .thenReturn(new PageDTO<>(Collections.singletonList(page1Item), 1, CalendarService.CALENDAR_PAGE_SIZE, total));
         when(recurringReservationDao.findActiveByTutor(mockTutor, 2, CalendarService.CALENDAR_PAGE_SIZE))
@@ -615,12 +615,12 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation r1 = new RecurringReservation(
                 100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
                 firstClassDate1, ReservationState.PENDING,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         final LocalDate firstClassDate2 = LocalDate.of(2026, 11, 4);
         final RecurringReservation r2 = new RecurringReservation(
                 101L, mockTutor, mockStudent, Language.EN, (short) 2, TIME_START_UTC, TIME_END_UTC,
                 firstClassDate2, ReservationState.PENDING,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         when(recurringReservationDao.findActiveByUser(mockTutor.getUser(), CalendarRole.TUTOR,
                 ReservationState.PENDING, null, 1, CalendarService.CALENDAR_PAGE_SIZE))
                 .thenReturn(new PageDTO<>(Collections.singletonList(r1), 1, CalendarService.CALENDAR_PAGE_SIZE, total));
@@ -632,12 +632,12 @@ public class RecurringReservationServiceImplTest {
         final OffsetDateTime singleEnd1 = ZonedDateTime.of(firstClassDate1, TIME_END_UTC, ZoneOffset.UTC).toOffsetDateTime();
         final Reservation conflict1 = new Reservation(
                 10L, mockTutor, mockStudent, Language.EN, singleStart1, singleEnd1,
-                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         final OffsetDateTime singleStart2 = ZonedDateTime.of(firstClassDate2, TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime();
         final OffsetDateTime singleEnd2 = ZonedDateTime.of(firstClassDate2, TIME_END_UTC, ZoneOffset.UTC).toOffsetDateTime();
         final Reservation conflict2 = new Reservation(
                 20L, mockTutor, mockStudent, Language.EN, singleStart2, singleEnd2,
-                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         when(reservationService.findActiveByTutorBetween(
                 any(Tutor.class), any(), isNull(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
                 .thenReturn(new PageDTO<>(Arrays.asList(conflict1, conflict2), 1, CalendarService.CALENDAR_PAGE_SIZE, 2));
@@ -659,7 +659,7 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation r1 = new RecurringReservation(
                 100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
                 firstClassDate, ReservationState.PENDING,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         when(recurringReservationDao.findActiveByUser(mockTutor.getUser(), CalendarRole.TUTOR,
                 ReservationState.PENDING, null, 1, CalendarService.CALENDAR_PAGE_SIZE))
                 .thenReturn(new PageDTO<>(List.of(r1), 1, CalendarService.CALENDAR_PAGE_SIZE, 1));
@@ -667,11 +667,11 @@ public class RecurringReservationServiceImplTest {
         final OffsetDateTime week1Start = ZonedDateTime.of(firstClassDate, TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime();
         final Reservation conflictPage1 = new Reservation(
                 10L, mockTutor, mockStudent, Language.EN, week1Start, week1Start.plusHours(1),
-                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         final OffsetDateTime week2Start = week1Start.plusWeeks(1);
         final Reservation conflictPage2 = new Reservation(
                 11L, mockTutor, mockStudent, Language.EN, week2Start, week2Start.plusHours(1),
-                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         when(reservationService.findActiveByTutorBetween(
                 any(Tutor.class), any(), isNull(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
                 .thenReturn(new PageDTO<>(List.of(conflictPage1), 1, CalendarService.CALENDAR_PAGE_SIZE, total));
@@ -694,21 +694,21 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation pending = new RecurringReservation(
                 100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
                 firstClassDateUtc, ReservationState.PENDING,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         final RecurringReservation confirmed = new RecurringReservation(
                 100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
                 firstClassDateUtc, ReservationState.CONFIRMED,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         final Reservation first = new Reservation(
                 55L, mockTutor, mockStudent, Language.EN,
                 ZonedDateTime.of(firstClassDateUtc, TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime(),
                 ZonedDateTime.of(firstClassDateUtc, TIME_END_UTC, ZoneOffset.UTC).toOffsetDateTime(),
-                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         final Reservation second = new Reservation(
                 56L, mockTutor, mockStudent, Language.EN,
                 ZonedDateTime.of(firstClassDateUtc.plusWeeks(1), TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime(),
                 ZonedDateTime.of(firstClassDateUtc.plusWeeks(1), TIME_END_UTC, ZoneOffset.UTC).toOffsetDateTime(),
-                ReservationState.PENDING, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                ReservationState.PENDING, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(confirmed));
 
         // Act
@@ -725,13 +725,13 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation pending = new RecurringReservation(
                 100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
                 firstClassDateUtc, ReservationState.PENDING,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
 
         final OffsetDateTime singleStart = ZonedDateTime.of(LocalDate.of(2026, 11, 3), TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime();
         final OffsetDateTime singleEnd = ZonedDateTime.of(LocalDate.of(2026, 11, 3), TIME_END_UTC, ZoneOffset.UTC).toOffsetDateTime();
         final Reservation conflictingSingle = new Reservation(
                 55L, mockTutor, mockStudent, Language.EN, singleStart, singleEnd,
-                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
 
         when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(pending));
         when(reservationService.findActiveByTutorFrom(
@@ -754,7 +754,7 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation pending = new RecurringReservation(
                 100L, mockTutor, mockStudent, Language.EN, TUESDAY, TIME_START, TIME_END,
                 LocalDate.now(), ReservationState.PENDING,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
         when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(pending));
         when(reservationService.findActiveByTutorFrom(
                 any(Tutor.class), any(), eq(1), eq(CalendarService.CALENDAR_PAGE_SIZE)))
@@ -777,7 +777,7 @@ public class RecurringReservationServiceImplTest {
         final RecurringReservation r = new RecurringReservation(
                 100L, mockTutor, mockStudent, Language.EN, weekday, TIME_START_UTC, TIME_END_UTC,
                 tomorrow, ReservationState.CONFIRMED,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
 
         final PageDTO<RecurringReservation> page = new PageDTO<>(Collections.singletonList(r), 1, NotificationService.NOTIFICATION_PAGE_SIZE, 1);
         when(recurringReservationDao.findConfirmedInWeekday(weekday, tomorrow, 1, NotificationService.NOTIFICATION_PAGE_SIZE))

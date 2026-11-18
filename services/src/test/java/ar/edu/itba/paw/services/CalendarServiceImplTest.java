@@ -74,14 +74,14 @@ class CalendarServiceImplTest {
     private Reservation single(final long id, final Tutor tutor, final User student, final OffsetDateTime start,
                                final ReservationState state) {
         return new Reservation(id, tutor, student, Language.EN, start, start.plusHours(1), state,
-                new BigDecimal("1000"), "ARS", OffsetDateTime.parse("2026-11-01T10:00:00Z"), null);
+                new BigDecimal("1000"), "ARS", OffsetDateTime.parse("2026-11-01T10:00:00Z"));
     }
 
     private RecurringReservation series(final long id, final Tutor tutor, final User student, final short weekday,
                                         final LocalTime from, final LocalTime to, final LocalDate firstClass,
                                         final ReservationState state) {
         return new RecurringReservation(id, tutor, student, Language.EN, weekday, from, to, firstClass, state,
-                new BigDecimal("1000"), "ARS", OffsetDateTime.parse("2020-01-01T00:00:00Z"), null);
+                new BigDecimal("1000"), "ARS", OffsetDateTime.parse("2020-01-01T00:00:00Z"));
     }
 
     private void stubSingles(final Reservation... reservations) {

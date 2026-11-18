@@ -74,9 +74,6 @@ public class RecurringReservation {
     @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
     private OffsetDateTime createdAt;
 
-    @Column(name = "cancelled_at", columnDefinition = "TIMESTAMP WITH TIME ZONE")
-    private OffsetDateTime cancelledAt;
-
     protected RecurringReservation() {
         // For Hibernate. We love you!
     }
@@ -93,8 +90,7 @@ public class RecurringReservation {
             final ReservationState state,
             final BigDecimal price,
             final String currency,
-            final OffsetDateTime createdAt,
-            final OffsetDateTime cancelledAt
+            final OffsetDateTime createdAt
     ) {
         this.recurringReservationId = recurringReservationId;
         this.tutor = tutor;
@@ -108,10 +104,9 @@ public class RecurringReservation {
         this.price = price;
         this.currency = currency;
         this.createdAt = createdAt;
-        this.cancelledAt = cancelledAt;
     }
 
-    /** A new recurring reservation, before it is stored: PENDING, created now, never cancelled yet. */
+    /** A new recurring reservation, before it is stored: PENDING, created now. */
     public RecurringReservation(
             final Tutor tutor,
             final User student,
@@ -124,7 +119,7 @@ public class RecurringReservation {
             final String currency
     ) {
         this(0, tutor, student, language, weekday, timeStart, timeEnd, firstClassDate,
-                ReservationState.PENDING, price, currency, OffsetDateTime.now(), null);
+                ReservationState.PENDING, price, currency, OffsetDateTime.now());
     }
 
     public long getRecurringReservationId() {
@@ -228,10 +223,6 @@ public class RecurringReservation {
 
     public OffsetDateTime getCreatedAt() {
         return createdAt;
-    }
-
-    public OffsetDateTime getCancelledAt() {
-        return cancelledAt;
     }
 
     public WeeklyTimeRange toWeeklyTimeRange() {

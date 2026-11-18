@@ -96,16 +96,16 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
 
     private static String activeByUserWhereClause(final CalendarRole role, final ReservationState state,
                                                   final LocalDate firstClassOnOrBefore) {
-        final StringBuilder where = new StringBuilder("WHERE state IN ('PENDING', 'CONFIRMED')");
+        final StringBuilder where = new StringBuilder();
+        if (role == CalendarRole.TUTOR) {
+            where.append("WHERE tutor_id = :userId");
+        } else if (role == CalendarRole.STUDENT) {
+            where.append("WHERE student_id = :userId");
+        } else {
+            where.append("WHERE (tutor_id = :userId OR student_id = :userId)");
+        }
         if (firstClassOnOrBefore != null) {
             where.append(" AND first_class_date <= :firstClassOnOrBefore");
-        }
-        if (role == CalendarRole.TUTOR) {
-            where.append(" AND tutor_id = :userId");
-        } else if (role == CalendarRole.STUDENT) {
-            where.append(" AND student_id = :userId");
-        } else {
-            where.append(" AND (tutor_id = :userId OR student_id = :userId)");
         }
         if (state != null) {
             where.append(" AND state = :state");
@@ -211,10 +211,9 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
                                              final LocalTime timeStart, final LocalTime timeEnd) {
         final long count = (Long) em.createQuery(
                 "SELECT COUNT(r) FROM RecurringReservation r WHERE r.tutor.id = :tutorId AND r.weekday = :weekday "
-                + "AND r.state <> :cancelled AND r.timeStart < :timeEnd AND r.timeEnd > :timeStart")
+                + "AND r.timeStart < :timeEnd AND r.timeEnd > :timeStart")
                 .setParameter("tutorId", tutor.getId())
                 .setParameter("weekday", weekday)
-                .setParameter("cancelled", ReservationState.CANCELLED)
                 .setParameter("timeStart", timeStart)
                 .setParameter("timeEnd", timeEnd)
                 .getSingleResult();
@@ -226,11 +225,10 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
                                                    final LocalTime timeStart, final LocalTime timeEnd) {
         final long count = (Long) em.createQuery(
                 "SELECT COUNT(r) FROM RecurringReservation r WHERE r.tutor.id = :tutorId AND r.weekday = :weekday "
-                + "AND r.state <> :cancelled AND r.timeStart < :timeEnd AND r.timeEnd > :timeStart "
+                + "AND r.timeStart < :timeEnd AND r.timeEnd > :timeStart "
                 + "AND r.firstClassDate <= :date")
                 .setParameter("tutorId", tutor.getId())
                 .setParameter("weekday", weekday)
-                .setParameter("cancelled", ReservationState.CANCELLED)
                 .setParameter("timeStart", timeStart)
                 .setParameter("timeEnd", timeEnd)
                 .setParameter("date", date)

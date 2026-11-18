@@ -66,9 +66,6 @@ public class Reservation {
     @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
     private OffsetDateTime createdAt;
 
-    @Column(name = "cancelled_at", columnDefinition = "TIMESTAMP WITH TIME ZONE")
-    private OffsetDateTime cancelledAt;
-
     protected Reservation() {
         // For Hibernate. We love you!
     }
@@ -83,8 +80,7 @@ public class Reservation {
             ReservationState state,
             BigDecimal price,
             String currency,
-            OffsetDateTime createdAt,
-            OffsetDateTime cancelledAt
+            OffsetDateTime createdAt
     ) {
         this.reservationId = reservationId;
         this.tutor = tutor;
@@ -96,10 +92,9 @@ public class Reservation {
         this.price = price;
         this.currency = currency;
         this.createdAt = createdAt;
-        this.cancelledAt = cancelledAt;
     }
 
-    /** A new reservation, before it is stored: PENDING, created now, never cancelled yet. */
+    /** A new reservation, before it is stored: PENDING, created now. */
     public Reservation(
             final Tutor tutor,
             final User student,
@@ -110,7 +105,7 @@ public class Reservation {
             final String currency
     ) {
         this(0, tutor, student, language, timeStart, timeEnd,
-                ReservationState.PENDING, price, currency, OffsetDateTime.now(), null);
+                ReservationState.PENDING, price, currency, OffsetDateTime.now());
     }
 
     public long getReservationId() {
@@ -167,10 +162,6 @@ public class Reservation {
 
     public OffsetDateTime getCreatedAt() {
         return createdAt;
-    }
-
-    public OffsetDateTime getCancelledAt() {
-        return cancelledAt;
     }
 
     // Through the getter: on a lazy proxy only the getter answers with the id.
