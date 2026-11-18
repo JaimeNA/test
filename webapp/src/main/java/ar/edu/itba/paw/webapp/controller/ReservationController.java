@@ -33,6 +33,7 @@ public class ReservationController {
 
     /** Flash attribute the classes screen reads to show what just happened. */
     static final String CLASS_ACTION_MESSAGE_ATTRIBUTE = "classActionMessageKey";
+    static final String CLASS_ACTION_ERROR_ATTRIBUTE = "classActionErrorKey";
 
     private final ReservationService reservationService;
     private final RecurringReservationService recurringReservationService;
@@ -193,7 +194,9 @@ public class ReservationController {
             final BindingResult errors,
             final RedirectAttributes redirectAttributes
     ) {
-        if (!errors.hasErrors()) {
+        if (errors.hasErrors()) {
+            redirectAttributes.addFlashAttribute(CLASS_ACTION_ERROR_ATTRIBUTE, "myclasses.action.classInfoInvalid");
+        } else {
             reservationService.updateClassInfo(reservationId, form.getClassInfo());
             redirectAttributes.addFlashAttribute(CLASS_ACTION_MESSAGE_ATTRIBUTE, "myclasses.action.classInfoUpdated");
         }
@@ -208,7 +211,9 @@ public class ReservationController {
             final BindingResult errors,
             final RedirectAttributes redirectAttributes
     ) {
-        if (!errors.hasErrors()) {
+        if (errors.hasErrors()) {
+            redirectAttributes.addFlashAttribute(CLASS_ACTION_ERROR_ATTRIBUTE, "myclasses.action.classInfoInvalid");
+        } else {
             recurringReservationService.updateClassInfo(reservationId, form.getClassInfo());
             redirectAttributes.addFlashAttribute(CLASS_ACTION_MESSAGE_ATTRIBUTE, "myclasses.action.classInfoUpdated");
         }
