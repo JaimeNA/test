@@ -237,7 +237,7 @@ class ReservationServiceImplTest {
     }
 
     /**
-     * Uses NEAR_MONDAY_MORNING (see Task 2's fixture), not the far-future
+     * Uses NEAR_MONDAY_MORNING (see NEAR_MONDAY), not the far-future
      * one: this must fail on the pending-cap gate, which sits before the
      * window gate, so the date has to be inside the window or it would be
      * ambiguous which gate actually fired.

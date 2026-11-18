@@ -111,9 +111,9 @@ class UserJpaDaoTest {
     }
 
     /**
-     * No em.flush() on purpose: the service writes the new user's
-     * {@code user_roles} row through JDBC in the same transaction, and a JDBC
-     * statement does not trigger a flush.
+     * No em.flush() on purpose: the service assigns the new user's role in the
+     * same transaction with a native INSERT into {@code user_roles}, which
+     * references the users row, so that row has to exist before any flush.
      */
     @Test
     void createInsertsRowWithoutWaitingForFlush() {

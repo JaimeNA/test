@@ -89,7 +89,7 @@ class ReviewReportServiceImplTest {
     }
 
     @Test
-    void findReportedReviewsDoesNotAskForReviewsOnAnEmptyPage() {
+    void findReportedReviewsReturnsAnEmptyPageWhenNothingIsReported() {
         // Arrange
         when(reviewReportDao.findReportedReviews(PAGE, PAGE_SIZE))
                 .thenReturn(new PageDTO<>(List.of(), PAGE, PAGE_SIZE, 0));

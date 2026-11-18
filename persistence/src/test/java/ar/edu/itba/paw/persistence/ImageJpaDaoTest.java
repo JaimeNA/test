@@ -61,8 +61,10 @@ class ImageJpaDaoTest {
     }
 
     /**
-     * No em.flush() on purpose: users, still on JDBC, references the new image
-     * in the same transaction, and a JDBC statement does not trigger a flush.
+     * No em.flush() on purpose: signing up with a photo creates the user in the
+     * same transaction, and its row (inserted right away) references the new
+     * image through {@code users.profile_image_id}, so the image row has to
+     * exist before any flush.
      */
     @Test
     void createInsertsRowWithoutWaitingForFlush() {
