@@ -25,6 +25,7 @@ import ar.edu.itba.paw.services.RecurringReservationService;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.webapp.form.CalendarReturnForm;
+import ar.edu.itba.paw.webapp.form.ClassInfoForm;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
 
 @Controller
@@ -182,6 +183,36 @@ public class ReservationController {
     ) {
         recurringReservationService.cancelByStudent(reservationId);
         return afterAction(redirectAttributes, ClassesTabDTO.STUDENT, "myclasses.action.cancelled", returnForm);
+    }
+
+    @PostMapping("/reservations/{reservationId:\\d+}/class-info")
+    @PreAuthorize("hasPermission(#reservationId, 'reservation', 'tutor')")
+    public ModelAndView updateReservationClassInfo(
+            @PathVariable("reservationId") final long reservationId,
+            @Valid @ModelAttribute final ClassInfoForm form,
+            final BindingResult errors,
+            final RedirectAttributes redirectAttributes
+    ) {
+        if (!errors.hasErrors()) {
+            reservationService.updateClassInfo(reservationId, form.getClassInfo());
+            redirectAttributes.addFlashAttribute(CLASS_ACTION_MESSAGE_ATTRIBUTE, "myclasses.action.classInfoUpdated");
+        }
+        return new ModelAndView("redirect:/classes?tab=TUTOR#counterpart-res-" + reservationId);
+    }
+
+    @PostMapping("/recurring-reservations/{reservationId:\\d+}/class-info")
+    @PreAuthorize("hasPermission(#reservationId, 'recurringReservation', 'tutor')")
+    public ModelAndView updateRecurringReservationClassInfo(
+            @PathVariable("reservationId") final long reservationId,
+            @Valid @ModelAttribute final ClassInfoForm form,
+            final BindingResult errors,
+            final RedirectAttributes redirectAttributes
+    ) {
+        if (!errors.hasErrors()) {
+            recurringReservationService.updateClassInfo(reservationId, form.getClassInfo());
+            redirectAttributes.addFlashAttribute(CLASS_ACTION_MESSAGE_ATTRIBUTE, "myclasses.action.classInfoUpdated");
+        }
+        return new ModelAndView("redirect:/classes?tab=TUTOR#counterpart-rec-" + reservationId);
     }
 
     /**

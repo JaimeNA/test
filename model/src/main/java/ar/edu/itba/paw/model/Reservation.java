@@ -28,6 +28,9 @@ public class Reservation {
     /** How long an unanswered PENDING request may sit before it is auto-expired. */
     public static final int PENDING_EXPIRATION_HOURS = 48;
 
+    /** Maximum character length for the tutor-editable class information (address or meeting link). */
+    public static final int CLASS_INFO_MAX_LENGTH = 200;
+
     private static final long MINUTES_PER_HOUR = 60;
 
     @Id
@@ -63,6 +66,9 @@ public class Reservation {
     @Column(length = 3, nullable = false)
     private String currency;
 
+    @Column(name = "class_info", length = CLASS_INFO_MAX_LENGTH)
+    private String classInfo;
+
     @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
     private OffsetDateTime createdAt;
 
@@ -82,6 +88,22 @@ public class Reservation {
             String currency,
             OffsetDateTime createdAt
     ) {
+        this(reservationId, tutor, student, language, timeStart, timeEnd, state, price, currency, null, createdAt);
+    }
+
+    public Reservation(
+            long reservationId,
+            Tutor tutor,
+            User student,
+            Language language,
+            OffsetDateTime timeStart,
+            OffsetDateTime timeEnd,
+            ReservationState state,
+            BigDecimal price,
+            String currency,
+            String classInfo,
+            OffsetDateTime createdAt
+    ) {
         this.reservationId = reservationId;
         this.tutor = tutor;
         this.student = student;
@@ -91,6 +113,7 @@ public class Reservation {
         this.state = state;
         this.price = price;
         this.currency = currency;
+        this.classInfo = classInfo;
         this.createdAt = createdAt;
     }
 
@@ -158,6 +181,14 @@ public class Reservation {
 
     public String getCurrency() {
         return currency;
+    }
+
+    public String getClassInfo() {
+        return classInfo;
+    }
+
+    public void updateClassInfo(final String classInfo) {
+        this.classInfo = classInfo;
     }
 
     public OffsetDateTime getCreatedAt() {

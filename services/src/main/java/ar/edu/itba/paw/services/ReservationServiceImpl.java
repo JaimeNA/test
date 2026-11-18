@@ -519,6 +519,15 @@ public class ReservationServiceImpl implements ReservationService {
         return reservation;
     }
 
+    @Transactional
+    @Override
+    public Reservation updateClassInfo(final long reservationId, final String classInfo) {
+        final Reservation reservation = getById(reservationId);
+        reservationDao.updateClassInfo(reservation, classInfo);
+        LOGGER.info("Reservation class info updated: id={}", reservation.getReservationId());
+        return reservation;
+    }
+
     @Transactional(readOnly = true)
     @Override
     public boolean hasCompletedClassWith(final long studentId, final long tutorId) {

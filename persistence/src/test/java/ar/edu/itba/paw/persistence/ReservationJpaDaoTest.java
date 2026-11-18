@@ -547,6 +547,24 @@ class ReservationJpaDaoTest {
         assertEquals(0, affected);
     }
 
+
+    @Test
+    void updateClassInfoStoresTheTextOnTheReservation() {
+        // Arrange
+        final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), CONFIRMED);
+        final Reservation reservation = em.find(Reservation.class, reservationId);
+        final String info = "https://meet.google.com/abc-defg-hij";
+
+        // Act
+        reservationDao.updateClassInfo(reservation, info);
+
+        // Assert
+        em.flush();
+        final String stored = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT class_info FROM reservations WHERE reservation_id = ?", String.class, reservationId);
+        assertEquals(info, stored);
+    }
+
     /** Cancelling deletes the row outright: there is no cancelled state to write. */
     @Test
     void deleteRemovesTheRow() {

@@ -55,6 +55,12 @@ public interface ReservationDao {
     int confirm(Reservation reservation);
 
     /**
+     * Updates the tutor-editable class information (address or meeting link)
+     * of a reservation.
+     */
+    void updateClassInfo(Reservation reservation, String classInfo);
+
+    /**
      * A page of the pending or confirmed reservations of a tutor that touch the
      * {@code [from, to)} window: what the booking grid paints as taken for the
      * days it shows.

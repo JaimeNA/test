@@ -103,7 +103,9 @@
             <ui:counterpartCard id="counterpart-rec-${row.recurringReservationId}"
                                 user="${tutorSide ? row.student : row.tutor.user}"
                                 tutor="${tutorSide ? null : row.tutor}"
-                                language="${res.language}">
+                                language="${res.language}"
+                                classInfo="${res.classInfo}"
+                                classInfoAction="/recurring-reservations/${row.recurringReservationId}/class-info">
                 <spring:message code="weekday.every.${res.getWeekday(userZone)}" />, <fmt:formatDate value="${paw:asDate(res.firstClassStartInstant)}" timeZone="${userZoneId}" type="time" timeStyle="short" /> - <fmt:formatDate value="${paw:asDate(res.firstClassEndInstant)}" timeZone="${userZoneId}" type="time" timeStyle="short" />
             </ui:counterpartCard>
         </div>

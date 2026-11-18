@@ -180,7 +180,9 @@
                     <ui:counterpartCard id="counterpart-res-${row.reservationId}"
                                         user="${tutorSide ? row.student : row.tutor.user}"
                                         tutor="${tutorSide ? null : row.tutor}"
-                                        language="${row.language}">
+                                        language="${row.language}"
+                                        classInfo="${row.classInfo}"
+                                        classInfoAction="/reservations/${row.reservationId}/class-info">
                         <ui:dateTimeRange from="${row.timeStart}" to="${row.timeEnd}" zone="${currentUser.timezone}" />
                     </ui:counterpartCard>
                 </div>
