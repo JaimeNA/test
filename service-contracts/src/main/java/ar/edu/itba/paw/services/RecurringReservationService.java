@@ -76,6 +76,8 @@ public interface RecurringReservationService {
 
     RecurringReservation confirmReservation(long reservationId);
 
+    RecurringReservation updateClassInfo(long reservationId, String classInfo);
+
     RecurringReservation cancelByStudent(long reservationId);
 
     RecurringReservation cancelByTutor(long reservationId);

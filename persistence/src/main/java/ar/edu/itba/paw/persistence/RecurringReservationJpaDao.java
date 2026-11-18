@@ -366,6 +366,12 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
     }
 
     @Override
+    public void updateClassInfo(final RecurringReservation recurringReservation, final String classInfo) {
+        Optional.ofNullable(em.find(RecurringReservation.class, recurringReservation.getRecurringReservationId()))
+                .ifPresent(managed -> managed.updateClassInfo(classInfo));
+    }
+
+    @Override
     public void delete(final RecurringReservation recurringReservation) {
         em.createQuery("DELETE FROM RecurringReservation r WHERE r.recurringReservationId = :recurringReservationId")
                 .setParameter("recurringReservationId", recurringReservation.getRecurringReservationId())

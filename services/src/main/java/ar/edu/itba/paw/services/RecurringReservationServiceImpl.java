@@ -355,6 +355,15 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
     @Transactional
     @Override
+    public RecurringReservation updateClassInfo(final long reservationId, final String classInfo) {
+        final RecurringReservation r = getById(reservationId);
+        recurringReservationDao.updateClassInfo(r, classInfo);
+        LOGGER.info("Recurring reservation class info updated: id={}", r.getRecurringReservationId());
+        return r;
+    }
+
+    @Transactional
+    @Override
     public RecurringReservation cancelByStudent(final long reservationId) {
         final RecurringReservation r = getById(reservationId);
         notificationService.notifyReservationCancelledByStudent(r);

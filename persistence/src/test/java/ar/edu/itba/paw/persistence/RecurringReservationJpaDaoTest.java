@@ -408,6 +408,25 @@ class RecurringReservationJpaDaoTest {
     }
 
     @Test
+    void updateClassInfoStoresTheTextOnTheRecurringReservation() {
+        // Arrange
+        final long id = insertRecurringReservation(tutorId, studentId, MONDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
+        final RecurringReservation reservation = em.find(RecurringReservation.class, id);
+        final String info = "Av. Santa Fe 1234, Piso 3, Palermo";
+
+        // Act
+        recurringReservationDao.updateClassInfo(reservation, info);
+
+        // Assert
+        em.flush();
+        final String stored = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT class_info FROM recurring_reservations WHERE recurring_reservation_id = ?",
+                String.class, id);
+        assertEquals(info, stored);
+    }
+
+    @Test
     void deleteRemovesRow() {
         // Arrange
         final long id = insertRecurringReservation(tutorId, studentId, MONDAY,

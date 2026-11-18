@@ -770,6 +770,19 @@ public class RecurringReservationServiceImplTest {
     }
 
     @Test
+    void updateClassInfoThrowsWhenTheRecurringReservationDoesNotExist() {
+        // Arrange
+        when(recurringReservationDao.findById(999L)).thenReturn(Optional.empty());
+
+        // Act
+        final RecurringReservationNotFoundException thrown = assertThrows(RecurringReservationNotFoundException.class,
+                () -> recurringReservationService.updateClassInfo(999L, "Av. Cabildo 2040, Belgrano"));
+
+        // Assert
+        assertEquals(999L, thrown.getRecurringReservationId());
+    }
+
+    @Test
     void notifyNextDayReservationsReturnsCountOfNotifiedReservations() {
         // Arrange
         final LocalDate tomorrow = LocalDate.now(ZoneOffset.UTC).plusDays(1);

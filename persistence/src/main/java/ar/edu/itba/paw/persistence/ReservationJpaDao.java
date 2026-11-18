@@ -211,6 +211,12 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
+    public void updateClassInfo(final Reservation reservation, final String classInfo) {
+        Optional.ofNullable(em.find(Reservation.class, reservation.getReservationId()))
+                .ifPresent(managed -> managed.updateClassInfo(classInfo));
+    }
+
+    @Override
     public PageDTO<Reservation> findActiveByTutorBetween(final Tutor tutor, final OffsetDateTime from,
                                                          final OffsetDateTime to, final int page, final int pageSize) {
         final String where = activeByTutorBetweenWhereClause(to);

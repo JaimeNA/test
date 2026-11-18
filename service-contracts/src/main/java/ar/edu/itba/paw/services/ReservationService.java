@@ -147,6 +147,12 @@ public interface ReservationService {
      */
     Reservation confirmReservation(long reservationId);
 
+    /**
+     * Updates the tutor-editable class information (address or meeting link)
+     * of a reservation.
+     */
+    Reservation updateClassInfo(long reservationId, String classInfo);
+
     /** Whether the student has at least one CONFIRMED, already-ended class with this tutor. */
     boolean hasCompletedClassWith(long studentId, long tutorId);
 

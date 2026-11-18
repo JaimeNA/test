@@ -72,6 +72,12 @@ public interface RecurringReservationDao {
      */
     int confirm(RecurringReservation recurringReservation);
 
+    /**
+     * Updates the tutor-editable class information (address or meeting link)
+     * of a recurring reservation.
+     */
+    void updateClassInfo(RecurringReservation recurringReservation, String classInfo);
+
     /** Deletes a recurring reservation. */
     void delete(RecurringReservation recurringReservation);
 }

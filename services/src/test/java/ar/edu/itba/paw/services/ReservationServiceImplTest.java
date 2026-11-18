@@ -767,4 +767,17 @@ class ReservationServiceImplTest {
         // Assert
         assertEquals(RESERVATION_ID, thrown.getReservationId());
     }
+
+    @Test
+    void updateClassInfoThrowsWhenTheReservationDoesNotExist() {
+        // Arrange
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.empty());
+
+        // Act
+        final ReservationNotFoundException thrown = assertThrows(ReservationNotFoundException.class,
+                () -> reservationService.updateClassInfo(RESERVATION_ID, "https://meet.google.com/xyz-abcd-efg"));
+
+        // Assert
+        assertEquals(RESERVATION_ID, thrown.getReservationId());
+    }
 }
