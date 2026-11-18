@@ -8,7 +8,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.model.Reservation;
-import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.services.NotificationService;
 import ar.edu.itba.paw.services.ReservationService;
 
@@ -26,7 +25,6 @@ public class PawPermissionEvaluator implements PermissionEvaluator {
     private static final String AS_RECIPIENT = "recipient";
     private static final String AS_STUDENT = "student";
     private static final String AS_TUTOR = "tutor";
-    private static final String AS_ADMIN = "admin";
 
     private final ReservationService reservationService;
     private final ar.edu.itba.paw.services.RecurringReservationService recurringReservationService;
@@ -55,10 +53,6 @@ public class PawPermissionEvaluator implements PermissionEvaluator {
         final Long principalId = principalUserId(authentication);
         if (principalId == null) {
             return false;
-        }
-        
-        if (AS_ADMIN.equals(String.valueOf(permission))) {
-            return !NOTIFICATION.equals(targetType) && isAdmin(authentication);
         }
 
         final long id = Long.parseLong(targetId.toString());
@@ -97,11 +91,6 @@ public class PawPermissionEvaluator implements PermissionEvaluator {
             return reservation.getTutor().getId() == principalId;
         }
         return false;
-    }
-
-    private static boolean isAdmin(final Authentication authentication) {
-        // Safe cast: principalUserId() already rejected non-PawUserDetails principals.
-        return ((PawUserDetails) authentication.getPrincipal()).getUser().getRoles().contains(Role.ADMIN);
     }
 
     private static Long principalUserId(final Authentication authentication) {

@@ -82,11 +82,18 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
                 // by GlobalExceptionHandler, so that page can't be a 403.
                 .antMatchers(NOT_VERIFIED_PAGE, "/send-verification-email").authenticated()
                 .antMatchers(HttpMethod.GET, "/classes").access(VERIFIED)
+                .antMatchers(HttpMethod.GET, "/calendar", "/calendar/month").access(VERIFIED)
                 // No method filter: the GET form and its POST share the rule.
                 .antMatchers("/new-tutor").access(VERIFIED)
                 // The caller's own profile: no id in the URL, so being a tutor is the whole rule.
                 .antMatchers("/tutor/profile/**").hasRole(Role.TUTOR.name())
                 .antMatchers(HttpMethod.POST, "/tutors/*/favorite", "/tutors/*/unfavorite").access(VERIFIED)
+                // Admin-only, here and not in the controllers so every access rule is in one place.
+                // The /tutors/** permitAll above is GET only, so it does not cover these POSTs.
+                // mvcMatchers, not antMatchers: it matches like the handler mapping, so a trailing slash
+                // (/tutors/5/delete/) cannot slip past to the weaker anyRequest() rule.
+                .antMatchers("/admin", "/admin/**").hasRole(Role.ADMIN.name())
+                .mvcMatchers(HttpMethod.POST, "/tutors/{id}/delete", "/tutors/{id}/reviews/{reviewId}/delete").hasRole(Role.ADMIN.name())
                 .antMatchers(HttpMethod.POST, "/notifications/*/open", "/notifications/read-all").access(VERIFIED)
                 .anyRequest().access(VERIFIED)
             .and().formLogin()

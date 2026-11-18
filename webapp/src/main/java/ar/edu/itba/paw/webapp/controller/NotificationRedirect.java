@@ -39,6 +39,7 @@ final class NotificationRedirect {
             case REQUEST_EXPIRED_STUDENT -> "redirect:/";
             case CLASS_COMPLETED_REVIEW -> "redirect:/tutors/" + notification.getActor().getUserId();
             case REVIEW_RECEIVED -> "redirect:/tutors/" + notification.getRecipient().getUserId();
+            case MADE_ADMIN -> "redirect:/admin";
         });
     }
 

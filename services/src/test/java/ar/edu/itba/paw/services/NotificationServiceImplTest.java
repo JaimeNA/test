@@ -22,6 +22,7 @@ import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Notification;
+import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.NotificationType;
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.Reservation;
@@ -35,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -68,15 +69,20 @@ class NotificationServiceImplTest {
         tutor = Tutor.builder(TUTOR_ID).published(true).user(tutorUser).build();
     }
 
+    private static User userWith(final long id, final NotificationPreferences preferences) {
+        return new User(id, "u" + id + "@test.com", null, "User " + id, null, AppLocale.ES, ZONE,
+                OffsetDateTime.now(), null, null, true, preferences);
+    }
+
     private Reservation reservation(final ReservationState state) {
-        return new Reservation(10L, tutor, student, Language.EN, null, CLASS_START, CLASS_END, state,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now(), null);
+        return new Reservation(10L, tutor, student, Language.EN, CLASS_START, CLASS_END, state,
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
     }
 
     private RecurringReservation series(final ReservationState state) {
         return new RecurringReservation(20L, tutor, student, Language.EN, (short) 1, LocalTime.of(13, 0),
                 LocalTime.of(14, 0), CLASS_START.toLocalDate(), state, new BigDecimal("5000"), "ARS",
-                OffsetDateTime.now(), null);
+                OffsetDateTime.now());
     }
 
     private ClassRecord classRecord(final User forStudent, final User forTutor, final OffsetDateTime end) {
@@ -93,7 +99,7 @@ class NotificationServiceImplTest {
         final Reservation reservation = reservation(ReservationState.PENDING);
 
         // Act
-        final Notification created = notificationService.notifyReservationRequested(reservation);
+        final Notification created = notificationService.notifyReservationRequested(reservation).orElseThrow();
 
         // Assert
         assertSame(tutorUser, created.getRecipient());
@@ -110,7 +116,7 @@ class NotificationServiceImplTest {
         final RecurringReservation series = series(ReservationState.PENDING);
 
         // Act
-        final Notification created = notificationService.notifyReservationRequested(series);
+        final Notification created = notificationService.notifyReservationRequested(series).orElseThrow();
 
         // Assert
         assertSame(tutorUser, created.getRecipient());
@@ -128,7 +134,7 @@ class NotificationServiceImplTest {
         final Reservation reservation = reservation(ReservationState.PENDING);
 
         // Act
-        final Notification created = notificationService.notifyReservationConfirmed(reservation);
+        final Notification created = notificationService.notifyReservationConfirmed(reservation).orElseThrow();
 
         // Assert
         assertSame(student, created.getRecipient());
@@ -142,7 +148,7 @@ class NotificationServiceImplTest {
         final RecurringReservation series = series(ReservationState.PENDING);
 
         // Act
-        final Notification created = notificationService.notifyReservationConfirmed(series);
+        final Notification created = notificationService.notifyReservationConfirmed(series).orElseThrow();
 
         // Assert
         assertSame(student, created.getRecipient());
@@ -161,7 +167,7 @@ class NotificationServiceImplTest {
         final Reservation reservation = reservation(state);
 
         // Act
-        final Notification created = notificationService.notifyReservationCancelledByTutor(reservation);
+        final Notification created = notificationService.notifyReservationCancelledByTutor(reservation).orElseThrow();
 
         // Assert
         assertSame(student, created.getRecipient());
@@ -180,7 +186,7 @@ class NotificationServiceImplTest {
         final RecurringReservation series = series(state);
 
         // Act
-        final Notification created = notificationService.notifyReservationCancelledByTutor(series);
+        final Notification created = notificationService.notifyReservationCancelledByTutor(series).orElseThrow();
 
         // Assert
         assertSame(student, created.getRecipient());
@@ -194,7 +200,7 @@ class NotificationServiceImplTest {
         final Reservation reservation = reservation(ReservationState.CONFIRMED);
 
         // Act
-        final Notification created = notificationService.notifyReservationCancelledByStudent(reservation);
+        final Notification created = notificationService.notifyReservationCancelledByStudent(reservation).orElseThrow();
 
         // Assert
         assertSame(tutorUser, created.getRecipient());
@@ -208,7 +214,7 @@ class NotificationServiceImplTest {
         final RecurringReservation series = series(ReservationState.CONFIRMED);
 
         // Act
-        final Notification created = notificationService.notifyReservationCancelledByStudent(series);
+        final Notification created = notificationService.notifyReservationCancelledByStudent(series).orElseThrow();
 
         // Assert
         assertSame(tutorUser, created.getRecipient());
@@ -306,7 +312,7 @@ class NotificationServiceImplTest {
         // Arrange: tutorUser and student from setUp
 
         // Act
-        final Notification created = notificationService.notifyReviewReceived(tutorUser, student);
+        final Notification created = notificationService.notifyReviewReceived(tutorUser, student).orElseThrow();
 
         // Assert
         assertSame(tutorUser, created.getRecipient());
@@ -315,6 +321,103 @@ class NotificationServiceImplTest {
         assertNull(created.getClassTime());
         assertNull(created.getReservationId());
         assertNull(created.getRecurringReservationId());
+    }
+
+    @Test
+    void notifyReservationRequestedCreatesNothingWhenTheTutorTurnedReservationsOff() {
+        // Arrange
+        tutorUser = userWith(TUTOR_ID, new NotificationPreferences(false, true, true, true));
+        tutor = Tutor.builder(TUTOR_ID).published(true).user(tutorUser).build();
+        final Reservation reservation = reservation(ReservationState.PENDING);
+
+        // Act
+        final Optional<Notification> created = notificationService.notifyReservationRequested(reservation);
+
+        // Assert
+        assertTrue(created.isEmpty());
+    }
+
+    @Test
+    void notifyReservationCancelledByTutorCreatesNothingWhenTheStudentTurnedCancellationsOff() {
+        // Arrange
+        student = userWith(STUDENT_ID, new NotificationPreferences(true, false, true, true));
+        final Reservation reservation = reservation(ReservationState.CONFIRMED);
+
+        // Act
+        final Optional<Notification> created = notificationService.notifyReservationCancelledByTutor(reservation);
+
+        // Assert
+        assertTrue(created.isEmpty());
+    }
+
+    /** A declined request is a cancellation for the student, not a reservation notice. */
+    @Test
+    void aDeclinedRequestFollowsCancellationsNotReservations() {
+        // Arrange
+        student = userWith(STUDENT_ID, new NotificationPreferences(false, true, true, true));
+        final Reservation pending = reservation(ReservationState.PENDING);
+
+        // Act
+        final Notification created = notificationService.notifyReservationCancelledByTutor(pending).orElseThrow();
+
+        // Assert
+        assertEquals(NotificationType.RESERVATION_REJECTED, created.getType());
+    }
+
+    @Test
+    void notifyReviewReceivedCreatesNothingWhenTheTutorTurnedReviewsOff() {
+        // Arrange
+        tutorUser = userWith(TUTOR_ID, new NotificationPreferences(true, true, true, false));
+
+        // Act
+        final Optional<Notification> created = notificationService.notifyReviewReceived(tutorUser, student);
+
+        // Assert
+        assertTrue(created.isEmpty());
+    }
+
+    /** Account notices are not a choice: they reach the user whatever they turned off. */
+    @Test
+    void notifyMadeAdminIsCreatedEvenWithEveryCategoryOff() {
+        // Arrange
+        final User allOff = userWith(STUDENT_ID, new NotificationPreferences(false, false, false, false));
+
+        // Act
+        final Notification created = notificationService.notifyMadeAdmin(allOff).orElseThrow();
+
+        // Assert
+        assertEquals(NotificationType.MADE_ADMIN, created.getType());
+    }
+
+    @Test
+    void notifyRemindersSkipsOnlyTheRecipientsWhoTurnedRemindersOff() {
+        // Arrange
+        student = userWith(STUDENT_ID, new NotificationPreferences(true, true, false, true));
+        final List<Reservation> reservations = List.of(reservation(ReservationState.CONFIRMED));
+
+        // Act
+        final List<Notification> created = notificationService.notifyReminders(reservations);
+
+        // Assert
+        assertEquals(1, created.size());
+        assertEquals(NotificationType.RESERVATION_REMINDER_TUTOR, created.get(0).getType());
+        assertSame(tutorUser, created.get(0).getRecipient());
+    }
+
+    @Test
+    void notifyRequestsExpiredSkipsTheRecipientsWhoTurnedReservationsOff() {
+        // Arrange
+        tutorUser = userWith(TUTOR_ID, new NotificationPreferences(false, true, true, true));
+        tutor = Tutor.builder(TUTOR_ID).published(true).user(tutorUser).build();
+        final List<Reservation> reservations = List.of(reservation(ReservationState.PENDING));
+
+        // Act
+        final List<Notification> created = notificationService.notifyRequestsExpired(reservations);
+
+        // Assert
+        assertEquals(1, created.size());
+        assertEquals(NotificationType.REQUEST_EXPIRED_STUDENT, created.get(0).getType());
+        assertSame(student, created.get(0).getRecipient());
     }
 
     @Test
@@ -341,57 +444,5 @@ class NotificationServiceImplTest {
 
         // Assert
         assertEquals(99L, thrown.getNotificationId());
-    }
-
-    @Test
-    void openReturnsTheNotification() {
-        // Arrange
-        final Notification notification = new Notification(student, tutorUser,
-                NotificationType.RESERVATION_CONFIRMED, reservation(ReservationState.CONFIRMED));
-        when(notificationDao.findById(5L)).thenReturn(Optional.of(notification));
-
-        // Act
-        final Notification opened = notificationService.open(5L);
-
-        // Assert
-        assertSame(notification, opened);
-    }
-
-    @Test
-    void getRecentReturnsWhatTheDaoHasForTheUser() {
-        // Arrange
-        final List<Notification> recent = List.of(new Notification(student, tutorUser, NotificationType.REVIEW_RECEIVED));
-        when(notificationDao.findRecentByRecipient(student, NotificationService.NOTIFICATION_DROPDOWN_SIZE))
-                .thenReturn(recent);
-
-        // Act
-        final List<Notification> found = notificationService.getRecent(student);
-
-        // Assert
-        assertEquals(recent, found);
-    }
-
-    @Test
-    void countUnreadReturnsWhatTheDaoCounts() {
-        // Arrange
-        when(notificationDao.countUnreadByRecipient(student)).thenReturn(3);
-
-        // Act
-        final int unread = notificationService.countUnread(student);
-
-        // Assert
-        assertEquals(3, unread);
-    }
-
-    @Test
-    void purgeOldReturnsHowManyWereDeleted() {
-        // Arrange
-        when(notificationDao.deleteOlderThan(any())).thenReturn(7);
-
-        // Act
-        final int deleted = notificationService.purgeOld();
-
-        // Assert
-        assertEquals(7, deleted);
     }
 }

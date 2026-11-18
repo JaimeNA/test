@@ -16,6 +16,7 @@ import org.springframework.dao.annotation.PersistenceExceptionTranslationPostPro
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
+import org.springframework.format.FormatterRegistry;
 import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.ViewResolver;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
@@ -48,11 +49,10 @@ import org.thymeleaf.templateresolver.ITemplateResolver;
 
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.webapp.controller.AdminTab;
 import ar.edu.itba.paw.webapp.form.validation.CertificateFileValidator;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import ar.edu.itba.paw.webapp.i18n.ViewerLocaleContextResolver;
-import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
-import ar.edu.itba.paw.webapp.interceptor.NotificationsInterceptor;
 
 /**
  * Web layer configuration, and the only place in the repo where the database
@@ -66,7 +66,6 @@ import ar.edu.itba.paw.webapp.interceptor.NotificationsInterceptor;
 @EnableScheduling
 @ComponentScan({
     "ar.edu.itba.paw.webapp.controller",
-    "ar.edu.itba.paw.webapp.interceptor",
     "ar.edu.itba.paw.services",
     "ar.edu.itba.paw.persistence"
 })
@@ -98,8 +97,10 @@ public class WebConfig implements WebMvcConfigurer {
     @Value("${mail.password}")
     private String mailPassword;
 
-    @Autowired
-    private NotificationsInterceptor notificationsInterceptor;
+    @Override
+    public void addFormatters(final FormatterRegistry registry) {
+        registry.addConverter(String.class, AdminTab.class, AdminTab::fromParam);
+    }
 
     /**
      * Static assets, served with {@code Cache-Control: no-cache}: the browser
@@ -143,7 +144,8 @@ public class WebConfig implements WebMvcConfigurer {
      * Only ES/EN are negotiated from {@code Accept-Language}: without
      * restricting it, any browser locale (e.g. "fr") would be accepted,
      * and a new account would get a language {@link AppLocale#fromLocale} cannot map.
-     * The time zone comes along (see {@link ViewerLocaleContextResolver}).
+     * With a session, the profile's language wins over the browser's, and the
+     * time zone comes along (see {@link ViewerLocaleContextResolver}).
      */
     @Bean
     public LocaleResolver localeResolver() {
@@ -306,11 +308,5 @@ public class WebConfig implements WebMvcConfigurer {
         templateEngine.setTemplateResolver(templateResolver);
         templateEngine.setTemplateEngineMessageSource(messageSource());
         return templateEngine;
-    }
-
-    @Override
-    public void addInterceptors(InterceptorRegistry registry) {
-        // Every path: the interceptor itself skips requests with no page or no signed-in user.
-        registry.addInterceptor(notificationsInterceptor).addPathPatterns("/**");
     }
 }

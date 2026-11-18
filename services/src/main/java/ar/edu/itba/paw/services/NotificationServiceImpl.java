@@ -6,7 +6,9 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,56 +41,56 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Transactional
     @Override
-    public Notification notifyReservationRequested(final Reservation reservation) {
+    public Optional<Notification> notifyReservationRequested(final Reservation reservation) {
         return createOne(new Notification(reservation.getTutor().getUser(), reservation.getStudent(),
                 NotificationType.RESERVATION_REQUESTED, reservation));
     }
 
     @Transactional
     @Override
-    public Notification notifyReservationRequested(final RecurringReservation recurringReservation) {
+    public Optional<Notification> notifyReservationRequested(final RecurringReservation recurringReservation) {
         return createOne(new Notification(recurringReservation.getTutor().getUser(), recurringReservation.getStudent(),
                 NotificationType.RESERVATION_REQUESTED, recurringReservation));
     }
 
     @Transactional
     @Override
-    public Notification notifyReservationConfirmed(final Reservation reservation) {
+    public Optional<Notification> notifyReservationConfirmed(final Reservation reservation) {
         return createOne(new Notification(reservation.getStudent(), reservation.getTutor().getUser(),
                 NotificationType.RESERVATION_CONFIRMED, reservation));
     }
 
     @Transactional
     @Override
-    public Notification notifyReservationConfirmed(final RecurringReservation recurringReservation) {
+    public Optional<Notification> notifyReservationConfirmed(final RecurringReservation recurringReservation) {
         return createOne(new Notification(recurringReservation.getStudent(), recurringReservation.getTutor().getUser(),
                 NotificationType.RESERVATION_CONFIRMED, recurringReservation));
     }
 
     @Transactional
     @Override
-    public Notification notifyReservationCancelledByTutor(final Reservation reservation) {
+    public Optional<Notification> notifyReservationCancelledByTutor(final Reservation reservation) {
         return createOne(new Notification(reservation.getStudent(), reservation.getTutor().getUser(),
                 cancelledByTutorType(reservation.getState()), reservation));
     }
 
     @Transactional
     @Override
-    public Notification notifyReservationCancelledByTutor(final RecurringReservation recurringReservation) {
+    public Optional<Notification> notifyReservationCancelledByTutor(final RecurringReservation recurringReservation) {
         return createOne(new Notification(recurringReservation.getStudent(), recurringReservation.getTutor().getUser(),
                 cancelledByTutorType(recurringReservation.getState()), recurringReservation));
     }
 
     @Transactional
     @Override
-    public Notification notifyReservationCancelledByStudent(final Reservation reservation) {
+    public Optional<Notification> notifyReservationCancelledByStudent(final Reservation reservation) {
         return createOne(new Notification(reservation.getTutor().getUser(), reservation.getStudent(),
                 NotificationType.RESERVATION_CANCELLED_BY_STUDENT, reservation));
     }
 
     @Transactional
     @Override
-    public Notification notifyReservationCancelledByStudent(final RecurringReservation recurringReservation) {
+    public Optional<Notification> notifyReservationCancelledByStudent(final RecurringReservation recurringReservation) {
         return createOne(new Notification(recurringReservation.getTutor().getUser(), recurringReservation.getStudent(),
                 NotificationType.RESERVATION_CANCELLED_BY_STUDENT, recurringReservation));
     }
@@ -155,8 +157,14 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Transactional
     @Override
-    public Notification notifyReviewReceived(final User tutor, final User student) {
+    public Optional<Notification> notifyReviewReceived(final User tutor, final User student) {
         return createOne(new Notification(tutor, student, NotificationType.REVIEW_RECEIVED));
+    }
+
+    @Transactional
+    @Override
+    public Optional<Notification> notifyMadeAdmin(User user) {
+        return createOne(new Notification(user, user, NotificationType.MADE_ADMIN));
     }
 
     @Transactional(readOnly = true)
@@ -209,16 +217,20 @@ public class NotificationServiceImpl implements NotificationService {
                 : NotificationType.RESERVATION_CANCELLED_BY_TUTOR;
     }
 
-    private Notification createOne(final Notification notification) {
-        createAll(List.of(notification));
-        return notification;
+    /** Stores it unless its recipient turned its category off. */
+    private Optional<Notification> createOne(final Notification notification) {
+        return createAll(List.of(notification)).stream().findFirst();
     }
 
+    /** Stores the ones whose recipient wants them (the others are never stored) and returns those. */
     private List<Notification> createAll(final List<Notification> notifications) {
-        notificationDao.createAll(notifications);
-        if (notifications.size() > 1) {
-            LOGGER.info("Created {} notifications", notifications.size());
+        final List<Notification> wanted = notifications.stream()
+                .filter(n -> n.getRecipient().wantsNotification(n.getType().getCategory()))
+                .collect(Collectors.toList());
+        notificationDao.createAll(wanted);
+        if (wanted.size() > 1) {
+            LOGGER.info("Created {} notifications", wanted.size());
         }
-        return notifications;
+        return wanted;
     }
 }

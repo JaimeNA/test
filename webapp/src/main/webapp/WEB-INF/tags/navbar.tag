@@ -44,9 +44,9 @@
                            href="<c:url value='/new-tutor'/>"><spring:message code="nav.becomeTutor" /></a>
                     </sec:authorize>
                     <sec:authorize access="hasRole('ROLE_ADMIN')">
-                        <a class="paw-navbar-link <c:if test="${section == '/review-reports'}">paw-navbar-link-active</c:if>"
-                        <c:if test="${section == '/review-reports'}">aria-current="page"</c:if>
-                        href="<c:url value='/review-reports'/>"><spring:message code="nav.adminReviewReports" /></a>
+                        <a class="paw-navbar-link <c:if test="${section == '/admin'}">paw-navbar-link-active</c:if>"
+                        <c:if test="${section == '/admin'}">aria-current="page"</c:if>
+                        href="<c:url value='/admin'/>"><spring:message code="nav.admin" /></a>
                     </sec:authorize>
                 </sec:authorize>
             </div>
@@ -56,6 +56,20 @@
             </sec:authorize>
             <sec:authorize access="isAuthenticated()">
                 <ui:notificationBell />
+                <sec:authorize access="!hasRole('ROLE_UNVERIFIED')">
+                    <spring:message var="calendarText" code="calendar.navbar.aria" htmlEscape="false" />
+                    <a class="paw-navbar-avatar-toggle <c:if test="${section == '/calendar' or section == '/calendar/month'}">paw-navbar-link-active</c:if>"
+                       <c:if test="${section == '/calendar' or section == '/calendar/month'}">aria-current="page"</c:if>
+                       href="<c:url value='/calendar'/>" aria-label="<c:out value='${calendarText}'/>">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                        </svg>
+                    </a>
+                </sec:authorize>
                 <spring:message var="myProfileText" code="nav.myProfile" htmlEscape="false" />
                 <a class="paw-navbar-avatar-toggle" href="<c:url value='/profile'/>" aria-label="<c:out value='${myProfileText}'/>">
                     <c:if test="${not empty currentUser.profileImageId}">

@@ -319,7 +319,14 @@ mapear filas a objetos del dominio.
 - Un listado paginado necesita el total (`COUNT`, para saber cuántas páginas hay) y la página. Las dos
   queries se arman con el **mismo** constructor de `WHERE` (como `TutorSearchQuery`), para que no puedan
   filtrar distinto.
-- Cuando se pagina, se usa `PageDTO`, hecho específicamente para eso.
+- **Todo resultado cuya cantidad puede ser arbitraria se pagina.** Si el resultado crece con los datos
+  (tutores, reservas, reseñas), traerlo entero hace que la memoria, la latencia y el tamaño de la
+  respuesta crezcan con la tabla en vez de con lo que el usuario ve. Sólo se devuelve una lista sin
+  paginar cuando su tamaño está acotado por diseño (el catálogo de barrios, las categorías de un tutor).
+- **Lo que se pagina devuelve un `PageDTO`**, hecho específicamente para eso: la página y el total
+  viajan juntos desde el DAO hasta el service y la vista. No se devuelven `List` sueltas con el total
+  por otro lado, ni tuplas o contenedores ad hoc, porque quien consume el resultado necesitaría
+  conocer cómo se armaron para calcular las páginas.
 - **Todo listado paginado usa la técnica 1 + 1, tenga o no JOINs.** Un `LIMIT/OFFSET` sobre una query
   con JOINs a relaciones 1-N (un tutor con sus idiomas, categorías y disponibilidad) corta filas y no
   entidades: páginas con menos elementos, o con entidades incompletas, y la única salida sería paginar en
@@ -414,10 +421,13 @@ La vista sólo presenta: recibe el modelo y lo renderiza.
 
 - La app entera está en dos idiomas (español e inglés): pantallas, mails, mensajes de error,
   `aria-label`s y valores de enums visibles. Todo texto sale de un bundle y existe en los dos.
-- El idioma de la interfaz se negocia con el browser (`Accept-Language`). No se elige por query param,
-  que se pierde en la siguiente navegación.
-- La zona horaria del request la resuelve el mismo `LocaleResolver` (`ViewerLocaleContextResolver`): la
-  del perfil si hay sesión; si no, la que el browser reporta en una cookie; si no, la de por defecto.
+- El idioma y la zona horaria del request los resuelve un único `LocaleResolver`
+  (`ViewerLocaleContextResolver`). Con sesión, son los del perfil: el idioma elegido ahí es el de la
+  página y el de los mails, así que el usuario ve un solo idioma sin importar lo que pida su browser.
+  Sin sesión, el idioma se negocia con el browser (`Accept-Language`), y una cuenta nueva arranca con
+  ese idioma. No se elige por query param, que se pierde en la siguiente navegación.
+- Para la zona horaria, sin sesión se usa la que el browser reporta en una cookie; si no, la de por
+  defecto.
   HTTP no informa la zona, y sin un resolver que la dé Spring usa la de la JVM, así que la página se
   vería en el reloj del servidor. Los controllers la reciben como `ZoneId`: la grilla que se muestra y
   la reserva que se envía se leen con la misma zona.

@@ -3,6 +3,7 @@ package ar.edu.itba.paw.services;
 import java.util.Set;
 
 import ar.edu.itba.paw.model.Role;
+import ar.edu.itba.paw.model.dto.PageDTO;
 
 public interface RoleService {
 
@@ -11,6 +12,9 @@ public interface RoleService {
 
     /** Grants {@code role} to the user. Idempotent. */
     void assign(long userId, Role role);
-    
+
     void remove(long userId, Role role);
+
+    /** One page of the ids of the users holding {@code role}, ordered by user id. */
+    PageDTO<Long> findUserIdsByRole(Role role, int page, int pageSize);
 }

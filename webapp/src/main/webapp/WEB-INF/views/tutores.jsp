@@ -288,30 +288,10 @@
                     </div>
                 </c:if>
 
-                <c:if test="${tutors.totalPages > 1}">
-                    <spring:message var="paginationAria" code="tutors.paginationAria" htmlEscape="false" />
-                    <nav class="paw-pagination" aria-label="${paginationAria}">
-                        <c:choose>
-                            <c:when test="${tutors.hasPrevious}">
-                                <a class="paw-btn paw-btn-ghost paw-btn-sm" href="<ui:searchLink form='${searchForm}' page='${tutors.page - 1}'/>">&#8592; <spring:message code="tutors.paginationPrev" /></a>
-                            </c:when>
-                            <c:otherwise>
-                                <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true">&#8592; <spring:message code="tutors.paginationPrev" /></span>
-                            </c:otherwise>
-                        </c:choose>
-
-                        <span class="paw-pagination-status"><spring:message code="tutors.paginationStatus" arguments="${tutors.page},${tutors.totalPages}" /></span>
-
-                        <c:choose>
-                            <c:when test="${tutors.hasNext}">
-                                <a class="paw-btn paw-btn-ghost paw-btn-sm" href="<ui:searchLink form='${searchForm}' page='${tutors.page + 1}'/>"><spring:message code="tutors.paginationNext" /> &#8594;</a>
-                            </c:when>
-                            <c:otherwise>
-                                <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true"><spring:message code="tutors.paginationNext" /> &#8594;</span>
-                            </c:otherwise>
-                        </c:choose>
-                    </nav>
-                </c:if>
+                <spring:message var="paginationAria" code="tutors.paginationAria" htmlEscape="false" />
+                <c:set var="prevUrl"><ui:searchLink form='${searchForm}' page='${tutors.page - 1}'/></c:set>
+                <c:set var="nextUrl"><ui:searchLink form='${searchForm}' page='${tutors.page + 1}'/></c:set>
+                <ui:pagination page="${tutors}" ariaLabel="${paginationAria}" prevUrl="${prevUrl}" nextUrl="${nextUrl}" />
             </div>
         </div>
     </form>

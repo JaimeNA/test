@@ -44,7 +44,7 @@ public class TokenServiceImplTest {
 
         Mockito.when(tokenDao.findByToken(TOKEN)).thenReturn(Optional.of(token));
 
-        // Act/Assert
+        // Act
         final Optional<Token> result = tokenService.findByToken(TOKEN);
     
         // Assert
@@ -64,7 +64,7 @@ public class TokenServiceImplTest {
 
         Mockito.when(tokenDao.findByToken(TOKEN)).thenReturn(Optional.of(token));
 
-        // Act/Assert
+        // Act
         final Optional<Token> result = tokenService.findByToken(TOKEN);
     
         // Assert

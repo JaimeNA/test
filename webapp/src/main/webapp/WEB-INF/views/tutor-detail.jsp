@@ -140,12 +140,35 @@
                 <div class="paw-detail-langs">
                     <c:forEach var="lang" items="${tutor.languages}">
                         <span class="paw-detail-lang">
-                            <ui:languageChip language="${lang.language}" minLevel="${lang.minLevel}" maxLevel="${lang.maxLevel}" />
+                            <ui:languageChip
+                                language="${lang.language}"
+                                minLevel="${lang.minLevel}"
+                                maxLevel="${lang.maxLevel}" />
+
                             <c:if test="${not empty lang.certificateId}">
-                                <a class="paw-cert-link" target="_blank" rel="noopener"
-                                   href="<c:url value='/tutors/${tutor.id}/certificates/${lang.language}'/>"><spring:message code="tutor.certificate.view" /></a>
+
+                                <a class="paw-cert-link"
+                                target="_blank"
+                                rel="noopener"
+                                href="<c:url value='/tutors/${tutor.id}/certificates/${lang.language}'/>">
+                                    <spring:message code="tutor.certificate.view" />
+                                </a>
+
+                                <c:choose>
+                                    <c:when test="${lang.certificateVerified}">
+                                        <span class="paw-lang-chip">
+                                            <spring:message code="tutor.detail.cetificate.verified" />
+                                        </span>
+                                    </c:when>
+                                    <c:otherwise>
+                                        <span class="paw-lang-chip">
+                                            <spring:message code="tutor.detail.cetificate.unverified" />
+                                        </span>
+                                    </c:otherwise>
+                                </c:choose>
                             </c:if>
                         </span>
+
                     </c:forEach>
                 </div>
                 <div class="paw-detail-meta">
@@ -303,30 +326,10 @@
                         </div>
                     </c:forEach>
 
-                    <c:if test="${reviews.totalPages > 1}">
-                        <spring:message var="reviewsPaginationAria" code="tutors.paginationAria" htmlEscape="false" />
-                        <nav class="paw-pagination" aria-label="${reviewsPaginationAria}">
-                            <c:choose>
-                                <c:when test="${reviews.hasPrevious}">
-                                    <c:url var="reviewPrevUrl" value="/tutors/${tutor.id}"><c:param name="page" value="${reviews.page - 1}" /></c:url>
-                                    <a class="paw-btn paw-btn-ghost paw-btn-sm" href="${reviewPrevUrl}">&#8592; <spring:message code="tutors.paginationPrev" /></a>
-                                </c:when>
-                                <c:otherwise>
-                                    <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true">&#8592; <spring:message code="tutors.paginationPrev" /></span>
-                                </c:otherwise>
-                            </c:choose>
-                            <span class="paw-pagination-status"><spring:message code="tutors.paginationStatus" arguments="${reviews.page},${reviews.totalPages}" /></span>
-                            <c:choose>
-                                <c:when test="${reviews.hasNext}">
-                                    <c:url var="reviewNextUrl" value="/tutors/${tutor.id}"><c:param name="page" value="${reviews.page + 1}" /></c:url>
-                                    <a class="paw-btn paw-btn-ghost paw-btn-sm" href="${reviewNextUrl}"><spring:message code="tutors.paginationNext" /> &#8594;</a>
-                                </c:when>
-                                <c:otherwise>
-                                    <span class="paw-btn paw-btn-ghost paw-btn-sm paw-btn-disabled" aria-disabled="true"><spring:message code="tutors.paginationNext" /> &#8594;</span>
-                                </c:otherwise>
-                            </c:choose>
-                        </nav>
-                    </c:if>
+                    <spring:message var="reviewsPaginationAria" code="tutors.paginationAria" htmlEscape="false" />
+                    <c:url var="reviewPrevUrl" value="/tutors/${tutor.id}"><c:param name="page" value="${reviews.page - 1}" /></c:url>
+                    <c:url var="reviewNextUrl" value="/tutors/${tutor.id}"><c:param name="page" value="${reviews.page + 1}" /></c:url>
+                    <ui:pagination page="${reviews}" ariaLabel="${reviewsPaginationAria}" prevUrl="${reviewPrevUrl}" nextUrl="${reviewNextUrl}" />
                 </div>
             </c:if>
         </section>

@@ -2,6 +2,9 @@ package ar.edu.itba.paw.services;
 
 import java.time.ZoneId;
 import java.util.HashSet;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -17,7 +20,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
@@ -47,18 +52,26 @@ public class UserServiceImpl implements UserService {
 
     private final TokenService tokenService;
 
+    private final EmailService emailService;
+
+    private final NotificationService notificationService;
+
     @Autowired
     public UserServiceImpl(
         final UserDao userDao,
         final PasswordEncoder passwordEncoder,
         final RoleService roleService,
         final ImageService imageService,
-        @Lazy final TokenService tokenService) {
+        @Lazy final TokenService tokenService,
+        final EmailService emailService,
+        final NotificationService notificationService) {
         this.userDao = userDao;
         this.passwordEncoder = passwordEncoder;
         this.roleService = roleService;
         this.imageService = imageService;
         this.tokenService = tokenService;
+        this.emailService = emailService;
+        this.notificationService = notificationService;
     }
 
     /**
@@ -121,7 +134,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public User updateProfile(final long userId, final String name, final AppLocale locale,
                           final ZoneId timezone, final FileContentDTO profilePhoto, final Language nativeLanguage,
-                          final List<StudentLanguage> languages, final boolean reminderMails) {
+                          final List<StudentLanguage> languages) {
         final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
         requireNoRepeatedLanguage(languages);
 
@@ -134,7 +147,7 @@ public class UserServiceImpl implements UserService {
             profileImageId = oldProfileImageId;
         }
             
-        userDao.update(userId, name, locale, timezone, profileImageId, nativeLanguage, reminderMails);
+        userDao.update(userId, name, locale, timezone, profileImageId, nativeLanguage);
         userDao.replaceLanguages(userId, languages);
 
         if (hasNewPhoto && oldProfileImageId != null) {
@@ -143,6 +156,15 @@ public class UserServiceImpl implements UserService {
 
         LOGGER.info("Profile updated: userId={}", userId);
         return reload(userId);
+    }
+
+    @Transactional
+    @Override
+    public User updateNotificationPreferences(final long userId, final NotificationPreferences preferences) {
+        final User user = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        userDao.updateNotificationPreferences(user, preferences);
+        LOGGER.info("Notification preferences updated: userId={}", userId);
+        return withRoles(user);
     }
 
     @Transactional
@@ -226,6 +248,39 @@ public class UserServiceImpl implements UserService {
         roleService.assign(userId, role);
         LOGGER.info("Role assigned: userId={}, role={}", userId, role);
         return withRoles(user);
+    }
+
+    @Transactional
+    @Override
+    public User makeAdmin(final String email) {
+        final User user = userDao.findByEmail(User.normalizeEmail(email))
+            .orElseThrow(() -> new UserNotFoundException(email));
+
+        final Set<Role> roles = roleService.findByUser(user.getUserId());
+        if (roles.contains(Role.ADMIN)) {
+            return user.withRoles(roles);
+        }
+
+        roleService.assign(user.getUserId(), Role.ADMIN);
+        emailService.sendAdminAssignedEmail(user);
+        notificationService.notifyMadeAdmin(user);
+        LOGGER.info("Admin granted: userId={}", user.getUserId());
+        return withRoles(user);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public PageDTO<User> findAdmins(final int page, final int pageSize) {
+        final PageDTO<Long> ids = roleService.findUserIdsByRole(Role.ADMIN, page, pageSize);
+        if (ids.isEmpty()) {
+            return new PageDTO<>(List.of(), ids.getPage(), ids.getPageSize(), ids.getTotalItems());
+        }
+        // The ids are already in SQL order; the bulk read has none, so the
+        // page order is restored from them.
+        final Map<Long, User> byId = userDao.findByIds(ids.getItems()).stream()
+            .collect(Collectors.toMap(User::getUserId, Function.identity()));
+        final List<User> users = ids.getItems().stream().map(byId::get).toList();
+        return new PageDTO<>(users, ids.getPage(), ids.getPageSize(), ids.getTotalItems());
     }
 
     @Transactional

@@ -1,11 +1,13 @@
 package ar.edu.itba.paw.persistence;
 
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 
@@ -25,13 +27,19 @@ public interface UserDao {
 
     Optional<User> findById(long id);
 
+    /** The users with the given ids, in no particular order, without their roles; empty for no ids. */
+    List<User> findByIds(Collection<Long> userIds);
+
     /**
      * Updates the editable profile fields; never touches the password.
      * {@code profileImageId}/{@code nativeLanguage} may be null (no
      * photo / no native language said yet).
      */
     void update(long userId, String name, AppLocale locale, ZoneId timezone,
-                Long profileImageId, Language nativeLanguage, final boolean reminderMails);
+                Long profileImageId, Language nativeLanguage);
+
+    /** Replaces every notification switch of the user at once. */
+    void updateNotificationPreferences(User user, NotificationPreferences preferences);
 
     /**
      * Replaces only the profile photo. Every flow that uploads one (the

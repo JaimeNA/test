@@ -29,6 +29,7 @@ import org.thymeleaf.spring5.SpringTemplateEngine;
 
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.Reservation;
+import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.User;
 
 /**
@@ -40,6 +41,9 @@ import ar.edu.itba.paw.model.User;
 public class EmailServiceImpl implements EmailService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(EmailServiceImpl.class);
+
+    /** Where the mails the user can turn off point to, so they can do it. */
+    private static final String NOTIFICATION_SETTINGS_PATH = "/profile/notifications";
 
     @Value("${mail.from:${mail.address}}")
     private String mailFrom;
@@ -86,6 +90,24 @@ public class EmailServiceImpl implements EmailService {
             sendHtmlMessage(recipient.getEmail(), subject, htmlBody);
         } catch (MessagingException e) {
             LOGGER.error("Failed to send reservation reminder email to {}", recipient.getEmail(), e);
+        }
+    }
+
+    @Async
+    @Override
+    public void sendCertificateRejectedEmail(final User tutor, final Language language) {
+        final Locale locale = localeOf(tutor);
+        final Context context = new Context(locale);
+        final String languageName = messageSource.getMessage("language." + language.name(), null, locale);
+        context.setVariable("languageName", languageName);
+        context.setVariable("actionUrl", appLink("/tutor/profile/edit"));
+        final String htmlBody = thymeleafTemplateEngine.process("certificate-rejected", context);
+        final String subject = messageSource.getMessage("email.certificateRejected.subject",
+                new Object[] { languageName }, locale);
+        try {
+            sendHtmlMessage(tutor.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send certificate rejected email to {}", tutor.getEmail(), e);
         }
     }
 
@@ -166,6 +188,22 @@ public class EmailServiceImpl implements EmailService {
         }
     }
 
+    @Async
+    @Override
+    public void sendAdminAssignedEmail(
+        User recipient) {
+        final Context context = new Context(localeOf(recipient));
+        context.setVariable("recipientName", recipient.getName());
+        context.setVariable("actionUrl", appLink("/admin"));
+        final String htmlBody = thymeleafTemplateEngine.process("admin-assigned", context);
+        final String subject = messageSource.getMessage("email.adminAssigned.title", null, context.getLocale());
+        try {
+            sendHtmlMessage(recipient.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send admin assigned email to {}", recipient.getEmail(), e);
+        }
+    }
+ 
     @Async
     @Override
     public void sendReservationConfirmedStudentEmail(User student, User tutor, RecurringReservation recurringReservation) {
@@ -250,8 +288,13 @@ public class EmailServiceImpl implements EmailService {
      * makes "//verify-email", which Spring Security's firewall rejects with a 500.
      */
     private String tokenLink(final String path, final String token) {
+        return appLink(path) + "?token=" + token;
+    }
+ 
+    /** Absolute link to a page of the app, tolerant of a trailing "/" in app.base-url. */
+    private String appLink(final String path) {
         final String root = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
-        return root + path + "?token=" + token;
+        return root + path;
     }
 
     /** What the reservation mails share: who reads it and who the other party is, is all that changes. */
@@ -259,6 +302,7 @@ public class EmailServiceImpl implements EmailService {
         final Locale locale = localeOf(recipient);
         final Context context = new Context(locale);
         context.setVariable("baseUrl", baseUrl);
+        context.setVariable("manageNotificationsUrl", appLink(NOTIFICATION_SETTINGS_PATH));
         context.setVariable("recipientName", recipient.getName());
         context.setVariable("otherPartyName", otherParty.getName());
         context.setVariable("otherPartyContact", otherParty.getEmail());
@@ -274,6 +318,7 @@ public class EmailServiceImpl implements EmailService {
         final Locale locale = localeOf(recipient);
         final Context context = new Context(locale);
         context.setVariable("baseUrl", baseUrl);
+        context.setVariable("manageNotificationsUrl", appLink(NOTIFICATION_SETTINGS_PATH));
         context.setVariable("recipientName", recipient.getName());
         context.setVariable("otherPartyName", otherParty.getName());
         context.setVariable("otherPartyContact", otherParty.getEmail());

@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.persistence;
 
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 
@@ -49,10 +51,27 @@ public class UserJpaDao implements UserDao {
     }
 
     @Override
+    public List<User> findByIds(final Collection<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return List.of();
+        }
+        return em.createQuery("FROM User u WHERE u.userId IN :ids", User.class)
+                .setParameter("ids", userIds)
+                .getResultList();
+    }
+
+    @Override
     public void update(final long userId, final String name, final AppLocale locale, final ZoneId timezone,
-                       final Long profileImageId, final Language nativeLanguage, final boolean reminderMails) {
+                       final Long profileImageId, final Language nativeLanguage) {
         findById(userId).ifPresent(user ->
-                user.updateProfile(name, locale, timezone, profileImageId, nativeLanguage, reminderMails));
+                user.updateProfile(name, locale, timezone, profileImageId, nativeLanguage));
+    }
+
+    @Override
+    public void updateNotificationPreferences(final User user, final NotificationPreferences preferences) {
+        // The managed instance: Hibernate writes the change at flush. Within the service's transaction
+        // it is the very same object the service loaded, so what the service returns is up to date.
+        em.find(User.class, user.getUserId()).changeNotificationPreferences(preferences);
     }
 
     @Override

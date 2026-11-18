@@ -25,6 +25,12 @@ import ar.edu.itba.paw.model.converter.LanguageCodeConverter;
 @Table(name = "reservations")
 public class Reservation {
 
+    /** How long an unanswered PENDING request may sit before it is auto-expired. */
+    public static final int PENDING_EXPIRATION_HOURS = 48;
+
+    /** Maximum character length for the tutor-editable class information (address or meeting link). */
+    public static final int CLASS_INFO_MAX_LENGTH = 200;
+
     private static final long MINUTES_PER_HOUR = 60;
 
     @Id
@@ -44,9 +50,6 @@ public class Reservation {
     @Column(name = "language_code", length = 8, nullable = false)
     private Language language;
 
-    @Column(name = "availability_id")
-    private Long availabilityId;
-
     @Column(name = "time_start", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
     private OffsetDateTime timeStart;
 
@@ -63,11 +66,11 @@ public class Reservation {
     @Column(length = 3, nullable = false)
     private String currency;
 
+    @Column(name = "class_info", length = CLASS_INFO_MAX_LENGTH)
+    private String classInfo;
+
     @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
     private OffsetDateTime createdAt;
-
-    @Column(name = "cancelled_at", columnDefinition = "TIMESTAMP WITH TIME ZONE")
-    private OffsetDateTime cancelledAt;
 
     protected Reservation() {
         // For Hibernate. We love you!
@@ -78,42 +81,54 @@ public class Reservation {
             Tutor tutor,
             User student,
             Language language,
-            Long availabilityId,
             OffsetDateTime timeStart,
             OffsetDateTime timeEnd,
             ReservationState state,
             BigDecimal price,
             String currency,
-            OffsetDateTime createdAt,
-            OffsetDateTime cancelledAt
+            OffsetDateTime createdAt
+    ) {
+        this(reservationId, tutor, student, language, timeStart, timeEnd, state, price, currency, null, createdAt);
+    }
+
+    public Reservation(
+            long reservationId,
+            Tutor tutor,
+            User student,
+            Language language,
+            OffsetDateTime timeStart,
+            OffsetDateTime timeEnd,
+            ReservationState state,
+            BigDecimal price,
+            String currency,
+            String classInfo,
+            OffsetDateTime createdAt
     ) {
         this.reservationId = reservationId;
         this.tutor = tutor;
         this.student = student;
         this.language = language;
-        this.availabilityId = availabilityId;
         this.timeStart = timeStart;
         this.timeEnd = timeEnd;
         this.state = state;
         this.price = price;
         this.currency = currency;
+        this.classInfo = classInfo;
         this.createdAt = createdAt;
-        this.cancelledAt = cancelledAt;
     }
 
-    /** A new reservation, before it is stored: PENDING, created now, never cancelled yet. */
+    /** A new reservation, before it is stored: PENDING, created now. */
     public Reservation(
             final Tutor tutor,
             final User student,
             final Language language,
-            final Long availabilityId,
             final OffsetDateTime timeStart,
             final OffsetDateTime timeEnd,
             final BigDecimal price,
             final String currency
     ) {
-        this(0, tutor, student, language, availabilityId, timeStart, timeEnd,
-                ReservationState.PENDING, price, currency, OffsetDateTime.now(), null);
+        this(0, tutor, student, language, timeStart, timeEnd,
+                ReservationState.PENDING, price, currency, OffsetDateTime.now());
     }
 
     public long getReservationId() {
@@ -130,10 +145,6 @@ public class Reservation {
 
     public Language getLanguage() {
         return language;
-    }
-
-    public Long getAvailabilityId() {
-        return availabilityId;
     }
 
     public OffsetDateTime getTimeStart() {
@@ -172,12 +183,16 @@ public class Reservation {
         return currency;
     }
 
-    public OffsetDateTime getCreatedAt() {
-        return createdAt;
+    public String getClassInfo() {
+        return classInfo;
     }
 
-    public OffsetDateTime getCancelledAt() {
-        return cancelledAt;
+    public void updateClassInfo(final String classInfo) {
+        this.classInfo = classInfo;
+    }
+
+    public OffsetDateTime getCreatedAt() {
+        return createdAt;
     }
 
     // Through the getter: on a lazy proxy only the getter answers with the id.

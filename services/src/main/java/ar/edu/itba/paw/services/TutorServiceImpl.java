@@ -5,7 +5,6 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -22,6 +21,7 @@ import ar.edu.itba.paw.model.LanguageOffer;
 import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.PendingCertificateDTO;
 import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
@@ -35,6 +35,7 @@ import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
+import ar.edu.itba.paw.model.exceptions.CertificateChangedException;
 import ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException;
 import ar.edu.itba.paw.model.exceptions.CertificateNotFoundException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
@@ -45,6 +46,7 @@ import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
+import ar.edu.itba.paw.model.exceptions.TutorLanguageNotFoundException;
 import ar.edu.itba.paw.persistence.TutorDao;
 
 @Service
@@ -70,6 +72,7 @@ public class TutorServiceImpl implements TutorService {
     private final LanguageNameMatcher languageNameMatcher;
     private final ReviewService reviewService;
     private final CertificateService certificateService;
+    private final EmailService emailService;
 
     @Autowired
     public TutorServiceImpl(final TutorDao tutorDao,
@@ -78,7 +81,8 @@ public class TutorServiceImpl implements TutorService {
             final NeighborhoodService neighborhoodService,
             final LanguageNameMatcher languageNameMatcher,
             final ReviewService reviewService,
-            final CertificateService certificateService) {
+            final CertificateService certificateService,
+            final EmailService emailService) {
         this.tutorDao = tutorDao;
         this.userService = userService;
         this.roleService = roleService;
@@ -86,6 +90,7 @@ public class TutorServiceImpl implements TutorService {
         this.languageNameMatcher = languageNameMatcher;
         this.reviewService = reviewService;
         this.certificateService = certificateService;
+        this.emailService = emailService;
     }
 
     @Transactional
@@ -218,10 +223,9 @@ public class TutorServiceImpl implements TutorService {
                 .map(forYou::withQueryLanguage)
                 .orElse(forYou);
 
-        final int totalItems = tutorDao.count(resolved);
-        final List<Tutor> tutors = totalItems == 0 ? Collections.emptyList() : tutorDao.search(resolved);
+        final PageDTO<Tutor> page = tutorDao.search(resolved);
 
-        return new PageDTO<>(withRatings(tutors), resolved.getPage(), resolved.getPageSize(), totalItems);
+        return new PageDTO<>(withRatings(page.getItems()), page.getPage(), page.getPageSize(), page.getTotalItems());
     }
 
     /**
@@ -278,15 +282,20 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional(readOnly = true)
     @Override
-    public Tutor getVisibleById(final long tutorId, final Long viewerId) {
-        return withRating(requireVisible(tutorId, viewerId));
+    public Tutor getVisibleById(final long tutorId, final User viewer) {
+        return withRating(requireVisible(tutorId, viewer));
     }
 
-    /** A paused profile is hidden from everyone but its own tutor. */
-    private Tutor requireVisible(final long tutorId, final Long viewerId) {
+    /** A paused profile is hidden from everyone but its own tutor and the admins. */
+    private Tutor requireVisible(final long tutorId, final User viewer) {
         return tutorDao.findById(tutorId)
-                .filter(tutor -> tutor.isPublished() || Objects.equals(viewerId, tutorId))
+                .filter(tutor -> tutor.isPublished() || mayViewPaused(viewer, tutorId))
                 .orElseThrow(() -> new TutorNotFoundException(tutorId));
+    }
+
+    private static boolean mayViewPaused(final User viewer, final long tutorId) {
+        return viewer != null
+                && (viewer.getUserId() == tutorId || viewer.isEnabled() && viewer.getRoles().contains(Role.ADMIN));
     }
 
     private Tutor requireProfile(final long tutorId) {
@@ -412,8 +421,8 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional(readOnly = true)
     @Override
-    public Certificate getCertificate(final long tutorId, final Language language, final Long viewerId) {
-        final Tutor tutor = requireVisible(tutorId, viewerId);
+    public Certificate getCertificate(final long tutorId, final Language language, final User viewer) {
+        final Tutor tutor = requireVisible(tutorId, viewer);
         final TutorLanguage certified = tutor.findLanguage(language)
                 .filter(TutorLanguage::hasCertificate)
                 .orElseThrow(() -> new CertificateNotFoundException(tutorId, language));
@@ -438,7 +447,11 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional
     @Override
-    public void addFavorite(final User student, final Tutor tutor) {
+    public void addFavorite(final User student, final long tutorId) {
+
+        final Tutor tutor = tutorDao.findById(tutorId)
+            .orElseThrow(() -> new TutorNotFoundException(tutorId));
+
         if (tutor.getId() == student.getUserId()) {
             throw new SelfFavoriteException(tutor.getId());
         }
@@ -452,7 +465,11 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional
     @Override
-    public void removeFavorite(final User student, final Tutor tutor) {
+    public void removeFavorite(final User student, final long tutorId) {
+
+        final Tutor tutor = tutorDao.findById(tutorId)
+            .orElseThrow(() -> new TutorNotFoundException(tutorId));
+
         tutorDao.removeFavorite(student, tutor);
         LOGGER.info("Tutor unfavorited: studentId={}, tutorId={}", student.getUserId(), tutor.getId());
     }
@@ -472,5 +489,55 @@ public class TutorServiceImpl implements TutorService {
     @Override
     public boolean isFavorite(final User student, final Tutor tutor) {
         return tutorDao.isFavorite(student, tutor);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public PageDTO<PendingCertificateDTO> findPendingCertificates(final int page, final int pageSize) {
+        return tutorDao.findPendingCertificates(page, pageSize);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public int countPendingCertificates() {
+        return tutorDao.countPendingCertificates();
+    }
+
+    @Transactional
+    @Override
+    public void verifyCertificate(final long tutorLanguageId, final long reviewedCertificateId) {
+        final TutorLanguage current = lockReviewedCertificate(tutorLanguageId, reviewedCertificateId);
+        tutorDao.verifyCertificate(current);
+        LOGGER.info("Certificate verified: tutorLanguageId={}, certificateId={}", current.getId(),
+                reviewedCertificateId);
+    }
+
+    @Transactional
+    @Override
+    public void rejectCertificate(final long tutorLanguageId, final long reviewedCertificateId) {
+        final TutorLanguage current = lockReviewedCertificate(tutorLanguageId, reviewedCertificateId);
+        final Tutor tutor = requireProfile(current.getTutorId());
+        tutorDao.removeCertificate(current);
+        certificateService.deleteAll(List.of(reviewedCertificateId));
+        emailService.sendCertificateRejectedEmail(tutor.getUser(), current.getLanguage());
+        LOGGER.info("Certificate rejected: tutorLanguageId={}, certificateId={}", current.getId(),
+                reviewedCertificateId);
+    }
+
+    /**
+     * Rereads the language with a row lock and checks that the certificate on
+     * file is still the one the admin looked at: the tutor may have replaced
+     * or removed it since.
+     */
+    private TutorLanguage lockReviewedCertificate(final long tutorLanguageId, final long reviewedCertificateId) {
+        final TutorLanguage current = tutorDao.findLanguageByIdForUpdate(tutorLanguageId)
+                .orElseThrow(() -> new TutorLanguageNotFoundException(tutorLanguageId));
+        if (!current.hasCertificate()) {
+            throw new CertificateNotFoundException(current.getTutorId(), current.getLanguage());
+        }
+        if (current.getCertificateId() != reviewedCertificateId) {
+            throw new CertificateChangedException(current.getId());
+        }
+        return current;
     }
 }

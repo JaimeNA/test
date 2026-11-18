@@ -32,13 +32,24 @@
     <div class="dropdown-menu dropdown-menu-end paw-notification-menu">
         <div class="paw-notification-header">
             <strong><spring:message code="notification.title" /></strong>
-            <c:if test="${unread > 0}">
-                <spring:message var="markAllReadText" code="notification.markAllRead" htmlEscape="false" />
-                <form method="post" action="<c:url value='/notifications/read-all'/>">
-                    <input type="hidden" name="returnTo" value="<c:out value='${pageContext.request.servletPath}'/>" />
-                    <ui:button text="${markAllReadText}" type="ghost" size="sm" htmlType="submit" />
-                </form>
-            </c:if>
+            <div class="paw-notification-header-actions">
+                <c:if test="${unread > 0}">
+                    <spring:message var="markAllReadText" code="notification.markAllRead" htmlEscape="false" />
+                    <form method="post" action="<c:url value='/notifications/read-all'/>">
+                        <input type="hidden" name="returnTo" value="<c:out value='${pageContext.request.servletPath}'/>" />
+                        <ui:button text="${markAllReadText}" type="ghost" size="sm" htmlType="submit" />
+                    </form>
+                </c:if>
+                <spring:message var="notificationSettingsText" code="notification.settings" htmlEscape="false" />
+                <a class="paw-notification-settings" href="<c:url value='/profile/notifications'/>"
+                   aria-label="<c:out value='${notificationSettingsText}'/>" title="<c:out value='${notificationSettingsText}'/>">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                </a>
+            </div>
         </div>
         <c:choose>
             <c:when test="${empty notifications}">

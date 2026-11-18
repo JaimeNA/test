@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,12 +31,16 @@ public interface ReviewService {
     /** The student's own review of this tutor, to prefill the edit form. */
     Optional<Review> findOwnReview(long studentId, long tutorId);
 
-    Optional<Review> findById(long reviewId);
+    /** @throws ar.edu.itba.paw.model.exceptions.ReviewNotFoundException if there is no review with that id. */
+    Review getById(long reviewId);
+
+    /** The reviews with those ids, with their student and tutor loaded; no order guaranteed, absent ids are skipped. */
+    List<Review> findByIds(Collection<Long> reviewIds);
 
     /** A tutor's reviews, most recently edited first. */
     PageDTO<Review> getReviews(long tutorId, int page, int pageSize);
 
-    PageDTO<Review> getReviewsNotReportedByUser(long tutorId, long userId, int page, int pageSize);
+    PageDTO<Review> getVisibleById(long tutorId, Long viewerId, int page, int pageSize);
 
     /** {@link RatingSummaryDTO#EMPTY} for a tutor with no reviews. */
     RatingSummaryDTO getSummary(long tutorId);
@@ -43,5 +48,10 @@ public interface ReviewService {
     /** One summary per id that has at least one review; the rest are simply absent. */
     Map<Long, RatingSummaryDTO> getSummaries(List<Long> tutorIds);
 
-    void deleteReview(final long reviewId);
+    /**
+     * Deletes the review; its reports go with it.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.ReviewNotFoundException if it no longer exists.
+     */
+    void deleteReview(long reviewId);
 }

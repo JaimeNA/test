@@ -5,17 +5,17 @@
 <%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="paw" uri="http://paw.itba.edu.ar/tags/functions" %>
 <%@ attribute name="rows" required="true" rtexprvalue="true" type="java.util.List"
-             description="the classes to list, each a Reservation" %>
+            description="the classes to list, each a Reservation" %>
 <%@ attribute name="tutorSide" required="false" rtexprvalue="true" type="java.lang.Boolean"
-             description="true for the tutor's side (accepts/declines), false/absent for the student's" %>
+            description="true for the tutor's side (accepts/declines), false/absent for the student's" %>
 <%@ attribute name="totalItems" required="true" rtexprvalue="true" type="java.lang.Integer"
-             description="total reservations across all pages, to tell an out-of-range page from a genuinely empty list" %>
+            description="total reservations across all pages, to tell an out-of-range page from a genuinely empty list" %>
 <%@ attribute name="form" required="true" rtexprvalue="true" type="ar.edu.itba.paw.webapp.form.ClassesPageForm"
-             description="needed to build the 'go to first page' link" %>
+            description="needed to build the 'go to first page' link" %>
 <%@ attribute name="tab" required="true" rtexprvalue="true"
-             description="STUDENT or TUTOR: which tab the 'go to first page' link should land on" %>
+            description="STUDENT or TUTOR: which tab the 'go to first page' link should land on" %>
 <%@ attribute name="stateFilter" required="false" rtexprvalue="true" type="ar.edu.itba.paw.model.ReservationState"
-             description="the tutor side's active state filter (PENDING/CONFIRMED), or null/absent for all" %>
+            description="the tutor side's active state filter (PENDING/CONFIRMED), or null/absent for all" %>
 
 <c:set var="now" value="${paw:nowUtc()}" />
 
@@ -32,9 +32,17 @@
          never invoked (Jasper only expands nested tags inside plain template
          text, e.g. a literal <a href="...">); the href has to be resolved
          into a variable first, same as classes.jsp's editTutorUrl. --%>
-    <c:set var="filterAllHref"><ui:classesLink form="${form}" tab="TUTOR" page="1"/></c:set>
-    <c:set var="filterPendingHref"><ui:classesLink form="${form}" tab="TUTOR" page="1" state="PENDING"/></c:set>
-    <c:set var="filterConfirmedHref"><ui:classesLink form="${form}" tab="TUTOR" page="1" state="CONFIRMED"/></c:set>
+    <c:set var="filterAllHref">
+        <ui:classesLink form="${form}" tab="TUTOR" page="1"/>
+    </c:set>
+
+    <c:set var="filterPendingHref">
+        <ui:classesLink form="${form}" tab="TUTOR" page="1" state="PENDING"/>
+    </c:set>
+
+    <c:set var="filterConfirmedHref">
+        <ui:classesLink form="${form}" tab="TUTOR" page="1" state="CONFIRMED"/>
+    </c:set>
     <div class="paw-myclasses-filters">
         <ui:button text="${filterAllText}" size="sm" type="${empty stateFilter ? 'primary' : 'ghost'}"
                    href="${filterAllHref}" />
@@ -59,14 +67,18 @@
                     <spring:message var="emptyPageText" code="myclasses.emptyPage" arguments="${totalItems}" htmlEscape="false" />
                     <p><c:out value="${emptyPageText}" /></p>
                     <spring:message var="goToFirstPageText" code="myclasses.goToFirstPage" htmlEscape="false" />
-                    <c:set var="firstPageHref"><ui:classesLink form="${form}" tab="${tab}" page="1" state="${stateFilter}"/></c:set>
+                    <c:set var="firstPageHref">
+                        <ui:classesLink form="${form}" tab="${tab}" page="1" state="${stateFilter}"/>
+                    </c:set>
                     <ui:button text="${goToFirstPageText}" type="ghost" size="md" href="${firstPageHref}" />
                 </c:when>
 
                 <c:when test="${tutorSide and not empty stateFilter}">
                     <p><spring:message code="myclasses.filter.empty" /></p>
                     <spring:message var="viewAllText" code="myclasses.filter.all" htmlEscape="false" />
-                    <c:set var="viewAllHref"><ui:classesLink form="${form}" tab="TUTOR" page="1"/></c:set>
+                    <c:set var="viewAllHref">
+                        <ui:classesLink form="${form}" tab="TUTOR" page="1"/>
+                    </c:set>
                     <ui:button text="${viewAllText}" type="ghost" size="md" href="${viewAllHref}" />
                 </c:when>
 
@@ -168,7 +180,9 @@
                     <ui:counterpartCard id="counterpart-res-${row.reservationId}"
                                         user="${tutorSide ? row.student : row.tutor.user}"
                                         tutor="${tutorSide ? null : row.tutor}"
-                                        language="${row.language}">
+                                        language="${row.language}"
+                                        classInfo="${row.classInfo}"
+                                        classInfoAction="/reservations/${row.reservationId}/class-info">
                         <ui:dateTimeRange from="${row.timeStart}" to="${row.timeEnd}" zone="${currentUser.timezone}" />
                     </ui:counterpartCard>
                 </div>

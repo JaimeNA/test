@@ -11,6 +11,7 @@ import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Review;
+import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.ReviewService;
 import ar.edu.itba.paw.services.TutorService;
@@ -93,22 +94,21 @@ class TutorDetailView {
     ModelAndView of(final long tutorId, final ZoneId viewerZone, final User viewer, final int reviewPage,
                     final ReviewForm boundForm, final java.time.LocalDate requestedWeek) {
         final Long viewerId = viewer == null ? null : viewer.getUserId();
-        final BookingCalendarDTO calendar = reservationService.getBookingCalendar(tutorId, viewerId, viewerZone, requestedWeek);
+        final Tutor tutor = tutorService.getVisibleById(tutorId, viewer);
+        final BookingCalendarDTO calendar = reservationService.getBookingCalendar(tutor, viewerZone, requestedWeek);
 
         final boolean canReview = viewer != null && reviewService.canReview(viewer.getUserId(), tutorId);
 
         final ReviewForm reviewForm = boundForm != null ? boundForm : ownReviewForm(viewer, tutorId);
 
         final boolean favorite = viewer != null && viewer.getUserId() != tutorId
-                && tutorService.isFavorite(viewer, calendar.getTutor());
+                && tutorService.isFavorite(viewer, tutor);
 
         // If the user is logged in, don't show the reported reviews
-        final PageDTO<Review> reviews = viewer == null ? 
-            reviewService.getReviews(tutorId, reviewPage, REVIEWS_PAGE_SIZE) :
-            reviewService.getReviewsNotReportedByUser(tutorId, viewerId, reviewPage, REVIEWS_PAGE_SIZE);
+        final PageDTO<Review> reviews = reviewService.getVisibleById(tutorId, viewerId, reviewPage, REVIEWS_PAGE_SIZE);
 
         return new ModelAndView(VIEW_NAME)
-                .addObject("tutor", calendar.getTutor())
+                .addObject("tutor", tutor)
                 .addObject(FAVORITE_ATTRIBUTE, favorite)
                 .addObject("calendar", calendar)
                 .addObject(AVAILABILITY_ATTRIBUTE, calendar.getAvailability())

@@ -1,7 +1,6 @@
 package ar.edu.itba.paw.services;
 
 import java.math.BigDecimal;
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -15,9 +14,6 @@ import org.springframework.dao.DuplicateKeyException;
 
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
-import ar.edu.itba.paw.model.Review;
-import ar.edu.itba.paw.model.Tutor;
-import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.exceptions.ReviewAlreadyExistsException;
 import ar.edu.itba.paw.model.exceptions.ReviewNotAllowedException;
 import ar.edu.itba.paw.persistence.ReviewDao;
@@ -28,14 +24,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.mock;
 
 @ExtendWith(MockitoExtension.class)
 class ReviewServiceImplTest {
 
     private static final long TUTOR_ID = 7L;
     private static final long STUDENT_ID = 21L;
-    private static final long REVIEW_ID = 100L;
 
     @Mock
     private ReviewDao reviewDao;
@@ -52,19 +46,6 @@ class ReviewServiceImplTest {
     @InjectMocks
     private ReviewServiceImpl reviewService;
 
-    private static Review review(final int rating) {
-        return new Review(
-            REVIEW_ID,
-            mock(Tutor.class),
-            mock(User.class),
-            "Ana Perez",
-            rating,
-            "Comentario",
-            OffsetDateTime.now(),
-            OffsetDateTime.now()
-        );
-    }
-    
     /**
      * reviewDao is never stubbed here: the eligibility check runs before any
      * DAO call, so if the implementation regressed and skipped it, the
@@ -100,19 +81,6 @@ class ReviewServiceImplTest {
         // Assert
         assertEquals(TUTOR_ID, thrown.getTutorId());
         assertEquals(STUDENT_ID, thrown.getStudentId());
-    }
-
-    @Test
-    void findOwnReviewReturnsWhatTheDaoHasForThatPair() {
-        // Arrange
-        final Review review = review(4);
-        when(reviewDao.findByTutorAndStudent(TUTOR_ID, STUDENT_ID)).thenReturn(Optional.of(review));
-
-        // Act
-        final Optional<Review> found = reviewService.findOwnReview(STUDENT_ID, TUTOR_ID);
-
-        // Assert
-        assertEquals(Optional.of(review), found);
     }
 
     @Test

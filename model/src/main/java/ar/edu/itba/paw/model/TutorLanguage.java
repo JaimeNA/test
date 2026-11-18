@@ -134,6 +134,11 @@ public class TutorLanguage {
         this.currency = currency;
     }
 
+    /** For the admin review: the certificate on file backs the stated levels. */
+    public void verifyCertificate() {
+        this.certificateVerified = true;
+    }
+
     // Through the getter: on a lazy proxy only the getter answers with the id.
     @Override
     public boolean equals(Object o) {

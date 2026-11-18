@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.webapp.i18n;
 
 import java.time.ZoneId;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.TimeZone;
 
@@ -20,19 +21,29 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.webapp.auth.PawUserDetails;
 
 /**
- * Locale and time zone of every request. The language is negotiated with the
- * browser's {@code Accept-Language}, as the inherited resolver does. HTTP says
- * nothing about the clock the reader lives by, so the zone is the one saved on
- * the profile, or for a visitor the one their browser reported in the
- * {@value #TIMEZONE_COOKIE} cookie (see timezone.js), or the default.
+ * Locale and time zone of every request. With a session, both are the ones
+ * saved on the profile: the language the user picked there is the one the
+ * site and their mails are written in, whatever the browser asks for. A
+ * visitor gets the language negotiated with the browser's
+ * {@code Accept-Language}, as the inherited resolver does, and the zone their
+ * browser reported in the {@value #TIMEZONE_COOKIE} cookie (see timezone.js),
+ * or the default.
  *
- * Spring hands the zone to controllers as a {@code ZoneId} argument and to
- * the JSTL formatting tags: nothing else in the web layer resolves it.
+ * Spring hands the locale and the zone to controllers as {@code Locale} and
+ * {@code ZoneId} arguments and to the JSTL formatting tags: nothing else in
+ * the web layer resolves them.
  */
 public class ViewerLocaleContextResolver extends AcceptHeaderLocaleResolver implements LocaleContextResolver {
 
     /** Cookie timezone.js writes the browser's zone into. */
     public static final String TIMEZONE_COOKIE = "parlaTimezone";
+
+    @Override
+    public Locale resolveLocale(final HttpServletRequest request) {
+        return sessionUser()
+                .map(user -> user.getLocale().toLocale())
+                .orElseGet(() -> super.resolveLocale(request));
+    }
 
     @Override
     public LocaleContext resolveLocaleContext(final HttpServletRequest request) {
@@ -43,23 +54,29 @@ public class ViewerLocaleContextResolver extends AcceptHeaderLocaleResolver impl
     public void setLocaleContext(final HttpServletRequest request, final HttpServletResponse response,
                                  final LocaleContext localeContext) {
         throw new UnsupportedOperationException(
-                "The time zone comes from the user's profile or the browser; it is not set per request");
+                "The locale and time zone come from the user's profile or the browser; they are not set per request");
+    }
+
+    private static ZoneId zoneOf(final HttpServletRequest request) {
+        return sessionUser()
+                .map(User::getTimezone)
+                .orElseGet(() -> Optional.ofNullable(WebUtils.getCookie(request, TIMEZONE_COOKIE))
+                        .map(Cookie::getValue)
+                        .flatMap(TimeZones::regionOf)
+                        .orElse(User.DEFAULT_TIMEZONE));
     }
 
     /**
      * Runs inside the DispatcherServlet, after the Spring Security filter
      * chain, so the principal is already in place; it is read here and not
-     * through {@code CurrentUserAdvice} because the zone is resolved before
+     * through {@code CurrentUserAdvice} because the locale is resolved before
      * any controller advice runs.
      */
-    private static ZoneId zoneOf(final HttpServletRequest request) {
+    private static Optional<User> sessionUser() {
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof PawUserDetails) {
-            return ((PawUserDetails) authentication.getPrincipal()).getUser().getTimezone();
+            return Optional.of(((PawUserDetails) authentication.getPrincipal()).getUser());
         }
-        final Cookie cookie = WebUtils.getCookie(request, TIMEZONE_COOKIE);
-        return Optional.ofNullable(cookie)
-                .flatMap(c -> TimeZones.regionOf(c.getValue()))
-                .orElse(User.DEFAULT_TIMEZONE);
+        return Optional.empty();
     }
 }

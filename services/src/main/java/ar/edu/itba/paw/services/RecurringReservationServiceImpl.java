@@ -1,12 +1,12 @@
 package ar.edu.itba.paw.services;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -21,7 +21,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.scheduling.annotation.Scheduled;
 
+import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
+import ar.edu.itba.paw.model.CalendarRole;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.NotificationCategory;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
@@ -32,25 +35,26 @@ import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
-import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.RecurringReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
 import ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
+import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.persistence.RecurringReservationDao;
 
 @Service
 @Transactional(readOnly = true)
 public class RecurringReservationServiceImpl implements RecurringReservationService {
 
+    private static final int MAX_SCAN_PAGES = WeeklyGrid.MAX_GRID_PAGES*5;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(RecurringReservationServiceImpl.class);
-    private static final int MAX_PENDING_PER_STUDENT_TUTOR = 3;
 
     private final RecurringReservationDao recurringReservationDao;
-    private final TutorService tutorService;
     private final UserService userService;
+    private final TutorService tutorService;
     private final ReservationService reservationService;
     private final EmailService emailService;
     private final NotificationService notificationService;
@@ -58,43 +62,93 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     @Autowired
     public RecurringReservationServiceImpl(
             final RecurringReservationDao recurringReservationDao,
-            final TutorService tutorService,
             final UserService userService,
+            final TutorService tutorService, 
             @Lazy final ReservationService reservationService,
             final EmailService emailService,
             final NotificationService notificationService
     ) {
         this.recurringReservationDao = recurringReservationDao;
-        this.tutorService = tutorService;
         this.userService = userService;
+        this.tutorService = tutorService;
         this.reservationService = reservationService;
         this.emailService = emailService;
         this.notificationService = notificationService;
+    }
+
+    @Override
+    public PageDTO<RecurringReservation> findActiveByUser(final User user, final CalendarRole role,
+                                                          final ReservationState state,
+                                                          final LocalDate firstClassOnOrBefore,
+                                                          final int page, final int pageSize) {
+        return recurringReservationDao.findActiveByUser(user, role, state, firstClassOnOrBefore, page, pageSize);
     }
 
     @Transactional
     @Override
     public RecurringReservation bookRecurringClass(
             final long tutorId,
-            final long studentId,
+            final User student,
             final Language language,
             final OffsetDateTime timeStart,
             final OffsetDateTime timeEnd
     ) {
-        if (tutorId == studentId) {
-            throw new ReservationSelfBookingException(tutorId);
-        }
 
         final Tutor tutor = tutorService.getPublishedById(tutorId);
 
-        final TutorLanguage offer = tutor.getLanguages().stream()
+        if (tutor.getUser().equals(student)) {
+            throw new ReservationSelfBookingException(tutor.getId());
+        }
+        if (!tutor.isPublished()) {
+            throw new TutorNotFoundException(tutor.getId());
+        }
+
+        final TutorLanguage offer = tutor.findLanguage(language)
+                .orElseThrow(() -> new TutorLanguageNotOfferedException(tutor.getId(), language));
+
+        requireWithinAvailability(tutor, timeStart, timeEnd);
+
+        if (recurringReservationDao.countPendingByTutorAndStudent(tutor, student) >= ReservationService.MAX_PENDING_PER_STUDENT_TUTOR) {
+            throw new ReservationTooManyPendingRequestsException(tutor.getId());
+        }
+
+        final ZonedDateTime startInUtc = timeStart.atZoneSameInstant(ZoneOffset.UTC);
+        final ZonedDateTime endInUtc = timeEnd.atZoneSameInstant(ZoneOffset.UTC);
+        final short weekdayUtc = (short) (startInUtc.getDayOfWeek().getValue() - 1);
+        final LocalTime slotStartUtc = startInUtc.toLocalTime();
+        final LocalTime slotEndUtc = WeeklyTimeRange.endTimeOf(startInUtc, endInUtc);
+
+        if (recurringReservationDao.hasOverlappingReservation(tutor, weekdayUtc, slotStartUtc, slotEndUtc)) {
+            throw new ReservationConflictException(tutor.getId());
+        }
+
+        final LocalDate firstClassDateUtc = calculateFirstClassDate(weekdayUtc, tutor.getMinAdvanceDays(), ZoneOffset.UTC);
+
+        final RecurringReservation recurringReservation = recurringReservationDao.create(tutor, student, language,
+                weekdayUtc, slotStartUtc, slotEndUtc, firstClassDateUtc, offer.getHourlyRate(), offer.getCurrency());
+
+        LOGGER.info("Recurring reservation booked: id={}, tutorId={}, studentId={}, firstClassDate={}",
+                recurringReservation.getRecurringReservationId(), tutor.getId(), student.getUserId(), firstClassDateUtc);
+
+        final String goal = userService.getLanguages(student.getUserId()).stream()
                 .filter(l -> l.getLanguage() == language)
                 .findFirst()
-                .orElseThrow(() -> new TutorLanguageNotOfferedException(tutorId, language));
+                .map(StudentLanguage::getGoal)
+                .orElse(null);
 
-        final ZoneId tutorZone = tutor.getTimezone();
-        final ZonedDateTime startInTutorZone = timeStart.atZoneSameInstant(tutorZone);
-        final ZonedDateTime endInTutorZone = timeEnd.atZoneSameInstant(tutorZone);
+        if (tutor.getUser().wantsNotification(NotificationCategory.RESERVATIONS)) {
+            emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), recurringReservation, goal);
+        }
+        notificationService.notifyReservationRequested(recurringReservation);
+
+        return recurringReservation;
+    }
+
+    /** The weekly slot has to be inside the agenda the tutor published, read on the tutor's wall clock. */
+    private static void requireWithinAvailability(final Tutor tutor, final OffsetDateTime timeStart,
+                                                  final OffsetDateTime timeEnd) {
+        final ZonedDateTime startInTutorZone = timeStart.atZoneSameInstant(tutor.getTimezone());
+        final ZonedDateTime endInTutorZone = timeEnd.atZoneSameInstant(tutor.getTimezone());
         final short weekdayTutor = (short) (startInTutorZone.getDayOfWeek().getValue() - 1);
         final LocalTime slotStartTutor = startInTutorZone.toLocalTime();
         final LocalTime slotEndTutor = WeeklyTimeRange.endTimeOf(startInTutorZone, endInTutorZone);
@@ -104,47 +158,8 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
                 !slotStartTutor.isBefore(rule.getTimeStart()) &&
                 !slotEndTutor.isAfter(rule.getTimeEnd()));
         if (!covered) {
-            throw new ReservationOutsideAvailabilityException(tutorId);
+            throw new ReservationOutsideAvailabilityException(tutor.getId());
         }
-
-        if (recurringReservationDao.countPendingByTutorAndStudent(tutorId, studentId) >= MAX_PENDING_PER_STUDENT_TUTOR) {
-            throw new ReservationTooManyPendingRequestsException(tutorId);
-        }
-
-        final ZonedDateTime startInUtc = timeStart.atZoneSameInstant(ZoneOffset.UTC);
-        final ZonedDateTime endInUtc = timeEnd.atZoneSameInstant(ZoneOffset.UTC);
-        final short weekdayUtc = (short) (startInUtc.getDayOfWeek().getValue() - 1);
-        final LocalTime slotStartUtc = startInUtc.toLocalTime();
-        final LocalTime slotEndUtc = WeeklyTimeRange.endTimeOf(startInUtc, endInUtc);
-
-        if (recurringReservationDao.hasOverlappingReservation(tutorId, weekdayUtc, slotStartUtc, slotEndUtc)) {
-            throw new ReservationConflictException(tutorId);
-        }
-
-        final BigDecimal price = offer.getHourlyRate();
-        final String currency = offer.getCurrency();
-
-        final LocalDate firstClassDateUtc = calculateFirstClassDate(weekdayUtc, tutor.getMinAdvanceDays(), ZoneOffset.UTC);
-
-        final User student = userService.findById(studentId)
-                .orElseThrow(() -> new UserNotFoundException(studentId));
-
-        final RecurringReservation recurringReservation = recurringReservationDao.create(
-                tutor, student, language, weekdayUtc, slotStartUtc, slotEndUtc, firstClassDateUtc, price, currency);
-
-        LOGGER.info("Recurring reservation booked: id={}, tutorId={}, studentId={}, firstClassDate={}",
-                recurringReservation.getRecurringReservationId(), tutorId, studentId, firstClassDateUtc);
-
-        final String goal = userService.getLanguages(studentId).stream()
-                .filter(l -> l.getLanguage() == language)
-                .findFirst()
-                .map(StudentLanguage::getGoal)
-                .orElse(null);
-
-        emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), recurringReservation, goal);
-        notificationService.notifyReservationRequested(recurringReservation);
-
-        return recurringReservation;
     }
 
     @Override
@@ -155,44 +170,54 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
     @Transactional(readOnly = true)
     @Override
-    public WeeklyGrid getRecurringBookedGrid(final long tutorId, final ZoneId zone, final LocalDate firstDay) {
+    public WeeklyGrid getRecurringBookedGrid(final Tutor tutor, final ZoneId zone, final LocalDate firstDay) {
         final WeeklyGrid grid = new WeeklyGrid(zone, firstDay);
-        final List<RecurringReservation> active = recurringReservationDao.findActiveByTutorId(tutorId);
-        for (final RecurringReservation r : active) {
-            grid.mark(r.toWeeklyTimeRange(), ZoneOffset.UTC);
-        }
+        int page = 1;
+        PageDTO<RecurringReservation> active;
+        do {
+            active = recurringReservationDao.findActiveByTutor(tutor, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
+            for (final RecurringReservation r : active.getItems()) {
+                grid.mark(r.toWeeklyTimeRange(), ZoneOffset.UTC);
+            }
+            page++;
+        } while (active.isHasNext() && page <= WeeklyGrid.MAX_GRID_PAGES);
+
         return grid;
     }
 
     @Transactional(readOnly = true)
     @Override
-    public WeeklyGrid getEffectiveRecurringBookedGrid(final long tutorId, final ZoneId zone, final LocalDate firstDay) {
+    public WeeklyGrid getEffectiveRecurringBookedGrid(final Tutor tutor, final ZoneId zone, final LocalDate firstDay) {
         final WeeklyGrid grid = new WeeklyGrid(zone, firstDay);
-        final List<RecurringReservation> active = recurringReservationDao.findActiveByTutorId(tutorId);
         final LocalDate eve = firstDay.minusDays(1);
         final LocalDate dayAfter = firstDay.plusDays(7);
-        for (final RecurringReservation r : active) {
-            final WeeklyTimeRange range = r.toWeeklyTimeRange();
-            final LocalDate firstClassDate = r.getFirstClassDate();
-            for (LocalDate date = eve; !date.isAfter(dayAfter); date = date.plusDays(1)) {
-                if (range.fallsOn(date) && !date.isBefore(firstClassDate)) {
-                    grid.mark(range.startOn(date, ZoneOffset.UTC), range.endOn(date, ZoneOffset.UTC));
-                }
+        int page = 1;
+        PageDTO<RecurringReservation> active;
+        do {
+            active = recurringReservationDao.findActiveByTutor(tutor, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
+            for (final RecurringReservation r : active.getItems()) {
+                markEffectiveOccurrences(grid, r, eve, dayAfter);
             }
-        }
+            page++;
+        } while (active.isHasNext() && page <= WeeklyGrid.MAX_GRID_PAGES);
         return grid;
     }
 
-    @Override
-    public boolean hasOverlappingRecurringReservation(final long tutorId, final short weekday,
-                                                      final LocalTime timeStart, final LocalTime timeEnd) {
-        return recurringReservationDao.hasOverlappingReservation(tutorId, weekday, timeStart, timeEnd);
+    private static void markEffectiveOccurrences(final WeeklyGrid grid, final RecurringReservation r,
+                                                 final LocalDate eve, final LocalDate dayAfter) {
+        final WeeklyTimeRange range = r.toWeeklyTimeRange();
+        final LocalDate firstClassDate = r.getFirstClassDate();
+        for (LocalDate date = eve; !date.isAfter(dayAfter); date = date.plusDays(1)) {
+            if (range.fallsOn(date) && !date.isBefore(firstClassDate)) {
+                grid.mark(range.startOn(date, ZoneOffset.UTC), range.endOn(date, ZoneOffset.UTC));
+            }
+        }
     }
 
     @Override
-    public boolean hasOverlappingRecurringReservationOnDate(final long tutorId, final LocalDate date, final short weekday,
+    public boolean hasOverlappingRecurringReservationOnDate(final Tutor tutor, final LocalDate date, final short weekday,
                                                            final LocalTime timeStart, final LocalTime timeEnd) {
-        return recurringReservationDao.hasOverlappingReservationOnDate(tutorId, date, weekday, timeStart, timeEnd);
+        return recurringReservationDao.hasOverlappingReservationOnDate(tutor, date, weekday, timeStart, timeEnd);
     }
 
     @Override
@@ -208,11 +233,13 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
     @Transactional(readOnly = true)
     @Override
-    public Map<Long, List<Reservation>> getPendingConflictsForTutor(final long tutorId) {
-        final List<RecurringReservation> active = recurringReservationDao.findActiveByTutorId(tutorId);
-        final List<RecurringReservation> pending = active.stream()
-                .filter(r -> r.getState() == ReservationState.PENDING)
-                .collect(Collectors.toList());
+    public Map<Long, List<Reservation>> getPendingConflictsForTutor(final User tutorUser, final OffsetDateTime until) {
+        // A series can only clash with singles from its first class on, so none that first
+        // class date is past the day of `until` matters when the caller bounds the window.
+        final LocalDate firstClassOnOrBefore = until == null
+                ? null
+                : until.withOffsetSameInstant(ZoneOffset.UTC).toLocalDate();
+        final List<RecurringReservation> pending = loadPendingForTutor(tutorUser, firstClassOnOrBefore);
         if (pending.isEmpty()) {
             return Collections.emptyMap();
         }
@@ -220,13 +247,9 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         final LocalDate minFirstClassDate = pending.stream()
                 .map(RecurringReservation::getFirstClassDate)
                 .min(LocalDate::compareTo)
-                .orElse(null);
-        if (minFirstClassDate == null) {
-            return Collections.emptyMap();
-        }
-
+                .orElseThrow();
         final OffsetDateTime from = minFirstClassDate.atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
-        final List<Reservation> activeSingles = reservationService.findActiveByTutorFrom(tutorId, from);
+        final List<Reservation> activeSingles = loadActiveSinglesBetween(pending.get(0).getTutor(), from, until);
 
         final Map<Long, List<Reservation>> conflictsByRecurringId = new HashMap<>();
         for (final RecurringReservation r : pending) {
@@ -236,6 +259,35 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
             }
         }
         return conflictsByRecurringId;
+    }
+
+    private List<RecurringReservation> loadPendingForTutor(final User tutorUser,
+                                                           final LocalDate firstClassOnOrBefore) {
+        final List<RecurringReservation> pending = new ArrayList<>();
+        int page = 1;
+        PageDTO<RecurringReservation> result;
+        do {
+            result = recurringReservationDao.findActiveByUser(
+                    tutorUser, CalendarRole.TUTOR, ReservationState.PENDING,
+                    firstClassOnOrBefore, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
+            pending.addAll(result.getItems());
+            page++;
+        } while (result.isHasNext() && page <= MAX_SCAN_PAGES);
+        return pending;
+    }
+
+    private List<Reservation> loadActiveSinglesBetween(final Tutor tutor, final OffsetDateTime from,
+                                                       final OffsetDateTime to) {
+        final List<Reservation> singles = new ArrayList<>();
+        int page = 1;
+        PageDTO<Reservation> result;
+        do {
+            result = reservationService.findActiveByTutorBetween(
+                    tutor, from, to, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
+            singles.addAll(result.getItems());
+            page++;
+        } while (result.isHasNext() && page <= MAX_SCAN_PAGES);
+        return singles;
     }
 
     private List<Reservation> findConflicts(final RecurringReservation r, final List<Reservation> candidateSingles) {
@@ -255,93 +307,99 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
     @Transactional(readOnly = true)
     @Override
-    public List<Reservation> getConflictingSingleReservations(final long recurringReservationId) {
-        final RecurringReservation r = getById(recurringReservationId);
-        return getConflictingSingleReservations(r);
-    }
-
-    private List<Reservation> getConflictingSingleReservations(final RecurringReservation r) {
+    public List<Reservation> getConflictingSingleReservations(final RecurringReservation r) {
         final OffsetDateTime from = r.getFirstClassDate().atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
-        final List<Reservation> active = reservationService.findActiveByTutorFrom(r.getTutor().getId(), from);
-        return findConflicts(r, active);
+        final List<Reservation> conflicts = new ArrayList<>();
+        int page = 1;
+        PageDTO<Reservation> active;
+        do {
+            active = reservationService.findActiveByTutorFrom(
+                    r.getTutor(), from, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
+            conflicts.addAll(findConflicts(r, active.getItems()));
+            page++;
+        } while (active.isHasNext() && page <= MAX_SCAN_PAGES);
+        return conflicts;
     }
 
     @Override
-    public PageDTO<RecurringReservation> getByStudentId(final long studentId,
-                                                            final int page,
-                                                            final int pageSize) {
-        return recurringReservationDao.findByStudentId(studentId, page, pageSize);
+    public PageDTO<RecurringReservation> getByStudent(final User student, final int page, final int pageSize) {
+        return recurringReservationDao.findByStudent(student, page, pageSize);
     }
 
     @Override
-    public PageDTO<RecurringReservation> getByTutorId(final long tutorId,
-                                                            final int page,
-                                                            final int pageSize) {
-
-        return recurringReservationDao.findByTutorId(tutorId, page, pageSize);
+    public PageDTO<RecurringReservation> getByTutor(final User tutorUser, final int page, final int pageSize) {
+        return recurringReservationDao.findByTutor(tutorUser, page, pageSize);
     }
 
     @Transactional
     @Override
-    public RecurringReservation confirmReservation(final long recurringReservationId) {
-        final RecurringReservation r = getById(recurringReservationId);
+    public RecurringReservation confirmReservation(final long reservationId) {
+        final RecurringReservation r = getById(reservationId);
         if (r.getState() != ReservationState.CONFIRMED) {
+            // The single classes in the way make room for the series.
             final List<Reservation> conflicting = getConflictingSingleReservations(r);
-            for (final Reservation single : conflicting) {
-                LOGGER.info("Cancelling conflicting single reservation id={} for recurring reservation id={}",
-                        single.getReservationId(), recurringReservationId);
-                reservationService.cancelByTutor(single.getReservationId());
+            if (!conflicting.isEmpty()) {
+                LOGGER.info("Cancelling {} single reservation(s) conflicting with recurring reservation id={}",
+                        conflicting.size(), r.getRecurringReservationId());
+                reservationService.cancelAllByTutor(conflicting);
             }
 
-            if (recurringReservationDao.confirm(recurringReservationId) == 0) {
-                throw new RecurringReservationNotFoundException(recurringReservationId);
+            if (recurringReservationDao.confirm(r) == 0) {
+                throw new RecurringReservationNotFoundException(r.getRecurringReservationId());
             }
-            LOGGER.info("Recurring reservation confirmed: id={}", recurringReservationId);
+            LOGGER.info("Recurring reservation confirmed: id={}", r.getRecurringReservationId());
 
-            final User student = userService.findById(r.getStudent().getUserId())
-                    .orElseThrow(() -> new RecurringReservationNotFoundException(recurringReservationId));
-            final Tutor tutor = tutorService.getById(r.getTutor().getId());
-            emailService.sendReservationConfirmedStudentEmail(student, tutor.getUser(), r);
+            if (r.getStudent().wantsNotification(NotificationCategory.RESERVATIONS)) {
+                emailService.sendReservationConfirmedStudentEmail(r.getStudent(), r.getTutor().getUser(), r);
+            }
             notificationService.notifyReservationConfirmed(r);
         }
-        return getById(recurringReservationId);
+        return getById(r.getRecurringReservationId());
     }
 
     @Transactional
     @Override
-    public RecurringReservation cancelByStudent(final long recurringReservationId) {
-        final RecurringReservation r = getById(recurringReservationId);
-        notificationService.notifyReservationCancelledByStudent(r);
-        recurringReservationDao.delete(recurringReservationId);
-        LOGGER.info("Recurring reservation cancelled by student: id={}", recurringReservationId);
+    public RecurringReservation updateClassInfo(final long reservationId, final String classInfo) {
+        final RecurringReservation r = getById(reservationId);
+        recurringReservationDao.updateClassInfo(r, classInfo);
+        LOGGER.info("Recurring reservation class info updated: id={}", r.getRecurringReservationId());
+        return r;
+    }
 
-        final User student = userService.findById(r.getStudent().getUserId())
-                .orElseThrow(() -> new RecurringReservationNotFoundException(recurringReservationId));
-        final Tutor tutor = tutorService.getById(r.getTutor().getId());
-        emailService.sendReservationCancelledTutorEmail(student, tutor.getUser(), r);
+    @Transactional
+    @Override
+    public RecurringReservation cancelByStudent(final long reservationId) {
+        final RecurringReservation r = getById(reservationId);
+        notificationService.notifyReservationCancelledByStudent(r);
+        recurringReservationDao.delete(r);
+        LOGGER.info("Recurring reservation cancelled by student: id={}", r.getRecurringReservationId());
+
+        if (r.getTutor().getUser().wantsNotification(NotificationCategory.CANCELLATIONS)) {
+            emailService.sendReservationCancelledTutorEmail(r.getStudent(), r.getTutor().getUser(), r);
+        }
 
         return r;
     }
 
     @Transactional
     @Override
-    public RecurringReservation cancelByTutor(final long recurringReservationId) {
-        final RecurringReservation r = getById(recurringReservationId);
+    public RecurringReservation cancelByTutor(final long reservationId) {
+        final RecurringReservation r = getById(reservationId);
         // Before the delete: the type (declined vs cancelled) depends on the state it has now.
         notificationService.notifyReservationCancelledByTutor(r);
-        recurringReservationDao.delete(recurringReservationId);
-        LOGGER.info("Recurring reservation cancelled by tutor: id={}", recurringReservationId);
+        recurringReservationDao.delete(r);
+        LOGGER.info("Recurring reservation cancelled by tutor: id={}", r.getRecurringReservationId());
 
-        final User student = userService.findById(r.getStudent().getUserId())
-                .orElseThrow(() -> new RecurringReservationNotFoundException(recurringReservationId));
-        final Tutor tutor = tutorService.getById(r.getTutor().getId());
-        emailService.sendReservationCancelledStudentEmail(student, tutor.getUser(), r);
+        if (r.getStudent().wantsNotification(NotificationCategory.CANCELLATIONS)) {
+            emailService.sendReservationCancelledStudentEmail(r.getStudent(), r.getTutor().getUser(), r);
+        }
 
         return r;
     }
 
     @Scheduled(cron = Tutor.NOTIFICATION_SCHEDULE, zone = "UTC")
     @Transactional
+    @Override
     public int notifyNextDayReservations() {    
         final LocalDate tomorrow = LocalDate.now(ZoneOffset.UTC).plusDays(1);
         final short weekday = (short) (tomorrow.getDayOfWeek().getValue() - 1);
@@ -355,11 +413,11 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
                     NotificationService.NOTIFICATION_PAGE_SIZE);
 
             for (final RecurringReservation reservation : result.getItems()) {
-                if (reservation.getStudent().isReminderMailsEnabled()) {
+                if (reservation.getStudent().wantsNotification(NotificationCategory.REMINDERS)) {
                     emailService.sendReminderEmail(reservation, reservation.getStudent(), reservation.getTutor().getUser());
                 }
 
-                if (reservation.getTutor().getUser().isReminderMailsEnabled()) {
+                if (reservation.getTutor().getUser().wantsNotification(NotificationCategory.REMINDERS)) {
                     emailService.sendReminderEmail(reservation, reservation.getTutor().getUser(), reservation.getStudent());
                 }
                 notified++;

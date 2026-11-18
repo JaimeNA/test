@@ -1,6 +1,6 @@
 package ar.edu.itba.paw.services;
 
-import java.util.Collections;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -89,8 +89,14 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Transactional(readOnly = true)
     @Override
-    public Optional<Review> findById(long reviewId) {
-        return reviewDao.findById(reviewId);
+    public Review getById(final long reviewId) {
+        return reviewDao.findById(reviewId).orElseThrow(() -> new ReviewNotFoundException(reviewId));
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<Review> findByIds(final Collection<Long> reviewIds) {
+        return reviewDao.findByIds(reviewIds);
     }
 
     @Transactional(readOnly = true)
@@ -101,8 +107,11 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Transactional(readOnly = true)
     @Override
-    public PageDTO<Review> getReviewsNotReportedByUser(long tutorId, long userId, int page, int pageSize) {
-        return reviewDao.findByTutorNotReportedByUser(tutorId, userId, page, pageSize);
+    public PageDTO<Review> getVisibleById(long tutorId, Long viewerId, int page, int pageSize) {
+        // If the viewer exists, don't show the reported reviews
+        return viewerId == null ? 
+            reviewDao.findByTutor(tutorId, page, pageSize) :
+            reviewDao.findByTutorNotReportedByUser(tutorId, viewerId, page, pageSize);
     }
 
     @Transactional(readOnly = true)
@@ -116,11 +125,13 @@ public class ReviewServiceImpl implements ReviewService {
     public Map<Long, RatingSummaryDTO> getSummaries(final List<Long> tutorIds) {
         return reviewDao.getSummaries(tutorIds);
     }
+
     @Override
     @Transactional
     public void deleteReview(final long reviewId) {
         if (!reviewDao.delete(reviewId)) {
             throw new ReviewNotFoundException(reviewId);
         }
+        LOGGER.info("Review deleted: reviewId={}", reviewId);
     }
 }

@@ -40,6 +40,7 @@ import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.model.exceptions.InvalidVerificationTokenException;
 import ar.edu.itba.paw.model.exceptions.ReviewNotFoundException;
+import ar.edu.itba.paw.model.exceptions.TutorLanguageNotFoundException;
 import ar.edu.itba.paw.webapp.form.RegisterForm;
 
 /**
@@ -95,6 +96,12 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public void reviewNotFound() {
         // 404 with no body: callers requesting a missing review do not need HTML.
+    }
+
+    @ExceptionHandler(TutorLanguageNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public void tutorLanguaeNotFound() {
+        // 404 with no body: callers requesting a missing tutor language do not need HTML.
     }
     /**
      * A certificate the tutor does not have (no file for that language, or a

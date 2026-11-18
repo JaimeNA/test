@@ -46,7 +46,12 @@ CREATE TABLE IF NOT EXISTS users (
     native_language_code VARCHAR(8),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 	enabled BOOLEAN NOT NULL DEFAULT false,
-	reminder_mails BOOLEAN NOT NULL DEFAULT true
+	-- Notification switches, one per category (NotificationPreferences);
+	-- migration-025-notification-preferences.sql adds them to an existing database.
+	notify_reservations BOOLEAN NOT NULL DEFAULT true,
+	notify_cancellations BOOLEAN NOT NULL DEFAULT true,
+	notify_reminders BOOLEAN NOT NULL DEFAULT true,
+	notify_reviews BOOLEAN NOT NULL DEFAULT true
 );
 
 CREATE TABLE IF NOT EXISTS roles (
@@ -201,10 +206,10 @@ CREATE TABLE IF NOT EXISTS reservations (
     state VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     price NUMERIC(10,2) NOT NULL,
     currency VARCHAR(3) NOT NULL,
+    class_info VARCHAR(200),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    cancelled_at TIMESTAMPTZ,
     FOREIGN KEY(availability_id) REFERENCES availability_rules(availability_id) ON DELETE RESTRICT,
-    CHECK (state IN ('PENDING', 'CONFIRMED', 'CANCELLED')),
+    CHECK (state IN ('PENDING', 'CONFIRMED')),
     CHECK (time_end > time_start),
     CHECK (price IS NULL OR price >= 0)
 );
@@ -221,9 +226,9 @@ CREATE TABLE IF NOT EXISTS recurring_reservations (
     state VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     price NUMERIC(10,2) NOT NULL,
     currency VARCHAR(3) NOT NULL,
+    class_info VARCHAR(200),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    cancelled_at TIMESTAMPTZ,
-    CHECK (state IN ('PENDING', 'CONFIRMED', 'CANCELLED')),
+    CHECK (state IN ('PENDING', 'CONFIRMED')),
     CHECK (time_end > time_start),
     CHECK (price >= 0)
 );
@@ -261,7 +266,7 @@ CREATE TABLE IF NOT EXISTS notifications (
                     'RESERVATION_CANCELLED_BY_TUTOR', 'RESERVATION_CANCELLED_BY_STUDENT',
                     'RESERVATION_REMINDER_STUDENT', 'RESERVATION_REMINDER_TUTOR',
                     'REQUEST_EXPIRED_STUDENT', 'REQUEST_EXPIRED_TUTOR',
-                    'CLASS_COMPLETED_REVIEW', 'REVIEW_RECEIVED')),
+                    'CLASS_COMPLETED_REVIEW', 'REVIEW_RECEIVED', 'MADE_ADMIN')),
     CHECK (reservation_id IS NULL OR recurring_reservation_id IS NULL)
 );
 

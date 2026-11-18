@@ -5,6 +5,7 @@ import java.util.List;
 import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.PendingCertificateDTO;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
@@ -102,13 +103,14 @@ public interface TutorService {
 
     /**
      * The profile as the viewer may see it: a published one to anyone, a
-     * paused one only to its own tutor ({@code viewerId} null for a visitor).
+     * paused one only to its own tutor and to verified admins ({@code viewer} null
+     * for a visitor).
      *
      * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
      *         if there is no profile with that id, or it is paused and the
      *         viewer is not its tutor.
      */
-    Tutor getVisibleById(long tutorId, Long viewerId);
+    Tutor getVisibleById(long tutorId, User viewer);
 
     /**
      * Pauses the tutor's publication: students stop finding the profile and
@@ -216,7 +218,7 @@ public interface TutorService {
      * @throws ar.edu.itba.paw.model.exceptions.CertificateNotFoundException
      *         if the tutor does not teach that language or has no certificate for it.
      */
-    Certificate getCertificate(long tutorId, Language language, Long viewerId);
+    Certificate getCertificate(long tutorId, Language language, User viewer);
 
     /**
      * Marks the tutor as one of the student's favorites. Idempotent: marking
@@ -227,13 +229,41 @@ public interface TutorService {
      * @throws ar.edu.itba.paw.model.exceptions.FavoriteAlreadyExistsException
      *         if a concurrent request marked it first.
      */
-    void addFavorite(User student, Tutor tutor);
+    void addFavorite(User student, long tutorId);
 
     /** The tutor stops being one of the student's favorites; a no-op if it was not. */
-    void removeFavorite(User student, Tutor tutor);
+    void removeFavorite(User student, long tutorId);
 
     /** Whether the student marked the tutor as favorite. */
     boolean isFavorite(User student, Tutor tutor);
 
     void delete(long tutorId);
+
+    /** Certificates waiting for review, with their tutor. */
+    PageDTO<PendingCertificateDTO> findPendingCertificates(int page, int pageSize);
+
+    /** How many certificates are waiting for review. */
+    int countPendingCertificates();
+
+    /**
+     * Admin review: marks the certificate on file for that language as
+     * verified. {@code reviewedCertificateId} is the one the admin looked at;
+     * who may call it is decided by the security configuration.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.TutorLanguageNotFoundException
+     *         if the language is gone.
+     * @throws ar.edu.itba.paw.model.exceptions.CertificateNotFoundException
+     *         if the language has no certificate.
+     * @throws ar.edu.itba.paw.model.exceptions.CertificateChangedException
+     *         if the certificate on file is not the reviewed one.
+     */
+    void verifyCertificate(long tutorLanguageId, long reviewedCertificateId);
+
+    /**
+     * Admin review: removes the certificate on file for that language and
+     * tells the tutor by mail. Same preconditions and exceptions as
+     * {@link #verifyCertificate}.
+     */
+    void rejectCertificate(long tutorLanguageId, long reviewedCertificateId);
+
 }

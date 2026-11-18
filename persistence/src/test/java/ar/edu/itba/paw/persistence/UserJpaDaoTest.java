@@ -4,6 +4,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
@@ -11,6 +13,7 @@ import javax.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
@@ -22,12 +25,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -108,9 +111,9 @@ class UserJpaDaoTest {
     }
 
     /**
-     * No em.flush() on purpose: the service writes the new user's
-     * {@code user_roles} row through JDBC in the same transaction, and a JDBC
-     * statement does not trigger a flush.
+     * No em.flush() on purpose: the service assigns the new user's role in the
+     * same transaction with a native INSERT into {@code user_roles}, which
+     * references the users row, so that row has to exist before any flush.
      */
     @Test
     void createInsertsRowWithoutWaitingForFlush() {
@@ -133,11 +136,10 @@ class UserJpaDaoTest {
         insertUser(email);
 
         // Act
-        final DuplicateKeyException thrown = assertThrows(DuplicateKeyException.class,
+        assertThrows(DuplicateKeyException.class,
                 () -> userDao.create(email, "Ana", "hashed-pw", AppLocale.ES, User.DEFAULT_TIMEZONE, null));
 
         // Assert
-        assertNotNull(thrown);
         assertEquals(1, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate.getJdbcTemplate(), "users",
                 "email = '" + email + "'"));
     }
@@ -244,7 +246,7 @@ class UserJpaDaoTest {
         final long id = insertUser("update@test.com");
 
         // Act
-        userDao.update(id, "New Name", AppLocale.EN, MADRID, null, null, true);
+        userDao.update(id, "New Name", AppLocale.EN, MADRID, null, null);
 
         // Assert
         em.flush();
@@ -262,7 +264,7 @@ class UserJpaDaoTest {
         final long imageId = insertImage();
 
         // Act
-        userDao.update(id, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, imageId, Language.FR, true);
+        userDao.update(id, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, imageId, Language.FR);
 
         // Assert
         em.flush();
@@ -301,7 +303,7 @@ class UserJpaDaoTest {
         jdbcTemplate.getJdbcOperations().update("UPDATE users SET password = ? WHERE user_id = ?", "original-hash", id);
 
         // Act
-        userDao.update(id, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, null, null, true);
+        userDao.update(id, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, null, null);
 
         // Assert
         em.flush();
@@ -324,6 +326,50 @@ class UserJpaDaoTest {
                 "SELECT password, name FROM users WHERE user_id = ?", id);
         assertEquals("new-hashed-pw", row.get("password"));
         assertEquals("Original Name", row.get("name"));
+    }
+
+    /** Each switch lands in its own column: a pair of crossed booleans would fail one of the cases. */
+    @ParameterizedTest
+    @CsvSource({
+            "false, true, true, true",
+            "true, false, true, true",
+            "true, true, false, true",
+            "true, true, true, false"
+    })
+    void updateNotificationPreferencesStoresEachSwitchInItsColumn(final boolean reservations,
+            final boolean cancellations, final boolean reminders, final boolean reviews) {
+        // Arrange
+        final long id = insertUser("prefs@test.com");
+        final User user = em.find(User.class, id);
+
+        // Act
+        userDao.updateNotificationPreferences(user,
+                new NotificationPreferences(reservations, cancellations, reminders, reviews));
+
+        // Assert
+        em.flush();
+        final Map<String, Object> row = jdbcTemplate.getJdbcOperations().queryForMap(
+                "SELECT notify_reservations, notify_cancellations, notify_reminders, notify_reviews "
+                + "FROM users WHERE user_id = ?", id);
+        assertEquals(reservations, row.get("notify_reservations"));
+        assertEquals(cancellations, row.get("notify_cancellations"));
+        assertEquals(reminders, row.get("notify_reminders"));
+        assertEquals(reviews, row.get("notify_reviews"));
+    }
+
+    @Test
+    void createStartsWithEveryNotificationEnabled() {
+        // Arrange (nothing: the account is new)
+
+        // Act
+        final User created = userDao.create("new@test.com", "Ana", "hashed-pw", AppLocale.ES,
+                User.DEFAULT_TIMEZONE, null);
+
+        // Assert
+        em.flush();
+        assertEquals(1, JdbcTestUtils.countRowsInTableWhere(jdbcTemplate.getJdbcTemplate(), "users",
+                "user_id = " + created.getUserId() + " AND notify_reservations AND notify_cancellations"
+                + " AND notify_reminders AND notify_reviews"));
     }
 
     @Test
@@ -438,6 +484,33 @@ class UserJpaDaoTest {
         final List<Map<String, Object>> otherRows = storedLanguages(otherId);
         assertEquals(1, otherRows.size());
         assertEquals("it", otherRows.get(0).get("language_code"));
+    }
+
+    @Test
+    void findByIdsReturnsTheRequestedUsers() {
+        // Arrange
+        final long firstId = insertUser("first@test.com");
+        final long secondId = insertUser("second@test.com");
+        insertUser("third@test.com");
+
+        // Act
+        final List<User> users = userDao.findByIds(List.of(firstId, secondId));
+
+        // Assert
+        assertEquals(Set.of("first@test.com", "second@test.com"),
+                users.stream().map(User::getEmail).collect(Collectors.toSet()));
+    }
+
+    @Test
+    void findByIdsReturnsEmptyForEmptyInput() {
+        // Arrange
+        insertUser("first@test.com");
+
+        // Act
+        final List<User> users = userDao.findByIds(List.of());
+
+        // Assert
+        assertTrue(users.isEmpty());
     }
 
     private long insertUser(final String email) {

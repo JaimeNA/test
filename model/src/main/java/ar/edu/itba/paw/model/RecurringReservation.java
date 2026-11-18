@@ -32,6 +32,9 @@ public class RecurringReservation {
 
     private static final long MINUTES_PER_HOUR = 60;
 
+    /** Maximum character length for the tutor-editable class information (address or meeting link). */
+    public static final int CLASS_INFO_MAX_LENGTH = Reservation.CLASS_INFO_MAX_LENGTH;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "recurring_reservation_id")
@@ -71,11 +74,11 @@ public class RecurringReservation {
     @Column(length = 3, nullable = false)
     private String currency;
 
+    @Column(name = "class_info", length = CLASS_INFO_MAX_LENGTH)
+    private String classInfo;
+
     @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
     private OffsetDateTime createdAt;
-
-    @Column(name = "cancelled_at", columnDefinition = "TIMESTAMP WITH TIME ZONE")
-    private OffsetDateTime cancelledAt;
 
     protected RecurringReservation() {
         // For Hibernate. We love you!
@@ -93,8 +96,25 @@ public class RecurringReservation {
             final ReservationState state,
             final BigDecimal price,
             final String currency,
-            final OffsetDateTime createdAt,
-            final OffsetDateTime cancelledAt
+            final OffsetDateTime createdAt
+    ) {
+        this(recurringReservationId, tutor, student, language, weekday, timeStart, timeEnd, firstClassDate, state, price, currency, null, createdAt);
+    }
+
+    public RecurringReservation(
+            final long recurringReservationId,
+            final Tutor tutor,
+            final User student,
+            final Language language,
+            final short weekday,
+            final LocalTime timeStart,
+            final LocalTime timeEnd,
+            final LocalDate firstClassDate,
+            final ReservationState state,
+            final BigDecimal price,
+            final String currency,
+            final String classInfo,
+            final OffsetDateTime createdAt
     ) {
         this.recurringReservationId = recurringReservationId;
         this.tutor = tutor;
@@ -107,11 +127,11 @@ public class RecurringReservation {
         this.state = state;
         this.price = price;
         this.currency = currency;
+        this.classInfo = classInfo;
         this.createdAt = createdAt;
-        this.cancelledAt = cancelledAt;
     }
 
-    /** A new recurring reservation, before it is stored: PENDING, created now, never cancelled yet. */
+    /** A new recurring reservation, before it is stored: PENDING, created now. */
     public RecurringReservation(
             final Tutor tutor,
             final User student,
@@ -124,7 +144,7 @@ public class RecurringReservation {
             final String currency
     ) {
         this(0, tutor, student, language, weekday, timeStart, timeEnd, firstClassDate,
-                ReservationState.PENDING, price, currency, OffsetDateTime.now(), null);
+                ReservationState.PENDING, price, currency, OffsetDateTime.now());
     }
 
     public long getRecurringReservationId() {
@@ -226,12 +246,16 @@ public class RecurringReservation {
         return currency;
     }
 
-    public OffsetDateTime getCreatedAt() {
-        return createdAt;
+    public String getClassInfo() {
+        return classInfo;
     }
 
-    public OffsetDateTime getCancelledAt() {
-        return cancelledAt;
+    public void updateClassInfo(final String classInfo) {
+        this.classInfo = classInfo;
+    }
+
+    public OffsetDateTime getCreatedAt() {
+        return createdAt;
     }
 
     public WeeklyTimeRange toWeeklyTimeRange() {

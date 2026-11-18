@@ -17,4 +17,7 @@ logs/
 # superpowers plan-execution workspace (local only)
 .superpowers/
 
+# Agent plans (AGENTS.md: the repo holds source, not agent plans)
+0_Plans/
+
 comp-and-run.cmd

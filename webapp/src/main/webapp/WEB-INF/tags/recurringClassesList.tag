@@ -10,7 +10,6 @@
              description="true for the tutor's side (accepts/declines), false/absent for the student's" %>
 <%@ attribute name="zone" required="false" rtexprvalue="true" type="java.time.ZoneId"
              description="viewer zone; defaults to currentUser.timezone" %>
-
 <%@ attribute name="recurringConflicts" required="false" rtexprvalue="true" type="java.util.Map"
              description="map of recurringReservationId to list of conflicting single Reservation" %>
 
@@ -104,7 +103,9 @@
             <ui:counterpartCard id="counterpart-rec-${row.recurringReservationId}"
                                 user="${tutorSide ? row.student : row.tutor.user}"
                                 tutor="${tutorSide ? null : row.tutor}"
-                                language="${res.language}">
+                                language="${res.language}"
+                                classInfo="${res.classInfo}"
+                                classInfoAction="/recurring-reservations/${row.recurringReservationId}/class-info">
                 <spring:message code="weekday.every.${res.getWeekday(userZone)}" />, <fmt:formatDate value="${paw:asDate(res.firstClassStartInstant)}" timeZone="${userZoneId}" type="time" timeStyle="short" /> - <fmt:formatDate value="${paw:asDate(res.firstClassEndInstant)}" timeZone="${userZoneId}" type="time" timeStyle="short" />
             </ui:counterpartCard>
         </div>

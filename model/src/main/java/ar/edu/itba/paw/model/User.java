@@ -12,6 +12,7 @@ import java.util.Set;
 
 import javax.persistence.Column;
 import javax.persistence.Convert;
+import javax.persistence.Embedded;
 import javax.persistence.Entity;
 import javax.persistence.FetchType;
 import javax.persistence.GeneratedValue;
@@ -95,8 +96,9 @@ public class User {
     @Column(nullable = false)
     private boolean enabled;
 
-    @Column(name = "reminder_mails", nullable = false)
-    private boolean reminderMails;
+    @Embedded
+    private NotificationPreferences notificationPreferences;
+
     /**
      * The languages this user studies, read-only: {@code UserDao} owns
      * {@code student_languages} and writes it with bulk statements. Lazy, so it
@@ -127,7 +129,7 @@ public class User {
         this.createdAt = OffsetDateTime.now();
         this.profileImageId = profileImageId;
         this.enabled = false;
-        this.reminderMails = true;
+        this.notificationPreferences = NotificationPreferences.allEnabled();
     }
 
     public User(
@@ -141,7 +143,8 @@ public class User {
             final OffsetDateTime createdAt,
             final boolean enabled
     ) {
-        this(userId, email, password, name, description, locale, timezone, createdAt, null, null, enabled, true);
+        this(userId, email, password, name, description, locale, timezone, createdAt, null, null, enabled,
+                NotificationPreferences.allEnabled());
     }
 
     /**
@@ -160,11 +163,11 @@ public class User {
             final OffsetDateTime createdAt,
             final Long profileImageId,
             final Language nativeLanguage,
-            final boolean enabled, 
-            final boolean reminderMails
+            final boolean enabled,
+            final NotificationPreferences notificationPreferences
     ) {
         this(userId, email, password, name, description, locale, timezone, createdAt, profileImageId,
-                nativeLanguage, EnumSet.noneOf(Role.class), enabled, reminderMails);
+                nativeLanguage, EnumSet.noneOf(Role.class), enabled, notificationPreferences);
     }
 
     public User(
@@ -179,8 +182,8 @@ public class User {
             final Long profileImageId,
             final Language nativeLanguage,
             final Set<Role> roles,
-            final boolean enabled, 
-            final boolean reminderMails
+            final boolean enabled,
+            final NotificationPreferences notificationPreferences
     ) {
         this.userId = userId;
         this.email = email;
@@ -194,7 +197,7 @@ public class User {
         this.nativeLanguage = nativeLanguage;
         this.roles = roles;
         this.enabled = enabled;
-        this.reminderMails = reminderMails;
+        this.notificationPreferences = notificationPreferences;
     }
 
     public long getUserId() { return userId; }
@@ -214,7 +217,13 @@ public class User {
     public Set<Role> getRoles() { return roles; }
     /** Whether the account verified its email; until then it signs in with no roles. */
     public boolean isEnabled() { return enabled; }
-    public boolean isReminderMailsEnabled() { return reminderMails; }
+    /** Which categories of notifications this user wants. */
+    public NotificationPreferences getNotificationPreferences() { return notificationPreferences; }
+
+    /** Whether a notification of {@code category} (mail or in-app) reaches this user. */
+    public boolean wantsNotification(final NotificationCategory category) {
+        return notificationPreferences.allows(category);
+    }
 
     /** The level this user has in {@code language}; empty when they do not study it. */
     public Optional<ProficiencyLevel> findLevel(final Language language) {
@@ -227,7 +236,7 @@ public class User {
     /** The same user with {@code roles} attached; every other field is kept. */
     public User withRoles(final Set<Role> roles) {
         return new User(userId, email, password, name, description, locale, getTimezone(), createdAt,
-                profileImageId, nativeLanguage, roles, enabled, reminderMails);
+                profileImageId, nativeLanguage, roles, enabled, notificationPreferences);
     }
 
     // The changes below are for UserDao only: on a managed instance Hibernate
@@ -236,13 +245,16 @@ public class User {
 
     /** The editable profile fields; never the password. */
     public void updateProfile(final String name, final AppLocale locale, final ZoneId timezone,
-                              final Long profileImageId, final Language nativeLanguage, final boolean reminderMails) {
+                              final Long profileImageId, final Language nativeLanguage) {
         this.name = name;
         this.locale = locale;
         this.timezone = timezone.getId();
         this.profileImageId = profileImageId;
         this.nativeLanguage = nativeLanguage;
-        this.reminderMails = reminderMails;
+    }
+
+    public void changeNotificationPreferences(final NotificationPreferences notificationPreferences) {
+        this.notificationPreferences = notificationPreferences;
     }
 
     public void changeProfileImage(final long profileImageId) {
