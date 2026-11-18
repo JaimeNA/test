@@ -178,7 +178,7 @@ public class TutorController {
     public ModelAndView deleteReview(
             @PathVariable("id") final long id,
             @PathVariable("reviewId") final long reviewId) {
-        reviewService.deleteReview(reviewService.getById(reviewId));
+        reviewService.deleteReview(reviewId);
         return new ModelAndView("redirect:/tutors/" + id + "#reviews");
     }
 

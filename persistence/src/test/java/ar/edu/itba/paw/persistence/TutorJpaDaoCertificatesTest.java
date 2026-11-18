@@ -150,34 +150,6 @@ class TutorJpaDaoCertificatesTest {
     }
 
     @Test
-    void findLanguageByIdReturnsEmptyWhenMissing() {
-        // Arrange
-
-        // Act
-        final Optional<TutorLanguage> language = tutorDao.findLanguageById(999L);
-
-        // Assert
-        assertFalse(language.isPresent());
-    }
-
-    @Test
-    void findLanguageByIdReturnsTheLanguage() {
-        // Arrange
-        final long tutor = insertTutor("ana@example.com", "Ana Perez", true);
-        final long certificateId = insertCertificate();
-        final long languageId = insertLanguage(tutor, "en", certificateId, false);
-
-        // Act
-        final Optional<TutorLanguage> language = tutorDao.findLanguageById(languageId);
-
-        // Assert
-        assertTrue(language.isPresent());
-        assertEquals(languageId, language.get().getId());
-        assertEquals(tutor, language.get().getTutorId());
-        assertEquals(certificateId, language.get().getCertificateId());
-    }
-
-    @Test
     void findLanguageByIdForUpdateReturnsTheLanguage() {
         // Arrange
         final long tutor = insertTutor("ana@example.com", "Ana Perez", true);

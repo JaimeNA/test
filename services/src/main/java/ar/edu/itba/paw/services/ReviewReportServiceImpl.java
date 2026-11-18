@@ -70,7 +70,8 @@ public class ReviewReportServiceImpl implements ReviewReportService {
 
     @Override
     @Transactional
-    public void dismiss(final Review review) {
+    public void dismiss(final long reviewId) {
+        final Review review = reviewService.getById(reviewId);
         reviewReportDao.deleteByReview(review);
         LOGGER.info("Reports dismissed: reviewId={}", review.getReviewId());
     }

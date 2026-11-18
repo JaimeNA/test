@@ -84,10 +84,10 @@ public interface TutorDao {
     /** The certificate on file backs the language's stated levels. */
     void verifyCertificate(TutorLanguage language);
 
-    /** The offered language with that id, or empty if there is none. */
-    Optional<TutorLanguage> findLanguageById(long tutorLanguageId);
-
-    /** Same as {@link #findLanguageById}, locking the row until the end of the transaction. */
+    /**
+     * The offered language with that id, or empty if there is none, locking
+     * the row until the end of the transaction.
+     */
     Optional<TutorLanguage> findLanguageByIdForUpdate(long tutorLanguageId);
 
     /**

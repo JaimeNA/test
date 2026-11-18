@@ -493,13 +493,6 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional(readOnly = true)
     @Override
-    public TutorLanguage getLanguageById(final long tutorLanguageId) {
-        return tutorDao.findLanguageById(tutorLanguageId)
-                .orElseThrow(() -> new TutorLanguageNotFoundException(tutorLanguageId));
-    }
-
-    @Transactional(readOnly = true)
-    @Override
     public PageDTO<PendingCertificateDTO> findPendingCertificates(final int page, final int pageSize) {
         return tutorDao.findPendingCertificates(page, pageSize);
     }
@@ -512,8 +505,8 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional
     @Override
-    public void verifyCertificate(final TutorLanguage language, final long reviewedCertificateId) {
-        final TutorLanguage current = lockReviewedCertificate(language, reviewedCertificateId);
+    public void verifyCertificate(final long tutorLanguageId, final long reviewedCertificateId) {
+        final TutorLanguage current = lockReviewedCertificate(tutorLanguageId, reviewedCertificateId);
         tutorDao.verifyCertificate(current);
         LOGGER.info("Certificate verified: tutorLanguageId={}, certificateId={}", current.getId(),
                 reviewedCertificateId);
@@ -521,8 +514,8 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional
     @Override
-    public void rejectCertificate(final TutorLanguage language, final long reviewedCertificateId) {
-        final TutorLanguage current = lockReviewedCertificate(language, reviewedCertificateId);
+    public void rejectCertificate(final long tutorLanguageId, final long reviewedCertificateId) {
+        final TutorLanguage current = lockReviewedCertificate(tutorLanguageId, reviewedCertificateId);
         final Tutor tutor = requireProfile(current.getTutorId());
         tutorDao.removeCertificate(current);
         certificateService.deleteAll(List.of(reviewedCertificateId));
@@ -536,9 +529,9 @@ public class TutorServiceImpl implements TutorService {
      * file is still the one the admin looked at: the tutor may have replaced
      * or removed it since.
      */
-    private TutorLanguage lockReviewedCertificate(final TutorLanguage language, final long reviewedCertificateId) {
-        final TutorLanguage current = tutorDao.findLanguageByIdForUpdate(language.getId())
-                .orElseThrow(() -> new TutorLanguageNotFoundException(language.getId()));
+    private TutorLanguage lockReviewedCertificate(final long tutorLanguageId, final long reviewedCertificateId) {
+        final TutorLanguage current = tutorDao.findLanguageByIdForUpdate(tutorLanguageId)
+                .orElseThrow(() -> new TutorLanguageNotFoundException(tutorLanguageId));
         if (!current.hasCertificate()) {
             throw new CertificateNotFoundException(current.getTutorId(), current.getLanguage());
         }

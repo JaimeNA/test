@@ -7,7 +7,6 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.dto.PendingCertificateDTO;
 import ar.edu.itba.paw.model.Tutor;
-import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
 import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
@@ -240,14 +239,6 @@ public interface TutorService {
 
     void delete(long tutorId);
 
-    /**
-     * The language row with that id.
-     *
-     * @throws ar.edu.itba.paw.model.exceptions.TutorLanguageNotFoundException
-     *         if there is no such row.
-     */
-    TutorLanguage getLanguageById(long tutorLanguageId);
-
     /** Certificates waiting for review, with their tutor. */
     PageDTO<PendingCertificateDTO> findPendingCertificates(int page, int pageSize);
 
@@ -266,13 +257,13 @@ public interface TutorService {
      * @throws ar.edu.itba.paw.model.exceptions.CertificateChangedException
      *         if the certificate on file is not the reviewed one.
      */
-    void verifyCertificate(TutorLanguage language, long reviewedCertificateId);
+    void verifyCertificate(long tutorLanguageId, long reviewedCertificateId);
 
     /**
      * Admin review: removes the certificate on file for that language and
      * tells the tutor by mail. Same preconditions and exceptions as
      * {@link #verifyCertificate}.
      */
-    void rejectCertificate(TutorLanguage language, long reviewedCertificateId);
+    void rejectCertificate(long tutorLanguageId, long reviewedCertificateId);
 
 }

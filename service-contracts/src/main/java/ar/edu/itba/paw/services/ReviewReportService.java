@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services;
 
-import ar.edu.itba.paw.model.Review;
 import ar.edu.itba.paw.model.ReviewReport;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.dto.ReportedReviewDTO;
@@ -13,6 +12,10 @@ public interface ReviewReportService {
 
     int countReportedReviews();
 
-    /** Discards every report of the review, keeping the review. */
-    void dismiss(Review review);
+    /**
+     * Discards every report of the review, keeping the review.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.ReviewNotFoundException if it no longer exists.
+     */
+    void dismiss(long reviewId);
 }

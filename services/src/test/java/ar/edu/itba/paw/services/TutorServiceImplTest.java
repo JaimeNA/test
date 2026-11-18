@@ -558,19 +558,6 @@ class TutorServiceImplTest {
         assertEquals(USER_ID, thrown.getTutorId());
     }
 
-    @Test
-    void getLanguageByIdThrowsWhenMissing() {
-        // Arrange
-        when(tutorDao.findLanguageById(LANGUAGE_ROW_ID)).thenReturn(Optional.empty());
-
-        // Act
-        final TutorLanguageNotFoundException thrown = assertThrows(TutorLanguageNotFoundException.class,
-                () -> tutorService.getLanguageById(LANGUAGE_ROW_ID));
-
-        // Assert
-        assertEquals(LANGUAGE_ROW_ID, thrown.getTutorLanguageId());
-    }
-
     private static final long LANGUAGE_ROW_ID = 7L;
     private static final long REVIEWED_CERTIFICATE_ID = 5L;
 
@@ -579,11 +566,11 @@ class TutorServiceImplTest {
                 ProficiencyLevel.C1, new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY, certificateId, false);
     }
 
-    private void review(final boolean verify, final TutorLanguage language, final long reviewedCertificateId) {
+    private void review(final boolean verify, final long reviewedCertificateId) {
         if (verify) {
-            tutorService.verifyCertificate(language, reviewedCertificateId);
+            tutorService.verifyCertificate(LANGUAGE_ROW_ID, reviewedCertificateId);
         } else {
-            tutorService.rejectCertificate(language, reviewedCertificateId);
+            tutorService.rejectCertificate(LANGUAGE_ROW_ID, reviewedCertificateId);
         }
     }
 
@@ -596,7 +583,7 @@ class TutorServiceImplTest {
 
         // Act
         final CertificateNotFoundException thrown = assertThrows(CertificateNotFoundException.class,
-                () -> review(verify, language, REVIEWED_CERTIFICATE_ID));
+                () -> review(verify, REVIEWED_CERTIFICATE_ID));
 
         // Assert
         assertEquals(USER_ID, thrown.getTutorId());
@@ -612,7 +599,7 @@ class TutorServiceImplTest {
 
         // Act
         final CertificateChangedException thrown = assertThrows(CertificateChangedException.class,
-                () -> review(verify, language, REVIEWED_CERTIFICATE_ID));
+                () -> review(verify, REVIEWED_CERTIFICATE_ID));
 
         // Assert
         assertEquals(LANGUAGE_ROW_ID, thrown.getTutorLanguageId());
@@ -626,7 +613,7 @@ class TutorServiceImplTest {
 
         // Act
         final TutorLanguageNotFoundException thrown = assertThrows(TutorLanguageNotFoundException.class,
-                () -> review(verify, englishWithCertificate(REVIEWED_CERTIFICATE_ID), REVIEWED_CERTIFICATE_ID));
+                () -> review(verify, REVIEWED_CERTIFICATE_ID));
 
         // Assert
         assertEquals(LANGUAGE_ROW_ID, thrown.getTutorLanguageId());

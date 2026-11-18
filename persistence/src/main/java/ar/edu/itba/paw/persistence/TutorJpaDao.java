@@ -208,11 +208,6 @@ public class TutorJpaDao implements TutorDao {
     }
 
     @Override
-    public Optional<TutorLanguage> findLanguageById(final long tutorLanguageId) {
-        return Optional.ofNullable(em.find(TutorLanguage.class, tutorLanguageId));
-    }
-
-    @Override
     public Optional<TutorLanguage> findLanguageByIdForUpdate(final long tutorLanguageId) {
         return Optional.ofNullable(em.find(TutorLanguage.class, tutorLanguageId, LockModeType.PESSIMISTIC_WRITE));
     }

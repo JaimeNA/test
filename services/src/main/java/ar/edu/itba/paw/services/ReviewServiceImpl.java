@@ -128,10 +128,10 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional
-    public void deleteReview(final Review review) {
-        if (!reviewDao.delete(review.getReviewId())) {
-            throw new ReviewNotFoundException(review.getReviewId());
+    public void deleteReview(final long reviewId) {
+        if (!reviewDao.delete(reviewId)) {
+            throw new ReviewNotFoundException(reviewId);
         }
-        LOGGER.info("Review deleted: reviewId={}", review.getReviewId());
+        LOGGER.info("Review deleted: reviewId={}", reviewId);
     }
 }

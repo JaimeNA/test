@@ -67,7 +67,7 @@ public class AdminController {
             @PathVariable("reviewId") final long reviewId,
             @RequestParam(value = "page", defaultValue = "1") final int page,
             final RedirectAttributes redirectAttributes) {
-        reviewReportService.dismiss(reviewService.getById(reviewId));
+        reviewReportService.dismiss(reviewId);
         return done(AdminTab.REPORTS, page, "reportDismissed", redirectAttributes);
     }
 
@@ -76,7 +76,7 @@ public class AdminController {
             @PathVariable("reviewId") final long reviewId,
             @RequestParam(value = "page", defaultValue = "1") final int page,
             final RedirectAttributes redirectAttributes) {
-        reviewService.deleteReview(reviewService.getById(reviewId));
+        reviewService.deleteReview(reviewId);
         return done(AdminTab.REPORTS, page, "reviewDeleted", redirectAttributes);
     }
 
@@ -86,7 +86,7 @@ public class AdminController {
             @RequestParam("certificateId") final long certificateId,
             @RequestParam(value = "page", defaultValue = "1") final int page,
             final RedirectAttributes redirectAttributes) {
-        tutorService.verifyCertificate(tutorService.getLanguageById(tutorLanguageId), certificateId);
+        tutorService.verifyCertificate(tutorLanguageId, certificateId);
         return done(AdminTab.CERTIFICATES, page, "certificateVerified", redirectAttributes);
     }
 
@@ -96,7 +96,7 @@ public class AdminController {
             @RequestParam("certificateId") final long certificateId,
             @RequestParam(value = "page", defaultValue = "1") final int page,
             final RedirectAttributes redirectAttributes) {
-        tutorService.rejectCertificate(tutorService.getLanguageById(tutorLanguageId), certificateId);
+        tutorService.rejectCertificate(tutorLanguageId, certificateId);
         return done(AdminTab.CERTIFICATES, page, "certificateRejected", redirectAttributes);
     }
 

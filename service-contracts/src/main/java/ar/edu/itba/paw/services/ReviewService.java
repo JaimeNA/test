@@ -53,5 +53,5 @@ public interface ReviewService {
      *
      * @throws ar.edu.itba.paw.model.exceptions.ReviewNotFoundException if it no longer exists.
      */
-    void deleteReview(Review review);
+    void deleteReview(long reviewId);
 }
