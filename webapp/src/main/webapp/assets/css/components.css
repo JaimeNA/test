@@ -1167,7 +1167,7 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     cursor: pointer;
 }
 .paw-select-option:hover { background: var(--paw-cream); }
-.paw-select-option[aria-selected="true"] { background: var(--paw-teal); color: var(--paw-ink-soft); font-weight: 600; }
+.paw-select-option[aria-selected="true"] { background: var(--paw-teal); color: var(--paw-cream); font-weight: 600; }
 .paw-select-option[aria-selected="true"] .paw-lang-levels { color: inherit; opacity: 0.8; }
 .paw-select-option .paw-lang-flag { background-color: rgba(22,21,15,0.08); }
 
