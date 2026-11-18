@@ -1219,7 +1219,6 @@ a.paw-tutor-card:focus-visible { outline: 2px solid var(--paw-ink); outline-offs
     cursor: pointer;
 }
 .paw-combo[data-open="true"] .paw-combo-caret { transform: translateY(-50%) rotate(180deg); }
-.paw-combo .paw-select-option[data-active="true"] { background: var(--paw-cream); }
 .paw-combo-empty { padding: 9px 10px; font-size: 14px; color: var(--paw-ink-soft); }
 .paw-modal-body .paw-combo-input { padding: 11px 38px 11px 12px; font-size: 15px; border-radius: 10px; }
 
