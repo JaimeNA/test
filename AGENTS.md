@@ -24,19 +24,43 @@ de la base ni lógica de producto. Si una decisión técnica cambia, se actualiz
 - **El código existente no es precedente.** Lo que contradice este documento es deuda, no un ejemplo a
   copiar; se corrige al tocar ese código.
 
+## Etapa actual
+
+ETAPA ACTUAL: SPA+REST (Entrega Final)
+
+La aplicación está migrando de Spring MVC + JSP a una API REST con una SPA, sin perder funcionalidad ni
+datos. Este documento describe el destino. En `webapp` todavía quedan controllers de Spring MVC, forms de
+pantalla y JSP: son legado en retirada.
+
+- No se les agrega nada, y una vista se borra, con su controller, cuando su reemplazo está verificado. Dos
+  implementaciones de la misma pantalla son dos lugares donde corregir cada bug.
+- Mientras existan conviven con la API bajo paths distintos, y siguen siendo seguras: todo valor dinámico
+  de una JSP se escapa con `<c:out>`, y sus reglas de acceso no se tocan.
+- **La entrega no contiene ninguno**: ni controllers ni vistas de Spring, ni `DispatcherServlet`, tampoco
+  para las páginas de error. El enunciado lo prohíbe, y no cumplirlo desaprueba.
+- `model`, `services` y `persistence` sólo cambian si la API necesita algo que no existe, y entonces se agrega
+  en la capa que le corresponde, no en el recurso.
+
+Esta sección se borra al terminar la migración.
+
 ## La aplicación y su stack
 
 Parla es una aplicación web para reservar clases con tutores de idiomas; un mismo usuario puede ser
 estudiante y tutor a la vez.
 
 - **Java 21**, arquitectura en capas según **DDD**, inyección de dependencias con **Spring**.
-- Web: **Spring Web MVC** (Front Controller) con vistas **JSP + JSTL**, y **Spring Security**.
+- API: **REST** con **Jersey** (JAX-RS), cuyos recursos son beans de Spring, y **Spring Security**.
+- Frontend: una **single page application** en **React** con **TypeScript**, en su propio módulo, que sólo habla
+  con esa API. Se compila con **Vite** y se testea con **Vitest**.
 - Persistencia: **JPA/Hibernate** sobre **PostgreSQL**. **Thymeleaf** sólo para los templates de mail.
-- Build: **Maven** multi-módulo. `mvn clean package` produce un WAR que, deployado contra una base vacía
-  con permisos, crea sus tablas y funciona.
+- Build: **Maven** multi-módulo. `mvn clean package` compila también el frontend y produce un único WAR que,
+  deployado contra una base vacía con permisos, crea sus tablas y funciona.
 
-El stack es una decisión fija: no se introducen frameworks alternativos (Spring Boot, otro motor de
-vistas) sin una decisión explícita del equipo, porque todas las convenciones de este documento
+Todo el stack usa el namespace `javax.*` (Spring 5, Servlet 4, Hibernate 5), así que Jersey es 2.x (2.43,
+con `jersey-spring5`): desde la 3 usa `jakarta.*`, que no se integra con el resto.
+
+El stack es una decisión fija: no se introducen frameworks alternativos (Spring Boot, vistas renderizadas en
+el servidor) sin una decisión explícita del equipo, porque todas las convenciones de este documento
 lo asumen.
 
 Hay capacidades transversales que todo cambio tiene que preservar, cada una explicada en su sección:
@@ -47,12 +71,12 @@ imágenes.
 ## Idioma del código
 
 Todo lo que es código está en inglés: clases, métodos, variables, constantes, paquetes, tablas y
-columnas, paths de URL y parámetros de request (`/new-tutor`, `?query=`), branches, commits y PRs.
+columnas, paths de URL, parámetros de request y campos JSON (`/tutors`, `?query=`), branches, commits y PRs.
 También los comentarios y el Javadoc; un archivo no mezcla idiomas y no hay spanglish
 (`getTutorDisponibilidad`). Es el idioma del framework, de las librerías y de su documentación: con un
 único idioma cada concepto tiene un solo nombre, y nadie tiene que adivinar cómo se llama algo.
 
-El texto que ve el usuario no vive en el código sino en los bundles de i18n (ver Internacionalización).
+El texto que ve el usuario no vive en el código sino en los catálogos de i18n (ver Internacionalización).
 Sus claves son identificadores, en inglés (`tutor.search.title`). Lo que todavía está en español se migra
 al tocar el archivo.
 
@@ -65,7 +89,8 @@ model                       → javax.persistence-api (sólo las anotaciones)
  │                            postgresql (runtime)
  ├─ service-contracts       → model
  │   └─ services            → service-contracts, persistence-contracts, persistence (runtime)
- └─ webapp (war)            → service-contracts, model, services (runtime)
+ └─ webapp (war)            → service-contracts, model, services (runtime), frontend (sólo su build)
+frontend                    → ninguno: conoce la API por HTTP
 ```
 
 - `model`: el dominio (entidades, value objects, excepciones de dominio). Los objetos sin identidad que
@@ -78,13 +103,16 @@ model                       → javax.persistence-api (sólo las anotaciones)
   proyecto donde existen SQL, JPQL y el `EntityManager`.
 - `service-contracts` / `services`: la API de la aplicación. Cada método público es una operación de
   negocio completa, con sus reglas, su transacción y sus efectos.
-- `webapp`: todo lo que es HTTP: controllers, forms, validadores, configuración (incluida la de
-  seguridad) y JSP.
+- `webapp`: todo lo que es HTTP: recursos, representaciones, forms, validadores, `ExceptionMapper`s y
+  configuración (incluida la de seguridad).
+- `frontend`: la SPA. Su build se empaqueta en el WAR, así hay un solo artefacto para deployar y la API y la
+  SPA comparten origen (no hace falta CORS). `webapp` lo declara con scope `provided`: así Maven lo compila
+  primero, pero no mete su artefacto como una librería más del WAR; lo que se copia es el build.
 
 Cada capa compila sólo contra los **contratos** de la de abajo; la implementación entra con scope
 `runtime`, para que Spring la encuentre al arrancar sin que ningún código pueda depender de ella. Así la
 persistencia puede cambiar de implementación sin tocar los services y, sobre todo, la web **no puede
-saltearse los services**: un controller, filtro o configuración que fuera directo a un DAO se saltearía
+saltearse los services**: un recurso, filtro o configuración que fuera directo a un DAO se saltearía
 las transacciones, validaciones, reglas y notificaciones que viven en el service. Si un filtro o la
 configuración de seguridad necesitan datos, consumen un service. Por lo mismo, `services` compila contra
 `persistence-contracts`, nunca contra `persistence`.
@@ -96,132 +124,225 @@ en `persistence`, cuyos tests arman su propio `DataSource`). Es la única razón
 `EntityManager`. El nombre de cada paquete se corresponde con su path
 en disco.
 
-## Controllers (capa web)
+## Recursos REST (capa web)
 
-Un controller es la fachada de la aplicación hacia HTTP. Su trabajo es traducir: recibe un request que
-Spring ya convirtió y validó, delega en los services lo que ese request necesita y **arma la vista** con
-lo que obtuvo (el `ModelAndView` o el redirect). Es delgado porque no le corresponde decidir nada del
-negocio: la lógica que viviera en un controller sólo la ejecutaría ese endpoint, quedaría fuera de la
-transacción del service y no la podría reutilizar otro punto de entrada (otro controller, la tarea
+Un recurso (una clase JAX-RS) es la fachada de la aplicación hacia HTTP. Su trabajo es traducir: recibe un
+request que Jersey ya convirtió y validó, delega en los services lo que ese request necesita y **arma la
+respuesta** con lo que obtuvo: el status, los headers y la representación. Es delgado porque no le
+corresponde decidir nada del negocio: la lógica que viviera ahí sólo la ejecutaría ese endpoint, quedaría
+fuera de la transacción del service y no la podría reutilizar otro punto de entrada (otro recurso, la tarea
 programada que expira reservas).
 
-**La cantidad de llamadas a services no es el criterio.** Un handler hace las que necesite para armar su
-vista: la página de un tutor pide el tutor con su calendario, sus reseñas paginadas y si el visitante
-puede reseñarlo; un formulario pide además los catálogos de sus selects (como la lista de barrios). En
-un GET también puede pasar que una lectura necesite un dato de otra para traer la siguiente pieza de la
-pantalla, y eso no es un problema. Juntar llamadas en un método de service o en un objeto contenedor
-"para que sea una sola llamada" no resuelve nada y acopla el service a una pantalla.
+### El contrato
 
-Lo que está mal es que el controller tenga **lógica de negocio**, con especial cuidado en los POST y
-DELETE, que son los que cambian el estado:
+La API se diseña a partir de los recursos del dominio, no de las pantallas ni de los endpoints MVC que
+reemplaza. El contrato se acuerda antes de implementarlo, porque el backend y la SPA dependen de él.
+
+- **La URI nombra un recurso y el verbo HTTP dice qué se le hace.** No hay verbos en el path
+  (`/reservations/5/confirm`): confirmar una reserva es modificar su estado, y marcar un favorito es crear esa
+  relación. Así el cliente, los caches y los proxies saben qué esperar de un request sin conocer la aplicación.
+  No tiene excepciones: si un verbo en el path parece más cómodo o más eficiente, se modela igual como recurso.
+- **Cada recurso tiene una sola URI.** Con dos (`/reservations/5` y `/tutors/3/reservations/5`) habría dos
+  entradas de cache y dos reglas de acceso para lo mismo, que se desincronizan. Los demás lo enlazan.
+- **Cada verbo cumple su semántica.** `GET` no modifica nada (un prefetch o un reintento no puede tener
+  efectos); `PUT` y `DELETE` son idempotentes; `POST` sobre una colección crea (registrarse es
+  `POST /users`) y responde `201` con `Location`. Una respuesta sin cuerpo es `204`.
+- **La representación trae links** (HATEOAS): a sí misma (`self`) y a los recursos relacionados, como URIs.
+  Si el cliente concatenara ids, cada cambio de URI lo rompería y tendría que repetir conocimiento que es del
+  servidor.
+- **A todo se llega desde la raíz de la API**, que es la única URL que el cliente conoce de antemano. La raíz
+  publica los links a las colecciones y plantillas de URI (`/tutors/{id}`) para cuando el cliente sólo tiene
+  un id, como al entrar directo a la página de un tutor. Un endpoint al que no se llega desde ahí obliga al
+  cliente a tener su URL escrita a mano.
+- **Cada representación tiene su media type propio, con versión** (`application/vnd.parla.tutor.v1+json`),
+  declarado en `@Produces` y `@Consumes` y documentado. Un recurso se pide entero; si una pantalla necesita otra
+  forma (un tutor resumido para un listado), es otro media type que se pide con `Accept` en la misma URI, no un
+  endpoint nuevo ni un parámetro. Permite cambiar una representación sin romper a quien usa la anterior.
+- **No hay endpoints por pantalla.** La página de un tutor se arma con varios requests (el tutor, su
+  calendario, sus reseñas paginadas). Un endpoint que junta respuestas independientes "para que sea una sola
+  llamada" acopla la API a una pantalla, y su cache vence cuando cambia cualquiera de sus partes.
+- **Una colección paginada viaja en headers**: el cuerpo es la lista, `Link` lleva las páginas (`first`,
+  `prev`, `next`, `last`) y `X-Total-Count` el total. Un cuerpo con datos de la página mezclaría dos recursos en
+  una respuesta. Los links de paginación conservan los filtros activos.
+- Los instantes viajan en ISO-8601 con offset y los enums como identificadores estables en inglés:
+  traducirlos y formatearlos es trabajo de la SPA.
+
+### Representaciones
+
+**Nunca se serializa una entidad.** Una entidad serializada expone todo lo que tiene (el hash del password,
+el mail de otro usuario), dispara la carga de sus relaciones lazy o entra en un ciclo, y convierte cada
+cambio del dominio en un cambio del contrato. Cada recurso tiene su clase de representación, que elige qué
+publica y agrega los links. Vive en `webapp`, porque es parte de HTTP, con un nombre que no se confunda con
+los `DTO` de `model.dto`; ni los services ni el modelo la conocen.
+
+El `OpenEntityManagerInViewFilter` mantiene abierto el `EntityManager` mientras se arma la respuesta, así que
+navegar una relación lazy no falla, pero en un listado emite una query por elemento: es un N+1 sin ningún
+loop a la vista. Lo que la representación necesita se trae en la query del DAO.
+
+### Qué decide un recurso y qué no
+
+**La cantidad de llamadas a services no es el criterio.** Un método hace las que necesite para armar su
+respuesta. Lo que está mal es que tenga **lógica de negocio**, con especial cuidado en los que cambian el
+estado:
 
 - **Una acción es una operación del service.** Si crear algo implica agregarle sus partes, o si
   modificar una entidad depende de su estado actual, lo resuelve un único método del service, atómico,
   que lanza una excepción de dominio si el recurso no existe o el estado no lo permite. Repartida en el
-  controller ("primero busco, después actúo"), la regla queda en la web y la operación se parte en
+  recurso ("primero busco, después actúo"), la regla queda en la web y la operación se parte en
   varias transacciones: si la segunda falla, la primera ya quedó commiteada.
 - **Las decisiones del dominio no se toman en la web**: qué datos usa una operación, si está permitida,
   qué criterio aplica. Por ejemplo, armar el criterio de "tutores para vos" a partir de los idiomas que
-  estudia el usuario es una regla del negocio: el controller le pasa al service quién es el usuario y el
+  estudia el usuario es una regla del negocio: el recurso le pasa al service quién es el usuario y el
   service arma el criterio.
 
-Usar el resultado de una operación para armar la respuesta (elegir la vista o el redirect, refrescar el
-principal de la sesión) es justamente el trabajo del controller. Del mismo modo, un `if` que decide qué
-vista renderizar o re-muestra un form con errores es del controller; un `if` que decide algo del
-dominio, no.
-
-Tampoco le corresponde al controller:
+Tampoco le corresponde al recurso:
 
 - **Chequear acceso** (rol, login, ownership): es de Spring Security (ver abajo).
-- **Parsear, validar o normalizar inputs a mano**: Spring convierte los parámetros tipados (enums,
-  números, ids, fechas) y Bean Validation (`@Valid` + validators propios) valida los forms; repetirlo a
-  mano duplica ese trabajo y produce errores inconsistentes (un 500 donde correspondía un 400). La
-  normalización simple vive en los getters del form.
-- **Decidir el status HTTP** inspeccionando lo que devolvió el service: los errores son excepciones de
-  dominio que `GlobalExceptionHandler` mapea en un solo lugar, así cada handler escribe sólo el camino
-  feliz y el mismo error se responde igual en toda la app. Parámetro inválido (página negativa, id
-  malformado) → 400; recurso inexistente → 404. Las excepciones llevan los datos del recurso como campos
-  propios: nunca se parsea su mensaje, ni se le muestra al usuario el mensaje crudo de una excepción
-  interna (filtra detalles de implementación y no está traducido).
+- **Parsear, validar o normalizar inputs a mano**: JAX-RS convierte los parámetros tipados (con un
+  `ParamConverter` si el tipo es propio) y Bean Validation (`@Valid` + validators propios) valida los
+  cuerpos; repetirlo a mano duplica ese trabajo y produce errores inconsistentes. La normalización simple
+  vive en los getters del form.
+- **Decidir el status de un error** inspeccionando lo que devolvió el service: los errores son excepciones
+  de dominio que los `ExceptionMapper` traducen, así cada método escribe sólo el camino feliz y el mismo
+  error se responde igual en toda la API.
 
-A la inversa, la navegación es del controller: el service no sabe que existe HTTP, así que nunca decide a
-dónde se redirige.
+### Errores
 
-Otras piezas de la capa web:
+Todo error tiene el mismo formato JSON, con un código estable que la SPA puede distinguir y un mensaje
+traducido; uno de validación agrega el detalle por campo, para mostrarlo junto al input.
 
-- El usuario actual lo resuelve un único `@ControllerAdvice` (`CurrentUserAdvice`, atributo
-  `currentUser`): un solo lugar lee el principal, sin casts de `getPrincipal()` repartidos. La única
-  otra lectura es la del `LocaleResolver`, que necesita la zona del usuario antes de que corra cualquier
-  advice.
-- Si varios handlers renderizan la misma vista (el GET y los POST que fallan validación), su armado se
-  extrae a un componente web compartido (como `TutorDetailView`) en lugar de duplicarse.
-- Después de un POST exitoso se redirige (Post/Redirect/Get), para que recargar no reenvíe la acción. Si
-  la validación falla, se re-renderiza la vista con el form ya bindeado: el usuario no pierde lo que
-  cargó.
+- `400`: input inválido. `401`: falta la credencial o no vale. `403`: el usuario no tiene permiso. `404`: el
+  recurso no existe. `409`: el pedido es válido, pero el estado actual no lo permite (el horario ya se
+  reservó, la reseña ya existe).
+- Jersey responde `404` cuando un query param no se puede convertir, como si faltara el recurso; un mapper
+  de `ParamException` lo lleva a `400`.
+- El mapper genérico, que loguea y responde `500`, no puede tragarse un `AccessDeniedException` de Spring
+  Security ni un `WebApplicationException` de JAX-RS: los dos ya tienen su propia respuesta.
+- Las excepciones llevan los datos del recurso como campos propios: nunca se parsea su mensaje, ni se le
+  muestra al usuario el mensaje crudo de una excepción interna (filtra detalles de implementación y no está
+  traducido).
+
+Al usuario actual lo resuelve un único componente de la web, que lee el principal: no hay casts de
+`getPrincipal()` repartidos por los recursos.
+
+## Cache HTTP
+
+Cada respuesta declara su política: sin una, el browser inventa la suya a partir de la fecha del archivo.
+
+- **Incondicional, para lo que nunca cambia en su URL.** Los assets del build llevan un hash del contenido en
+  el nombre, así que se sirven con un `max-age` de un año e `immutable`: una versión nueva tiene otro nombre
+  (cache busting). Una imagen también, porque una foto nueva es otro id.
+- **`index.html` siempre se revalida** (`no-cache`): es el que nombra a los assets vigentes, y cacheado
+  dejaría al usuario en una versión vieja, pidiendo archivos que el deploy ya borró.
+- **Condicional, para los recursos que cambian**: `ETag` (o `Last-Modified`) y `304` si el cliente ya tiene
+  esa versión, con `Request.evaluatePreconditions` de JAX-RS.
+- `Vary` nombra los headers que cambian la respuesta (`Accept`, `Accept-Language`): sin él, un cache devuelve la
+  versión resumida, o la del otro idioma, a quien pidió otra cosa.
+- Lo que depende de quién pregunta es `private`: un cache compartido no puede servírselo a otro usuario.
+- Spring Security agrega `no-store` a toda respuesta que no fije su propio `Cache-Control`: un `ETag` sin ese
+  header no sirve de nada, porque el browser no guarda la respuesta que tendría que revalidar.
 
 ## Spring Security
 
 Spring Security responde dos preguntas: quién es el usuario (autenticación) y qué puede hacer
 (autorización). Todas las decisiones de acceso viven en esa capa, en un lugar que se puede auditar: las
-reglas por URL (rol, autenticado, anónimo) en `WebAuthConfig`, y el ownership de un recurso concreto
+reglas por URL y verbo (rol, autenticado, anónimo) en `WebAuthConfig`, y el ownership de un recurso concreto
 ("¿esta reserva es tuya?") en `PawPermissionEvaluator`, el único componente que sabe responderlo. Si cada
-controller o service chequeara acceso por su cuenta, alcanzaría con olvidarlo en un endpoint para abrir
+recurso o service chequeara acceso por su cuenta, alcanzaría con olvidarlo en un endpoint para abrir
 un agujero, y no habría forma de ver de un vistazo quién puede hacer qué.
 
 Acceso no es lo mismo que regla de negocio: "sólo el estudiante de una reserva puede cancelarla como
 estudiante" es acceso (seguridad); "una clase que ya pasó no se puede cancelar" o "sólo reseña quien tuvo
 una clase completada con el tutor" son reglas del dominio (service, con su excepción).
 
+### Autenticación sin estado
+
+- **No hay sesión** (`SessionCreationPolicy.STATELESS`): cada request trae su credencial y se entiende solo, que
+  es lo que REST pide. Ninguna respuesta manda `JSESSIONID`, tampoco la de `index.html`, que por eso es un
+  archivo estático: una JSP crea una sesión por defecto.
+- **Iniciar sesión no es un endpoint**: un `/login` en la API sería un verbo. El cliente manda email y password
+  con `Authorization: Basic` en un request cualquiera, y la respuesta trae dos JWT: el de acceso en
+  `X-Access-Token` y el de renovación en `X-Refresh-Token`. `/login` existe sólo como ruta de la SPA.
+- **El de acceso** va en cada request (`Authorization: Bearer`) y dura 5 minutos: es el que más se expone,
+  y si lo roban vence enseguida. **El de renovación** dura 15 días porque casi no viaja: sólo sirve para obtener
+  un par nuevo. Ante un `401` por token vencido, la SPA repite el request con él y sigue. Un usuario
+  deshabilitado no puede renovar.
+- Un JWT está **firmado, no cifrado**: nadie puede modificarlo sin la key, pero cualquiera que lo tenga puede leer
+  lo que dice. No lleva datos sensibles.
+- El JWT de acceso lleva el `self` del usuario y sus roles. Spring Security no sabe leerlo: un filtro propio
+  valida la firma y el vencimiento y lo traduce al principal, y de ahí en adelante las reglas de acceso no saben
+  que existe un JWT.
+- **Los roles del token pueden estar viejos hasta que se renueva**, y se acepta: cuando un administrador cambia un
+  rol o deshabilita una cuenta, tarda a lo sumo 5 minutos en aplicar. Si el cambio lo provoca el propio usuario
+  (publicarse como tutor), la respuesta ya trae un par nuevo, porque lo va a usar enseguida.
+- Cambiar o resetear el password invalida los tokens de renovación anteriores: quien lo cambia porque se lo
+  robaron espera que el otro quede afuera.
+- La key que firma los JWT es fuerte y externalizada, nunca en el repo ni como default: conocerla permite
+  hacerse pasar por cualquier usuario.
+- La SPA guarda los tokens en `localStorage` si el usuario eligió "Recordarme" y en `sessionStorage` si no, que se
+  borra al cerrar la pestaña. Un script inyectado podría leerlos: es una razón más para no dejar ningún XSS.
+- **Nunca viajan en una cookie.** Un sitio ajeno puede hacer que el browser mande una cookie, pero no un header:
+  por eso, y sólo por eso, CSRF puede estar deshabilitado. Tampoco en la URL, que queda en logs e historiales.
+- Un `<img src>` o un link no mandan el header `Authorization`. Las imágenes son públicas; un archivo protegido,
+  como un certificado, lo baja el cliente HTTP de la SPA.
+- Un `401` no lleva `WWW-Authenticate: Basic`: con él, el browser abre su propio diálogo de login encima de la SPA.
+- Passwords con `BCryptPasswordEncoder` (hash lento y con salt: una filtración de la base no expone los
+  passwords), el mismo encoder al autenticar y al crear o cambiar un password.
+- Una falla de autenticación responde `401` y una de autorización `403`, en el formato de error de la API y
+  nunca con un redirect: a dónde navegar lo decide la SPA. Si el login interceptó una acción, al terminar se
+  vuelve a esa acción, no al home.
+
+### Autorización
+
 - Los roles agrupan operaciones afines, no "tipos de usuario": un usuario puede tener varios (es
   estudiante y tutor a la vez).
 - Una cuenta sin verificar inicia sesión igual, pero su principal lleva sólo la autoridad `UNVERIFIED`,
   sin sus roles, y las reglas de `WebAuthConfig` deciden qué alcanza: lo público, igual que un anónimo,
-  y las páginas de verificación. Restringirla desde un interceptor o filtro propio sería una segunda
-  lista de rutas, que diverge de la de seguridad.
-- El default es cerrado: cada endpoint tiene su regla explícita, y uno nuevo que nadie configuró no queda
-  abierto (nunca `anyRequest().permitAll()` con excepciones sueltas). Un GET y su POST tienen la misma
-  protección: proteger el formulario no protege la acción, que se puede invocar directo.
+  y reenviar la verificación. Restringirla desde un filtro propio sería una segunda lista de rutas, que
+  diverge de la de seguridad.
+- **El default es cerrado**: cada endpoint tiene su regla explícita por verbo, y lo que nadie configuró se
+  rechaza (`anyRequest().denyAll()` en la API). Además cubre las diferencias entre cómo matchea Spring
+  Security y cómo matchea Jersey: una barra final que una regla no contempla termina rechazada, no abierta.
+- El ownership se declara con `@PreAuthorize` sobre el método del recurso. Eso funciona por un proxy, y sólo si
+  la clase es un bean de Spring: instanciada por Jersey, la anotación se ignora en silencio. Que una regla
+  aplica se comprueba con un request de otro usuario, que tiene que dar `403`, no leyendo la anotación.
 - El service no re-chequea lo que la seguridad ya garantizó: serían dos fuentes de verdad que se
   desincronizan, y una query extra por request.
-- Passwords con `BCryptPasswordEncoder` (hash lento y con salt: una filtración de la base no expone los
-  passwords), el mismo encoder al autenticar y al crear o cambiar un password.
-- `rememberMe()` con una key fuerte externalizada, nunca en el repo ni como default: la key firma las
-  cookies, y conocerla permite forjar la sesión de cualquier usuario.
 - Las acciones se autorizan contra el **usuario autenticado**, nunca contra un token en un link de mail:
   los links se reenvían y quedan en historiales y logs. Los tokens de verificación y de reset de password
   sirven sólo para eso, son de un solo uso y vencen.
-- Login automático tras registrarse o resetear el password, invalidando la sesión anterior (evita
-  session fixation). Si el login interceptó una acción, al terminar se vuelve a esa acción, no al home.
-  Tras un reset, la sesión que resulta es la de la cuenta dueña del token, aunque en ese browser hubiera
+- Los archivos de la SPA se excluyen con `web.ignoring()` (ni pasan por la cadena de filtros), no con
+  `permitAll()`.
+- Mostrar u ocultar según el rol es UX; la protección real es la regla del endpoint.
+
+### Flujos por mail y cuentas
+
+- **Verificar la cuenta y resetear el password tampoco son endpoints.** El link del mail abre una ruta de la SPA,
+  que manda el código de un solo uso en el `Basic`, en el lugar del password; para un reset, es el mismo request
+  que establece el password nuevo. Autenticarse con el código de verificación es lo que verifica la cuenta.
+  Abrir el link sólo carga la SPA, así que un antivirus o cliente de mail que lo visita no gasta el código.
+- Registrarse, resetear el password y verificar la cuenta inician sesión automáticamente: la respuesta trae el
+  par de tokens, y la SPA descarta los que tuviera.
+- Tras un reset, la sesión que resulta es la de la cuenta dueña del token, aunque en ese browser hubiera
   otro usuario logueado: el token prueba el control de ese mail, es de un solo uso y vence, así que es el
   comportamiento esperado y no un cambio de cuenta indebido.
-- Verificar la cuenta inicia sesión automáticamente, con el mismo mecanismo que el login automático tras
-  resetear el password (`SessionPrincipalRefresher.signIn`, que rota el id de sesión si ya había una),
-  aunque no es el mismo caso: `/reset-password` es `.anonymous()` y nunca pisa una sesión ajena, mientras
-  que `/verify-email` es `permitAll()`, así que si en ese browser había otra cuenta logueada, la sesión
-  pasa a ser la de la cuenta recién verificada. Es una decisión consciente, no un descuido: entrar al link
-  prueba el control del mail, no de la password de esa cuenta (quien registró la cuenta elige esa
-  password), así que alguien que verifica una cuenta registrada por otra persona con su mail queda
-  logueado con una password que no conoce y que esa otra persona sí conoce. Se acepta ese costo a cambio
-  de no pedir un login aparte después de ya haber probado el mail.
+- Al verificar pasa lo mismo, pero con un costo que se acepta a conciencia: entrar al link prueba el control
+  del mail, no de la password de esa cuenta (quien la registró eligió esa password). Alguien que verifica una
+  cuenta registrada por otra persona con su mail queda logueado con una password que no conoce y que esa otra
+  persona sí conoce. Se acepta a cambio de no pedir un login aparte después de ya haber probado el mail.
 - Reenviar el mail de verificación a una cuenta ya verificada (por ejemplo, volviendo atrás a una página
-  vieja) cierra la sesión: lo que el browser tenía cargado no es el estado real, y forzar un login nuevo
-  hace que lea la cuenta como corresponde.
+  vieja) cierra la sesión: lo que la SPA tenía cargado no es el estado real, y forzar un login nuevo hace que
+  lea la cuenta como corresponde.
 - Se acepta que la app revele si un email tiene cuenta: en Parla eso no es un dato sensible, y ocultarlo
   en el registro obligaría a resolver por mail un flujo que hoy responde en la pantalla. El registro
   rechaza un email ya usado con un mensaje genérico y traducido ("Intenta con otro email"), sin nombrar
   la cuenta existente. Donde ocultarlo no cuesta nada, no se revela: el reset de password responde lo
   mismo exista o no la cuenta, y el login da el mismo error para email inexistente y password incorrecto.
-- Deshabilitar o banear un usuario corta sus sesiones activas, no sólo sus próximos logins.
-- Los recursos estáticos se excluyen con `web.ignoring()` (ni pasan por la cadena de filtros), no con
-  `permitAll()`. `invalidSessionUrl` configurado.
-- Mostrar u ocultar según el rol se resuelve en la vista con la taglib de seguridad; ocultar un botón es
-  UX, la protección real es la regla del endpoint.
 
 ## Services
 
 El service es la API de la aplicación: cada método público es un caso de uso completo, y es lo que
-invoca cualquier punto de entrada (un controller, una tarea `@Scheduled`) para obtener el mismo
+invoca cualquier punto de entrada (un recurso REST, una tarea `@Scheduled`) para obtener el mismo
 comportamiento. Ahí viven las reglas de negocio, el límite transaccional, los efectos (mails) y el
 logging de las acciones.
 
@@ -234,7 +355,7 @@ logging de las acciones.
   conexión JDBC de la transacción, así que un DAO en `JdbcTemplate` participa de la misma.
 - Las reglas se rompen con **excepciones de dominio propias** que llevan los datos del caso como campos
   (`ReservationNotFoundException(id)`), no con `IllegalArgumentException`/`IllegalStateException`: la
-  web necesita distinguirlas para responder 404, 400 o un mensaje traducido, y una excepción genérica es
+  web necesita distinguirlas para responder 404, 409 o un mensaje traducido, y una excepción genérica es
   indistinguible de un bug.
 - **Cada service usa sólo su DAO**; para otras entidades depende de otros services, nunca de DAOs
   ajenos. El service dueño de una entidad es donde viven sus reglas (por ejemplo, qué es un tutor
@@ -324,7 +445,7 @@ mapear filas a objetos del dominio.
   respuesta crezcan con la tabla en vez de con lo que el usuario ve. Sólo se devuelve una lista sin
   paginar cuando su tamaño está acotado por diseño (el catálogo de barrios, las categorías de un tutor).
 - **Lo que se pagina devuelve un `PageDTO`**, hecho específicamente para eso: la página y el total
-  viajan juntos desde el DAO hasta el service y la vista. No se devuelven `List` sueltas con el total
+  viajan juntos desde el DAO hasta el recurso, que los pasa a headers. No se devuelven `List` sueltas con el total
   por otro lado, ni tuplas o contenedores ad hoc, porque quien consume el resultado necesitaría
   conocer cómo se armaron para calcular las páginas.
 - **Todo listado paginado usa la técnica 1 + 1, tenga o no JOINs.** Un `LIMIT/OFFSET` sobre una query
@@ -347,16 +468,17 @@ mapear filas a objetos del dominio.
   tipado (`TutorSearchCriteriaDTO`); la web no sabe nada de SQL.
 - El campo de orden sale de un enum (`TutorSortField`), nunca de un string del request: un nombre de
   columna no se puede bindear como parámetro, así que interpolarlo es inyección.
-- Búsqueda y filtros van en un único `<form method="get">`: la URL queda compartible y navegable con
-  atrás/adelante, y el browser hace el encoding. La paginación conserva los filtros activos.
-- Una página inválida o fuera de rango responde 400 o la primera página, nunca 500: es input del usuario.
+- Un número de página o un tamaño inválidos responden 400, y el tamaño tiene un máximo: son input del
+  usuario, y sin límite un solo request podría pedir la tabla entera. Una página después de la última es una
+  lista vacía, no un error: el listado se pudo achicar desde que se armó el link.
 
 ## Imágenes y archivos
 
 - Los bytes viven en su propia tabla, con su propio DAO; las entidades guardan sólo el id. Así ningún
   listado carga binarios.
 - Se sirven por un endpoint dedicado, con el `Content-Type` correcto y **404** si no existen. El fallback
-  (un avatar genérico) lo decide la vista: un 200 con un placeholder esconde que el dato falta.
+  (un avatar genérico) lo decide la SPA: un 200 con un placeholder esconde que el dato falta. Las
+  representaciones llevan el link, nunca los bytes en base64, que no se pueden cachear aparte.
 - Tipo y tamaño se validan en el form con un custom validator, para que el error se muestre como
   cualquier otro error de validación. El formato real se detecta por los bytes (el `Content-Type` que
   manda el cliente no es confiable), y eso es trabajo técnico de la web: lo hace una única
@@ -365,12 +487,11 @@ mapear filas a objetos del dominio.
   PDF). Así el archivo se rechaza apenas llega el request, y el service recibe el archivo con su
   content type ya resuelto (`FileContentDTO`) y lo guarda tal cual. Todo flujo que suba archivos pasa
   por uno de esos validators.
-- El límite de upload también se configura en el `MultipartResolver`: sin él, un request enorme se lee
-  entero a memoria antes de que corra cualquier validación. Excederlo se informa como un error de
-  validación, no como un 500. Por eso el límite del resolver queda con margen por encima del de los
-  validators: si fueran iguales, el resolver cortaría el request antes de que exista el form, y un
-  archivo apenas más grande de lo permitido terminaría en una página de error, con todo lo cargado
-  perdido, en vez de volver como error de su campo.
+- El tamaño del request también se limita antes de leer el multipart: si no, un request enorme se lee
+  entero a memoria antes de que corra cualquier validación. Excederlo se informa como un error del cliente,
+  no como un 500. Ese límite queda con margen por encima del de los validators: si fueran iguales, un archivo
+  apenas más grande de lo permitido se cortaría antes de que exista el form, y volvería como un error
+  genérico en vez de como error de su campo.
 
 ## Modelo de dominio
 
@@ -389,53 +510,63 @@ mapear filas a objetos del dominio.
   (`getObject(col, OffsetDateTime.class)`, `Timestamp.from(x.toInstant())`), nunca pasando por la zona de
   la JVM (`Timestamp.valueOf`, `toLocalDateTime`). `LocalDate`/`LocalTime` sólo para datos que no son un
   instante (una franja semanal recurrente, una fecha), nunca combinados a mano para representar uno.
-  Llevarlo a la zona y al formato del usuario es trabajo de la vista.
-- Las entidades alcanzan para la vista: no se crean DTOs que copian una entidad campo por campo (código
-  duplicado que hay que mantener sincronizado, y se pierde la navegación con EL). Un objeto compuesto es
-  legítimo cuando representa un concepto del dominio (el calendario de reservas de un tutor, un resultado
-  de recomendación); no lo es si sólo empaqueta respuestas independientes para devolverlas en una
+  Llevarlo a la zona y al formato del usuario es trabajo de la SPA.
+- Entre los services y la web viajan entidades: no se crean DTOs en `model` que copian una entidad campo por
+  campo (código duplicado que hay que mantener sincronizado). La copia que sí se justifica es la
+  representación de la API, porque ahí separa el contrato público del dominio (ver Recursos REST). Un objeto
+  compuesto es legítimo cuando representa un concepto del dominio (el calendario de reservas de un tutor, un
+  resultado de recomendación); no lo es si sólo empaqueta respuestas independientes para devolverlas en una
   llamada.
 
-## Vistas (JSP)
+## Frontend (SPA)
 
-La vista sólo presenta: recibe el modelo y lo renderiza.
+La SPA presenta y coordina: pide recursos, los muestra y manda las acciones del usuario. Las reglas viven en
+la API. Validar en el cliente sirve para avisar antes, nunca como única barrera, porque la API se puede
+invocar directo.
 
-- Sin código Java (scriptlets): la lógica en una JSP no se puede testear ni reutilizar, y mezcla capas.
-  JSTL estándar (`http://java.sun.com/jsp/jstl/core`) y tags propios (`WEB-INF/tags`) para lo que se
-  repite.
-- **Todo valor dinámico se escapa** con `<c:out>`/`escapeXml`, también dentro de atributos (`title`,
-  `value`, `alt`, `style`): cualquier texto que cargó un usuario (un nombre, una presentación, una reseña)
-  puede traer HTML o JavaScript, y sin escape es XSS.
-- Todo texto visible sale de los bundles vía `<spring:message>`: títulos, labels, hints, `aria-label`s,
-  errores y valores de enums. Un texto hardcodeado aparece en un solo idioma. Nunca quedan placeholders
-  sin interpolar (`{0}`).
-- URLs con `<c:url>`/`<c:param>`, que agregan el context path y hacen el encoding; una query string
-  armada a mano se rompe con caracteres especiales.
-- Lo que depende del rol se resuelve con la taglib de Spring Security, que consulta la misma
-  autenticación que la configuración de seguridad, en vez de con flags calculados en Java.
-- Los textos de pantalla se resuelven en la vista; controllers y services no usan
-  `messageSource.getMessage(...)` para eso.
-- Todas las páginas comparten header y footer (`navbar.tag`, `footer.tag`) y marcan la sección activa.
+- **Un único cliente HTTP** pone la credencial y el idioma, renueva los tokens ante un `401`, interpreta los errores
+  y lee los links de paginación. Repartido por los componentes, cada pantalla resolvería distinto una sesión
+  vencida.
+- **No hay URLs de la API escritas en el código**, salvo la raíz: todas salen de los links que la API devuelve.
+- **La URL es el estado de la pantalla**: filtros, página, orden y tab activa van en la ruta o en el query
+  string, así se puede compartir, recargar y navegar con atrás/adelante.
+- **Toda ruta funciona al entrar directo o recargar.** El WAR tiene tres servlets: el de la API (`/api/*`), el de
+  los archivos del build y uno que responde `index.html` a todo lo demás, porque esas rutas sólo las conoce el
+  router de la SPA. Un path inexistente de la API sigue siendo un `404` en JSON: con `index.html` el cliente recibiría
+  un `200` que no es lo que pidió.
+- **El context path se configura en un solo lugar.** En producción la app vive en `/paw-2026b-02/` y en local
+  en la raíz; el router, los assets y la API parten del mismo valor, nunca de un path escrito a mano.
+- **Todo valor dinámico se escapa**, que es lo que hace React por defecto: no se usa
+  `dangerouslySetInnerHTML`. Cualquier texto que cargó un usuario (un nombre, una presentación, una reseña) puede
+  traer HTML o JavaScript, y sin escape es XSS.
+- **Cada ruta se carga cuando se visita** (lazy loading): quien busca un tutor no descarga el panel de
+  administración. Las imágenes fuera de pantalla también se difieren.
+- Cada pedido tiene tres finales y la pantalla contempla los tres: cargando, error y vacío. Mientras una acción
+  está en curso no se puede volver a enviar.
+- Lo que se repite es un componente; todas las páginas comparten header y footer y marcan la sección activa.
+- El estado que es del servidor no se copia a un store propio que haya que sincronizar a mano: después de
+  modificar un recurso se vuelve a pedir o se usa la respuesta.
 
 ## Internacionalización
 
 - La app entera está en dos idiomas (español e inglés): pantallas, mails, mensajes de error,
-  `aria-label`s y valores de enums visibles. Todo texto sale de un bundle y existe en los dos.
-- El idioma y la zona horaria del request los resuelve un único `LocaleResolver`
-  (`ViewerLocaleContextResolver`). Con sesión, son los del perfil: el idioma elegido ahí es el de la
-  página y el de los mails, así que el usuario ve un solo idioma sin importar lo que pida su browser.
-  Sin sesión, el idioma se negocia con el browser (`Accept-Language`), y una cuenta nueva arranca con
-  ese idioma. No se elige por query param, que se pierde en la siguiente navegación.
-- Para la zona horaria, sin sesión se usa la que el browser reporta en una cookie; si no, la de por
-  defecto.
-  HTTP no informa la zona, y sin un resolver que la dé Spring usa la de la JVM, así que la página se
-  vería en el reloj del servidor. Los controllers la reciben como `ZoneId`: la grilla que se muestra y
-  la reserva que se envía se leen con la misma zona.
+  `aria-label`s y valores de enums visibles. Todo texto sale de un catálogo y existe en los dos. Nunca quedan
+  placeholders sin interpolar (`{0}`).
+- **Cada texto vive con quien lo emite**: los de pantalla, incluidos los valores de enums, en los catálogos de
+  la SPA; los de error y validación de la API, en los bundles de `webapp`; los templates de mail y sus bundles,
+  en `services`. La API no devuelve textos de pantalla.
+- Con sesión, el idioma y la zona horaria son los del perfil: el idioma elegido ahí es el de la página y el
+  de los mails, así que el usuario ve un solo idioma sin importar lo que pida su browser. Sin sesión, el
+  idioma se negocia con el browser, y una cuenta nueva arranca con ese idioma.
+- La SPA manda el idioma que está mostrando en `Accept-Language`, y la API lo resuelve en un único lugar. Así
+  un error llega en el mismo idioma que la pantalla.
+- La SPA muestra los instantes en la zona del usuario. Cuando la respuesta depende de la zona (la grilla
+  semanal de un tutor, un mes del calendario), la API usa la del perfil o, sin sesión, la que manda el
+  cliente, nunca la de la JVM: la grilla se vería en el reloj del servidor. La grilla que se muestra y la
+  reserva que se envía se leen con la misma zona.
 - Los mails no tienen un request del cual tomar el idioma: usan el locale y la zona horaria guardados en
   el perfil del destinatario (ver Mails).
 - Números, montos, fechas y horas se formatean según el locale, con el mismo criterio en toda la app.
-- Cada bundle vive con la funcionalidad que lo usa: el de las vistas en `webapp/src/main/resources`; los
-  templates de mail, junto con sus bundles, en `services/src/main/resources`.
 
 ## Mails
 
@@ -452,10 +583,10 @@ La vista sólo presenta: recibe el modelo y lo renderiza.
 - Se escribe en el **locale y la zona horaria guardados del destinatario**, nunca con
   `LocaleContextHolder`: en el thread async no hay request, y aun dentro del request ese locale es el de
   quien hizo la acción, no el de quien recibe el mail.
-- Los links apuntan a la acción concreta (no al home) y se arman con la property `app.base-url`, nunca
-  desde `HttpServletRequest`: el header `Host` lo controla el cliente (Host header injection). No llevan
-  tokens que den sesión, salvo el login automático que resulta de resetear el password o de verificar la
-  cuenta (ver Spring Security).
+- Los links apuntan a la ruta de la SPA de la acción concreta (no al home) y se arman con la property
+  `app.base-url`, nunca desde `HttpServletRequest`: el header `Host` lo controla el cliente (Host header
+  injection). No llevan tokens que den sesión, salvo el login automático que resulta de resetear el password
+  o de verificar la cuenta (ver Spring Security).
 - El executor de `@Async` tiene que ser un `ThreadPoolTaskExecutor` acotado, con
   `setWaitForTasksToCompleteOnShutdown(true)` (un redeploy no descarta los mails en cola) y un
   `RejectedExecutionHandler` explícito (qué pasa cuando la cola se llena). Sin uno configurado, Spring usa
@@ -482,25 +613,27 @@ La vista sólo presenta: recibe el modelo y lo renderiza.
 
 ## Configuración y secretos
 
-- Credenciales de base y de mail y la key de remember-me se leen de properties externas o variables de
+- Credenciales de base y de mail y la key que firma los JWT se leen de properties externas o variables de
   entorno; **nunca** están en el repo, ni siquiera como valor por defecto. Lo que entra a git queda en la
   historia para siempre, y un default hace que un entorno mal configurado arranque igual, con un secreto
   conocido.
 - La configuración de test está separada de la productiva y no la pisa.
+- Nada secreto llega a la SPA: su código lo lee cualquiera que abra la página.
 - El `README.md` documenta cómo levantar el entorno y con qué usuario probar cada nivel de acceso.
 
 ## Tests
 
-**Qué se testea.** `persistence` (las queries) y `services` (la lógica de negocio): ahí está casi todo lo
-que puede fallar. La capa web es delgada por diseño y no lleva tests automatizados (`@WebMvcTest`,
-`MockMvc`, end-to-end): lo que vale la pena testear de un request ya vive en el service que invoca, y la
-web se verifica recorriendo la app. Se testea código propio, no el framework ni las librerías (que Spring
-bindee un form, que el schema se cree: si el schema estuviera mal, los tests de DAO ya fallarían). No se
-escriben tests de concurrencia con threads compitiendo: son no deterministas (que pasen no prueba que no
+**Qué se testea.** `persistence` (las queries), `services` (la lógica de negocio) y `frontend` (la lógica de
+las pantallas): ahí está casi todo lo que puede fallar. La API es delgada por diseño y no lleva tests
+automatizados: lo que vale la pena testear de un request ya vive en el service que invoca, y el resto
+(status, headers, links, acceso) se verifica con requests reales contra la app levantada. Se testea código
+propio, no el framework ni las librerías (que Jersey convierta un parámetro, que el schema se cree: si el
+schema estuviera mal, los tests de DAO ya fallarían). No se escriben
+tests de concurrencia con threads compitiendo: son no deterministas (que pasen no prueba que no
 haya una race condition, y uno que falla de a ratos le quita confianza a toda la suite); la correctitud
 concurrente se garantiza por diseño, con constraints, locks y upserts.
 
-**Un test, un motivo de falla.** Cada test tiene tres bloques separados por una línea en blanco y
+**Un test, un motivo de falla.** En el backend, cada test tiene tres bloques separados por una línea en blanco y
 comentados (`// Arrange`, `// Act`, `// Assert`), y el Act es **una sola** llamada: la del método bajo
 prueba. Si la preparación o la verificación usaran otros métodos del código productivo, un bug en ellos
 haría fallar tests que no los prueban, con un mensaje que apunta al lugar equivocado.
@@ -514,6 +647,14 @@ haría fallar tests que no los prueban, con un mensaje que apunta al lugar equiv
   verifica consultando las tablas con SQL (`JdbcTestUtils.countRowsInTableWhere`, `queryForObject`): si el
   test de `create` verificara con `findById`, un bug en el mapeo de `findById` haría fallar el test de
   `create`.
+- **Frontend**: se renderiza el componente y se usa como lo haría una persona (encontrar un botón por su
+  texto o rol, hacer click, escribir), y se verifica lo que la pantalla muestra. La API se simula en el borde
+  HTTP, no reemplazando funciones propias: así el test también cubre el cliente HTTP y no se rompe al mover
+  código. Sin snapshots de pantallas enteras, que cambian con cualquier retoque y se aprueban sin leer. Va
+  primero lo que tiene lógica: validaciones, fechas y zonas horarias, estado en la URL, renovación de
+  los tokens y los estados de carga, error y vacío. Un test puede tener varias interacciones, si son los pasos de un mismo
+  comportamiento. Lo de no verificar la implementación vale igual: se comprueba lo que aparece en pantalla,
+  no qué función se llamó.
 
 **Se testea comportamiento, no implementación.** Un test verifica lo que el método le promete a quien lo
 llama: el valor que devuelve, la excepción que lanza, el estado que deja. **`Mockito.verify()` está
@@ -535,7 +676,7 @@ una operación procede se testea por su resultado o por la excepción que lanza.
 prohibida cualquier otra forma de capturar interacciones (`ArgumentCaptor`, `doAnswer` +
 `AtomicReference`/`AtomicBoolean`) o de inspeccionar la implementación con reflection.
 
-**Los dobles son mocks de Mockito y la clase bajo prueba es la productiva.** Nada de subclases, clases
+**En el backend, los dobles son mocks de Mockito y la clase bajo prueba es la productiva.** Nada de subclases, clases
 anónimas, stubs escritos a mano ni fakes in-memory, ni de la clase bajo prueba ni de sus colaboradores:
 reimplementar la clase bajo prueba hace que el test pruebe otra clase, y un doble escrito a mano es código
 extra que puede tener sus propios bugs y alejarse del contrato real. Un test armado así está mal desde la
@@ -564,8 +705,10 @@ tests y otra para producción.
 Cada línea es código para mantener y un lugar más donde puede haber un bug. Antes de agregar algo,
 preguntarse si resuelve un problema real y si el framework ya lo resuelve.
 
-- No se reimplementa lo que Spring ya provee: conversión de parámetros, validación, remember-me, acceso
-  al usuario en la vista, negociación de locale y de contenido.
+- No se reimplementa lo que Spring, Jersey o el framework del frontend ya proveen: conversión de parámetros,
+  validación, negociación de contenido, routing.
+- Una dependencia nueva del frontend se justifica por lo que ahorra: cada una agranda lo que descarga el
+  usuario.
 - Una clase de más de ~300 líneas o un método de más de ~30 se parten: cuestan leerse y casi siempre
   hacen más de una cosa. Helpers estáticos o DTOs sueltos dentro de un service suelen indicar una
   abstracción que falta, o código que sobra.
@@ -577,8 +720,8 @@ preguntarse si resuelve un problema real y si el framework ya lo resuelve.
   terminan divergiendo. Sin magic numbers, ni strings mágicos como contrato entre capas.
 - Sin código muerto (la historia queda en git) ni features a medias expuestas en la UI (estados
   inalcanzables, botones que no hacen nada).
-- Las respuestas son HTML por MVC: nada de endpoints que devuelvan un protocolo inventado dentro de un
-  string.
+- Nada de protocolos inventados: si HTTP ya tiene un verbo, un status o un header para algo, se usa ése, no un
+  `{"success": false}` dentro de un `200`.
 
 ## UX
 
@@ -601,12 +744,16 @@ preguntarse si resuelve un problema real y si el framework ya lo resuelve.
   pueden convivir dos versiones de una librería en módulos distintos (compila, pero falla en runtime).
 - Scopes declarados en el padre: `javax.servlet-api` → `provided` (lo aporta el container; incluirlo en
   el WAR genera conflictos de classloader); JUnit, Mockito y HSQLDB → `test` (no viajan en el WAR).
-- Un solo framework de test, JUnit 5: un test de JUnit 4 mezclado no falla, simplemente no corre (la
-  plataforma de JUnit 5 lo ignora sin el motor vintage).
+- `mvn package` es suficiente para todo: `frontend-maven-plugin` instala la versión de Node fijada en el POM,
+  compila el frontend minificado y corre sus tests, y uno que falla rompe el build. Nadie depende del Node de su
+  máquina, y el lockfile versionado hace que todos resuelvan las mismas dependencias.
+- Un solo framework de test en el backend, JUnit 5: un test de JUnit 4 mezclado no falla, simplemente no
+  corre (la plataforma de JUnit 5 lo ignora sin el motor vintage).
 - Cada módulo declara sólo lo que usa; sin properties duplicadas con nombres parecidos.
-- El repo contiene fuente, no resultados ni archivos personales: nada de `target/`, `.war`, archivos de
-  IDE (`.idea`, `.vscode`), datasets, PDFs ni planes de agente. Lo generado se reconstruye y sólo agrega
-  ruido y conflictos. El `.gitignore` cubre todo eso, incluidas las properties con secretos.
+- El repo contiene fuente, no resultados ni archivos personales: nada de `target/`, `.war`, `node_modules/`,
+  el build del frontend, archivos de IDE (`.idea`, `.vscode`), datasets, PDFs ni planes de agente. Lo
+  generado se reconstruye y sólo agrega ruido y conflictos. El `.gitignore` cubre todo eso, incluidas las
+  properties con secretos.
 
 ## Proceso de equipo
 
@@ -617,6 +764,6 @@ preguntarse si resuelve un problema real y si el framework ya lo resuelve.
 
 - `UserService.isPasswordEmpty` reconoce a los usuarios migrados de una versión anterior que quedaron con
   password vacío (su hash corresponde al string vacío; no es un chequeo de `null`), para dejarlos entrar y
-  pedirles que lo cambien: `TutorController` lo expone para que el listado de tutores muestre el modal de
-  "cambiá tu password". No es un chequeo general de "¿tiene password?" ni reemplaza la validación de
+  pedirles que lo cambien: la web se lo informa a la pantalla para que el listado de tutores muestre el modal
+  de "cambiá tu password". No es un chequeo general de "¿tiene password?" ni reemplaza la validación de
   credenciales.
