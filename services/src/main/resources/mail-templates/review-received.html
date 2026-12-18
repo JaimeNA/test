@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{email.review.received.title}">You received a new review</title>
+    <th:block th:replace="~{email-fragments :: emailStyles}"></th:block>
+</head>
+ 
+<body style="margin:0;padding:0;background-color:#f2f0ea;">
+ 
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f2f0ea;padding:24px 16px;">
+        <tr>
+        <td align="center">
+ 
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.06);border:1px solid #e4e1d7;">
+ 
+            <tr>
+            <td th:replace="~{email-fragments :: emailHeader}"></td>
+            </tr>
+ 
+            <tr>
+            <td style="padding:28px 24px 32px;font-family:Arial,Helvetica,sans-serif;color:#1f2a24;font-size:16px;line-height:1.55;">
+ 
+                <h1 class="heading-accent"
+                    th:text="#{email.review.received.heading(${recipientName})}">
+                    You have a new review
+                </h1>
+ 
+                <p th:text="#{email.review.received.intro(${reviewerName})}">
+                    A student left you a review.
+                </p>
+ 
+                <div class="info-box">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                        <tr>
+                            <td class="info-box-label" th:text="#{email.review.field.from}">From</td>
+                            <td class="info-box-value" align="right" th:text="${reviewerName}">Student name</td>
+                        </tr>
+                        <tr><td colspan="2"><hr class="info-divider"></td></tr>
+                        <tr>
+                            <td class="info-box-label" th:text="#{email.review.field.rating}">Rating</td>
+                            <td class="info-box-value" align="right"
+                                style="color:#1f3d34;font-size:18px;letter-spacing:2px;"
+                                th:attr="aria-label=#{email.review.rating.aria(${rating})}">
+                                <span th:text="${#strings.repeat('★', rating)}">★★★★</span><span style="color:#d8d5cb;" th:text="${#strings.repeat('★', 5 - rating)}">★</span>
+                            </td>
+                        </tr>
+                        <tr th:if="${comment != null and !#strings.isEmpty(comment)}">
+                            <td colspan="2"><hr class="info-divider"></td>
+                        </tr>
+                        <tr th:if="${comment != null and !#strings.isEmpty(comment)}">
+                            <td colspan="2">
+                                <div class="info-box-label" style="margin-bottom:8px;" th:text="#{email.review.field.comment}">Comment</div>
+                                <div class="info-box-value"
+                                     style="font-style:italic;line-height:1.55;border-left:3px solid #1f3d34;padding-left:12px;"
+                                     th:text="${comment}">
+                                    Great class, very clear explanations.
+                                </div>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+ 
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:28px;">
+                    <tr>
+                        <td align="center">
+                            <table role="presentation" cellpadding="0" cellspacing="0">
+                                <tr>
+                                    <td align="center" bgcolor="#1f3d34" style="background-color:#1f3d34;border-radius:8px;">
+                                        <a th:href="${reviewsUrl}"
+                                           class="cta-link"
+                                           style="display:inline-block;background-color:#1f3d34;color:#f2f0ea;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:700;font-family:Arial,Helvetica,sans-serif;font-size:15px;"
+                                           th:text="#{email.review.received.cta}">
+                                            Ver mis reseñas
+                                        </a>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+ 
+                <p style="color:#8a8578;font-size:13px;line-height:1.5;margin:24px 0 0;text-align:center;font-family:Arial,Helvetica,sans-serif;">
+                    <span th:text="#{email.welcome.altText}">¿Problemas con el botón?</span>
+                    <span th:text="#{email.welcome.copyLink}">Copiá y pegá este enlace en tu navegador:</span><br>
+                    <a th:href="${reviewsUrl}" th:text="${reviewsUrl}"
+                       style="color:#1f2a24;word-break:break-all;">https://pawserver.it.itba.edu.ar/paw-2026b-02/reviews</a>
+                </p>
+ 
+            </td>
+            </tr>
+ 
+            <tr>
+            <td th:replace="~{email-fragments :: manageNotifications}"></td>
+            </tr>
+ 
+            <tr>
+            <td th:replace="~{email-fragments :: emailFooter}"></td>
+            </tr>
+ 
+        </table>
+ 
+        </td>
+        </tr>
+    </table>
+ 
+</body>
+</html>

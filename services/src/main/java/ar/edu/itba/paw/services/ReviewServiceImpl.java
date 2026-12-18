@@ -17,6 +17,7 @@ import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
 import ar.edu.itba.paw.model.Review;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.NotificationCategory;
 import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReviewAlreadyExistsException;
 import ar.edu.itba.paw.model.exceptions.ReviewNotAllowedException;
@@ -31,6 +32,7 @@ public class ReviewServiceImpl implements ReviewService {
     private final ReviewDao reviewDao;
     private final ReservationService reservationService;
     private final UserService userService;
+    private final EmailService emailService;
     private final NotificationService notificationService;
 
     @Autowired
@@ -38,11 +40,13 @@ public class ReviewServiceImpl implements ReviewService {
             final ReviewDao reviewDao,
             @Lazy final ReservationService reservationService,
             final UserService userService,
+            final EmailService emailService,
             final NotificationService notificationService
     ) {
         this.reviewDao = reviewDao;
         this.reservationService = reservationService;
         this.userService = userService;
+        this.emailService = emailService;
         this.notificationService = notificationService;
     }
 
@@ -72,7 +76,12 @@ public class ReviewServiceImpl implements ReviewService {
         // A tutor id is the id of their user, and TutorService is not available here (it depends on this service).
         final User tutorUser = userService.findById(tutorId).orElseThrow(() -> new UserNotFoundException(tutorId));
         final User student = userService.findById(studentId).orElseThrow(() -> new UserNotFoundException(studentId));
-        notificationService.notifyReviewReceived(tutorUser, student);
+
+        // Notify the tutor that a review was received
+        if (tutorUser.wantsNotification(NotificationCategory.REVIEWS)) {
+            emailService.sendReviewReceivedEmail(tutorUser, student, rating, comment);
+            notificationService.notifyReviewReceived(tutorUser, student);
+        }
     }
 
     @Transactional(readOnly = true)

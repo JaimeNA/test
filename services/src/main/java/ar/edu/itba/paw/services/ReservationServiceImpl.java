@@ -133,8 +133,8 @@ public class ReservationServiceImpl implements ReservationService {
 
         if (tutor.getUser().wantsNotification(NotificationCategory.RESERVATIONS)) {
             emailService.sendReservationMadeTutorEmail(student, tutor.getUser(), reservation, goalOf(student, language));
+            notificationService.notifyReservationRequested(reservation);
         }
-        notificationService.notifyReservationRequested(reservation);
 
         return reservation;
     }

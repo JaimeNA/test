@@ -283,6 +283,27 @@ public class EmailServiceImpl implements EmailService {
         }
     }
 
+	@Async
+    @Override
+    public void sendReviewReceivedEmail(User tutor, User student, int rating, String comment) {
+        final Locale locale = localeOf(tutor);
+        final Context thymeleafContext = new Context(locale);
+        thymeleafContext.setVariable("recipientName", tutor.getName());
+        thymeleafContext.setVariable("reviewerName", student.getName());
+        thymeleafContext.setVariable("rating", rating);
+        thymeleafContext.setVariable("comment", comment);
+        thymeleafContext.setVariable("reviewsUrl", appLink("/classes?tab=TUTOR"));
+        thymeleafContext.setVariable("manageNotificationsUrl", appLink(NOTIFICATION_SETTINGS_PATH));
+
+        final String htmlBody = thymeleafTemplateEngine.process("review-received", thymeleafContext);
+        final String subject = messageSource.getMessage("email.review.received.title", null, locale);
+        try {
+            sendHtmlMessage(tutor.getEmail(), subject, htmlBody);
+        } catch (MessagingException e) {
+            LOGGER.error("Failed to send review received email to {}", tutor.getEmail(), e);
+        }
+    }
+
     /**
      * app.base-url may or may not end in "/": appended as is, a trailing one
      * makes "//verify-email", which Spring Security's firewall rejects with a 500.

@@ -81,4 +81,7 @@ public interface EmailService {
     void sendChangePasswordEmail(User user, String resetToken);
     
     void sendVerificationEmail(User user, String resetToken);
+
+	void sendReviewReceivedEmail(User tutor, User student, int rating, String comment);
+
 }
