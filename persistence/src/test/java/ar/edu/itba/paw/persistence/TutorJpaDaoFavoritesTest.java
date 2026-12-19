@@ -26,6 +26,7 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -144,7 +145,7 @@ class TutorJpaDaoFavoritesTest {
         insertFavorite(otherStudentId, othersFavoriteId);
 
         // Act
-        final PageDTO<Tutor> found = tutorDao.search(criteria(studentId).build());
+        final PageDTO<TutorMatchDTO> found = tutorDao.search(criteria(studentId).build());
 
         // Assert
         assertEquals(Collections.singletonList(favoriteId), idsOf(found));
@@ -175,7 +176,7 @@ class TutorJpaDaoFavoritesTest {
         insertFavorite(studentId, olderId);
 
         // Act
-        final PageDTO<Tutor> secondPage = tutorDao.search(criteria(studentId).page(2).pageSize(1).build());
+        final PageDTO<TutorMatchDTO> secondPage = tutorDao.search(criteria(studentId).page(2).pageSize(1).build());
 
         // Assert
         assertEquals(Collections.singletonList(olderId), idsOf(secondPage));
@@ -193,7 +194,7 @@ class TutorJpaDaoFavoritesTest {
         insertFavorite(studentId, germanId);
 
         // Act
-        final PageDTO<Tutor> found = tutorDao.search(
+        final PageDTO<TutorMatchDTO> found = tutorDao.search(
                 criteria(studentId).language(Language.EN).build());
 
         // Assert
@@ -210,7 +211,7 @@ class TutorJpaDaoFavoritesTest {
         insertFavorite(studentId, hiddenId);
 
         // Act
-        final PageDTO<Tutor> found = tutorDao.search(criteria(studentId).build());
+        final PageDTO<TutorMatchDTO> found = tutorDao.search(criteria(studentId).build());
 
         // Assert
         assertEquals(Collections.singletonList(publishedId), idsOf(found));
@@ -219,11 +220,11 @@ class TutorJpaDaoFavoritesTest {
     // ---- helpers ---------------------------------------------------------
 
     private static TutorSearchCriteriaDTO.Builder criteria(final long studentId) {
-        return TutorSearchCriteriaDTO.builder().favoritesOfUserId(studentId);
+        return TutorSearchCriteriaDTO.builder().favoritedByUserId(studentId);
     }
 
-    private static List<Long> idsOf(final PageDTO<Tutor> tutors) {
-        return tutors.getItems().stream().map(Tutor::getId).collect(Collectors.toList());
+    private static List<Long> idsOf(final PageDTO<TutorMatchDTO> tutors) {
+        return tutors.getItems().stream().map(match -> match.getTutor().getId()).collect(Collectors.toList());
     }
 
     private static User user(final long id) {

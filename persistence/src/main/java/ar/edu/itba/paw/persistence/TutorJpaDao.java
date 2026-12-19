@@ -31,7 +31,6 @@ import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.dto.PendingCertificateDTO;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
-import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
@@ -43,10 +42,10 @@ import ar.edu.itba.paw.model.WeeklyTimeRange;
  * transaction already loaded with the old values. Like the UPDATE statements
  * they replace, they do nothing for an unknown id.
  *
- * The search, its count and the recommendation stay in native SQL: they are
+ * The search and its count stay in native SQL: they are
  * the id step of the 1 + 1 (grouped, ordered by an aggregate or a computed
- * score, and bounded with LIMIT/OFFSET), built by {@link TutorSearchQuery} and
- * {@link TutorRecommendationQuery}. The full tutors are then loaded in JPQL.
+ * score, and bounded with LIMIT/OFFSET), built by {@link TutorSearchQuery} (with
+ * {@link TutorAffinityScore} when sorting by affinity). The full tutors are then loaded in JPQL.
  */
 @Repository
 public class TutorJpaDao implements TutorDao {
@@ -91,10 +90,10 @@ public class TutorJpaDao implements TutorDao {
     /**
      * The page of tutor ids first (grouped, ordered and bounded in SQL), only
      * then the full tutors: joining their languages earlier would multiply the
-     * rows and LIMIT would stop counting tutors.
+     * rows and LIMIT would stop counting tutors. The affinity column and the
+     * FROM follow it (see search).
      */
-    private static final String SEARCH_PAGE_IDS =
-            "SELECT p.tutor_id" + FROM_TUTOR_JOINS;
+    private static final String SEARCH_PAGE_IDS = "SELECT p.tutor_id";
 
     /**
      * The tutors of a page with their user, neighborhood and languages. An
@@ -268,7 +267,7 @@ public class TutorJpaDao implements TutorDao {
     }
 
     @Override
-    public PageDTO<Tutor> search(final TutorSearchCriteriaDTO criteria) {
+    public PageDTO<TutorMatchDTO> search(final TutorSearchCriteriaDTO criteria) {
         final TutorSearchQuery query = new TutorSearchQuery(criteria);
 
         // Total of tutors matching the filters, built from the same WHERE as the page
@@ -277,20 +276,27 @@ public class TutorJpaDao implements TutorDao {
 
         // 1 + 1 queries
 
-        // First query, get ids
-        final String idsSql = SEARCH_PAGE_IDS
+        // First query, get the ids with their affinity (null unless sorting by it)
+        final String idsSql = SEARCH_PAGE_IDS + ", " + query.affinityColumn()
+                + FROM_TUTOR_JOINS
                 + query.whereClause()
                 + " GROUP BY p.tutor_id, u.name, p.created_at"
                 + " ORDER BY " + query.orderBy()
                 + " LIMIT :limit OFFSET :offset";
 
         final List<?> rows = bind(em.createNativeQuery(idsSql), query.pageParams()).getResultList();
-        final List<Long> ids = rows.stream()
-                .map(id -> ((Number) id).longValue())
-                .collect(Collectors.toList());
+        final Map<Long, Integer> affinityById = new LinkedHashMap<>();
+        for (final Object row : rows) {
+            final Object[] columns = (Object[]) row;
+            final Number affinity = (Number) columns[1];
+            affinityById.put(((Number) columns[0]).longValue(), affinity == null ? null : affinity.intValue());
+        }
 
         // Second query, get the actual objects (an empty page yields no items)
-        return new PageDTO<>(findByIdsInOrder(ids), criteria.getPage(), criteria.getPageSize(), totalItems);
+        final List<TutorMatchDTO> matches = findByIdsInOrder(new ArrayList<>(affinityById.keySet())).stream()
+                .map(tutor -> new TutorMatchDTO(tutor, affinityById.get(tutor.getId())))
+                .collect(Collectors.toList());
+        return new PageDTO<>(matches, criteria.getPage(), criteria.getPageSize(), totalItems);
     }
 
     /**
@@ -363,24 +369,6 @@ public class TutorJpaDao implements TutorDao {
                 .setParameter("tutorId", tutorId)
                 .getResultList();
         return rules.stream().map(AvailabilityRule::toRange).collect(Collectors.toList());
-    }
-
-    @Override
-    public List<TutorMatchDTO> recommend(final TutorRecommendationCriteriaDTO criteria) {
-        final TutorRecommendationQuery query = new TutorRecommendationQuery(criteria);
-
-        // 1 + 1 queries, as in search: the ranked ids with their affinity first...
-        final List<?> rows = bind(em.createNativeQuery(query.sql()), query.params()).getResultList();
-        final Map<Long, Integer> affinityById = new LinkedHashMap<>();
-        for (final Object row : rows) {
-            final Object[] columns = (Object[]) row;
-            affinityById.put(((Number) columns[0]).longValue(), ((Number) columns[1]).intValue());
-        }
-
-        // ...then the full tutors, in that same order.
-        return findByIdsInOrder(new ArrayList<>(affinityById.keySet())).stream()
-                .map(tutor -> new TutorMatchDTO(tutor, affinityById.get(tutor.getId())))
-                .collect(Collectors.toList());
     }
 
     /**
