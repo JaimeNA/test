@@ -1,57 +1,76 @@
 package ar.edu.itba.paw.webapp.controller;
- 
-import java.net.URI;
+
 import java.util.List;
 import java.util.stream.Collectors;
- 
+
+import javax.validation.Valid;
 import javax.ws.rs.BeanParam;
-import javax.ws.rs.Consumes;
 import javax.ws.rs.DELETE;
 import javax.ws.rs.GET;
-import javax.ws.rs.POST;
 import javax.ws.rs.Path;
 import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.core.GenericEntity;
-import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
-import javax.ws.rs.core.Response.Status;
-import javax.ws.rs.core.SecurityContext;
 import javax.ws.rs.core.UriInfo;
- 
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
- 
+
 import ar.edu.itba.paw.model.Tutor;
-import ar.edu.itba.paw.model.dto.TutorDTO;
+import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.services.TutorService;
- 
-@Path("tutors")
+import ar.edu.itba.paw.webapp.form.TutorSearchForm;
+import ar.edu.itba.paw.webapp.representation.ApiMediaTypes;
+import ar.edu.itba.paw.webapp.representation.ApiPaths;
+import ar.edu.itba.paw.webapp.representation.TutorRepresentation;
+import ar.edu.itba.paw.webapp.representation.TutorSummaryRepresentation;
+
+// TODO(cache): ETag + Vary (Accept, Accept-Language) once the API agrees how a tutor's version is computed.
+@Path(ApiPaths.TUTORS)
 @Component
 public class TutorController {
- 
+
+    private final TutorService tutorService;
+
     @Autowired
-    private TutorService ts;
- 
-    @GET
-    @Path("/{id}")
-    @Produces(value = { MediaType.APPLICATION_JSON, })
-    public Response getById(@PathParam("id") final long id) {
-        final Tutor tutor = ts.getById(id);
-        if (tutor != null) {
-            return Response.ok(TutorDTO.fromTutor(tutor)).build();
-        } else {
-            return Response.status(Status.NOT_FOUND).build();
-        }
+    public TutorController(final TutorService tutorService) {
+        this.tutorService = tutorService;
     }
- 
+
+    /**
+     * The search: filters, favorites, suggestions and, sorted by affinity, the
+     * search assistant. A page past the last one is an empty list.
+     */
+    // TODO(auth): favoritedBy and suggestedFor are a user's own lists: only that user may ask for them,
+    // with @PreAuthorize once the JWT principal exists.
+    @GET
+    @Produces(ApiMediaTypes.TUTOR_SUMMARY)
+    public Response search(@Valid @BeanParam final TutorSearchForm form, @Context final UriInfo uriInfo) {
+        final PageDTO<TutorMatchDTO> page = tutorService.search(form.toCriteria());
+        final List<TutorSummaryRepresentation> tutors = page.getItems().stream()
+                .map(match -> TutorSummaryRepresentation.of(uriInfo, match))
+                .collect(Collectors.toList());
+        return Pagination.ok(uriInfo, page, new GenericEntity<List<TutorSummaryRepresentation>>(tutors) { })
+                .build();
+    }
+
+    // TODO(auth): pass the authenticated user (null is a visitor) so the tutor and the admins see a paused profile.
+    @GET
+    @Path("{id}")
+    @Produces(ApiMediaTypes.TUTOR)
+    public Response getById(@PathParam("id") final long id, @Context final UriInfo uriInfo) {
+        final Tutor tutor = tutorService.getVisibleById(id, null);
+        return Response.ok(TutorRepresentation.of(uriInfo, tutor)).build();
+    }
+
+    // TODO(tutors): soft delete with its rules (see the tutors REST plan); admin only (WebAuthConfig).
     @DELETE
-    @Path("/{id}")
-    @Produces(value = { MediaType.APPLICATION_JSON, })
+    @Path("{id}")
     public Response deleteById(@PathParam("id") final long id) {
-        ts.delete(id);
+        tutorService.delete(id);
         return Response.noContent().build();
     }
- 
 }

@@ -95,6 +95,9 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
                 .antMatchers("/admin", "/admin/**").hasRole(Role.ADMIN.name())
                 .mvcMatchers(HttpMethod.POST, "/tutors/{id}/delete", "/tutors/{id}/reviews/{reviewId}/delete").hasRole(Role.ADMIN.name())
                 .antMatchers(HttpMethod.POST, "/notifications/*/open", "/notifications/read-all").access(VERIFIED)
+                // TODO(auth): the API rules move to the stateless JWT chain, closed by default (denyAll).
+                .antMatchers(HttpMethod.GET, "/api/tutors", "/api/tutors/*").permitAll()
+                .antMatchers(HttpMethod.DELETE, "/api/tutors/*").hasRole(Role.ADMIN.name())
                 .anyRequest().access(VERIFIED)
             .and().formLogin()
                 .loginPage("/login")
