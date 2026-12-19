@@ -1,155 +1,105 @@
 package ar.edu.itba.paw.webapp.config;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
-import java.util.concurrent.TimeUnit;
-
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Bean;
-import org.springframework.core.io.Resource;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.ComponentScan;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.annotation.web.builders.WebSecurity;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
+import org.springframework.security.config.annotation.method.configuration.EnableGlobalMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.builders.WebSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityConfigurerAdapter;
-import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.DefaultRedirectStrategy;
-import org.springframework.security.web.RedirectStrategy;
-import org.springframework.security.web.access.AccessDeniedHandler;
-import org.springframework.security.web.access.AccessDeniedHandlerImpl;
-import org.springframework.security.web.access.RequestMatcherDelegatingAccessDeniedHandler;
-import org.springframework.security.web.util.matcher.RequestMatcher;
-import org.springframework.util.StreamUtils;
+import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 
-import ar.edu.itba.paw.model.Role;
-import ar.edu.itba.paw.webapp.auth.PawUserDetails;
+import ar.edu.itba.paw.webapp.auth.JwtService;
+import ar.edu.itba.paw.webapp.auth.ApiAuthenticationEntryPoint;
+import ar.edu.itba.paw.webapp.auth.ApiAccessDeniedHandler;
+import ar.edu.itba.paw.webapp.auth.PawUserDetailsService;
+import ar.edu.itba.paw.webapp.auth.BearerTokenFilter;
+import ar.edu.itba.paw.webapp.auth.TokenIssuingBasicFilter;
 
+/**
+ * Every access decision lives here (rules per URL and verb) or in PawPermissionEvaluator
+ * (ownership of a concrete resource). Nothing else checks access.
+ */
 @Configuration
-@EnableWebSecurity
 @ComponentScan("ar.edu.itba.paw.webapp.auth")
-@Import(MethodSecurityConfig.class)
-public class WebAuthConfig extends WebSecurityConfigurerAdapter  {
+@EnableWebSecurity
+@EnableGlobalMethodSecurity(prePostEnabled = true, proxyTargetClass = true) // resources are classes, not interfaces
+public class WebAuthConfig extends WebSecurityConfigurerAdapter {
 
-    // Untracked file (see .gitignore): a key in the repo would let anyone
-    // forge remember-me tokens.
-    @Value("classpath:rememberme.key")
-    private Resource rememberMeKey;
+    private static final String API_PATTERN = "/api/**";
+    private static final String API_ROOT = "/api";
+
+    private final PawUserDetailsService userDetailsService;
+    private final JwtService jwtService;
+    private final ApiAuthenticationEntryPoint entryPoint;
+    private final ApiAccessDeniedHandler accessDeniedHandler;
 
     @Autowired
-    private UserDetailsService userDetailsService;
-
-    /**
-     * Signed in with a verified email. An unverified account only carries
-     * {@link PawUserDetails#UNVERIFIED}, so the role rules already leave it
-     * out; this is the rule for what any verified account can do.
-     */
-    private static final String VERIFIED =
-            "isAuthenticated() and !hasRole('" + PawUserDetails.UNVERIFIED + "')";
-
-    private static final String NOT_VERIFIED_PAGE = "/not-verified";
-
-    @Override
-    protected void configure(final HttpSecurity http) throws Exception {
-        http.userDetailsService(userDetailsService)
-            .sessionManagement()
-                .invalidSessionUrl("/login")
-            .and().authorizeRequests()
-                // Public for everyone, verified or not, signed in or not.
-                .antMatchers(HttpMethod.GET,
-                    "/",
-                    "/assistant",
-                    "/tutors/**",
-                    "/images/**",
-                    "/verification-status",
-                    "/verify-email").permitAll()
-                .antMatchers("/400", "/403", "/404", "/405", "/500").permitAll()
-                .antMatchers(
-                    "/login",
-                    "/register",
-                    "/forgot-password",
-                    "/reset-password"
-                    ).anonymous()
-                // Verified or not: a verified account that resends is logged out
-                // by GlobalExceptionHandler, so that page can't be a 403.
-                .antMatchers(NOT_VERIFIED_PAGE, "/send-verification-email").authenticated()
-                .antMatchers(HttpMethod.GET, "/classes").access(VERIFIED)
-                .antMatchers(HttpMethod.GET, "/calendar", "/calendar/month").access(VERIFIED)
-                // No method filter: the GET form and its POST share the rule.
-                .antMatchers("/new-tutor").access(VERIFIED)
-                // The caller's own profile: no id in the URL, so being a tutor is the whole rule.
-                .antMatchers("/tutor/profile/**").hasRole(Role.TUTOR.name())
-                .antMatchers(HttpMethod.POST, "/tutors/*/favorite", "/tutors/*/unfavorite").access(VERIFIED)
-                // Admin-only, here and not in the controllers so every access rule is in one place.
-                // The /tutors/** permitAll above is GET only, so it does not cover these POSTs.
-                // mvcMatchers, not antMatchers: it matches like the handler mapping, so a trailing slash
-                // (/tutors/5/delete/) cannot slip past to the weaker anyRequest() rule.
-                .antMatchers("/admin", "/admin/**").hasRole(Role.ADMIN.name())
-                .mvcMatchers(HttpMethod.POST, "/tutors/{id}/delete", "/tutors/{id}/reviews/{reviewId}/delete").hasRole(Role.ADMIN.name())
-                .antMatchers(HttpMethod.POST, "/notifications/*/open", "/notifications/read-all").access(VERIFIED)
-                .anyRequest().access(VERIFIED)
-            .and().formLogin()
-                .loginPage("/login")
-                .usernameParameter("email")
-                .passwordParameter("password")
-                .defaultSuccessUrl("/", false)
-            .and().rememberMe()
-                .rememberMeParameter("rememberMe")
-                .userDetailsService(userDetailsService)
-                .key(readRememberMeKey())
-                .tokenValiditySeconds((int) TimeUnit.DAYS.toSeconds(15))
-            .and().logout()
-                .logoutUrl("/logout")
-                // "?logout" (not plain "/login") so login.jsp's
-                // param.logout check has something to find: login.jsp
-                // already had a ready success banner that this URL never
-                // triggered.
-                .logoutSuccessUrl("/login?logout")
-            .and().exceptionHandling()
-                .accessDeniedHandler(accessDeniedHandler())
-            .and().csrf().disable();
+    public WebAuthConfig(PawUserDetailsService userDetailsService,
+                         JwtService jwtService,
+                         ApiAuthenticationEntryPoint entryPoint,
+                         ApiAccessDeniedHandler accessDeniedHandler) {
+        this.userDetailsService = userDetailsService;
+        this.jwtService = jwtService;
+        this.entryPoint = entryPoint;
+        this.accessDeniedHandler = accessDeniedHandler;
     }
 
     /**
-     * An unverified account is denied everything but its own pages: instead of
-     * a 403 it gets the page that says why and lets it resend the email.
-     * {@code isUserInRole} reads the same Authentication the rules above did.
+     * Static on purpose: the services also inject this encoder, and a non-static @Bean here would
+     * make this class a dependency of the services it depends on (circular reference).
      */
-    private static AccessDeniedHandler accessDeniedHandler() {
-        final AccessDeniedHandlerImpl forbidden = new AccessDeniedHandlerImpl();
-        forbidden.setErrorPage("/403");
-
-        final RedirectStrategy redirectStrategy = new DefaultRedirectStrategy();
-        final LinkedHashMap<RequestMatcher, AccessDeniedHandler> handlers = new LinkedHashMap<>();
-        handlers.put(request -> request.isUserInRole(PawUserDetails.UNVERIFIED),
-                (request, response, e) -> redirectStrategy.sendRedirect(request, response, NOT_VERIFIED_PAGE));
-
-        return new RequestMatcherDelegatingAccessDeniedHandler(handlers, forbidden);
-    }
-
-    private String readRememberMeKey() {
-        try (InputStream in = rememberMeKey.getInputStream()) {
-            return StreamUtils.copyToString(in, StandardCharsets.UTF_8).trim();
-        } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read remember-me key from " + rememberMeKey.getDescription(), e);
-        }
-    }
-
-    @Override
-    public void configure(final WebSecurity web) throws Exception {
-        web.ignoring().antMatchers("/assets/**");
-    }
-
     @Bean
-    static public PasswordEncoder passwordEncoder() {
+    public static PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    @Override
+    protected void configure(AuthenticationManagerBuilder auth) {
+        final DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
+        provider.setUserDetailsService(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder());
+        auth.authenticationProvider(provider);
+    }
+
+    /** SPA files (everything outside /api) skip the filter chain entirely. */
+    @Override
+    public void configure(WebSecurity web) {
+        web.ignoring().requestMatchers(new NegatedRequestMatcher(new AntPathRequestMatcher(API_PATTERN)));
+    }
+
+    @Override
+    protected void configure(HttpSecurity http) throws Exception {
+        http
+            .csrf().disable() // safe only because tokens never travel in cookies
+            .sessionManagement().sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+            .and()
+            .exceptionHandling()
+                .authenticationEntryPoint(entryPoint)
+                .accessDeniedHandler(accessDeniedHandler)
+            .and()
+            // No httpBasic(): our own subclass takes its place in the chain.
+            .addFilterAt(new TokenIssuingBasicFilter(authenticationManager(), entryPoint, jwtService),
+                    BasicAuthenticationFilter.class)
+            .addFilterBefore(new BearerTokenFilter(jwtService, userDetailsService, entryPoint),
+                    BasicAuthenticationFilter.class)
+            .authorizeRequests()
+                // API root: public, and the request where the SPA sends its Basic credentials.
+                .antMatchers(HttpMethod.GET, API_ROOT).permitAll()
+                // EXAMPLES: replace with one explicit rule per endpoint and verb of your contract.
+                .antMatchers(HttpMethod.POST, "/api/users").permitAll()
+                .antMatchers(HttpMethod.GET, "/api/tutors", "/api/tutors/*").permitAll()
+                // The default is closed: whatever no rule covers (including a trailing slash) is rejected.
+                .antMatchers(API_PATTERN).denyAll();
     }
 }

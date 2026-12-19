@@ -22,15 +22,41 @@ public class PawUserDetails extends org.springframework.security.core.userdetail
      */
     public static final String UNVERIFIED = "UNVERIFIED";
 
-    private final User user;
+    // Spring requires a non-null password; principals rebuilt from a token have none.
+    private static final String NO_PASSWORD = "";
+
+    private final long id;
+
+    /**
+     * Copy of the stored hash. Spring's User erases its own password once the authentication
+     * succeeds (CredentialsContainer), and the refresh token fingerprint is computed after that.
+     * Null when the principal comes from an access token.
+     */
+    private final String passwordHash;
 
     public PawUserDetails(final User user) {
-        super(user.getEmail(), user.getPassword(), buildAuthorities(user));
-        this.user = user;
+        super(String.valueOf(user.getUserId()), user.getPassword(), buildAuthorities(user));
+        this.id = user.getUserId();
+        this.passwordHash = user.getPassword();
     }
 
-    public User getUser() {
-        return user;
+    private PawUserDetails(final long id, final Collection<? extends GrantedAuthority> authorities) {
+        super(String.valueOf(id), NO_PASSWORD, authorities);
+        this.id = id;
+        this.passwordHash = null;
+    }
+    
+    /** Access token: the id and the authorities travel in the claims, so no database access. */
+    public static PawUserDetails fromToken(final long id, final Collection<? extends GrantedAuthority> authorities) {
+        return new PawUserDetails(id, authorities);
+    }
+
+    public long getId() {
+        return id;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
     }
 
     private static Collection<? extends GrantedAuthority> buildAuthorities(final User user) {
