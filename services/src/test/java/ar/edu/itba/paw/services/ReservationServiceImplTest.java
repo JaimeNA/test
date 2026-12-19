@@ -28,6 +28,7 @@ import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.ReservationUpdateDTO;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationRejection;
@@ -37,6 +38,7 @@ import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
+import ar.edu.itba.paw.model.exceptions.InvalidReservationTransitionException;
 import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
@@ -844,7 +846,7 @@ class ReservationServiceImplTest {
      * already gone.
      */
     @Test
-    void confirmReservationThrowsWhenTheRowIsNoLongerPendingAtConfirmTime() {
+    void updateThrowsWhenTheRowIsNoLongerPendingAtConfirmTime() {
         // Arrange
         final Reservation pending = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.PENDING);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pending));
@@ -852,22 +854,98 @@ class ReservationServiceImplTest {
 
         // Act
         final ReservationNotFoundException thrown = assertThrows(ReservationNotFoundException.class,
-                () -> reservationService.confirmReservation(RESERVATION_ID));
+                () -> reservationService.update(RESERVATION_ID, ReservationUpdateDTO.of(ReservationState.CONFIRMED, false, null)));
 
         // Assert
         assertEquals(RESERVATION_ID, thrown.getReservationId());
     }
 
     @Test
-    void updateClassInfoThrowsWhenTheReservationDoesNotExist() {
+    void updateWithStatusAndInfoThrowsWhenConfirmFails() {
+        // Arrange
+        final Reservation pending = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.PENDING);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pending));
+        when(reservationDao.confirm(pending)).thenReturn(0);
+
+        // Act
+        final ReservationNotFoundException thrown = assertThrows(ReservationNotFoundException.class,
+                () -> reservationService.update(RESERVATION_ID,
+                        ReservationUpdateDTO.of(ReservationState.CONFIRMED, true, "https://meet.google.com/xyz-abcd-efg")));
+
+        // Assert
+        assertEquals(RESERVATION_ID, thrown.getReservationId());
+    }
+
+    @Test
+    void updateThrowsWhenTheReservationDoesNotExist() {
         // Arrange
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.empty());
 
         // Act
         final ReservationNotFoundException thrown = assertThrows(ReservationNotFoundException.class,
-                () -> reservationService.updateClassInfo(RESERVATION_ID, "https://meet.google.com/xyz-abcd-efg"));
+                () -> reservationService.update(RESERVATION_ID,
+                        ReservationUpdateDTO.of(null, true, "https://meet.google.com/xyz-abcd-efg")));
 
         // Assert
         assertEquals(RESERVATION_ID, thrown.getReservationId());
+    }
+
+    @Test
+    void updateConfirmsAPendingReservation() {
+        // Arrange
+        final Reservation pending = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.PENDING);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pending));
+        when(reservationDao.confirm(pending)).thenReturn(1);
+
+        // Act
+        final Reservation result = reservationService.update(RESERVATION_ID,
+                ReservationUpdateDTO.of(ReservationState.CONFIRMED, false, null));
+
+        // Assert
+        assertEquals(RESERVATION_ID, result.getReservationId());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ReservationState.class, names = "CONFIRMED", mode = EnumSource.Mode.EXCLUDE)
+    void updateToAnyStatusOtherThanConfirmedIsRefused(final ReservationState target) {
+        // Arrange
+        final Reservation pending = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.PENDING);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pending));
+
+        // Act
+        final InvalidReservationTransitionException thrown = assertThrows(InvalidReservationTransitionException.class,
+                () -> reservationService.update(RESERVATION_ID, ReservationUpdateDTO.of(target, false, null)));
+
+        // Assert
+        assertEquals(target, thrown.getTarget());
+        assertEquals(RESERVATION_ID, thrown.getReservationId());
+    }
+
+    @Test
+    void updateConfirmingAPendingReservationThatAlreadyStartedIsRefused() {
+        // Arrange
+        final Reservation started = reservationEnding(OffsetDateTime.now().plusMinutes(59), ReservationState.PENDING);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(started));
+
+        // Act
+        final ReservationAlreadyPastException thrown = assertThrows(ReservationAlreadyPastException.class,
+                () -> reservationService.update(RESERVATION_ID, ReservationUpdateDTO.of(ReservationState.CONFIRMED, false, null)));
+
+        // Assert
+        assertEquals(RESERVATION_ID, thrown.getReservationId());
+    }
+
+    @Test
+    void updateConfirmingAnAlreadyConfirmedReservationIsANoOp() {
+        // Arrange
+        final Reservation confirmed = reservationEnding(OffsetDateTime.now().minusMinutes(30), ReservationState.CONFIRMED);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(confirmed));
+
+        // Act
+        final Reservation result = reservationService.update(RESERVATION_ID,
+                ReservationUpdateDTO.of(ReservationState.CONFIRMED, false, null));
+
+        // Assert
+        assertEquals(RESERVATION_ID, result.getReservationId());
     }
 }

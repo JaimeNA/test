@@ -10,6 +10,7 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.ReservationUpdateDTO;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.Tutor;
@@ -144,19 +145,18 @@ public interface ReservationService {
     Reservation cancelByStudent(long reservationId);
 
     /**
-     * Confirms a pending reservation. Notifies the student by email, with the
-     * tutor's contact details, only the first time it is confirmed.
+     * Applies the requested changes to a reservation atomically: confirming it
+     * (which notifies the student by email, with the tutor's contact details,
+     * only the first time) and/or editing the tutor's class information.
      *
-     * @throws ar.edu.itba.paw.model.exceptions.ReservationNotFoundException if the reservation is no longer
-     *         pending (it was cancelled or expired meanwhile).
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationNotFoundException if it does not exist, or is no
+     *         longer pending when it gets confirmed (cancelled or expired meanwhile).
+     * @throws ar.edu.itba.paw.model.exceptions.InvalidReservationTransitionException if the requested status
+     *         is anything other than CONFIRMED.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException if a pending reservation that
+     *         already started is asked to be confirmed.
      */
-    Reservation confirmReservation(long reservationId);
-
-    /**
-     * Updates the tutor-editable class information (address or meeting link)
-     * of a reservation.
-     */
-    Reservation updateClassInfo(long reservationId, String classInfo);
+    Reservation update(long reservationId, ReservationUpdateDTO changes);
 
     /** Whether the student has at least one CONFIRMED, already-ended class with this tutor. */
     boolean hasCompletedClassWith(long studentId, long tutorId);

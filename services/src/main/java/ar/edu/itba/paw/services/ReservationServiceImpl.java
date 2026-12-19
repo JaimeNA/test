@@ -24,6 +24,7 @@ import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationCategory;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.ReservationUpdateDTO;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.CalendarRole;
@@ -32,6 +33,7 @@ import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyGrid;
+import ar.edu.itba.paw.model.exceptions.InvalidReservationTransitionException;
 import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
@@ -517,38 +519,45 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Transactional
     @Override
-    public Reservation confirmReservation(final long reservationId) {
+    public Reservation update(final long reservationId, final ReservationUpdateDTO changes) {
         final Reservation reservation = getById(reservationId);
-        if (reservation.getState() != ReservationState.CONFIRMED) {
-            // A concurrent cancel or the stale-PENDING sweep can remove or
-            // change this row between the caller's read and this write: a 0-row
-            // update means there is nothing left to confirm, so nothing gets
-            // recorded and no email goes out for it.
-            if (reservationDao.confirm(reservation) == 0) {
-                throw new ReservationNotFoundException(reservation.getReservationId());
+        if (changes.getStatus() != null) {
+            if (changes.getStatus() != ReservationState.CONFIRMED) {
+                throw new InvalidReservationTransitionException(reservationId, changes.getStatus());
             }
-            reservationDao.recordClass(reservation);
-            LOGGER.info("Reservation confirmed: id={}", reservation.getReservationId());
-
-            // Notify the student only on initial confirmation, with the
-            // tutor's contact details so they can coordinate the class.
-            if (reservation.getStudent().wantsNotification(NotificationCategory.RESERVATIONS)) {
-                emailService.sendReservationConfirmedStudentEmail(
-                        reservation.getStudent(), reservation.getTutor().getUser(), reservation);
-            }
-            notificationService.notifyReservationConfirmed(reservation);
+            confirm(reservation);
         }
-
+        if (changes.isClassInfoChanged()) {
+            reservationDao.updateClassInfo(reservation, changes.getClassInfo());
+            LOGGER.info("Reservation class info updated: id={}", reservation.getReservationId());
+        }
         return reservation;
     }
 
-    @Transactional
-    @Override
-    public Reservation updateClassInfo(final long reservationId, final String classInfo) {
-        final Reservation reservation = getById(reservationId);
-        reservationDao.updateClassInfo(reservation, classInfo);
-        LOGGER.info("Reservation class info updated: id={}", reservation.getReservationId());
-        return reservation;
+    private void confirm(final Reservation reservation) {
+        if (reservation.getState() == ReservationState.CONFIRMED) {
+            return;
+        }
+        if (reservation.getTimeStart().isBefore(OffsetDateTime.now())) {
+            throw new ReservationAlreadyPastException(reservation.getReservationId());
+        }
+        // A concurrent cancel or the stale-PENDING sweep can remove or
+        // change this row between the caller's read and this write: a 0-row
+        // update means there is nothing left to confirm, so nothing gets
+        // recorded and no email goes out for it.
+        if (reservationDao.confirm(reservation) == 0) {
+            throw new ReservationNotFoundException(reservation.getReservationId());
+        }
+        reservationDao.recordClass(reservation);
+        LOGGER.info("Reservation confirmed: id={}", reservation.getReservationId());
+
+        // Notify the student only on initial confirmation, with the
+        // tutor's contact details so they can coordinate the class.
+        if (reservation.getStudent().wantsNotification(NotificationCategory.RESERVATIONS)) {
+            emailService.sendReservationConfirmedStudentEmail(
+                    reservation.getStudent(), reservation.getTutor().getUser(), reservation);
+        }
+        notificationService.notifyReservationConfirmed(reservation);
     }
 
     @Transactional(readOnly = true)
