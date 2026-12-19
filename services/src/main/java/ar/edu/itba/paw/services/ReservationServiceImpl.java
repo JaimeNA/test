@@ -192,6 +192,12 @@ public class ReservationServiceImpl implements ReservationService {
         }
     }
 
+    @Transactional
+    @Override
+    public void lockTutorForBooking(final Tutor tutor) {
+        reservationDao.lockForBooking(tutor);
+    }
+
     private boolean overlapsWeeklyReservation(final Tutor tutor, final OffsetDateTime timeStart,
                                               final OffsetDateTime timeEnd) {
         final ZonedDateTime startInUtc = timeStart.atZoneSameInstant(ZoneOffset.UTC);
