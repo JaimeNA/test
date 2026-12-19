@@ -70,6 +70,7 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter {
         provider.setUserDetailsService(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder());
         auth.authenticationProvider(provider);
+        auth.eraseCredentials(false);
     }
 
     /** SPA files (everything outside /api) skip the filter chain entirely. */
