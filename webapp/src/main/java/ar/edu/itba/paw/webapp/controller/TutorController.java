@@ -24,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
  
 import ar.edu.itba.paw.model.Tutor;
+import ar.edu.itba.paw.model.dto.TutorDTO;
 import ar.edu.itba.paw.services.TutorService;
  
 @Path("tutors")
@@ -39,7 +40,7 @@ public class TutorController {
     public Response getById(@PathParam("id") final long id) {
         final Tutor tutor = ts.getById(id);
         if (tutor != null) {
-            return Response.ok(tutor).build();
+            return Response.ok(TutorDTO.fromTutor(tutor)).build();
         } else {
             return Response.status(Status.NOT_FOUND).build();
         }
