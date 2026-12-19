@@ -74,9 +74,9 @@ public class ViewerLocaleContextResolver extends AcceptHeaderLocaleResolver impl
      */
     private static Optional<User> sessionUser() {
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication != null && authentication.getPrincipal() instanceof PawUserDetails) {
-            return Optional.of(((PawUserDetails) authentication.getPrincipal()).getUser());
-        }
+        // if (authentication != null && authentication.getPrincipal() instanceof PawUserDetails) {
+        //     return Optional.of(((PawUserDetails) authentication.getPrincipal()).getUser());
+        // }
         return Optional.empty();
     }
 }

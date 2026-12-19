@@ -15,11 +15,18 @@ public class PawUserDetailsService implements UserDetailsService {
     @Autowired
     private UserService userService;
 
+    /** Login with email. */
     @Override
-    public UserDetails loadUserByUsername(final String email) throws UsernameNotFoundException {
-        final User user = userService.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
+    public UserDetails loadUserByUsername(String email) {
+        return userService.findByEmail(email)
+                .map(PawUserDetails::new)
+                .orElseThrow(() -> new UsernameNotFoundException("unknown user"));
+    }
 
-        return new PawUserDetails(user);
+    /** Refresh tokens carry the id. */
+    public PawUserDetails loadById(long id) {
+        return userService.findById(id)
+                .map(PawUserDetails::new)
+                .orElseThrow(() -> new UsernameNotFoundException("unknown user"));
     }
 }
