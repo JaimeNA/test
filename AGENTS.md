@@ -6,9 +6,11 @@ que no esté escrito acá se pueda resolver razonando desde esa responsabilidad.
 concretas que aparecen en cada sección se derivan de su razón: si en un caso puntual la razón no aplica,
 la consecuencia tampoco.
 
-Es el único archivo de contexto para agentes del repositorio; no se mantienen copias por herramienta. Se
-mantiene corto y atemporal: arquitectura, criterios y decisiones técnicas, no árboles de archivos, schema
-de la base ni lógica de producto. Si una decisión técnica cambia, se actualiza en el mismo commit.
+Es el único archivo de contexto para agentes del repositorio; no se mantienen copias por herramienta.
+`frontend/AGENTS.md` lo genera Next y sólo describe esa versión de Next: no es una regla del proyecto, y ante una
+diferencia manda este. Se mantiene corto y atemporal: arquitectura, criterios y decisiones técnicas, no
+árboles de archivos, schema de la base ni lógica de producto. Si una decisión técnica cambia, se actualiza en el
+mismo commit.
 
 ## Principios generales
 
@@ -92,7 +94,8 @@ estudiante y tutor a la vez.
 - **Java 21**, arquitectura en capas según **DDD**, inyección de dependencias con **Spring**.
 - API: **REST** con **Jersey** (JAX-RS), cuyos recursos son beans de Spring, y **Spring Security**.
 - Frontend: una **single page application** en **React** con **TypeScript**, en su propio módulo, que sólo habla
-  con esa API. Se compila con **Vite** y se testea con **Vitest**.
+  con esa API. Se arma con **Next.js** como export estático (`output: "export"`), con estilos en **Tailwind**, y
+  se testea con **Vitest**.
 - Persistencia: **JPA/Hibernate** sobre **PostgreSQL**. **Thymeleaf** sólo para los templates de mail.
 - Build: **Maven** multi-módulo. `mvn clean package` compila también el frontend y produce un único WAR que,
   deployado contra una base vacía con permisos, crea sus tablas y funciona.
@@ -102,7 +105,8 @@ con `jersey-spring5`): desde la 3 usa `jakarta.*`, que no se integra con el rest
 
 El stack es una decisión fija: no se introducen frameworks alternativos (Spring Boot, vistas renderizadas en
 el servidor) sin una decisión explícita del equipo, porque todas las convenciones de este documento
-lo asumen.
+lo asumen. Next se usa sólo para generar archivos estáticos: en producción no corre ningún servidor de Node, y
+nada se renderiza en el servidor por request.
 
 Hay capacidades transversales que todo cambio tiene que preservar, cada una explicada en su sección:
 niveles de acceso por roles, la app entera en dos idiomas, logging por niveles, mails transaccionales en
@@ -148,7 +152,7 @@ frontend                    → ninguno: conoce la API por HTTP
   configuración (incluida la de seguridad).
 - `frontend`: la SPA. Su build se empaqueta en el WAR, así hay un solo artefacto para deployar y la API y la
   SPA comparten origen (no hace falta CORS). `webapp` lo declara con scope `provided`: así Maven lo compila
-  primero, pero no mete su artefacto como una librería más del WAR; lo que se copia es el build.
+  primero, pero no mete su artefacto como una librería más del WAR; lo que se copia es el build (`out/`).
 
 Cada capa compila sólo contra los **contratos** de la de abajo; la implementación entra con scope
 `runtime`, para que Spring la encuentre al arrancar sin que ningún código pueda depender de ella. Así la
@@ -270,11 +274,12 @@ Al usuario actual lo resuelve un único componente de la web, que lee el princip
 
 Cada respuesta declara su política: sin una, el browser inventa la suya a partir de la fecha del archivo.
 
-- **Incondicional, para lo que nunca cambia en su URL.** Los assets del build llevan un hash del contenido en
-  el nombre, así que se sirven con un `max-age` de un año e `immutable`: una versión nueva tiene otro nombre
-  (cache busting). Una imagen también, porque una foto nueva es otro id.
-- **`index.html` siempre se revalida** (`no-cache`): es el que nombra a los assets vigentes, y cacheado
-  dejaría al usuario en una versión vieja, pidiendo archivos que el deploy ya borró.
+- **Incondicional, para lo que nunca cambia en su URL.** Los assets del build (`/_next/static/`) llevan un hash
+  del contenido en el nombre, así que se sirven con un `max-age` de un año e `immutable`: una versión nueva
+  tiene otro nombre (cache busting). Una imagen también, porque una foto nueva es otro id.
+- **Los archivos del export sin hash siempre se revalidan** (`no-cache`): el HTML de cada ruta y los `.txt` que
+  Next lee al navegar nombran a los assets vigentes, y cacheados dejarían al usuario en una versión vieja,
+  pidiendo archivos que el deploy ya borró.
 - **Condicional, para los recursos que cambian**: `ETag` (o `Last-Modified`) y `304` si el cliente ya tiene
   esa versión, con `Request.evaluatePreconditions` de JAX-RS.
 - `Vary` nombra los headers que cambian la respuesta (`Accept`, `Accept-Language`): sin él, un cache devuelve la
@@ -299,8 +304,8 @@ una clase completada con el tutor" son reglas del dominio (service, con su excep
 ### Autenticación sin estado
 
 - **No hay sesión** (`SessionCreationPolicy.STATELESS`): cada request trae su credencial y se entiende solo, que
-  es lo que REST pide. Ninguna respuesta manda `JSESSIONID`, tampoco la de `index.html`, que por eso es un
-  archivo estático: una JSP crea una sesión por defecto.
+  es lo que REST pide. Ninguna respuesta manda `JSESSIONID`, tampoco la de una página de la SPA, que por eso se
+  sirve como archivo estático: una JSP crea una sesión por defecto, también un `.html` servido con `jsp-file`.
 - **Iniciar sesión no es un endpoint**: un `/login` en la API sería un verbo. El cliente manda email y password
   con `Authorization: Basic` en un request cualquiera, y la respuesta trae dos JWT: el de acceso en
   `X-Access-Token` y el de renovación en `X-Refresh-Token`. `/login` existe sólo como ruta de la SPA.
@@ -352,8 +357,8 @@ una clase completada con el tutor" son reglas del dominio (service, con su excep
 - Las acciones se autorizan contra el **usuario autenticado**, nunca contra un token en un link de mail:
   los links se reenvían y quedan en historiales y logs. Los tokens de verificación y de reset de password
   sirven sólo para eso, son de un solo uso y vencen.
-- Los archivos de la SPA se excluyen con `web.ignoring()` (ni pasan por la cadena de filtros), no con
-  `permitAll()`.
+- Los archivos de la SPA (todo lo que no está bajo `/api/`) se excluyen con `web.ignoring()` (ni pasan por la
+  cadena de filtros), no con `permitAll()`.
 - Mostrar u ocultar según el rol es UX; la protección real es la regla del endpoint.
 
 ### Flujos por mail y cuentas
@@ -571,17 +576,28 @@ invocar directo.
 - **No hay URLs de la API escritas en el código**, salvo la raíz: todas salen de los links que la API devuelve.
 - **La URL es el estado de la pantalla**: filtros, página, orden y tab activa van en la ruta o en el query
   string, así se puede compartir, recargar y navegar con atrás/adelante.
-- **Toda ruta funciona al entrar directo o recargar.** El WAR tiene tres servlets: el de la API (`/api/*`), el de
-  los archivos del build y uno que responde `index.html` a todo lo demás, porque esas rutas sólo las conoce el
-  router de la SPA. Un path inexistente de la API sigue siendo un `404` en JSON: con `index.html` el cliente recibiría
-  un `200` que no es lo que pidió.
-- **El context path se configura en un solo lugar.** En producción la app vive en `/paw-2026b-02/` y en local
-  en la raíz; el router, los assets y la API parten del mismo valor, nunca de un path escrito a mano.
+- **Next, sólo como export estático.** Sin servidor de Next en producción, no se usa nada que lo necesite: route
+  handlers, server actions, proxy, rewrites, redirects o headers de `next.config`, ISR, cookies ni la optimización
+  de `next/image`. Un componente de servidor corre una sola vez, al compilar: los datos de la API se piden desde el
+  browser, en componentes de cliente (`'use client'`) y a través del cliente HTTP.
+- **Toda ruta funciona al entrar directo o recargar.** El export genera un HTML por cada ruta que conoce al
+  compilar, y una ruta con un id (`/tutors/[id]`) sólo admite los ids fijados en el build. Por eso las rutas de la
+  SPA son fijas y el id va en el query string (`/tutor/?id=5`): resolverlo en el servidor obligaría a repetir en
+  Java la lista de rutas de Next.
+- **El WAR sirve dos cosas**: la API en `/api/*` (Jersey) y los archivos del export tal cual, con el servlet
+  default del container. Un path que no es una página responde el `404.html` del export con status `404`; uno
+  inexistente de la API sigue siendo un `404` en JSON, así que la página de error del container no puede pisar las
+  respuestas de Jersey.
+- **El context path es el mismo en todos lados**: `/paw-2026b-02`, también al correr local. El export lo fija al
+  compilar (`basePath` en `next.config.ts`, que Next mete en el bundle), así que un WAR sólo funciona bajo el path
+  con el que se compiló, y `mvn package` tiene que producir el que se deploya. Los links, los assets y la raíz de
+  la API parten de ese valor, nunca de un path escrito a mano.
 - **Todo valor dinámico se escapa**, que es lo que hace React por defecto: no se usa
   `dangerouslySetInnerHTML`. Cualquier texto que cargó un usuario (un nombre, una presentación, una reseña) puede
   traer HTML o JavaScript, y sin escape es XSS.
 - **Cada ruta se carga cuando se visita** (lazy loading): quien busca un tutor no descarga el panel de
-  administración. Las imágenes fuera de pantalla también se difieren.
+  administración. Next ya parte el código por ruta; dentro de una página, lo pesado que no se ve al entrar (un
+  modal, un editor) se carga con `next/dynamic`. Las imágenes fuera de pantalla se difieren con `loading="lazy"`.
 - Cada pedido tiene tres finales y la pantalla contempla los tres: cargando, error y vacío. Mientras una acción
   está en curso no se puede volver a enviar.
 - Lo que se repite es un componente; todas las páginas comparten header y footer y marcan la sección activa.
@@ -786,7 +802,8 @@ preguntarse si resuelve un problema real y si el framework ya lo resuelve.
 - Scopes declarados en el padre: `javax.servlet-api` → `provided` (lo aporta el container; incluirlo en
   el WAR genera conflictos de classloader); JUnit, Mockito y HSQLDB → `test` (no viajan en el WAR).
 - `mvn package` es suficiente para todo: `frontend-maven-plugin` instala la versión de Node fijada en el POM,
-  compila el frontend minificado y corre sus tests, y uno que falla rompe el build. Nadie depende del Node de su
+  instala las dependencias con `npm ci` (respeta el lockfile; `npm install` lo puede reescribir), compila el
+  frontend minificado y corre sus tests, y uno que falla rompe el build. Nadie depende del Node de su
   máquina, y el lockfile versionado hace que todos resuelvan las mismas dependencias.
 - Un solo framework de test en el backend, JUnit 5: un test de JUnit 4 mezclado no falla, simplemente no
   corre (la plataforma de JUnit 5 lo ignora sin el motor vintage).
