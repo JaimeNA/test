@@ -375,9 +375,12 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
     @Transactional
     @Override
-    public RecurringReservation cancelByStudent(final long reservationId) {
-        final RecurringReservation r = getById(reservationId);
+    public RecurringReservation cancel(final long recurringReservationId, final User actor) {
+        final RecurringReservation r = getById(recurringReservationId);
+        return actor.equals(r.getStudent()) ? cancelByStudent(r) : cancelByTutor(r);
+    }
 
+    private RecurringReservation cancelByStudent(final RecurringReservation r) {
         // Touch the lazy associations so they're loaded before the delete
         final User student = r.getStudent();
         final User tutorUser = r.getTutor().getUser();
@@ -394,10 +397,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         return r;
     }
 
-    @Transactional
-    @Override
-    public RecurringReservation cancelByTutor(final long reservationId) {
-        final RecurringReservation r = getById(reservationId);
+    private RecurringReservation cancelByTutor(final RecurringReservation r) {
         // Before the delete: the type (declined vs cancelled) depends on the state it has now.
         notificationService.notifyReservationCancelledByTutor(r);
         recurringReservationDao.delete(r);

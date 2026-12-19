@@ -733,14 +733,14 @@ class ReservationServiceImplTest {
     }
 
     @Test
-    void cancelByTutorThrowsWhenTheClassAlreadyEnded() {
+    void cancelByTheTutorThrowsWhenTheClassAlreadyEnded() {
         // Arrange
         final Reservation past = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.CONFIRMED);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(past));
 
         // Act
         final ReservationAlreadyPastException thrown = assertThrows(ReservationAlreadyPastException.class,
-                () -> reservationService.cancelByTutor(RESERVATION_ID));
+                () -> reservationService.cancel(RESERVATION_ID, tutor().getUser()));
 
         // Assert
         assertEquals(RESERVATION_ID, thrown.getReservationId());
@@ -752,13 +752,13 @@ class ReservationServiceImplTest {
      * their list, whether or not its scheduled time has already passed.
      */
     @Test
-    void cancelByTutorSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed() {
+    void cancelByTheTutorSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed() {
         // Arrange
         final Reservation pastPending = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.PENDING);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pastPending));
 
         // Act
-        final Reservation cancelled = reservationService.cancelByTutor(RESERVATION_ID);
+        final Reservation cancelled = reservationService.cancel(RESERVATION_ID, tutor().getUser());
 
         // Assert
         assertEquals(RESERVATION_ID, cancelled.getReservationId());
@@ -792,46 +792,58 @@ class ReservationServiceImplTest {
     }
 
     @Test
-    void cancelByStudentThrowsWhenTheClassAlreadyEnded() {
+    void cancelByTheStudentThrowsWhenTheClassAlreadyEnded() {
         // Arrange
         final Reservation past = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.CONFIRMED);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(past));
 
         // Act
         final ReservationAlreadyPastException thrown = assertThrows(ReservationAlreadyPastException.class,
-                () -> reservationService.cancelByStudent(RESERVATION_ID));
+                () -> reservationService.cancel(RESERVATION_ID, student()));
 
         // Assert
         assertEquals(RESERVATION_ID, thrown.getReservationId());
     }
 
     /**
-     * Same reasoning as cancelByTutorSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed:
-     * classesList.tag shows the student's own cancel action on a PENDING row
-     * too (it only gates on time, not on state), so this guard has to be
-     * scoped the same way on the student's side.
+     * Same reasoning as cancelByTheTutorSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed:
+     * the student's own cancel action is offered on a PENDING row too (it only gates on time,
+     * not on state), so this guard has to be scoped the same way on the student's side.
      */
     @Test
-    void cancelByStudentSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed() {
+    void cancelByTheStudentSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed() {
         // Arrange
         final Reservation pastPending = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.PENDING);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pastPending));
 
         // Act
-        final Reservation cancelled = reservationService.cancelByStudent(RESERVATION_ID);
+        final Reservation cancelled = reservationService.cancel(RESERVATION_ID, student());
 
         // Assert
         assertEquals(RESERVATION_ID, cancelled.getReservationId());
     }
 
     @Test
-    void cancelByTutorSucceedsForAConfirmedClassThatHasNotHappenedYet() {
+    void cancelByTheTutorSucceedsForAConfirmedClassThatHasNotHappenedYet() {
         // Arrange
         final Reservation future = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.CONFIRMED);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(future));
 
         // Act
-        final Reservation cancelled = reservationService.cancelByTutor(RESERVATION_ID);
+        final Reservation cancelled = reservationService.cancel(RESERVATION_ID, tutor().getUser());
+
+        // Assert
+        assertEquals(RESERVATION_ID, cancelled.getReservationId());
+    }
+
+    @Test
+    void cancelByTheStudentOfAConfirmedFutureClassSucceeds() {
+        // Arrange
+        final Reservation future = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.CONFIRMED);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(future));
+
+        // Act
+        final Reservation cancelled = reservationService.cancel(RESERVATION_ID, student());
 
         // Assert
         assertEquals(RESERVATION_ID, cancelled.getReservationId());

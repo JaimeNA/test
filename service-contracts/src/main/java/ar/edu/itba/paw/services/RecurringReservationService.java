@@ -87,9 +87,14 @@ public interface RecurringReservationService {
      */
     RecurringReservation update(long recurringReservationId, ReservationUpdateDTO changes);
 
-    RecurringReservation cancelByStudent(long reservationId);
-
-    RecurringReservation cancelByTutor(long reservationId);
+    /**
+     * Cancels (deletes) a weekly class, pending or confirmed, on behalf of {@code actor}: the student
+     * cancelling it, or the tutor declining it (pending) or cancelling it (confirmed). The other party is
+     * notified. A series has no single start, so there is no "already started" rule.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.RecurringReservationNotFoundException if it does not exist.
+     */
+    RecurringReservation cancel(long recurringReservationId, User actor);
 
     int notifyNextDayReservations();
 }

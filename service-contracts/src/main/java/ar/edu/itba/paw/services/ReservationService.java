@@ -121,12 +121,13 @@ public interface ReservationService {
                                            ReservationState state, CalendarRole role, int page, int pageSize);
 
     /**
-     * Cancels (deletes) a reservation on behalf of the tutor, pending or
-     * confirmed. Notifies the student by email.
+     * Cancels (deletes) a reservation on behalf of {@code actor}: the student cancelling it, or the tutor
+     * declining it (pending) or cancelling it (confirmed). The other party is notified by email.
      *
-     * @throws ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException if the class already happened.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationNotFoundException if it does not exist.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException if a confirmed class already happened.
      */
-    Reservation cancelByTutor(long reservationId);
+    Reservation cancel(long reservationId, User actor);
 
     /**
      * Cancels (deletes) all these reservations on behalf of the tutor, as one operation: the rows go in
@@ -135,14 +136,6 @@ public interface ReservationService {
      * @throws ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException if any confirmed class already happened.
      */
     List<Reservation> cancelAllByTutor(List<Reservation> reservations);
-
-    /**
-     * Cancels (deletes) a reservation on behalf of the student, pending or
-     * confirmed. Notifies the tutor by email.
-     *
-     * @throws ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException if the class already happened.
-     */
-    Reservation cancelByStudent(long reservationId);
 
     /**
      * Applies the requested changes to a reservation atomically: confirming it

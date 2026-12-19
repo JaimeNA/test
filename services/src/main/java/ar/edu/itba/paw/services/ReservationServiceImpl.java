@@ -449,8 +449,14 @@ public class ReservationServiceImpl implements ReservationService {
      */
     @Transactional
     @Override
-    public Reservation cancelByTutor(final long reservationId) {
+    public Reservation cancel(final long reservationId, final User actor) {
         final Reservation reservation = getById(reservationId);
+        return actor.equals(reservation.getStudent())
+                ? cancelByStudent(reservation)
+                : cancelByTutor(reservation);
+    }
+
+    private Reservation cancelByTutor(final Reservation reservation) {
         if (reservation.getState() == ReservationState.CONFIRMED) {
             requireNotAlreadyPast(reservation);
         }
@@ -491,10 +497,7 @@ public class ReservationServiceImpl implements ReservationService {
         return reservations;
     }
 
-    @Transactional
-    @Override
-    public Reservation cancelByStudent(final long reservationId) {
-        final Reservation reservation = getById(reservationId);
+    private Reservation cancelByStudent(final Reservation reservation) {
         if (reservation.getState() == ReservationState.CONFIRMED) {
             requireNotAlreadyPast(reservation);
         }
