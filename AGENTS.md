@@ -43,6 +43,47 @@ pantalla y JSP: son legado en retirada.
 
 Esta sección se borra al terminar la migración.
 
+Esquema migracion hacia API REST: 
+
+| Hoy | REST |
+|---|---|
+| `GET /` | `GET /tutors{?…}` |
+| `GET /?favorites=true` / `?forYou=true` | `GET /tutors?favoritedBy={id}` / `?suggestedFor={id}` |
+| `GET /assistant?language=` | `GET /tutors?language=…&pref…&excludeUser={id}&sort=affinity&pageSize=3` |
+| `GET /tutors/{id}` (`?week`, `?page`) | `GET /tutors/{id}`, `/tutors/{id}/slots{?from,to}`, `/reviews?tutor={id}&notReportedBy={uid}` |
+| `GET /tutors/{id}/certificates/{lang}` | `GET /certificates?tutor=...&language=...` |
+| `GET /images/{id}` | `GET /images/{id}` |
+| `POST /login`, `/logout`, remember-me | `Authorization: Basic` → `Access-Token`/`Refresh-Token`; logout = descartar |
+| `POST /register` | `POST /users` (+ `POST /images`, `PATCH /users/{id}`) |
+| `GET /verify-email?token=` | Se agrega el OTP al basic |
+| `POST /send-verification-email` | Realizar un login por detrás que, con la nueva implementación, enviaría automáticamente un mail con un nuevo código al usuario. Sotuyo sugirió no utilizar un endpoint para esto sino hacerlo automáticamente cada vez que el usuario se loguea sin estar verificado. |
+| `POST /forgot-password` | /api/users/token no es un recurso valido. Por la forma que se interpreta REST esto identifica el usuario de id "token". Lo mismo PATCH password. Respondo mas facil el reestablecimiento de contraseña, que es haciendo un PATCH al user (/users/{id}) a su contraseña teniendo un ID. Ahora, como obtener el ID y/o token valido? Aca es cuando la forma mas RESTful es utilizando un POST a /users con otro contenido. /tokens o algun recurso similar no es valido ya que no es tecnicamente un recurso, sino un mecanismo de autenticacion. La forma mas RESTful es /users con un Content-Type: application/vnd..vannandgo.api.v1.recovery+json que le envia solo el email a reestablecer. El email entonces le puede enviar un token de reestablecimiento (generalmente podes embeber el JWT al link de validacion como un query param) y de ahi ya podes decodear el token para hacer reestablecimiento de contraseña (puede tener adentro un link a tu usuario) + usar el token como el Authorization. Recuerden que password es un campo individual de users/{id}, no un recurso de users/{id}. Haciendo un PATCH a /users/{id}/password no tiene sentido semantico,  sino que deberian patchear el Content-Type de /users/{id} con el campo de password. Para este caso pueden devolver ya automaticamente 200 con el nuevo usuario. |
+| `GET/POST /reset-password` | Si estás autenticado. Podes parchear user.password a vacío y que eso emita un token. Si no estás autenticado. Crear un POST al URI del recurso con un mediatype especial.  |
+| `GET/POST /profile` | `GET/PATCH /users/{id}` |
+| `POST /profile/password` | Va con lo de reser-password mencionado mas arriba: Si estás autenticado. Podes parchear user.password a vacío y que eso emita un token. |
+| `GET/POST /profile/notifications` | `GET/PUT /users/{id}` con mimetype |
+| `POST /new-tutor` | `PUT /tutors/{id}` (borrador) → languages, availability, images, certificates → `PATCH {"published":true}` |
+| `POST /tutor/profile/edit` | `PUT /tutors/{id}` |
+| `POST /tutor/profile/pause\|resume` | `PATCH /tutors/{id} {"published":…}` |
+| `POST /tutors/{id}/delete` | `DELETE /tutors/{id}` |
+| `POST /tutors/{id}/favorite\|unfavorite` | Esta mal `PUT\|DELETE /users/{uid}/favorites/{tutorId}`. Es muy importante que todos los paths sean URN, es decir, no puede la misma entidad estar disponible en multiples lugares, debe ser unica. Ejemplo: Esta mal tener que buscar los libros favoritos de un usuario con users/23/favorites, lo que hay que hacer es buscar los libros a books y usar query params para filtrar: GET /books?favoritedBy={userId}. |
+| `POST /tutors/{id}/review` | `POST /reviews` / `PUT /reviews/{id}` |
+| `POST /tutors/{id}/reviews/{rid}/report` | `PUT /reviews/{id}/reports/{id}` |
+| `POST /admin/reviews/{id}/delete` (y el duplicado bajo `/tutors`) | `DELETE /reviews/{id}` |
+| `POST /tutors/{id}/reserve` | `POST /reservations` o `POST /recurring-reservations` |
+| `POST /reservations/{id}/confirm\|cancel-tutor\|cancel-student\|class-info` | `PATCH /reservations/{id}` |
+| `POST /recurring-reservations/{id}/…` | `PATCH /recurring-reservations/{id}` |
+| `GET /classes`, `/calendar`, `/calendar/month` | `GET /reservations?…`, `/recurring-reservations?…`, `/occurrences?…` |
+| `POST /notifications/{id}/open` | `PATCH /notifications/{id} {"read":true}` + seguir `links.subject` |
+| `POST /notifications/read-all` | NO: `PUT /users/{id}/notification-state`, ir de a uno si hace falta(chequear) |
+| `GET /admin?tab=reports` | `GET /reviews?reported=true&sort=-lastReportedAt` + `/reviews/{id}/reports` |
+| `POST /admin/reports/{id}/dismiss` | `DELETE /reviews/{id}/reports/{id}` |
+| `GET /admin?tab=certificates` | `GET /certificates?status=PENDING` |
+| `POST /admin/certificates/{id}/verify\|reject` | `PATCH /certificates/{id}` / `DELETE /certificates/{id}` (`If-Match`) |
+| `GET /admin?tab=admins`, `POST /admin/admins` | `GET /users?role=ADMIN`, `GET /users?email=` + `PUT /users/{id}/roles` |
+| catálogos inyectados en vistas | `GET /languages`, `/levels`, `/categories`, `/neighborhoods`, `/modalities`, `/time-bands`, `/timezones`, `/locales` |
+| `/400`…`/500`, `/not-verified`, `/verification-status` | `problem+json` |
+
 ## La aplicación y su stack
 
 Parla es una aplicación web para reservar clases con tutores de idiomas; un mismo usuario puede ser

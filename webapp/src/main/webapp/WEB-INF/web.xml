@@ -99,12 +99,6 @@
     <filter-name>jersey</filter-name>
   </filter-mapping>
  
-  <!-- 1. Spring maneja solo la API -->
-  <servlet-mapping>
-    <servlet-name>dispatcher</servlet-name>
-    <url-pattern>/api/*</url-pattern>
-  </servlet-mapping>
- 
   <!-- 2. Archivos estáticos → servlet por defecto -->
   <servlet-mapping>
     <servlet-name>default</servlet-name>
