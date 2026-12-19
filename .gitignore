@@ -21,3 +21,9 @@ logs/
 0_Plans/
 
 comp-and-run.cmd
+
+# Frontend
+frontend/node/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
