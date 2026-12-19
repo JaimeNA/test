@@ -57,6 +57,13 @@
 
     <dependency>
       <groupId>${project.parent.groupId}</groupId>
+      <artifactId>frontend</artifactId>
+      <version>${project.version}</version>
+      <type>pom</type>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>${project.parent.groupId}</groupId>
       <artifactId>model</artifactId>
     </dependency>
     <dependency>
@@ -165,6 +172,18 @@
   <build>
     <finalName>webapp</finalName>
     <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-war-plugin</artifactId>
+        <configuration>
+          <packagingExcludes>**/logback-test.xml</packagingExcludes>
+          <webResources>
+            <resource>
+              <directory>../frontend/out</directory>
+            </resource>
+          </webResources>
+        </configuration>
+      </plugin>
       <!-- Declared here (not only in the parent's pluginManagement) so that
            "mvn jetty:run" resolves the plugin without overriding its version
            by hand. -->

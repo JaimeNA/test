@@ -2,6 +2,7 @@
   "name": "parla",
   "version": "0.1.0",
   "private": true,
+  "homepage": "/frontend",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
