@@ -98,7 +98,7 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter {
                 .antMatchers(HttpMethod.GET, API_ROOT).permitAll()
                 // EXAMPLES: replace with one explicit rule per endpoint and verb of your contract.
                 .antMatchers(HttpMethod.POST, "/api/users").permitAll()
-                .antMatchers(HttpMethod.GET, "/api/tutors", "/api/tutors/*").permitAll()
+                .antMatchers(HttpMethod.GET, "/api/tutors", "/api/tutors/*").authenticated()
                 // The default is closed: whatever no rule covers (including a trailing slash) is rejected.
                 .antMatchers(API_PATTERN).denyAll();
     }

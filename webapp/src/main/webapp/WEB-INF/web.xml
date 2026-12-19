@@ -107,6 +107,10 @@
   <!-- 2. Archivos estáticos → servlet por defecto -->
   <servlet-mapping>
     <servlet-name>default</servlet-name>
+    <url-pattern>/_next/*</url-pattern>
+  </servlet-mapping>
+  <servlet-mapping>
+    <servlet-name>default</servlet-name>
     <url-pattern>/assets/*</url-pattern>
   </servlet-mapping>
   <servlet-mapping>

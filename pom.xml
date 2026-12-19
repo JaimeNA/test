@@ -36,6 +36,7 @@
     <javax.mail.version>1.6.2</javax.mail.version>
     <jersey.version>2.43</jersey.version>
     <frontend.plugin.version>1.12.1</frontend.plugin.version>
+    <io.jwt.version>0.11.2</io.jwt.version>
   </properties>
 
   <dependencyManagement>
@@ -247,16 +248,23 @@
         <version>${jersey.version}</version>
       </dependency>
 
-      <!-- JERSEY EXTENSIONS: Bean Validation of the request bodies and multipart uploads -->
+      <!-- JWT -->
       <dependency>
-        <groupId>org.glassfish.jersey.ext</groupId>
-        <artifactId>jersey-bean-validation</artifactId>
-        <version>${jersey.version}</version>
+        <groupId>io.jsonwebtoken</groupId>
+        <artifactId>jjwt-api</artifactId>
+        <version>${io.jwt.version}</version>
       </dependency>
       <dependency>
-        <groupId>org.glassfish.jersey.media</groupId>
-        <artifactId>jersey-media-multipart</artifactId>
-        <version>${jersey.version}</version>
+        <groupId>io.jsonwebtoken</groupId>
+        <artifactId>jjwt-impl</artifactId>
+        <version>${io.jwt.version}</version>
+        <scope>runtime</scope>
+      </dependency>
+      <dependency>
+        <groupId>io.jsonwebtoken</groupId>
+        <artifactId>jjwt-jackson</artifactId>
+        <version>${io.jwt.version}</version>
+        <scope>runtime</scope>
       </dependency>
 
       <!-- Project modules -->
