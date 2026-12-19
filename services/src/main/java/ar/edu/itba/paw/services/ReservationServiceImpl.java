@@ -183,8 +183,10 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         // Nothing outside the tutor's allowed advance days window may be booked.
-        final LocalDate today = LocalDate.now();
-        final LocalDate classDate = timeStart.toLocalDate();
+        // Both dates are read on the tutor's clock, not the JVM's or the request's offset.
+        final ZoneId zone = tutor.getTimezone();
+        final LocalDate today = LocalDate.now(zone);
+        final LocalDate classDate = timeStart.atZoneSameInstant(zone).toLocalDate();
         if (classDate.isBefore(today.plusDays(tutor.getMinAdvanceDays()))
                 || classDate.isAfter(today.plusDays(tutor.getMaxAdvanceDays()))) {
             throw new ReservationOutsideBookingWindowException(tutor.getId());

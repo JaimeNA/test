@@ -683,6 +683,48 @@ class ReservationServiceImplTest {
         assertEquals(RESERVATION_ID, reservation.getReservationId());
     }
 
+    /**
+     * The window is read on the tutor's clock: the same instant written with an offset on the
+     * other side of the date line falls on another calendar day, and must not change the verdict.
+     */
+    @Test
+    void theBookingWindowIsReadOnTheTutorsClockNotTheRequestsOffset() {
+        // Arrange
+        final ZoneId tutorZone = ZoneId.of("Etc/GMT+12");
+        final ZoneId kiritimati = ZoneId.of("Pacific/Kiritimati");
+        final Tutor tutor = Tutor.builder(TUTOR_ID)
+                .published(true)
+                .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, AppLocale.ES, tutorZone,
+                        OffsetDateTime.now(), true))
+                .languages(Collections.singletonList(new TutorLanguage(
+                        1L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
+                        new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY)))
+                .availability(Arrays.asList(
+                        new WeeklyTimeRange((short) 0, LocalTime.of(9, 0), LocalTime.of(12, 0)),
+                        new WeeklyTimeRange((short) 1, LocalTime.of(9, 0), LocalTime.of(12, 0)),
+                        new WeeklyTimeRange((short) 2, LocalTime.of(9, 0), LocalTime.of(12, 0)),
+                        new WeeklyTimeRange((short) 3, LocalTime.of(9, 0), LocalTime.of(12, 0)),
+                        new WeeklyTimeRange((short) 4, LocalTime.of(9, 0), LocalTime.of(12, 0)),
+                        new WeeklyTimeRange((short) 5, LocalTime.of(9, 0), LocalTime.of(12, 0)),
+                        new WeeklyTimeRange((short) 6, LocalTime.of(9, 0), LocalTime.of(12, 0))))
+                .minAdvanceDays(1)
+                .maxAdvanceDays(1)
+                .build();
+        final LocalDate tomorrowForTutor = LocalDate.now(tutorZone).plusDays(1);
+        final OffsetDateTime start = ZonedDateTime.of(tomorrowForTutor, LocalTime.of(10, 0), tutorZone)
+                .withZoneSameInstant(kiritimati).toOffsetDateTime();
+        givenBookingsPersist();
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor);
+        when(reservationDao.hasOverlappingReservation(any(Tutor.class), any(), any())).thenReturn(false);
+
+        // Act
+        final Reservation reservation = reservationService.createReservation(TUTOR_ID, student(), Language.EN,
+                start, start.plusHours(1));
+
+        // Assert
+        assertEquals(RESERVATION_ID, reservation.getReservationId());
+    }
+
     private static Reservation reservation(final OffsetDateTime start, final OffsetDateTime end) {
         return new Reservation(1L, tutor(), student(), Language.EN, start, end, ReservationState.PENDING,
                 new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now());
