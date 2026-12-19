@@ -14,6 +14,7 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.ReservationUpdateDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.WeeklyGrid;
 
@@ -74,9 +75,17 @@ public interface RecurringReservationService {
     /** The series booked with the tutor behind {@code tutorUser}; empty for a user who is not a tutor. */
     PageDTO<RecurringReservation> getByTutor(User tutorUser, int page, int pageSize);
 
-    RecurringReservation confirmReservation(long reservationId);
-
-    RecurringReservation updateClassInfo(long reservationId, String classInfo);
+    /**
+     * Applies the requested changes to a weekly class atomically: confirming it (which cancels the single
+     * classes in its way and notifies the student by email, only the first time) and/or editing the tutor's
+     * class information. A series has no single start, so there is no "already started" rule.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.RecurringReservationNotFoundException if it does not exist, or is
+     *         no longer pending when it gets confirmed (cancelled or expired meanwhile).
+     * @throws ar.edu.itba.paw.model.exceptions.InvalidReservationTransitionException if the requested status
+     *         is anything other than CONFIRMED.
+     */
+    RecurringReservation update(long recurringReservationId, ReservationUpdateDTO changes);
 
     RecurringReservation cancelByStudent(long reservationId);
 

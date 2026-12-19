@@ -27,6 +27,7 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationCategory;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.ReservationUpdateDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.Tutor;
@@ -35,6 +36,7 @@ import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
+import ar.edu.itba.paw.model.exceptions.InvalidReservationTransitionException;
 import ar.edu.itba.paw.model.exceptions.RecurringReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
@@ -333,37 +335,42 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
     @Transactional
     @Override
-    public RecurringReservation confirmReservation(final long reservationId) {
-        final RecurringReservation r = getById(reservationId);
-        if (r.getState() != ReservationState.CONFIRMED) {
-            // The single classes in the way make room for the series.
-            final List<Reservation> conflicting = getConflictingSingleReservations(r);
-            if (!conflicting.isEmpty()) {
-                LOGGER.info("Cancelling {} single reservation(s) conflicting with recurring reservation id={}",
-                        conflicting.size(), r.getRecurringReservationId());
-                reservationService.cancelAllByTutor(conflicting);
+    public RecurringReservation update(final long recurringReservationId, final ReservationUpdateDTO changes) {
+        final RecurringReservation r = getById(recurringReservationId);
+        if (changes.getStatus() != null) {
+            if (changes.getStatus() != ReservationState.CONFIRMED) {
+                throw new InvalidReservationTransitionException(recurringReservationId, changes.getStatus());
             }
-
-            if (recurringReservationDao.confirm(r) == 0) {
-                throw new RecurringReservationNotFoundException(r.getRecurringReservationId());
-            }
-            LOGGER.info("Recurring reservation confirmed: id={}", r.getRecurringReservationId());
-
-            if (r.getStudent().wantsNotification(NotificationCategory.RESERVATIONS)) {
-                emailService.sendReservationConfirmedStudentEmail(r.getStudent(), r.getTutor().getUser(), r);
-            }
-            notificationService.notifyReservationConfirmed(r);
+            confirm(r);
         }
-        return getById(r.getRecurringReservationId());
+        if (changes.isClassInfoChanged()) {
+            recurringReservationDao.updateClassInfo(r, changes.getClassInfo());
+            LOGGER.info("Recurring reservation class info updated: id={}", r.getRecurringReservationId());
+        }
+        return getById(recurringReservationId);
     }
 
-    @Transactional
-    @Override
-    public RecurringReservation updateClassInfo(final long reservationId, final String classInfo) {
-        final RecurringReservation r = getById(reservationId);
-        recurringReservationDao.updateClassInfo(r, classInfo);
-        LOGGER.info("Recurring reservation class info updated: id={}", r.getRecurringReservationId());
-        return r;
+    private void confirm(final RecurringReservation r) {
+        if (r.getState() == ReservationState.CONFIRMED) {
+            return;
+        }
+        // The single classes in the way make room for the series.
+        final List<Reservation> conflicting = getConflictingSingleReservations(r);
+        if (!conflicting.isEmpty()) {
+            LOGGER.info("Cancelling {} single reservation(s) conflicting with recurring reservation id={}",
+                    conflicting.size(), r.getRecurringReservationId());
+            reservationService.cancelAllByTutor(conflicting);
+        }
+
+        if (recurringReservationDao.confirm(r) == 0) {
+            throw new RecurringReservationNotFoundException(r.getRecurringReservationId());
+        }
+        LOGGER.info("Recurring reservation confirmed: id={}", r.getRecurringReservationId());
+
+        if (r.getStudent().wantsNotification(NotificationCategory.RESERVATIONS)) {
+            emailService.sendReservationConfirmedStudentEmail(r.getStudent(), r.getTutor().getUser(), r);
+        }
+        notificationService.notifyReservationConfirmed(r);
     }
 
     @Transactional
