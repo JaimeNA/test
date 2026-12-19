@@ -40,6 +40,7 @@ import ar.edu.itba.paw.model.exceptions.RecurringReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
+import ar.edu.itba.paw.model.exceptions.ReservationTooLongException;
 import ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
@@ -236,6 +237,80 @@ public class RecurringReservationServiceImplTest {
         // Assert
         assertEquals(ReservationRejection.OUTSIDE_AVAILABILITY, rejected.getRejection());
         assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    @Test
+    void bookRecurringClassNotAlignedToTheGridIsRefused() {
+        // Arrange
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(mockTutor);
+        final OffsetDateTime start = ZonedDateTime.of(A_TUESDAY, LocalTime.of(10, 15), ZONE).toOffsetDateTime();
+        final OffsetDateTime end = ZonedDateTime.of(A_TUESDAY, LocalTime.of(11, 15), ZONE).toOffsetDateTime();
+
+        // Act
+        final ReservationOutsideAvailabilityException rejected = assertThrows(ReservationOutsideAvailabilityException.class, () ->
+                recurringReservationService.bookRecurringClass(TUTOR_ID, mockStudent, Language.EN, start, end));
+
+        // Assert
+        assertEquals(ReservationRejection.OUTSIDE_AVAILABILITY, rejected.getRejection());
+        assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    @Test
+    void bookRecurringClassEndingBeforeItStartsIsRefused() {
+        // Arrange
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(mockTutor);
+        final OffsetDateTime start = ZonedDateTime.of(A_TUESDAY, LocalTime.of(11, 0), ZONE).toOffsetDateTime();
+        final OffsetDateTime end = ZonedDateTime.of(A_TUESDAY, LocalTime.of(10, 0), ZONE).toOffsetDateTime();
+
+        // Act
+        final ReservationOutsideAvailabilityException rejected = assertThrows(ReservationOutsideAvailabilityException.class, () ->
+                recurringReservationService.bookRecurringClass(TUTOR_ID, mockStudent, Language.EN, start, end));
+
+        // Assert
+        assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    @Test
+    void bookRecurringClassLongerThanTheMaximumDurationIsRefused() {
+        // Arrange
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(mockTutor);
+        final LocalDate aWednesday = A_TUESDAY.plusDays(1);
+        final OffsetDateTime start = ZonedDateTime.of(aWednesday, LocalTime.of(14, 0), ZONE).toOffsetDateTime();
+        final OffsetDateTime end = ZonedDateTime.of(aWednesday, LocalTime.of(17, 30), ZONE).toOffsetDateTime();
+
+        // Act
+        final ReservationTooLongException rejected = assertThrows(ReservationTooLongException.class, () ->
+                recurringReservationService.bookRecurringClass(TUTOR_ID, mockStudent, Language.EN, start, end));
+
+        // Assert
+        assertEquals(ReservationRejection.MAX_DURATION_EXCEEDED, rejected.getRejection());
+        assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    @Test
+    void bookRecurringClassEndingAtMidnightIsAccepted() {
+        // Arrange
+        final Tutor lateTutor = mockTutor.toBuilder()
+                .availability(Collections.singletonList(
+                        new WeeklyTimeRange((short) 1, LocalTime.of(21, 0), WeeklyTimeRange.END_OF_DAY)))
+                .build();
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(lateTutor);
+        when(recurringReservationDao.countPendingByTutorAndStudent(any(Tutor.class), any(User.class))).thenReturn(0);
+        when(recurringReservationDao.hasOverlappingReservation(any(), anyShort(), any(), any())).thenReturn(false);
+        final OffsetDateTime start = ZonedDateTime.of(A_TUESDAY, LocalTime.of(23, 0), ZONE).toOffsetDateTime();
+        final OffsetDateTime end = ZonedDateTime.of(A_TUESDAY.plusDays(1), LocalTime.MIDNIGHT, ZONE).toOffsetDateTime();
+        final RecurringReservation created = new RecurringReservation(100L, lateTutor, mockStudent, Language.EN, TUESDAY_UTC,
+                TIME_START_UTC, TIME_END_UTC, LocalDate.now().plusDays(2), ReservationState.PENDING,
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
+        when(recurringReservationDao.create(any(), any(), any(), anyShort(), any(), any(), any(), any(), anyString()))
+                .thenReturn(created);
+
+        // Act
+        final RecurringReservation result = recurringReservationService.bookRecurringClass(
+                TUTOR_ID, mockStudent, Language.EN, start, end);
+
+        // Assert
+        assertEquals(100L, result.getRecurringReservationId());
     }
 
     @Test

@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -285,6 +286,54 @@ public class Tutor {
             grid.mark(range, getTimezone());
         }
         return grid;
+    }
+
+    /**
+     * True when one range of the published agenda covers the whole
+     * {@code [start, end)} span. The client only paints the agenda; what can be
+     * booked is decided here.
+     *
+     * The span is an instant pair and the agenda is wall clock, so both ends are
+     * read in the tutor's zone. A span is refused when it is empty or inverted,
+     * when it is not aligned to the 30' grid, or when it leaves the day it starts
+     * on; ending at midnight of the next day is the one exception.
+     */
+    public boolean coversSpan(final OffsetDateTime start, final OffsetDateTime end) {
+        if (start == null || end == null || !end.isAfter(start)) {
+            return false;
+        }
+        final ZonedDateTime from = start.atZoneSameInstant(getTimezone());
+        final ZonedDateTime to = end.atZoneSameInstant(getTimezone());
+        if (from.getSecond() != 0 || from.getNano() != 0) {
+            return false;
+        }
+        final int fromMinutes = WeeklyTimeRange.minutesOf(from.toLocalTime());
+        final int toMinutes = spanEndMinutes(from, to);
+        if (toMinutes < 0
+                || fromMinutes % SLOT_MINUTES != 0
+                || toMinutes % SLOT_MINUTES != 0) {
+            return false;
+        }
+
+        final int weekday = from.getDayOfWeek().getValue() - 1;
+        return availability.stream().anyMatch(range ->
+                range.getWeekday() == weekday
+                        && WeeklyTimeRange.minutesOf(range.getTimeStart()) <= fromMinutes
+                        && toMinutes <= WeeklyTimeRange.minutesOf(range.getTimeEnd()));
+    }
+
+    /** End of the span in minutes from the start of its day, or -1 if it spills over. */
+    private static int spanEndMinutes(final ZonedDateTime start, final ZonedDateTime end) {
+        if (end.getSecond() != 0 || end.getNano() != 0) {
+            return -1;
+        }
+        final int endMinutes = WeeklyTimeRange.minutesOf(end.toLocalTime());
+        if (start.toLocalDate().equals(end.toLocalDate())) {
+            return endMinutes;
+        }
+        return end.toLocalDate().equals(start.toLocalDate().plusDays(1)) && endMinutes == 0
+                ? MINUTES_PER_DAY
+                : -1;
     }
 
     public static Builder builder(final long id) {

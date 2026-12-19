@@ -36,6 +36,11 @@ public class Reservation {
 
     private static final long MINUTES_PER_HOUR = 60;
 
+    /** True when a span lasts longer than {@link #MAX_DURATION_HOURS}. */
+    public static boolean exceedsMaxDuration(final OffsetDateTime start, final OffsetDateTime end) {
+        return Duration.between(start, end).compareTo(Duration.ofHours(MAX_DURATION_HOURS)) > 0;
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "reservation_id")

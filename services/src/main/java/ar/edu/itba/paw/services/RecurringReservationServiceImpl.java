@@ -39,6 +39,7 @@ import ar.edu.itba.paw.model.exceptions.RecurringReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
+import ar.edu.itba.paw.model.exceptions.ReservationTooLongException;
 import ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
@@ -147,18 +148,11 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     /** The weekly slot has to be inside the agenda the tutor published, read on the tutor's wall clock. */
     private static void requireWithinAvailability(final Tutor tutor, final OffsetDateTime timeStart,
                                                   final OffsetDateTime timeEnd) {
-        final ZonedDateTime startInTutorZone = timeStart.atZoneSameInstant(tutor.getTimezone());
-        final ZonedDateTime endInTutorZone = timeEnd.atZoneSameInstant(tutor.getTimezone());
-        final short weekdayTutor = (short) (startInTutorZone.getDayOfWeek().getValue() - 1);
-        final LocalTime slotStartTutor = startInTutorZone.toLocalTime();
-        final LocalTime slotEndTutor = WeeklyTimeRange.endTimeOf(startInTutorZone, endInTutorZone);
-
-        final boolean covered = tutor.getAvailability().stream().anyMatch(rule ->
-                rule.getWeekday() == weekdayTutor &&
-                !slotStartTutor.isBefore(rule.getTimeStart()) &&
-                !slotEndTutor.isAfter(rule.getTimeEnd()));
-        if (!covered) {
+        if (!tutor.coversSpan(timeStart, timeEnd)) {
             throw new ReservationOutsideAvailabilityException(tutor.getId());
+        }
+        if (Reservation.exceedsMaxDuration(timeStart, timeEnd)) {
+            throw new ReservationTooLongException(tutor.getId());
         }
     }
 
