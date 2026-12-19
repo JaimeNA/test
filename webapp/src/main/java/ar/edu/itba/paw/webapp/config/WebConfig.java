@@ -49,7 +49,6 @@ import org.thymeleaf.templateresolver.ITemplateResolver;
 
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Language;
-import ar.edu.itba.paw.webapp.controller.AdminTab;
 import ar.edu.itba.paw.webapp.form.validation.CertificateFileValidator;
 import ar.edu.itba.paw.webapp.form.validation.ProfilePhotoValidator;
 import ar.edu.itba.paw.webapp.i18n.ViewerLocaleContextResolver;
@@ -97,36 +96,36 @@ public class WebConfig implements WebMvcConfigurer {
     @Value("${mail.password}")
     private String mailPassword;
 
-    @Override
-    public void addFormatters(final FormatterRegistry registry) {
-        registry.addConverter(String.class, AdminTab.class, AdminTab::fromParam);
-    }
+    // @Override
+    // public void addFormatters(final FormatterRegistry registry) {
+    //     registry.addConverter(String.class, AdminTab.class, AdminTab::fromParam);
+    // }
 
-    /**
-     * Static assets, served with {@code Cache-Control: no-cache}: the browser
-     * revalidates each one and gets a 304 back while the file has not changed.
-     * With no explicit policy the browser is free to invent a freshness window
-     * out of the file date, and it invents one per file, so a page can end up
-     * running the current script against a days-old copy of a shared helper it
-     * calls into - a failure that no amount of reloading the page explains.
-     */
-    @Override
-    public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        registry.addResourceHandler("/assets/**")
-                .addResourceLocations("/assets/")
-                .setCacheControl(CacheControl.noCache());
-    }
+    // /**
+    //  * Static assets, served with {@code Cache-Control: no-cache}: the browser
+    //  * revalidates each one and gets a 304 back while the file has not changed.
+    //  * With no explicit policy the browser is free to invent a freshness window
+    //  * out of the file date, and it invents one per file, so a page can end up
+    //  * running the current script against a days-old copy of a shared helper it
+    //  * calls into - a failure that no amount of reloading the page explains.
+    //  */
+    // @Override
+    // public void addResourceHandlers(ResourceHandlerRegistry registry) {
+    //     registry.addResourceHandler("/assets/**")
+    //             .addResourceLocations("/assets/")
+    //             .setCacheControl(CacheControl.noCache());
+    // }
 
-    @Bean
-    public ViewResolver viewResolver() {
-        final InternalResourceViewResolver viewResolver = new InternalResourceViewResolver();
+    // @Bean
+    // public ViewResolver viewResolver() {
+    //     final InternalResourceViewResolver viewResolver = new InternalResourceViewResolver();
 
-        viewResolver.setViewClass(JstlView.class);
-        viewResolver.setPrefix("/WEB-INF/views/");
-        viewResolver.setSuffix(".jsp");
+    //     viewResolver.setViewClass(JstlView.class);
+    //     viewResolver.setPrefix("/WEB-INF/views/");
+    //     viewResolver.setSuffix(".jsp");
 
-        return viewResolver;
-    }
+    //     return viewResolver;
+    // }
 
     @Bean
     public MessageSource messageSource() {
