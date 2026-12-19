@@ -28,6 +28,9 @@ public class Reservation {
     /** How long an unanswered PENDING request may sit before it is auto-expired. */
     public static final int PENDING_EXPIRATION_HOURS = 48;
 
+    /** The longest a single reservation may last. */
+    public static final int MAX_DURATION_HOURS = 3;
+
     /** Maximum character length for the tutor-editable class information (address or meeting link). */
     public static final int CLASS_INFO_MAX_LENGTH = 200;
 

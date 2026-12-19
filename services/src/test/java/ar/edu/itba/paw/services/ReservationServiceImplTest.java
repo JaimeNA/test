@@ -43,6 +43,7 @@ import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException;
+import ar.edu.itba.paw.model.exceptions.ReservationTooLongException;
 import ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException;
 import ar.edu.itba.paw.model.exceptions.ReservationRejectedException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
@@ -634,6 +635,52 @@ class ReservationServiceImplTest {
         // Assert
         assertEquals(ReservationRejection.BOOKING_WINDOW_EXCEEDED, rejected.getRejection());
         assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    private static Tutor tutorWithMondayAgendaUntilOneOClock() {
+        return Tutor.builder(TUTOR_ID)
+                .published(true)
+                .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, AppLocale.ES, TUTOR_ZONE,
+                        OffsetDateTime.now(), true))
+                .languages(Collections.singletonList(new TutorLanguage(
+                        1L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
+                        new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY)))
+                .availability(Collections.singletonList(
+                        new WeeklyTimeRange(MONDAY, LocalTime.of(9, 0), LocalTime.of(13, 0))))
+                .minAdvanceDays(1)
+                .maxAdvanceDays(60)
+                .build();
+    }
+
+    @Test
+    void aSpanLongerThanTheMaximumDurationIsRefused() {
+        // Arrange
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutorWithMondayAgendaUntilOneOClock());
+
+        // Act
+        final ReservationRejectedException rejected = assertThrows(
+                ReservationTooLongException.class,
+                () -> reservationService.createReservation(TUTOR_ID, student(), Language.EN,
+                        NEAR_MONDAY_MORNING, NEAR_MONDAY_MORNING.plusHours(3).plusMinutes(30)));
+
+        // Assert
+        assertEquals(ReservationRejection.MAX_DURATION_EXCEEDED, rejected.getRejection());
+        assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    @Test
+    void aSpanOfExactlyTheMaximumDurationIsAccepted() {
+        // Arrange
+        givenBookingsPersist();
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutorWithMondayAgendaUntilOneOClock());
+        when(reservationDao.hasOverlappingReservation(any(Tutor.class), any(), any())).thenReturn(false);
+
+        // Act
+        final Reservation reservation = reservationService.createReservation(TUTOR_ID, student(), Language.EN,
+                NEAR_MONDAY_MORNING, NEAR_MONDAY_MORNING.plusHours(Reservation.MAX_DURATION_HOURS));
+
+        // Assert
+        assertEquals(RESERVATION_ID, reservation.getReservationId());
     }
 
     private static Reservation reservation(final OffsetDateTime start, final OffsetDateTime end) {

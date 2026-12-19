@@ -1,5 +1,6 @@
 package ar.edu.itba.paw.services;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.time.OffsetDateTime;
@@ -39,6 +40,7 @@ import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException;
+import ar.edu.itba.paw.model.exceptions.ReservationTooLongException;
 import ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
@@ -162,6 +164,10 @@ public class ReservationServiceImpl implements ReservationService {
         // The client only paints the grid; the booked hours are decided here.
         if (!coversSpan(tutor, timeStart, timeEnd)) {
             throw new ReservationOutsideAvailabilityException(tutor.getId());
+        }
+
+        if (Duration.between(timeStart, timeEnd).compareTo(Duration.ofHours(Reservation.MAX_DURATION_HOURS)) > 0) {
+            throw new ReservationTooLongException(tutor.getId());
         }
 
         // Cap how many unanswered requests this student can pile up against
