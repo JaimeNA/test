@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services;
 
-import java.util.List;
 
 import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.Language;
@@ -9,7 +8,6 @@ import ar.edu.itba.paw.model.dto.PendingCertificateDTO;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
-import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.User;
 
@@ -75,10 +73,14 @@ public interface TutorService {
     Tutor publish(long userId, TutorPublicationDTO publication);
 
     /**
-     * Page of published tutors matching the criteria. Filtering, ordering
-     * and pagination are resolved in SQL.
+     * Page of published tutors matching the criteria, with their rating.
+     * Filtering, ordering and pagination are resolved in SQL. Free text naming
+     * a language also finds the tutors teaching it. Suggested for a student,
+     * only the tutors teaching what they learn, at their level (any tutor if
+     * they learn nothing yet), never themself. Sorted by affinity, each tutor
+     * carries the share of the preferences they meet; otherwise it is null.
      */
-    PageDTO<Tutor> search(TutorSearchCriteriaDTO criteria);
+    PageDTO<TutorMatchDTO> search(TutorSearchCriteriaDTO criteria);
 
     /**
      * The published profile with that id, with its languages and availability.
@@ -199,14 +201,6 @@ public interface TutorService {
      *         if minimum or maximum advance notice days are out of bounds or min > max.
      */
     Tutor updateProfile(long tutorId, TutorPublicationDTO publication);
-
-    /**
-     * The tutors teaching the assistant's language, ranked by how many of the
-     * other answers (level, modality, schedule, budget) they meet, with their
-     * rating. Up to {@link TutorRecommendationCriteriaDTO#getLimit()} of them,
-     * even if their affinity is 0: only the language filters.
-     */
-    List<TutorMatchDTO> recommend(TutorRecommendationCriteriaDTO criteria);
 
     /**
      * The certificate the tutor uploaded for that language. Visible as the

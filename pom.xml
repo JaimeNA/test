@@ -247,6 +247,18 @@
         <version>${jersey.version}</version>
       </dependency>
 
+      <!-- JERSEY EXTENSIONS: Bean Validation of the request bodies and multipart uploads -->
+      <dependency>
+        <groupId>org.glassfish.jersey.ext</groupId>
+        <artifactId>jersey-bean-validation</artifactId>
+        <version>${jersey.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.glassfish.jersey.media</groupId>
+        <artifactId>jersey-media-multipart</artifactId>
+        <version>${jersey.version}</version>
+      </dependency>
+
       <!-- Project modules -->
       <dependency>
         <groupId>${project.groupId}</groupId>

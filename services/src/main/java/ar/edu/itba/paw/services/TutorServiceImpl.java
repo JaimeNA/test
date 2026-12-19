@@ -30,7 +30,6 @@ import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
-import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
@@ -216,28 +215,28 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional(readOnly = true)
     @Override
-    public PageDTO<Tutor> search(final TutorSearchCriteriaDTO criteria) {
-        final TutorSearchCriteriaDTO forYou = withForYouLanguages(criteria);
+    public PageDTO<TutorMatchDTO> search(final TutorSearchCriteriaDTO criteria) {
+        final TutorSearchCriteriaDTO suggested = withSuggestedLanguages(criteria);
         // Typing a language's name (e.g. "aleman") also finds the tutors teaching it.
-        final TutorSearchCriteriaDTO resolved = languageNameMatcher.match(forYou.getQuery())
-                .map(forYou::withQueryLanguage)
-                .orElse(forYou);
+        final TutorSearchCriteriaDTO resolved = languageNameMatcher.match(suggested.getQuery())
+                .map(suggested::withQueryLanguage)
+                .orElse(suggested);
 
-        final PageDTO<Tutor> page = tutorDao.search(resolved);
+        final PageDTO<TutorMatchDTO> page = tutorDao.search(resolved);
 
         return new PageDTO<>(withRatings(page.getItems()), page.getPage(), page.getPageSize(), page.getTotalItems());
     }
 
     /**
      * "Tutors for you": the languages the student is learning replace the
-     * language/level filters they picked by hand. A student with none loaded
-     * gets the search as filtered, so the shortcut never empties the listing.
+     * language/level filters picked by hand. A student with none loaded gets
+     * the search as filtered, so the suggestion never empties the listing.
      */
-    private TutorSearchCriteriaDTO withForYouLanguages(final TutorSearchCriteriaDTO criteria) {
-        if (criteria.getForYouUserId() == null) {
+    private TutorSearchCriteriaDTO withSuggestedLanguages(final TutorSearchCriteriaDTO criteria) {
+        if (criteria.getSuggestedForUserId() == null) {
             return criteria;
         }
-        final List<StudentLanguage> languages = userService.getLanguages(criteria.getForYouUserId());
+        final List<StudentLanguage> languages = userService.getLanguages(criteria.getSuggestedForUserId());
         if (languages.isEmpty()) {
             return criteria;
         }
@@ -249,14 +248,14 @@ public class TutorServiceImpl implements TutorService {
     }
 
     /** One grouped query for the whole page, never one lookup per tutor. */
-    private List<Tutor> withRatings(final List<Tutor> tutors) {
-        if (tutors.isEmpty()) {
-            return tutors;
+    private List<TutorMatchDTO> withRatings(final List<TutorMatchDTO> matches) {
+        if (matches.isEmpty()) {
+            return matches;
         }
-        final List<Long> ids = tutors.stream().map(Tutor::getId).collect(Collectors.toList());
+        final List<Long> ids = matches.stream().map(match -> match.getTutor().getId()).collect(Collectors.toList());
         final Map<Long, RatingSummaryDTO> summaries = reviewService.getSummaries(ids);
-        return tutors.stream()
-                .map(tutor -> withRating(tutor, summaries))
+        return matches.stream()
+                .map(match -> new TutorMatchDTO(withRating(match.getTutor(), summaries), match.getAffinityPercent()))
                 .collect(Collectors.toList());
     }
 
@@ -428,21 +427,6 @@ public class TutorServiceImpl implements TutorService {
                 .orElseThrow(() -> new CertificateNotFoundException(tutorId, language));
         return certificateService.findById(certified.getCertificateId())
                 .orElseThrow(() -> new CertificateNotFoundException(tutorId, language));
-    }
-
-    @Transactional(readOnly = true)
-    @Override
-    public List<TutorMatchDTO> recommend(final TutorRecommendationCriteriaDTO criteria) {
-        final List<TutorMatchDTO> matches = tutorDao.recommend(criteria);
-        if (matches.isEmpty()) {
-            return matches;
-        }
-        final Map<Long, RatingSummaryDTO> summaries = reviewService.getSummaries(matches.stream()
-                .map(match -> match.getTutor().getId())
-                .collect(Collectors.toList()));
-        return matches.stream()
-                .map(match -> new TutorMatchDTO(withRating(match.getTutor(), summaries), match.getAffinityPercent()))
-                .collect(Collectors.toList());
     }
 
     @Transactional

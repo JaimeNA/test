@@ -14,7 +14,6 @@ import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.dto.PendingCertificateDTO;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
-import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.User;
@@ -114,8 +113,11 @@ public interface TutorDao {
      * Page of published tutors matching the criteria, ordered and bounded in
      * SQL. Each tutor comes with its user, all its languages and its
      * categories; the availability does not (the listing does not show it).
+     * Sorted by affinity, each comes with it (0–100): the share of the
+     * criteria's preferences the tutor meets, computed in SQL; a tutor meeting
+     * none is still listed. Otherwise the affinity is null.
      */
-    PageDTO<Tutor> search(TutorSearchCriteriaDTO criteria);
+    PageDTO<TutorMatchDTO> search(TutorSearchCriteriaDTO criteria);
 
     /** How many tutors match the criteria, ignoring page and order. */
     int count(TutorSearchCriteriaDTO criteria);
@@ -131,16 +133,6 @@ public interface TutorDao {
 
     /** Pauses ({@code false}) or resumes ({@code true}) the tutor's publication. */
     void updatePublished(Tutor tutor, boolean published);
-
-    /**
-     * The published tutors teaching the criteria's language, best affinity
-     * first and at most {@link TutorRecommendationCriteriaDTO#getLimit()} of them.
-     * The affinity (0–100) is the share of the other preferences each tutor
-     * meets, computed in SQL; a tutor meeting none is still eligible. Each
-     * tutor comes with its user, all its languages and its categories, as in
-     * {@link #search}.
-     */
-    List<TutorMatchDTO> recommend(TutorRecommendationCriteriaDTO criteria);
 
     /** Stores the favorite; idempotent: the pair already stored is left as it is. */
     void addFavorite(User student, Tutor tutor);

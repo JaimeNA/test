@@ -1,171 +1,180 @@
 package ar.edu.itba.paw.webapp.form;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Collectors;
 
-import javax.validation.constraints.AssertTrue;
-import javax.validation.constraints.DecimalMax;
-import javax.validation.constraints.DecimalMin;
+import javax.validation.constraints.Digits;
 import javax.validation.constraints.Max;
 import javax.validation.constraints.Min;
+import javax.validation.constraints.Pattern;
+import javax.validation.constraints.Positive;
+import javax.ws.rs.QueryParam;
 
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
-import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.TimeBand;
-import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
-import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.TutorSortField;
+import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.TutorPreferencesDTO;
+import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
+import ar.edu.itba.paw.webapp.representation.ApiModality;
+import ar.edu.itba.paw.webapp.representation.Weekdays;
 
 /**
- * Listing filters, as they travel in the query string of the
- * {@code <form method="get">}. The page only produces values within these
- * constraints, so one that fails to convert or validate is a tampered URL
- * and gets a 400, never a silently different search.
+ * The query string of {@code GET /tutors}, injected with {@code @BeanParam}.
+ * The filters leave tutors out; the {@code pref*} parameters only weigh when
+ * sorting by affinity (the search assistant). JAX-RS converts each value
+ * (enums by name, collections from repeated parameters) and Bean Validation
+ * checks the rest, so a value that fails either is a 400.
  */
 public class TutorSearchForm {
 
-    /** Ends of the price slider. The ceiling means "no cap". */
-    private static final String PRICE_FLOOR_VALUE = "2000";
-    private static final BigDecimal PRICE_FLOOR = new BigDecimal(PRICE_FLOOR_VALUE);
-    private static final BigDecimal DEFAULT_PRICE_CEILING = new BigDecimal("40000");
-    private static final BigDecimal PRICE_STEP = new BigDecimal("500");
-    /** No tutor's hourly rate can exceed this (see TutorProfileForm.hourlyRate's @Digits(integer = 8)), so neither can a ceiling. */
-    private static final String PRICE_CEILING_MAX_VALUE = "99999999.99";
-    private static final BigDecimal PRICE_CEILING_MAX = new BigDecimal(PRICE_CEILING_MAX_VALUE);
+    /** Sorting names the field, as {@code sort=-lastReportedAt} does elsewhere in the API. */
+    private static final String SORT_FIELDS = "newest|price|name|affinity";
+    /** No tutor's hourly rate can exceed this (see the tutor form's hourlyRate). */
+    private static final int PRICE_INTEGER_DIGITS = 8;
+    private static final int PRICE_FRACTION_DIGITS = 2;
 
+    @QueryParam("q")
     private String q;
+
+    @QueryParam("language")
     private Language language;
+
+    /** The lowest level the tutor must teach up to. */
+    @QueryParam("level")
     private ProficiencyLevel level;
-    /** Id of a neighborhood from the catalog. An unreadable or nonexistent value does not filter. */
+
+    @QueryParam("modality")
+    private Set<ApiModality> modalities;
+
+    @QueryParam("category")
+    private Set<TutorCategory> categories;
+
+    /** Id of a neighborhood from the catalog. */
+    @QueryParam("neighborhood")
     private Long neighborhood;
-    private Set<Modality> modalities = Collections.emptySet();
-    private Set<TutorCategory> categories = Collections.emptySet();
-    /** 0 (Monday) to 6, as in the weekly availability grid. */
-    @Min(0)
-    @Max(Tutor.DAYS_PER_WEEK - 1)
-    private Short day;
-    private TimeBand band;
-    @DecimalMin(PRICE_FLOOR_VALUE)
+
+    @QueryParam("weekday")
+    private DayOfWeek weekday;
+
+    @QueryParam("timeBand")
+    private TimeBand timeBand;
+
+    @QueryParam("maxPrice")
+    @Positive
+    @Digits(integer = PRICE_INTEGER_DIGITS, fraction = PRICE_FRACTION_DIGITS)
     private BigDecimal maxPrice;
-    /** Slider ceiling picked by hand (clicking the amount); null uses the default. */
-    @DecimalMin(value = PRICE_FLOOR_VALUE, inclusive = false)
-    @DecimalMax(PRICE_CEILING_MAX_VALUE)
-    private BigDecimal priceCeiling;
-    private TutorSortField sort;
+
+    /** Only the tutors this user marked as favorite. */
+    @QueryParam("favoritedBy")
+    private Long favoritedBy;
+
+    /** "Tutors for you": the ones teaching what this user learns. */
+    @QueryParam("suggestedFor")
+    private Long suggestedFor;
+
+    /** Leaves this user's own tutor profile out. */
+    @QueryParam("excludeUser")
+    private Long excludeUser;
+
+    @QueryParam("prefLevel")
+    private ProficiencyLevel prefLevel;
+
+    @QueryParam("prefModality")
+    private ApiModality prefModality;
+
+    @QueryParam("prefCategory")
+    private Set<TutorCategory> prefCategories;
+
+    @QueryParam("prefTimeBand")
+    private Set<TimeBand> prefTimeBands;
+
+    @QueryParam("prefWeekend")
+    private boolean prefWeekend;
+
+    @QueryParam("prefMaxPrice")
+    @Positive
+    @Digits(integer = PRICE_INTEGER_DIGITS, fraction = PRICE_FRACTION_DIGITS)
+    private BigDecimal prefMaxPrice;
+
+    @QueryParam("sort")
+    @Pattern(regexp = SORT_FIELDS)
+    private String sort;
+
+    /** A page past the last one is an empty list, not an error. */
+    @QueryParam("page")
     @Min(1)
-    private int page = 1;
-    /** "Tutors for you": when set, overrides {@link #language}/{@link #level} with the caller's own languages. */
-    private boolean forYou;
-    /** "My favorites": only the tutors the caller marked as favorite. */
-    private boolean favorites;
+    private Integer page;
 
-    public String getQ() { return q == null ? "" : q.trim(); }
-    public void setQ(final String q) { this.q = q; }
+    @QueryParam("pageSize")
+    @Min(1)
+    @Max(PageDTO.MAX_PAGE_SIZE)
+    private Integer pageSize;
 
-    public Language getLanguage() { return language; }
-    public void setLanguage(final Language language) { this.language = language; }
-
-    public ProficiencyLevel getLevel() { return level; }
-    public void setLevel(final ProficiencyLevel level) { this.level = level; }
-
-    public Long getNeighborhood() { return neighborhood; }
-    public void setNeighborhood(final Long neighborhood) { this.neighborhood = neighborhood; }
-
-    public Set<Modality> getModalities() { return modalities; }
-    public void setModalities(final Set<Modality> modalities) { this.modalities = modalities; }
-
-    public Set<TutorCategory> getCategories() { return categories; }
-    public void setCategories(final Set<TutorCategory> categories) { this.categories = categories; }
-
-    public Short getDay() { return day; }
-    public void setDay(final Short day) { this.day = day; }
-
-    public TimeBand getBand() { return band; }
-    public void setBand(final TimeBand band) { this.band = band; }
-
-    /** Without a value the slider sits at its ceiling, which does not filter. */
-    public BigDecimal getMaxPrice() { return maxPrice == null ? getPriceCeiling() : maxPrice; }
-    public void setMaxPrice(final BigDecimal maxPrice) { this.maxPrice = maxPrice; }
-
-    /** The slider cannot go past its ceiling. */
-    @AssertTrue
-    private boolean isMaxPriceWithinCeiling() {
-        return maxPrice == null || maxPrice.compareTo(getPriceCeiling()) <= 0;
+    /** Blank text does not filter. */
+    public String getQ() {
+        return q == null || q.trim().isEmpty() ? null : q.trim();
     }
 
-    public void setPriceCeiling(final BigDecimal priceCeiling) { this.priceCeiling = priceCeiling; }
-
-    public TutorSortField getSort() { return sort == null ? TutorSortField.NEWEST : sort; }
-    public void setSort(final TutorSortField sort) { this.sort = sort; }
-
-    public boolean isForYou() { return forYou; }
-    public void setForYou(final boolean forYou) { this.forYou = forYou; }
-
-    public boolean isFavorites() { return favorites; }
-    public void setFavorites(final boolean favorites) { this.favorites = favorites; }
-
-    /** A page past the last one shows an empty listing that links back to the first. */
-    public int getPage() { return page; }
-    public void setPage(final int page) { this.page = page; }
-
-    /** Fixed for now: no page-size selector, and no query param can override it. */
-    public int getPageSize() { return PageDTO.DEFAULT_PAGE_SIZE; }
-
-    public BigDecimal getPriceFloor() { return PRICE_FLOOR; }
-
-    /** The default, or the ceiling the user picked by hand. */
-    public BigDecimal getPriceCeiling() { return priceCeiling == null ? DEFAULT_PRICE_CEILING : priceCeiling; }
-    public BigDecimal getPriceCeilingMax() { return PRICE_CEILING_MAX; }
-    public BigDecimal getPriceStep() { return PRICE_STEP; }
-
-    /** Only a ceiling picked by hand travels in the URL: the default one is implied. */
-    public boolean isPriceCeilingCustom() {
-        return getPriceCeiling().compareTo(DEFAULT_PRICE_CEILING) != 0;
+    public TutorSortField getSortField() {
+        return sort == null ? TutorSortField.NEWEST : TutorSortField.valueOf(sort.toUpperCase(Locale.ROOT));
     }
 
-    /** If something is filtered, the empty listing offers to clear instead of publish. */
-    public boolean isFiltered() {
-        return !getQ().isEmpty() || language != null || level != null || neighborhood != null
-                || !effectiveModalities().isEmpty() || !categories.isEmpty() || day != null || band != null
-                || isPriceCapped() || forYou || favorites;
+    public int getPage() {
+        return page == null ? 1 : page;
     }
 
-    /** Neither or both modalities checked are equivalent to not filtering. */
-    private Set<Modality> effectiveModalities() {
-        return modalities.size() == Modality.values().length ? Collections.emptySet() : modalities;
+    public int getPageSize() {
+        return pageSize == null ? PageDTO.DEFAULT_PAGE_SIZE : pageSize;
     }
 
-    /**
-     * @param userId the caller, or null if anonymous; it travels in the criteria
-     *               only when {@link #isForYou()}, and the service decides what
-     *               "tutors for you" means for that user. Same for {@link #isFavorites()}.
-     */
-    public TutorSearchCriteriaDTO toCriteria(final Long userId) {
+    public TutorSearchCriteriaDTO toCriteria() {
+        final TutorSortField sortField = getSortField();
         return TutorSearchCriteriaDTO.builder()
                 .query(getQ())
                 .language(language)
                 .minLevel(level)
-                .forYouUserId(forYou ? userId : null)
-                .favoritesOfUserId(favorites ? userId : null)
+                .modalities(toModel(modalities))
+                .categories(orEmpty(categories))
                 .neighborhoodId(neighborhood)
-                .modalities(effectiveModalities())
-                .categories(categories)
-                .maxHourlyRate(isPriceCapped() ? getMaxPrice() : null)
-                .weekday(day)
-                .timeBand(band)
-                .sortField(getSort())
-                .sortDirection(getSort().getDefaultDirection())
+                .weekday(weekday == null ? null : Weekdays.toModel(weekday))
+                .timeBand(timeBand)
+                .maxHourlyRate(maxPrice)
+                .favoritedByUserId(favoritedBy)
+                .suggestedForUserId(suggestedFor)
+                .excludeUserId(excludeUser)
+                .preferences(toPreferences())
+                .sortField(sortField)
+                .sortDirection(sortField.getDefaultDirection())
                 .page(getPage())
                 .pageSize(getPageSize())
                 .build();
     }
 
-    /** The slider at its ceiling does not filter: it means "any price". */
-    public boolean isPriceCapped() {
-        return getMaxPrice().compareTo(getPriceCeiling()) < 0;
+    private TutorPreferencesDTO toPreferences() {
+        return TutorPreferencesDTO.builder()
+                .level(prefLevel)
+                .modality(prefModality == null ? null : prefModality.toModel())
+                .categories(orEmpty(prefCategories))
+                .timeBands(orEmpty(prefTimeBands))
+                .weekend(prefWeekend)
+                .maxHourlyRate(prefMaxPrice)
+                .build();
+    }
+
+    private static Set<Modality> toModel(final Set<ApiModality> modalities) {
+        return orEmpty(modalities).stream().map(ApiModality::toModel).collect(Collectors.toSet());
+    }
+
+    /** A parameter that did not come is injected as null or as an empty set, depending on the container. */
+    private static <T> Set<T> orEmpty(final Set<T> values) {
+        return values == null ? Collections.emptySet() : values;
     }
 }
