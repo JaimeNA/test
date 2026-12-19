@@ -7,12 +7,22 @@ package ar.edu.itba.paw.webapp.representation;
  */
 public final class ApiPaths {
 
+    public static final String TUTORS = "tutors";
+    /** A tutor's bookable times: {@code /tutors/{id}/slots}. */
+    public static final String SLOTS = "slots";
+    public static final String IMAGES = "images";
+    public static final String CERTIFICATES = "certificates";
+    public static final String REVIEWS = "reviews";
+
     public static final String LANGUAGES = "languages";
     public static final String LEVELS = "levels";
     public static final String CATEGORIES = "categories";
     public static final String NEIGHBORHOODS = "neighborhoods";
     public static final String MODALITIES = "modalities";
     public static final String TIME_BANDS = "time-bands";
+
+    /** The query parameter that filters reviews and certificates by tutor. */
+    public static final String TUTOR_FILTER = "tutor";
 
     private ApiPaths() {
     }

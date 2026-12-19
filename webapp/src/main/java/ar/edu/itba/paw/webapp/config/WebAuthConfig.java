@@ -19,6 +19,7 @@ import org.springframework.security.web.authentication.www.BasicAuthenticationFi
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 
+import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.webapp.auth.JwtService;
 import ar.edu.itba.paw.webapp.auth.ApiAuthenticationEntryPoint;
 import ar.edu.itba.paw.webapp.auth.ApiAccessDeniedHandler;
@@ -99,6 +100,7 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter {
                 // EXAMPLES: replace with one explicit rule per endpoint and verb of your contract.
                 .antMatchers(HttpMethod.POST, "/api/users").permitAll()
                 .antMatchers(HttpMethod.GET, "/api/tutors", "/api/tutors/*").permitAll()
+                .antMatchers(HttpMethod.DELETE, "/api/tutors/*").hasRole(Role.ADMIN.name())
                 // The default is closed: whatever no rule covers (including a trailing slash) is rejected.
                 .antMatchers(API_PATTERN).denyAll();
     }
