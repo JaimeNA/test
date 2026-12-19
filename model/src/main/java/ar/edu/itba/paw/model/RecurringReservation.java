@@ -131,6 +131,23 @@ public class RecurringReservation {
         this.createdAt = createdAt;
     }
 
+    /** Detached copy, e.g. to keep using the data after the original is deleted. Never persist it. */
+    public RecurringReservation(final RecurringReservation other) {
+        this(other.getRecurringReservationId(),
+                other.getTutor(),
+                other.getStudent(),
+                other.getLanguage(),
+                other.getWeekday(),
+                other.getTimeStart(),
+                other.getTimeEnd(),
+                other.getFirstClassDate(),
+                other.getState(),
+                other.getPrice(),
+                other.getCurrency(),
+                other.getClassInfo(),
+                other.getCreatedAt());
+    }
+    
     /** A new recurring reservation, before it is stored: PENDING, created now. */
     public RecurringReservation(
             final Tutor tutor,

@@ -483,14 +483,20 @@ public class ReservationServiceImpl implements ReservationService {
         if (reservation.getState() == ReservationState.CONFIRMED) {
             requireNotAlreadyPast(reservation);
         }
-        notificationService.notifyReservationCancelledByStudent(reservation);
+
+        // Touch the lazy associations so they're loaded before the delete
+        final User student = reservation.getStudent();
+        final User tutorUser = reservation.getTutor().getUser();
+        final Reservation copy = new Reservation(reservation);
+
         reservationDao.delete(reservation);
         reservationDao.deleteClassRecordIfUpcoming(reservation, OffsetDateTime.now());
         LOGGER.info("Reservation cancelled by student: id={}", reservation.getReservationId());
 
-        if (reservation.getTutor().getUser().wantsNotification(NotificationCategory.CANCELLATIONS)) {
+        if (tutorUser.wantsNotification(NotificationCategory.CANCELLATIONS)) {
+            notificationService.notifyReservationCancelledByStudent(copy);
             emailService.sendReservationCancelledTutorEmail(
-                    reservation.getStudent(), reservation.getTutor().getUser(), reservation);
+                    student, tutorUser, copy);
         }
 
         return reservation;

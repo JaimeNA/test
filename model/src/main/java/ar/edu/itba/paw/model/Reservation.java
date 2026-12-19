@@ -75,6 +75,21 @@ public class Reservation {
     protected Reservation() {
         // For Hibernate. We love you!
     }
+    
+    /** Detached copy, e.g. to keep using the data after the original is deleted. Never persist it. */
+    public Reservation(final Reservation other) {
+        this(other.getReservationId(),
+                other.getTutor(),
+                other.getStudent(),
+                other.getLanguage(),
+                other.getTimeStart(),
+                other.getTimeEnd(),
+                other.getState(),
+                other.getPrice(),
+                other.getCurrency(),
+                other.getClassInfo(),
+                other.getCreatedAt());
+    }
 
     public Reservation(
             long reservationId,

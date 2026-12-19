@@ -370,12 +370,18 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     @Override
     public RecurringReservation cancelByStudent(final long reservationId) {
         final RecurringReservation r = getById(reservationId);
-        notificationService.notifyReservationCancelledByStudent(r);
+
+        // Touch the lazy associations so they're loaded before the delete
+        final User student = r.getStudent();
+        final User tutorUser = r.getTutor().getUser();
+        final RecurringReservation copy = new RecurringReservation(r);
+
         recurringReservationDao.delete(r);
         LOGGER.info("Recurring reservation cancelled by student: id={}", r.getRecurringReservationId());
 
-        if (r.getTutor().getUser().wantsNotification(NotificationCategory.CANCELLATIONS)) {
-            emailService.sendReservationCancelledTutorEmail(r.getStudent(), r.getTutor().getUser(), r);
+        if (tutorUser.wantsNotification(NotificationCategory.CANCELLATIONS)) {
+            notificationService.notifyReservationCancelledByStudent(copy);
+            emailService.sendReservationCancelledTutorEmail(student, tutorUser, copy);
         }
 
         return r;
