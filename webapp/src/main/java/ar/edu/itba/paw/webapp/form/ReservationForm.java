@@ -11,6 +11,7 @@ import javax.validation.constraints.NotNull;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.webapp.form.validation.MaxDuration;
 
@@ -31,11 +32,8 @@ import ar.edu.itba.paw.webapp.form.validation.MaxDuration;
  * instant with that same zone ({@link #startAt}, {@link #endAt}) and no date
  * arithmetic happens in the browser.</p>
  */
-@MaxDuration(slotMinutes= Tutor.SLOT_MINUTES,hours = ReservationForm.MAX_HOURS)
+@MaxDuration(slotMinutes = Tutor.SLOT_MINUTES, hours = Reservation.MAX_DURATION_HOURS)
 public class ReservationForm {
-
-    /** Longest class a student can book in one go. */
-    public static final int MAX_HOURS = 3;
 
     @NotNull
     private Language language;
