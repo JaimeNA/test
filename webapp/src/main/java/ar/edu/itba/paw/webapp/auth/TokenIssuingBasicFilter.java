@@ -40,9 +40,6 @@ public class TokenIssuingBasicFilter extends OncePerRequestFilter {
     @Autowired
     private JwtTokenUtil jwtTokenUtil;
 
-    @Autowired
-    private UserService userService;
-
     private static final int USER_IDX = 0;
     private static final int PASSWORD_IDX = 1;
 

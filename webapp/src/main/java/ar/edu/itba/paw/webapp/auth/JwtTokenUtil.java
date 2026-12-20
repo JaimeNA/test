@@ -10,7 +10,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
+import org.springframework.core.io.Resource;
+import org.springframework.util.FileCopyUtils;
 
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import javax.crypto.SecretKey;
 import javax.servlet.http.HttpServletResponse;
 import java.time.Duration;
@@ -47,9 +52,12 @@ public class JwtTokenUtil {
     private final SecretKey key;
     private final String baseUrl;
 
-    public JwtTokenUtil(@Value("${jwt.secret}") String base64Secret,
-                      @Value("${app.base-url}") String baseUrl) {
-        this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(base64Secret));
+    public JwtTokenUtil(@Value("classpath:jwt.key") Resource jwtKeyResource,
+                        @Value("${app.base-url}") String baseUrl) throws IOException {
+        final String secret = FileCopyUtils.copyToString(
+                new InputStreamReader(jwtKeyResource.getInputStream(), StandardCharsets.UTF_8)).trim();
+                
+        this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.baseUrl = baseUrl;
     }
 
