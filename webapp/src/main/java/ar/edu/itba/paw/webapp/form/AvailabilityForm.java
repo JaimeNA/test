@@ -3,7 +3,6 @@ package ar.edu.itba.paw.webapp.form;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 
-import javax.validation.constraints.AssertTrue;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Pattern;
 
@@ -21,35 +20,35 @@ public class AvailabilityForm {
     private static final String DAY = "MONDAY|TUESDAY|WEDNESDAY|THURSDAY|FRIDAY|SATURDAY|SUNDAY";
 
     @NotNull
-    @Pattern(regexp = DAY)
+    @Pattern(regexp = DAY, message = "{api.validation.availability.day}")
     private String day;
 
     @NotNull
-    @Pattern(regexp = TimeBandRepresentation.SLOT_TIME)
+    @Pattern(regexp = TimeBandRepresentation.SLOT_TIME, message = "{api.validation.availability.time}")
     private String start;
 
     @NotNull
-    @Pattern(regexp = TimeBandRepresentation.SLOT_TIME)
+    @Pattern(regexp = TimeBandRepresentation.SLOT_TIME, message = "{api.validation.availability.time}")
     private String end;
 
     public AvailabilityForm() {
         // For MOXy.
     }
 
-    /** The range ends after it starts; a malformed time is reported by its own field. */
-    @AssertTrue(message = "{api.validation.availability.order}")
-    public boolean isOrdered() {
-        return !isWellFormed() || startTime().isBefore(endTime());
+    /** Whether the range ends after it starts; only for a well-formed range. */
+    public boolean endsAfterStart() {
+        return startTime().isBefore(endTime());
     }
 
-    boolean isWellFormed() {
+    /** Whether day and times match their patterns, so the range can be read. */
+    public boolean wellFormed() {
         return day != null && start != null && end != null
                 && day.matches(DAY) && start.matches(TimeBandRepresentation.SLOT_TIME)
                 && end.matches(TimeBandRepresentation.SLOT_TIME);
     }
 
     /** Whether both ranges fall on the same day and share some time. */
-    boolean overlaps(final AvailabilityForm other) {
+    public boolean overlaps(final AvailabilityForm other) {
         return day.equals(other.day)
                 && startTime().isBefore(other.endTime()) && other.startTime().isBefore(endTime());
     }

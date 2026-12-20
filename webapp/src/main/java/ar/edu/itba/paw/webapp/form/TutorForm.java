@@ -3,13 +3,11 @@ package ar.edu.itba.paw.webapp.form;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import javax.validation.Valid;
-import javax.validation.constraints.AssertTrue;
 import javax.validation.constraints.DecimalMin;
 import javax.validation.constraints.Digits;
 import javax.validation.constraints.Max;
@@ -23,6 +21,7 @@ import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
+import ar.edu.itba.paw.webapp.form.validation.ConsistentTutorForm;
 import ar.edu.itba.paw.webapp.representation.ApiModality;
 
 /**
@@ -30,6 +29,7 @@ import ar.edu.itba.paw.webapp.representation.ApiModality;
  * its files (the photo and the certificates have their own endpoints). A
  * certificate already stored is kept while its language is still offered.
  */
+@ConsistentTutorForm
 public class TutorForm {
 
     private static final int PRESENTATION_MAX_LENGTH = 1000;
@@ -73,45 +73,6 @@ public class TutorForm {
 
     public TutorForm() {
         // For MOXy.
-    }
-
-    @AssertTrue(message = "{api.validation.tutor.neighborhoodRequired}")
-    public boolean isNeighborhoodGivenWhenInPerson() {
-        return modalities == null || !modalities.contains(ApiModality.IN_PERSON) || neighborhoodId != null;
-    }
-
-    /** A missing bound is reported by its own field. */
-    @AssertTrue(message = "{api.validation.tutor.advanceDaysOrder}")
-    public boolean isAdvanceDaysOrdered() {
-        return minAdvanceDays == null || maxAdvanceDays == null || minAdvanceDays <= maxAdvanceDays;
-    }
-
-    /** An incomplete language is reported by its own field. */
-    @AssertTrue(message = "{api.validation.tutor.repeatedLanguage}")
-    public boolean isEachLanguageOnce() {
-        if (languages == null) {
-            return true;
-        }
-        final Set<Object> seen = new HashSet<>();
-        return languages.stream()
-                .filter(language -> language != null && language.getLanguage() != null)
-                .allMatch(language -> seen.add(language.getLanguage()));
-    }
-
-    /** Checked once every range is well formed; a malformed one is reported by its own field. */
-    @AssertTrue(message = "{api.validation.availability.overlap}")
-    public boolean isAvailabilityWithoutOverlaps() {
-        if (availability == null || !availability.stream().allMatch(r -> r != null && r.isWellFormed())) {
-            return true;
-        }
-        for (int i = 0; i < availability.size(); i++) {
-            for (int j = i + 1; j < availability.size(); j++) {
-                if (availability.get(i).overlaps(availability.get(j))) {
-                    return false;
-                }
-            }
-        }
-        return true;
     }
 
     public TutorPublicationDTO toPublication() {
