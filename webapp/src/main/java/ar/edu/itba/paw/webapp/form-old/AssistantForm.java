@@ -13,7 +13,7 @@ import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.TutorCategory;
-import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
+import ar.edu.itba.paw.model.dto.TutorPreferencesDTO;
 
 /**
  * The search assistant's answers, as they travel in the query string of its
@@ -65,15 +65,14 @@ public class AssistantForm {
      * @param excludeTutorId the caller's own tutor id, or null if anonymous or
      *                       they have no tutor profile; kept out of the matches
      */
-    public TutorRecommendationCriteriaDTO toCriteria(final Long excludeTutorId) {
-        return TutorRecommendationCriteriaDTO.builder(language)
+    public TutorPreferencesDTO toCriteria(final Long excludeTutorId) {
+        return TutorPreferencesDTO.builder()
                 .categories(categories)
                 .level(level)
                 .modality(modality)
                 .timeBands(bands)
                 .weekend(weekend)
                 .maxHourlyRate(maxPrice)
-                .excludeTutorId(excludeTutorId)
                 .build();
     }
 }
