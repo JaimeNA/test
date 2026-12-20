@@ -33,6 +33,7 @@ import ar.edu.itba.paw.webapp.auth.ApiAccessDeniedHandler;
 import ar.edu.itba.paw.webapp.auth.PawUserDetailsService;
 import ar.edu.itba.paw.webapp.auth.BearerTokenFilter;
 import ar.edu.itba.paw.webapp.auth.TokenIssuingBasicFilter;
+import ar.edu.itba.paw.webapp.auth.TokenAuthenticationProvider;
 
 /**
  * Every access decision lives here (rules per URL and verb) or in PawPermissionEvaluator
@@ -61,6 +62,9 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter {
 
     @Autowired
     private TokenIssuingBasicFilter tokenIssuingBasicFilter;
+
+    @Autowired
+    private TokenAuthenticationProvider tokenProvider;
 
     @Value("${app.base-url}")
     private String allowedOrigin;
@@ -94,7 +98,8 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter {
         final DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
         provider.setUserDetailsService(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder());
-        auth.authenticationProvider(provider);
+        auth.authenticationProvider(provider)       // Normal login
+            .authenticationProvider(tokenProvider); // Token login
     }
 
     /** SPA files (everything outside /api) skip the filter chain entirely. */
