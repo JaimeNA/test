@@ -45,25 +45,31 @@ public class EmailServiceImpl implements EmailService {
     /** Where the mails the user can turn off point to, so they can do it. */
     private static final String NOTIFICATION_SETTINGS_PATH = "/profile/notifications";
 
-    @Value("${mail.from:${mail.address}}")
-    private String mailFrom;
-
-    @Value("${app.base-url}")
-    private String baseUrl;
-
-    @Autowired
-    private MessageSource messageSource;
+    private final String mailFrom;
+    private final String baseUrl;
+    private final MessageSource messageSource;
+    private final JavaMailSender emailSender;
+    private final SpringTemplateEngine thymeleafTemplateEngine;
 
     @Autowired
-    private JavaMailSender emailSender;
-
-    @Autowired
-    private SpringTemplateEngine thymeleafTemplateEngine;
+    public EmailServiceImpl(
+            final MessageSource messageSource,
+            final JavaMailSender emailSender,
+            final SpringTemplateEngine thymeleafTemplateEngine,
+            @Value("${mail.from:${mail.address}}") final String mailFrom,
+            @Value("${app.base-url}") final String baseUrl) {
+        this.messageSource = messageSource;
+        this.emailSender = emailSender;
+        this.thymeleafTemplateEngine = thymeleafTemplateEngine;
+        this.mailFrom = mailFrom;
+        this.baseUrl = baseUrl;
+    }
 
     @Async
     @Override
     public void sendReservationMadeTutorEmail(User student, User tutor, Reservation reservation, String studentGoal) {
-        final Context context = reservationContext(tutor, student, reservation);
+        final Context context = reservationContext(tutor, student, reservation,
+                bookingLink("TUTOR", "res", reservation.getReservationId()));
         // Only the goal for the language being booked, never the student's other
         // languages: the tutor is told why this class, not the whole profile.
         context.setVariable("goal", studentGoal);
@@ -83,7 +89,9 @@ public class EmailServiceImpl implements EmailService {
         Reservation reservation,
         User recipient, 
         User other) {
-        final Context context = reservationContext(recipient, other, reservation);
+        final String tab = recipient.equals(reservation.getTutor().getUser()) ? "TUTOR" : "STUDENT";
+        final Context context = reservationContext(recipient, other, reservation,
+                bookingLink(tab, "res", reservation.getReservationId()));
         final String htmlBody = thymeleafTemplateEngine.process("reservation-reminder", context);
         final String subject = messageSource.getMessage("email.reservationReminder.title", null, context.getLocale());
         try {
@@ -114,7 +122,8 @@ public class EmailServiceImpl implements EmailService {
     @Async
     @Override
     public void sendReservationConfirmedStudentEmail(User student, User tutor, Reservation reservation) {
-        final Context context = reservationContext(student, tutor, reservation);
+        final Context context = reservationContext(student, tutor, reservation,
+                bookingLink("STUDENT", "res", reservation.getReservationId()));
         // The one piece of contact information the domain has for a
         // tutor: their account email. The student needs it to coordinate
         // the class once the tutor has accepted.
@@ -132,7 +141,7 @@ public class EmailServiceImpl implements EmailService {
     @Async
     @Override
     public void sendReservationCancelledStudentEmail(User student, User tutor, Reservation reservation) {
-        final Context context = reservationContext(student, tutor, reservation);
+        final Context context = reservationContext(student, tutor, reservation, appLink("/classes?tab=STUDENT"));
         final String htmlBody = thymeleafTemplateEngine.process("student-cancelled", context);
         final String subject = messageSource.getMessage("email.reservation.cancelled.student.title", null,
                 context.getLocale());
@@ -146,7 +155,7 @@ public class EmailServiceImpl implements EmailService {
     @Async
     @Override
     public void sendReservationCancelledTutorEmail(User student, User tutor, Reservation reservation) {
-        final Context context = reservationContext(tutor, student, reservation);
+        final Context context = reservationContext(tutor, student, reservation, appLink("/classes?tab=TUTOR"));
         final String htmlBody = thymeleafTemplateEngine.process("tutor-cancelled", context);
         final String subject = messageSource.getMessage("email.reservation.cancelled.tutor.title", null,
                 context.getLocale());
@@ -160,7 +169,8 @@ public class EmailServiceImpl implements EmailService {
     @Async
     @Override
     public void sendReservationMadeTutorEmail(User student, User tutor, RecurringReservation recurringReservation, String studentGoal) {
-        final Context context = reservationContext(tutor, student, recurringReservation);
+        final Context context = reservationContext(tutor, student, recurringReservation,
+                bookingLink("TUTOR", "rec", recurringReservation.getRecurringReservationId()));
         context.setVariable("goal", studentGoal);
         final String htmlBody = thymeleafTemplateEngine.process("tutor-reservation-notify", context);
         final String subject = messageSource.getMessage("email.reservation.made.tutor.title", null,
@@ -178,7 +188,9 @@ public class EmailServiceImpl implements EmailService {
             RecurringReservation recurringReservation,
             User recipient,
             User other) {
-        final Context context = reservationContext(recipient, other, recurringReservation);
+        final String tab = recipient.equals(recurringReservation.getTutor().getUser()) ? "TUTOR" : "STUDENT";
+        final Context context = reservationContext(recipient, other, recurringReservation,
+                bookingLink(tab, "rec", recurringReservation.getRecurringReservationId()));
         final String htmlBody = thymeleafTemplateEngine.process("reservation-reminder", context);
         final String subject = messageSource.getMessage("email.reservationReminder.title", null, context.getLocale());
         try {
@@ -207,7 +219,8 @@ public class EmailServiceImpl implements EmailService {
     @Async
     @Override
     public void sendReservationConfirmedStudentEmail(User student, User tutor, RecurringReservation recurringReservation) {
-        final Context context = reservationContext(student, tutor, recurringReservation);
+        final Context context = reservationContext(student, tutor, recurringReservation,
+                bookingLink("STUDENT", "rec", recurringReservation.getRecurringReservationId()));
         context.setVariable("tutorEmail", tutor.getEmail());
         final String htmlBody = thymeleafTemplateEngine.process("student-confirmed", context);
         final String subject = messageSource.getMessage("email.reservation.confirmed.student.title", null,
@@ -222,7 +235,8 @@ public class EmailServiceImpl implements EmailService {
     @Async
     @Override
     public void sendReservationCancelledStudentEmail(User student, User tutor, RecurringReservation recurringReservation) {
-        final Context context = reservationContext(student, tutor, recurringReservation);
+        final Context context = reservationContext(student, tutor, recurringReservation,
+                appLink("/classes?tab=STUDENT"));
         final String htmlBody = thymeleafTemplateEngine.process("student-cancelled", context);
         final String subject = messageSource.getMessage("email.reservation.cancelled.student.title", null,
                 context.getLocale());
@@ -236,7 +250,8 @@ public class EmailServiceImpl implements EmailService {
     @Async
     @Override
     public void sendReservationCancelledTutorEmail(User student, User tutor, RecurringReservation recurringReservation) {
-        final Context context = reservationContext(tutor, student, recurringReservation);
+        final Context context = reservationContext(tutor, student, recurringReservation,
+                appLink("/classes?tab=TUTOR"));
         final String htmlBody = thymeleafTemplateEngine.process("tutor-cancelled", context);
         final String subject = messageSource.getMessage("email.reservation.cancelled.tutor.title", null,
                 context.getLocale());
@@ -292,7 +307,7 @@ public class EmailServiceImpl implements EmailService {
         thymeleafContext.setVariable("reviewerName", student.getName());
         thymeleafContext.setVariable("rating", rating);
         thymeleafContext.setVariable("comment", comment);
-        thymeleafContext.setVariable("reviewsUrl", appLink("/classes?tab=TUTOR"));
+        thymeleafContext.setVariable("reviewsUrl", appLink("/tutors/" + tutor.getUserId() + "#reviews"));
         thymeleafContext.setVariable("manageNotificationsUrl", appLink(NOTIFICATION_SETTINGS_PATH));
 
         final String htmlBody = thymeleafTemplateEngine.process("review-received", thymeleafContext);
@@ -318,11 +333,15 @@ public class EmailServiceImpl implements EmailService {
         return root + path;
     }
 
+    private String bookingLink(final String tab, final String kind, final long id) {
+        return appLink("/classes?tab=" + tab + "#counterpart-" + kind + "-" + id);
+    }
+
     /** What the reservation mails share: who reads it and who the other party is, is all that changes. */
-    private Context reservationContext(User recipient, User otherParty, Reservation reservation) {
+    private Context reservationContext(User recipient, User otherParty, Reservation reservation, String actionUrl) {
         final Locale locale = localeOf(recipient);
         final Context context = new Context(locale);
-        context.setVariable("baseUrl", baseUrl);
+        context.setVariable("actionUrl", actionUrl);
         context.setVariable("manageNotificationsUrl", appLink(NOTIFICATION_SETTINGS_PATH));
         context.setVariable("recipientName", recipient.getName());
         context.setVariable("otherPartyName", otherParty.getName());
@@ -335,10 +354,11 @@ public class EmailServiceImpl implements EmailService {
         return context;
     }
 
-    private Context reservationContext(User recipient, User otherParty, RecurringReservation recurringReservation) {
+    private Context reservationContext(User recipient, User otherParty, RecurringReservation recurringReservation,
+                                       String actionUrl) {
         final Locale locale = localeOf(recipient);
         final Context context = new Context(locale);
-        context.setVariable("baseUrl", baseUrl);
+        context.setVariable("actionUrl", actionUrl);
         context.setVariable("manageNotificationsUrl", appLink(NOTIFICATION_SETTINGS_PATH));
         context.setVariable("recipientName", recipient.getName());
         context.setVariable("otherPartyName", otherParty.getName());
@@ -364,14 +384,16 @@ public class EmailServiceImpl implements EmailService {
     }
 
     /** The class on the recipient's own clock, the zone spelled out so a tutor and a student never argue about it. */
-    private static String formatWhen(OffsetDateTime start, OffsetDateTime end, Locale locale, ZoneId zone) {
+    private String formatWhen(OffsetDateTime start, OffsetDateTime end, Locale locale, ZoneId zone) {
         final ZonedDateTime startInZone = start.atZoneSameInstant(zone);
         final ZonedDateTime endInZone = end.atZoneSameInstant(zone);
         final DateTimeFormatter dateFmt = dateFmtWithoutYear(locale);
         final DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("HH:mm", locale);
 
-        return startInZone.format(dateFmt) + ", " + startInZone.format(timeFmt) + " - " + endInZone.format(timeFmt)
-                + " (" + zone.getId() + ")";
+        return messageSource.getMessage("email.reservation.when",
+                new Object[] { startInZone.format(dateFmt), startInZone.format(timeFmt),
+                        endInZone.format(timeFmt), zone.getId() },
+                locale);
     }
 
     private static DateTimeFormatter dateFmtWithoutYear(Locale locale) {
