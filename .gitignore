@@ -1,5 +1,9 @@
 .vscode/
 .idea/
+# Eclipse: m2e regenerates them from the POMs.
+.classpath
+.project
+.settings/
 .m2/
 .claude/
 **/target/
@@ -11,8 +15,8 @@ parla.properties
 logs/
 
 **/jwt.key
-# Dummy key so the security tests run on a clean clone; the real one is never versioned.
-!webapp/src/test/resources/rememberme.key
+# Key of the retired remember-me login: unused, but local copies may remain.
+**/rememberme.key
 
 # superpowers plan-execution workspace (local only)
 .superpowers/
@@ -25,5 +29,4 @@ comp-and-run.cmd
 # Frontend
 frontend/node/
 frontend/node_modules/
-frontend/.next/
-frontend/out/
+frontend/dist/
