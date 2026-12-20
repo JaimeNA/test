@@ -11,7 +11,6 @@ import ar.edu.itba.paw.model.Reservation;
 public class CalendarMonthDTO {
 
     public static int CALENDAR_PAGE_SIZE = 200;
-    public static int MAX_CALENDAR_PAGES = 10;
 
     private final YearMonth month;
     private final Map<LocalDate, List<CalendarEntryDTO>> entriesByDay;

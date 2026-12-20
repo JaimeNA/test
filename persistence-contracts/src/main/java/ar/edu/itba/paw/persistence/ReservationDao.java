@@ -4,11 +4,13 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import ar.edu.itba.paw.model.CalendarRole;
 import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.dto.PageDTO;
@@ -69,6 +71,12 @@ public interface ReservationDao {
                                                   int page, int pageSize);
 
     /**
+     * All active (PENDING or CONFIRMED) reservations of a tutor touching {@code [from, to)},
+     * ordered by start time then id. Bounded by the date window, with no page cap.
+     */
+    List<Reservation> findActiveByTutorBetween(Tutor tutor, OffsetDateTime from, OffsetDateTime to);
+
+    /**
      * A page of the active (PENDING or CONFIRMED) reservations of a tutor ending after
      * {@code from}, ordered by start time then id.
      */
@@ -81,6 +89,28 @@ public interface ReservationDao {
      */
     PageDTO<Reservation> findByUserBetween(User user, OffsetDateTime from, OffsetDateTime to,
                                            ReservationState state, CalendarRole role, int page, int pageSize);
+
+    /**
+     * All PENDING or CONFIRMED reservations of the user starting in {@code [from, to)},
+     * ordered by start time then id, with tutor, tutor's user and student loaded.
+     * Bounded by the date window, with no page cap.
+     */
+    List<Reservation> findByUserBetween(User user, OffsetDateTime from, OffsetDateTime to,
+                                        ReservationState state, CalendarRole role);
+
+    /**
+     * Active single reservations of the series' tutor that overlap the weekly slot of {@code series}
+     * on or after its {@code firstClassDate}, evaluated in UTC in the database.
+     */
+    List<Reservation> findConflictingWithSeries(RecurringReservation series);
+
+    /**
+     * Active single reservations overlapping each PENDING recurring series of the tutor behind
+     * {@code tutorUser}, evaluated in UTC in the database and keyed by recurring reservation id.
+     * Series without conflicts are omitted. A non-null {@code until} bounds single starts and
+     * eligible series first class dates.
+     */
+    Map<Long, List<Reservation>> findPendingRecurringConflicts(User tutorUser, OffsetDateTime until);
 
     /**
      * The confirmed reservations of a user that is scheduled for the date,

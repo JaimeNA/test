@@ -952,6 +952,132 @@ class ReservationJpaDaoTest {
         assertTrue(higherId > lowerId);
     }
 
+    @Test
+    void findActiveByTutorBetweenWithoutPagingReturnsEveryMatchingReservationInOrder() {
+        // Arrange
+        final long first = insertReservation(tutorId, studentId, utc(9, 0), utc(10, 0), CONFIRMED);
+        final long second = insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(22, 0), utc(23, 0), CONFIRMED);
+
+        // Act
+        final List<Reservation> result = reservationDao.findActiveByTutorBetween(tutor, utc(8, 0), utc(20, 0));
+
+        // Assert
+        assertEquals(List.of(first, second),
+                result.stream().map(Reservation::getReservationId).toList());
+    }
+
+    @Test
+    void findByUserBetweenWithoutPagingReturnsEveryMatchingReservationInOrder() {
+        // Arrange
+        final long first = insertReservation(tutorId, studentId, utc(9, 0), utc(10, 0), CONFIRMED);
+        final long second = insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(23, 0), utc(23, 30), CONFIRMED);
+
+        // Act
+        final List<Reservation> result = reservationDao.findByUserBetween(
+                student, utc(8, 0), utc(20, 0), null, CalendarRole.STUDENT);
+
+        // Assert
+        assertEquals(List.of(first, second),
+                result.stream().map(Reservation::getReservationId).toList());
+    }
+
+    @Test
+    void findConflictingWithSeriesMatchesOverlapOnOrAfterFirstClassDateInUtc() {
+        // Arrange
+        // 2026-11-03 is a Tuesday (weekday 1), series is 01:00-02:00 UTC.
+        final long seriesId = insertRecurringReservation(
+                tutorId, studentId, (short) 1, java.time.LocalTime.of(1, 0), java.time.LocalTime.of(2, 0),
+                java.time.LocalDate.of(2026, 11, 3), PENDING);
+        final ar.edu.itba.paw.model.RecurringReservation series =
+                em.find(ar.edu.itba.paw.model.RecurringReservation.class, seriesId);
+
+        // 2026-11-02 22:00-23:00 -03:00 == 2026-11-03 01:00-02:00 UTC -> CONFLICTS (UTC midnight crossing!)
+        final long crossingConflict = insertReservation(
+                tutorId, studentId,
+                OffsetDateTime.parse("2026-11-02T22:00:00-03:00"),
+                OffsetDateTime.parse("2026-11-02T23:00:00-03:00"),
+                CONFIRMED);
+        // Same weekday & time, one week BEFORE firstClassDate -> excluded
+        insertReservation(
+                tutorId, studentId,
+                OffsetDateTime.parse("2026-10-27T01:00:00Z"),
+                OffsetDateTime.parse("2026-10-27T02:00:00Z"),
+                CONFIRMED);
+        // Different weekday (Wednesday 2026-11-04 01:00-02:00 UTC) -> excluded
+        insertReservation(
+                tutorId, studentId,
+                OffsetDateTime.parse("2026-11-04T01:00:00Z"),
+                OffsetDateTime.parse("2026-11-04T02:00:00Z"),
+                CONFIRMED);
+        // Same weekday, non-overlapping time (2026-11-03 02:00-03:00 UTC) -> excluded
+        insertReservation(
+                tutorId, studentId,
+                OffsetDateTime.parse("2026-11-03T02:00:00Z"),
+                OffsetDateTime.parse("2026-11-03T03:00:00Z"),
+                CONFIRMED);
+
+        // Act
+        final List<Reservation> conflicts = reservationDao.findConflictingWithSeries(series);
+
+        // Assert
+        assertEquals(List.of(crossingConflict),
+                conflicts.stream().map(Reservation::getReservationId).toList());
+    }
+
+    @Test
+    void findPendingRecurringConflictsGroupsOnlyPendingSeriesAndRespectsUntil() {
+        // Arrange
+        final long pendingTueId = insertRecurringReservation(
+                tutorId, studentId, (short) 1, java.time.LocalTime.of(10, 0), java.time.LocalTime.of(11, 0),
+                java.time.LocalDate.of(2026, 11, 3), PENDING);
+        // Confirmed series must be ignored
+        insertRecurringReservation(
+                tutorId, studentId, (short) 2, java.time.LocalTime.of(10, 0), java.time.LocalTime.of(11, 0),
+                java.time.LocalDate.of(2026, 11, 4), CONFIRMED);
+        final long beforeUntil = insertReservation(
+                tutorId, studentId,
+                OffsetDateTime.parse("2026-11-03T10:00:00Z"),
+                OffsetDateTime.parse("2026-11-03T11:00:00Z"),
+                CONFIRMED);
+        // After until bound -> excluded
+        insertReservation(
+                tutorId, studentId,
+                OffsetDateTime.parse("2026-12-08T10:00:00Z"),
+                OffsetDateTime.parse("2026-12-08T11:00:00Z"),
+                CONFIRMED);
+        // Matches only the CONFIRMED Wednesday series -> excluded
+        insertReservation(
+                tutorId, studentId,
+                OffsetDateTime.parse("2026-11-04T10:00:00Z"),
+                OffsetDateTime.parse("2026-11-04T11:00:00Z"),
+                CONFIRMED);
+
+        // Act
+        final java.util.Map<Long, List<Reservation>> conflicts = reservationDao.findPendingRecurringConflicts(
+                tutor.getUser(), OffsetDateTime.parse("2026-12-01T00:00:00Z"));
+
+        // Assert
+        assertEquals(1, conflicts.size());
+        assertEquals(List.of(beforeUntil),
+                conflicts.get(pendingTueId).stream().map(Reservation::getReservationId).toList());
+    }
+
+    private long insertRecurringReservation(final long forTutorId, final long forStudentId,
+                                            final short weekday, final java.time.LocalTime start,
+                                            final java.time.LocalTime end,
+                                            final java.time.LocalDate firstClassDate, final String state) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO recurring_reservations "
+                        + "(tutor_id, student_id, language_code, weekday, time_start, time_end, first_class_date, state, price, currency) "
+                        + "VALUES (?, ?, 'en', ?, ?, ?, ?, ?, ?, ?)",
+                forTutorId, forStudentId, weekday, java.sql.Time.valueOf(start), java.sql.Time.valueOf(end),
+                java.sql.Date.valueOf(firstClassDate), state, PRICE, CURRENCY);
+        return jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT MAX(recurring_reservation_id) FROM recurring_reservations", Long.class);
+    }
+
     // --- fixture helpers (raw SQL only) ---
 
     private long insertUser(final String email, final String name) {

@@ -628,6 +628,45 @@ class RecurringReservationJpaDaoTest {
         assertTrue(higherId > lowerId);
     }
 
+    @Test
+    void findActiveByTutorWithoutPagingReturnsEverySeriesInOrder() {
+        // Arrange
+        final long tuesday = insertRecurringReservation(
+                tutorId, studentId, TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
+        final long monday = insertRecurringReservation(
+                tutorId, studentId, MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0), PENDING);
+
+        // Act
+        final List<RecurringReservation> result = recurringReservationDao.findActiveByTutor(tutor);
+
+        // Assert
+        assertEquals(List.of(monday, tuesday),
+                result.stream().map(RecurringReservation::getRecurringReservationId).toList());
+    }
+
+    @Test
+    void findActiveByUserWithoutPagingFiltersByRoleStateAndDate() {
+        // Arrange
+        final LocalDate bound = LocalDate.of(2026, 11, 30);
+        final long matching = insertRecurringReservation(
+                tutorId, studentId, MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0),
+                LocalDate.of(2026, 11, 10), CONFIRMED);
+        insertRecurringReservation(
+                tutorId, studentId, TUESDAY, LocalTime.of(9, 0), LocalTime.of(10, 0),
+                LocalDate.of(2026, 11, 10), PENDING);
+        insertRecurringReservation(
+                tutorId, studentId, TUESDAY, LocalTime.of(11, 0), LocalTime.of(12, 0),
+                LocalDate.of(2026, 12, 15), CONFIRMED);
+
+        // Act
+        final List<RecurringReservation> result = recurringReservationDao.findActiveByUser(
+                student, CalendarRole.STUDENT, ReservationState.CONFIRMED, bound);
+
+        // Assert
+        assertEquals(List.of(matching),
+                result.stream().map(RecurringReservation::getRecurringReservationId).toList());
+    }
+
     private static List<Long> ids(final PageDTO<RecurringReservation> page) {
         return page.getItems().stream().map(RecurringReservation::getRecurringReservationId).toList();
     }
