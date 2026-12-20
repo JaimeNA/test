@@ -130,15 +130,15 @@ public class TutorServiceImpl implements TutorService {
                 publication.getMinAdvanceDays(),
                 publication.getMaxAdvanceDays());
 
-        tutorDao.createLanguages(tutor.getId(), publication.getLanguages(),
+        tutorDao.createLanguages(tutor, publication.getLanguages(),
                 publication.getHourlyRate(), TutorLanguage.DEFAULT_CURRENCY);
         attachCertificates(tutor, publication.getCertificates());
 
-        tutorDao.createCategories(tutor.getId(), publication.getCategories());
+        tutorDao.createCategories(tutor, publication.getCategories());
 
         final List<WeeklyTimeRange> availability = publication.getAvailability();
 
-        tutorDao.createAvailability(tutor.getId(), availability);
+        tutorDao.createAvailability(tutor, availability);
 
         LOGGER.info("Tutor profile published: tutorId={}, languages={}, certificates={}, ranges={}",
                 tutor.getId(), publication.getLanguages().size(), publication.getCertificates().size(),
@@ -329,23 +329,23 @@ public class TutorServiceImpl implements TutorService {
             userService.updateProfilePhoto(tutorId, publication.getProfilePhoto());
         }
 
-        tutorDao.updateProfile(tutorId, current.getHeadline(), publication.getPresentation(),
+        tutorDao.updateProfile(current, current.getHeadline(), publication.getPresentation(),
                 publication.getModalities(), neighborhood,
                 publication.getMinAdvanceDays(), publication.getMaxAdvanceDays());
 
         final int deletedCertificates = updateLanguagesAndCertificates(current, publication);
 
-        tutorDao.updateCategories(tutorId, publication.getCategories());
+        tutorDao.updateCategories(current, publication.getCategories());
 
         final List<WeeklyTimeRange> availability = publication.getAvailability();
 
-        tutorDao.updateAvailability(tutorId, availability);
+        tutorDao.updateAvailability(current, availability);
 
         LOGGER.info("Tutor profile updated: tutorId={}, languages={}, certificatesAttached={}, "
                 + "certificatesDeleted={}, ranges={}", tutorId, publication.getLanguages().size(),
                 publication.getCertificates().size(), deletedCertificates, availability.size());
 
-        return requireProfile(tutorId);
+        return current;
     }
 
     /**
@@ -359,7 +359,7 @@ public class TutorServiceImpl implements TutorService {
     private int updateLanguagesAndCertificates(final Tutor current, final TutorPublicationDTO publication) {
         final List<Long> discarded = discardedCertificates(current, publication);
 
-        tutorDao.updateLanguages(current.getId(), publication.getLanguages(), publication.getHourlyRate(),
+        tutorDao.updateLanguages(current, publication.getLanguages(), publication.getHourlyRate(),
                 TutorLanguage.DEFAULT_CURRENCY);
 
         final Set<Language> removed = EnumSet.noneOf(Language.class);

@@ -40,20 +40,20 @@ public interface TutorDao {
             int minAdvanceDays, int maxAdvanceDays);
 
     /** Stores the languages the tutor offers, all at the same rate. */
-    void createLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
+    void createLanguages(Tutor tutor, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
 
     /** Stores the tutor's categories; an empty set stores nothing. */
-    void createCategories(long tutorId, Set<TutorCategory> categories);
+    void createCategories(Tutor tutor, Set<TutorCategory> categories);
 
     /** Stores the weekly availability slots, valid from today. */
-    void createAvailability(long tutorId, List<WeeklyTimeRange> ranges);
+    void createAvailability(Tutor tutor, List<WeeklyTimeRange> ranges);
 
     /**
      * Replaces presentation, modalities and neighborhood of an already
      * published profile. The previous modalities are deleted: nothing
      * references {@code tutor_modalities} from outside, so that is safe.
      */
-    void updateProfile(long tutorId, String headline, String presentation, Set<Modality> modalities,
+    void updateProfile(Tutor tutor, String headline, String presentation, Set<Modality> modalities,
             Neighborhood neighborhood, int minAdvanceDays, int maxAdvanceDays);
 
     /**
@@ -62,14 +62,14 @@ public interface TutorDao {
      * are deleted (nothing references {@code tutor_languages} from outside, so
      * that is safe) and the ones it keeps are updated in place.
      */
-    void updateLanguages(long tutorId, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
+    void updateLanguages(Tutor tutor, List<LanguageOffer> offers, BigDecimal hourlyRate, String currency);
 
     /**
      * Replaces the tutor's categories; an empty set leaves the tutor with
      * none. Nothing references {@code tutor_categories} from outside, so
      * deleting them is safe.
      */
-    void updateCategories(long tutorId, Set<TutorCategory> categories);
+    void updateCategories(Tutor tutor, Set<TutorCategory> categories);
 
     /**
      * The language now has this certificate, unverified. Only the reference
@@ -107,7 +107,7 @@ public interface TutorDao {
      * reservation existed over the old agenda. Instead it expires them
      * ({@code valid_until}) and inserts the new ones from today.
      */
-    void updateAvailability(long tutorId, List<WeeklyTimeRange> ranges);
+    void updateAvailability(Tutor tutor, List<WeeklyTimeRange> ranges);
 
     /**
      * Page of published tutors matching the criteria, ordered and bounded in

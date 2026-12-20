@@ -26,6 +26,7 @@ import org.springframework.dao.DuplicateKeyException;
 
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Certificate;
+import ar.edu.itba.paw.model.Image;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationPreferences;
@@ -147,7 +148,8 @@ class TutorServiceImplTest {
 
     private static User userWithPhoto() {
         return new User(USER_ID, EMAIL, null, NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(),
-                PHOTO_ID, null, Set.of(), true, NotificationPreferences.allEnabled());
+                new Image(PHOTO_ID, new byte[] { 1 }, "image/png"), null, Set.of(), true,
+                NotificationPreferences.allEnabled());
     }
 
     private static Tutor publishedTutor() {
@@ -171,8 +173,10 @@ class TutorServiceImplTest {
 
     private static Tutor tutorTeachingEnglish(final boolean published, final Long certificateId) {
         final Tutor tutorRef = Tutor.builder(USER_ID).published(published).build();
+        final Certificate certificate = certificateId == null ? null
+                : new Certificate(certificateId, PDF.getBytes(), PDF.getContentType());
         final TutorLanguage english = new TutorLanguage(7L, tutorRef, Language.EN, ProficiencyLevel.B1,
-                ProficiencyLevel.C1, new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY, certificateId, false);
+                ProficiencyLevel.C1, new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY, certificate, false);
         return Tutor.builder(USER_ID).published(published).languages(Collections.singletonList(english)).build();
     }
 
@@ -580,8 +584,10 @@ class TutorServiceImplTest {
     private static final long REVIEWED_CERTIFICATE_ID = 5L;
 
     private static TutorLanguage englishWithCertificate(final Long certificateId) {
+        final Certificate certificate = certificateId == null ? null
+                : new Certificate(certificateId, PDF.getBytes(), PDF.getContentType());
         return new TutorLanguage(LANGUAGE_ROW_ID, publishedTutor(), Language.EN, ProficiencyLevel.B1,
-                ProficiencyLevel.C1, new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY, certificateId, false);
+                ProficiencyLevel.C1, new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY, certificate, false);
     }
 
     private void review(final boolean verify, final long reviewedCertificateId) {

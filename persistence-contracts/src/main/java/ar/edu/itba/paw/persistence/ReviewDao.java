@@ -13,7 +13,7 @@ public interface ReviewDao {
 
     void create(long tutorId, long studentId, int rating, String comment);
 
-    void update(long tutorId, long studentId, int rating, String comment);
+    void update(Review review, int rating, String comment);
 
     Optional<Review> findByTutorAndStudent(long tutorId, long studentId);
 

@@ -123,7 +123,7 @@ public class TutorJpaDao implements TutorDao {
 
     /** The certificates waiting for review: shared by the page of ids and the count. */
     private static final String PENDING_CERTIFICATES_JPQL =
-            " FROM TutorLanguage l WHERE l.certificateId IS NOT NULL AND l.certificateVerified = false";
+            " FROM TutorLanguage l WHERE l.certificate IS NOT NULL AND l.certificateVerified = false";
 
     @PersistenceContext
     private EntityManager em;
@@ -149,44 +149,42 @@ public class TutorJpaDao implements TutorDao {
     }
 
     @Override
-    public void createLanguages(final long tutorId, final List<LanguageOffer> offers,
+    public void createLanguages(final Tutor tutor, final List<LanguageOffer> offers,
                                 final BigDecimal hourlyRate, final String currency) {
-        updateLanguages(tutorId, offers, hourlyRate, currency);
+        updateLanguages(tutor, offers, hourlyRate, currency);
     }
 
     @Override
-    public void createCategories(final long tutorId, final Set<TutorCategory> categories) {
+    public void createCategories(final Tutor tutor, final Set<TutorCategory> categories) {
         if (categories == null || categories.isEmpty()) {
             return;
         }
-        updateCategories(tutorId, categories);
+        updateCategories(tutor, categories);
     }
 
     @Override
-    public void createAvailability(final long tutorId, final List<WeeklyTimeRange> ranges) {
-        final Tutor tutor = em.getReference(Tutor.class, tutorId);
+    public void createAvailability(final Tutor tutor, final List<WeeklyTimeRange> ranges) {
         for (final WeeklyTimeRange range : ranges) {
             em.persist(new AvailabilityRule(tutor, range));
         }
     }
 
     @Override
-    public void updateProfile(final long tutorId, final String headline, final String presentation,
+    public void updateProfile(final Tutor tutor, final String headline, final String presentation,
                               final Set<Modality> modalities, final Neighborhood neighborhood,
                               final int minAdvanceDays, final int maxAdvanceDays) {
-        managed(tutorId).ifPresent(tutor -> tutor.updateProfile(headline, presentation, modalities, neighborhood,
-                minAdvanceDays, maxAdvanceDays));
+        tutor.updateProfile(headline, presentation, modalities, neighborhood, minAdvanceDays, maxAdvanceDays);
     }
 
     @Override
-    public void updateLanguages(final long tutorId, final List<LanguageOffer> offers, final BigDecimal hourlyRate,
+    public void updateLanguages(final Tutor tutor, final List<LanguageOffer> offers, final BigDecimal hourlyRate,
                                 final String currency) {
-        managed(tutorId).ifPresent(tutor -> tutor.offerLanguages(offers, hourlyRate, currency));
+        tutor.offerLanguages(offers, hourlyRate, currency);
     }
 
     @Override
-    public void updateCategories(final long tutorId, final Set<TutorCategory> categories) {
-        managed(tutorId).ifPresent(tutor -> tutor.replaceCategories(categories));
+    public void updateCategories(final Tutor tutor, final Set<TutorCategory> categories) {
+        tutor.replaceCategories(categories);
     }
 
     /**
@@ -196,7 +194,7 @@ public class TutorJpaDao implements TutorDao {
      */
     @Override
     public void replaceCertificate(final TutorLanguage language, final Certificate certificate) {
-        language.replaceCertificate(certificate.getCertificateId());
+        language.replaceCertificate(certificate);
     }
 
     @Override
@@ -220,7 +218,7 @@ public class TutorJpaDao implements TutorDao {
 
         // 1 + 1 queries: the language ids of the page first...
         final List<Long> ids = em.createQuery(
-                "SELECT l.id" + PENDING_CERTIFICATES_JPQL + " ORDER BY l.certificateId, l.id", Long.class)
+                "SELECT l.id" + PENDING_CERTIFICATES_JPQL + " ORDER BY l.certificate.certificateId, l.id", Long.class)
                 .setFirstResult((page - 1) * pageSize)
                 .setMaxResults(pageSize)
                 .getResultList();
@@ -256,15 +254,11 @@ public class TutorJpaDao implements TutorDao {
     }
 
     @Override
-    public void updateAvailability(final long tutorId, final List<WeeklyTimeRange> ranges) {
+    public void updateAvailability(final Tutor tutor, final List<WeeklyTimeRange> ranges) {
         em.createQuery(EXPIRE_AVAILABILITY)
-                .setParameter("tutorId", tutorId)
+                .setParameter("tutorId", tutor.getId())
                 .executeUpdate();
-        createAvailability(tutorId, ranges);
-    }
-
-    private Optional<Tutor> managed(final long tutorId) {
-        return Optional.ofNullable(em.find(Tutor.class, tutorId));
+        createAvailability(tutor, ranges);
     }
 
     @Override
@@ -353,11 +347,7 @@ public class TutorJpaDao implements TutorDao {
 
     @Override
     public void updatePublished(final Tutor tutor, final boolean published) {
-        if (em.contains(tutor)) {
-            tutor.changePublished(published);
-        } else {
-            managed(tutor.getId()).ifPresent(managed -> managed.changePublished(published));
-        }
+        tutor.changePublished(published);
     }
 
     /** The tutor's weekly schedule as of today: the tutor page and booking checks read it here. */

@@ -3,6 +3,7 @@ package ar.edu.itba.paw.persistence;
 import java.util.Set;
 
 import ar.edu.itba.paw.model.Role;
+import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.PageDTO;
 
 /**
@@ -16,10 +17,10 @@ public interface RoleDao {
     Set<Role> findByUser(long userId);
 
     /**
-     * Grants {@code role} to the user. Idempotent: assigning a role the
+     * Grants {@code role} to the managed user. Idempotent: assigning a role the
      * user already has is a no-op, never a duplicate row or an exception.
      */
-    void assign(long userId, Role role);
+    void assign(User user, Role role);
 
     void remove(long userId, Role role);
 

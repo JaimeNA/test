@@ -57,9 +57,10 @@ public class TutorLanguage {
     @Column(length = 3, nullable = false)
     private String currency;
 
-    /** The id only: the bytes live in {@code certificates} and no tutor query loads them. */
-    @Column(name = "certificate_id")
-    private Long certificateId;
+    /** Lazy: the bytes live in {@code certificates} and tutor queries never load them. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "certificate_id")
+    private Certificate certificate;
 
     /** Nobody verifies certificates yet: every one stays unverified for now. */
     @Column(name = "certificate_verified", nullable = false)
@@ -84,9 +85,9 @@ public class TutorLanguage {
     public TutorLanguage(final long id, final Tutor tutor, final Language language,
                          final ProficiencyLevel minLevel, final ProficiencyLevel maxLevel,
                          final BigDecimal hourlyRate, final String currency,
-                         final Long certificateId, final boolean certificateVerified) {
+                         final Certificate certificate, final boolean certificateVerified) {
         this(id, tutor, language, minLevel, maxLevel, hourlyRate, currency);
-        this.certificateId = certificateId;
+        this.certificate = certificate;
         this.certificateVerified = certificateVerified;
     }
 
@@ -105,22 +106,24 @@ public class TutorLanguage {
     public ProficiencyLevel getMaxLevel() { return maxLevel; }
     public BigDecimal getHourlyRate() { return hourlyRate; }
     public String getCurrency() { return currency; }
-    public Long getCertificateId() { return certificateId; }
+    public Certificate getCertificate() { return certificate; }
+    /** Reads the proxy id without loading certificate bytes. */
+    public Long getCertificateId() { return certificate == null ? null : certificate.getCertificateId(); }
     public boolean isCertificateVerified() { return certificateVerified; }
 
     public boolean hasCertificate() {
-        return certificateId != null;
+        return certificate != null;
     }
 
     /** For {@code TutorDao}: a new file is unverified until someone reviews it. */
-    public void replaceCertificate(final long certificateId) {
-        this.certificateId = certificateId;
+    public void replaceCertificate(final Certificate certificate) {
+        this.certificate = certificate;
         this.certificateVerified = false;
     }
 
     /** For {@code TutorDao}: the language stays, without a certificate. */
     public void removeCertificate() {
-        this.certificateId = null;
+        this.certificate = null;
         this.certificateVerified = false;
     }
 

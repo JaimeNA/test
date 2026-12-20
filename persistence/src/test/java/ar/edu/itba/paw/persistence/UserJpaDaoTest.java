@@ -24,6 +24,7 @@ import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.AppLocale;
+import ar.edu.itba.paw.model.Image;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.ProficiencyLevel;
@@ -245,9 +246,10 @@ class UserJpaDaoTest {
     void updateChangesNameLocaleAndTimezone() {
         // Arrange
         final long id = insertUser("update@test.com");
+        final User user = em.find(User.class, id);
 
         // Act
-        userDao.update(id, "New Name", AppLocale.EN, MADRID, null, null);
+        userDao.update(user, "New Name", AppLocale.EN, MADRID, null, null);
 
         // Assert
         em.flush();
@@ -263,9 +265,11 @@ class UserJpaDaoTest {
         // Arrange
         final long id = insertUser("photo@test.com");
         final long imageId = insertImage();
+        final User user = em.find(User.class, id);
+        final Image image = em.find(Image.class, imageId);
 
         // Act
-        userDao.update(id, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, imageId, Language.FR);
+        userDao.update(user, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, image, Language.FR);
 
         // Assert
         em.flush();
@@ -284,9 +288,11 @@ class UserJpaDaoTest {
         jdbcTemplate.getJdbcOperations().update(
                 "UPDATE users SET profile_image_id = ?, name = ?, native_language_code = ? WHERE user_id = ?",
                 oldImageId, "Keep Me", "fr", id);
+        final User user = em.find(User.class, id);
+        final Image newImage = em.find(Image.class, newImageId);
 
         // Act
-        userDao.updateProfileImage(id, newImageId);
+        userDao.updateProfileImage(user, newImage);
 
         // Assert
         em.flush();
@@ -302,9 +308,10 @@ class UserJpaDaoTest {
         // Arrange
         final long id = insertUser("keeppass@test.com");
         jdbcTemplate.getJdbcOperations().update("UPDATE users SET password = ? WHERE user_id = ?", "original-hash", id);
+        final User user = em.find(User.class, id);
 
         // Act
-        userDao.update(id, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, null, null);
+        userDao.update(user, "New Name", AppLocale.ES, User.DEFAULT_TIMEZONE, null, null);
 
         // Assert
         em.flush();
@@ -317,9 +324,10 @@ class UserJpaDaoTest {
     void updatePasswordChangesOnlyThePassword() {
         // Arrange
         final long id = insertUser("changepass@test.com");
+        final User user = em.find(User.class, id);
 
         // Act
-        userDao.updatePassword(id, "new-hashed-pw");
+        userDao.updatePassword(user, "new-hashed-pw");
 
         // Assert
         em.flush();
@@ -377,9 +385,10 @@ class UserJpaDaoTest {
     void enableSetsTheEnabledFlag() {
         // Arrange
         final long id = insertUser("enable@test.com");
+        final User user = em.find(User.class, id);
 
         // Act
-        userDao.enable(id);
+        userDao.enable(user);
 
         // Assert
         em.flush();
@@ -421,12 +430,13 @@ class UserJpaDaoTest {
     void replaceLanguagesInsertsEveryLanguageGiven() {
         // Arrange
         final long id = insertUser("student@test.com");
+        final User user = em.find(User.class, id);
         final List<StudentLanguage> languages = List.of(
                 new StudentLanguage(Language.EN, ProficiencyLevel.B2, "Trabajo remoto"),
                 new StudentLanguage(Language.FR, ProficiencyLevel.A1, null));
 
         // Act
-        userDao.replaceLanguages(id, languages);
+        userDao.replaceLanguages(user, languages);
 
         // Assert
         final List<Map<String, Object>> rows = storedLanguages(id);
@@ -444,9 +454,10 @@ class UserJpaDaoTest {
         final long id = insertUser("student@test.com");
         insertLanguage(id, "en", "B2", null);
         insertLanguage(id, "fr", "A1", null);
+        final User user = em.find(User.class, id);
 
         // Act
-        userDao.replaceLanguages(id, List.of(
+        userDao.replaceLanguages(user, List.of(
                 new StudentLanguage(Language.DE, ProficiencyLevel.C1, "Mudarme a Berlin")));
 
         // Assert
@@ -462,9 +473,10 @@ class UserJpaDaoTest {
         // Arrange
         final long id = insertUser("student@test.com");
         insertLanguage(id, "en", "B2", null);
+        final User user = em.find(User.class, id);
 
         // Act
-        userDao.replaceLanguages(id, List.of());
+        userDao.replaceLanguages(user, List.of());
 
         // Assert
         assertTrue(storedLanguages(id).isEmpty());
@@ -475,9 +487,10 @@ class UserJpaDaoTest {
         // Arrange
         final long id = insertUser("student@test.com");
         insertLanguage(id, "en", "B2", "Old goal");
+        final User user = em.find(User.class, id);
 
         // Act
-        userDao.replaceLanguages(id, List.of(
+        userDao.replaceLanguages(user, List.of(
                 new StudentLanguage(Language.EN, ProficiencyLevel.C1, "New goal")));
 
         // Assert
@@ -494,9 +507,10 @@ class UserJpaDaoTest {
         final long id = insertUser("student@test.com");
         final long otherId = insertUser("other@test.com");
         insertLanguage(otherId, "it", "A2", null);
+        final User user = em.find(User.class, id);
 
         // Act
-        userDao.replaceLanguages(id, List.of(
+        userDao.replaceLanguages(user, List.of(
                 new StudentLanguage(Language.EN, ProficiencyLevel.B2, null)));
 
         // Assert
