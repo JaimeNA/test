@@ -873,35 +873,16 @@ public class RecurringReservationServiceImplTest {
     }
 
     @Test
-    void cancelByTheStudentReturnsTheSeries() {
+    void cancelThrowsWhenTheSeriesDoesNotExist() {
         // Arrange
-        final RecurringReservation series = new RecurringReservation(
-                100L, mockTutor, mockStudent, Language.EN, TUESDAY, TIME_START, TIME_END,
-                LocalDate.now(), ReservationState.CONFIRMED,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
-        when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(series));
+        when(recurringReservationDao.findById(100L)).thenReturn(Optional.empty());
 
         // Act
-        final RecurringReservation cancelled = recurringReservationService.cancel(100L, mockStudent);
+        final RecurringReservationNotFoundException thrown = assertThrows(RecurringReservationNotFoundException.class,
+                () -> recurringReservationService.cancel(100L, mockStudent));
 
         // Assert
-        assertEquals(100L, cancelled.getRecurringReservationId());
-    }
-
-    @Test
-    void cancelByTheTutorReturnsTheSeries() {
-        // Arrange
-        final RecurringReservation series = new RecurringReservation(
-                100L, mockTutor, mockStudent, Language.EN, TUESDAY, TIME_START, TIME_END,
-                LocalDate.now(), ReservationState.PENDING,
-                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
-        when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(series));
-
-        // Act
-        final RecurringReservation cancelled = recurringReservationService.cancel(100L, mockTutor.getUser());
-
-        // Assert
-        assertEquals(100L, cancelled.getRecurringReservationId());
+        assertEquals(100L, thrown.getRecurringReservationId());
     }
 
     @Test

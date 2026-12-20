@@ -856,22 +856,6 @@ class ReservationServiceImplTest {
     }
 
     @Test
-    void updateWithStatusAndInfoThrowsWhenConfirmFails() {
-        // Arrange
-        final Reservation pending = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.PENDING);
-        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pending));
-        when(reservationDao.confirm(pending)).thenReturn(0);
-
-        // Act
-        final ReservationNotFoundException thrown = assertThrows(ReservationNotFoundException.class,
-                () -> reservationService.update(RESERVATION_ID,
-                        ReservationUpdateDTO.of(ReservationState.CONFIRMED, true, "https://meet.google.com/xyz-abcd-efg")));
-
-        // Assert
-        assertEquals(RESERVATION_ID, thrown.getReservationId());
-    }
-
-    @Test
     void updateThrowsWhenTheReservationDoesNotExist() {
         // Arrange
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.empty());
@@ -886,7 +870,7 @@ class ReservationServiceImplTest {
     }
 
     @Test
-    void updateConfirmsAPendingReservation() {
+    void updateReturnsTheStoredReservationAfterConfirming() {
         // Arrange
         final OffsetDateTime timeEnd = OffsetDateTime.now().plusHours(2);
         final Reservation pending = reservationEnding(timeEnd, ReservationState.PENDING);

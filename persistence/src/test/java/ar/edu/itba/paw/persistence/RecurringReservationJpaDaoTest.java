@@ -759,5 +759,9 @@ class RecurringReservationJpaDaoTest {
         // Assert
         assertEquals(1, updated);
         assertEquals(ReservationState.CONFIRMED, managed.getState());
+        em.flush();
+        final String state = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT state FROM recurring_reservations WHERE recurring_reservation_id = ?", String.class, id);
+        assertEquals(CONFIRMED, state);
     }
 }

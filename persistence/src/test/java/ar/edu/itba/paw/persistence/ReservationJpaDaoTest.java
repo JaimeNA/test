@@ -1015,5 +1015,9 @@ class ReservationJpaDaoTest {
         // Assert
         assertEquals(1, updated);
         assertEquals(ReservationState.CONFIRMED, managed.getState());
+        em.flush();
+        final String state = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT state FROM reservations WHERE reservation_id = ?", String.class, reservationId);
+        assertEquals(CONFIRMED, state);
     }
 }
