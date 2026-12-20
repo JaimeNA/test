@@ -1,11 +1,13 @@
 package ar.edu.itba.paw.services;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
@@ -24,6 +26,7 @@ import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationCategory;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.SlotDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.Reservation;
@@ -175,12 +178,25 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         // Nothing outside the tutor's allowed advance days window may be booked.
-        final LocalDate today = LocalDate.now();
-        final LocalDate classDate = timeStart.toLocalDate();
-        if (classDate.isBefore(today.plusDays(tutor.getMinAdvanceDays()))
-                || classDate.isAfter(today.plusDays(tutor.getMaxAdvanceDays()))) {
+        final LocalDate today = LocalDate.now(tutor.getTimezone());
+        final LocalDate classDate = timeStart.atZoneSameInstant(tutor.getTimezone()).toLocalDate();
+        if (classDate.isBefore(firstBookableDate(tutor, today)) || classDate.isAfter(lastBookableDate(tutor, today))) {
             throw new ReservationOutsideBookingWindowException(tutor.getId());
         }
+    }
+
+    /**
+     * The booking window opens on this date. Like the agenda, its dates are read on the tutor's
+     * clock: on the server's or the student's, the same class would fall on another date depending on
+     * who asks, and the slots on offer would not be the ones a booking accepts.
+     */
+    private static LocalDate firstBookableDate(final Tutor tutor, final LocalDate today) {
+        return today.plusDays(tutor.getMinAdvanceDays());
+    }
+
+    /** The booking window closes after this date; see {@link #firstBookableDate}. */
+    private static LocalDate lastBookableDate(final Tutor tutor, final LocalDate today) {
+        return today.plusDays(tutor.getMaxAdvanceDays());
     }
 
     private boolean overlapsWeeklyReservation(final Tutor tutor, final OffsetDateTime timeStart,
@@ -385,6 +401,59 @@ public class ReservationServiceImpl implements ReservationService {
             }
         }
         return null;
+    }
+
+    /**
+     * The grids are read on the tutor's clock, where their 30' blocks are the agenda's and the
+     * booking check's. A grid holds seven dates, and a range of seven days that starts in the middle
+     * of one touches an eighth: a second grid covers it. getBookedGrid is called on this, inside this
+     * method's read-only transaction.
+     */
+    @Transactional(readOnly = true)
+    @Override
+    public List<SlotDTO> getSlots(final Tutor tutor, final OffsetDateTime from, final OffsetDateTime to) {
+        final ZoneId zone = tutor.getTimezone();
+        final LocalDate today = LocalDate.now(zone);
+        final LocalDate firstBookable = firstBookableDate(tutor, today);
+        final LocalDate lastBookable = lastBookableDate(tutor, today);
+        final OffsetDateTime start = from != null ? from : firstBookable.atStartOfDay(zone).toOffsetDateTime();
+        final OffsetDateTime end = to != null ? to : start.plusDays(MAX_SLOT_RANGE_DAYS);
+
+        final List<WeeklyTimeRange> agenda = tutorService.getCurrentAvailability(tutor.getId());
+        final List<SlotDTO> slots = new ArrayList<>();
+        // The range ends before end: a range up to midnight has no block on the day that starts there.
+        final LocalDate lastDay = end.minusNanos(1).atZoneSameInstant(zone).toLocalDate();
+        for (LocalDate firstDay = start.atZoneSameInstant(zone).toLocalDate(); !firstDay.isAfter(lastDay);
+             firstDay = firstDay.plusDays(Tutor.DAYS_PER_WEEK)) {
+            final LocalDate gridLastDay = firstDay.plusDays(Tutor.DAYS_PER_WEEK - 1);
+            if (!gridLastDay.isBefore(firstBookable) && !firstDay.isAfter(lastBookable)) {
+                final WeeklyGrid offered = tutor.agendaFor(agenda, zone, firstDay, firstBookable, lastBookable);
+                addSlots(slots, offered, getBookedGrid(tutor, zone, firstDay),
+                        recurringReservationService.getEffectiveRecurringBookedGrid(tutor, zone, firstDay), start, end);
+            }
+        }
+        // A grid's columns go Monday first, not in date order.
+        slots.sort(Comparator.comparing(SlotDTO::getStart));
+        return slots;
+    }
+
+    /** Adds every offered block of the grids that starts in {@code [start, end)}; a block either grid marks is taken. */
+    private static void addSlots(final List<SlotDTO> slots, final WeeklyGrid offered, final WeeklyGrid booked,
+                                 final WeeklyGrid recurringBooked, final OffsetDateTime start, final OffsetDateTime end) {
+        for (int day = 0; day < Tutor.DAYS_PER_WEEK; day++) {
+            for (int block = 0; block < Tutor.SLOTS_PER_DAY; block++) {
+                if (!offered.getCells()[day][block]) {
+                    continue;
+                }
+                final OffsetDateTime slotStart = ZonedDateTime.of(offered.dateOf(day),
+                        LocalTime.ofSecondOfDay((long) block * WeeklyGrid.SLOT_SECONDS), offered.getZone())
+                        .toOffsetDateTime();
+                if (!slotStart.isBefore(start) && slotStart.isBefore(end)) {
+                    final boolean taken = booked.getCells()[day][block] || recurringBooked.getCells()[day][block];
+                    slots.add(new SlotDTO(slotStart, slotStart.plusMinutes(Tutor.SLOT_MINUTES), !taken));
+                }
+            }
+        }
     }
 
     @Transactional(readOnly = true)

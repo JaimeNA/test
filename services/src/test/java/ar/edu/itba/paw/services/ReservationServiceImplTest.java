@@ -2,16 +2,19 @@ package ar.edu.itba.paw.services;
 
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,6 +31,7 @@ import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.SlotDTO;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationRejection;
@@ -242,6 +246,32 @@ class ReservationServiceImplTest {
         // Assert
         assertEquals(ReservationRejection.BOOKING_WINDOW_EXCEEDED, rejected.getRejection());
         assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    /**
+     * The last day of the window, at 22:00 on the tutor's clock (Buenos Aires), is already the next
+     * day in UTC. Sent in UTC, it is still on the last day: the window is read on the tutor's clock,
+     * whatever offset the client wrote and whatever zone the server runs in.
+     */
+    @Test
+    void theBookingWindowIsReadOnTheTutorsClock() {
+        // Arrange
+        givenBookingsPersist();
+        when(reservationDao.hasOverlappingReservation(any(Tutor.class), any(), any())).thenReturn(false);
+        final LocalDate lastDay = LocalDate.now(TUTOR_ZONE).plusDays(tutor().getMaxAdvanceDays());
+        final short weekday = (short) (lastDay.getDayOfWeek().getValue() - 1);
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+        when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(
+                Collections.singletonList(new WeeklyTimeRange(weekday, LocalTime.of(22, 0), LocalTime.of(23, 0))));
+        final OffsetDateTime start = ZonedDateTime.of(lastDay, LocalTime.of(22, 0), TUTOR_ZONE)
+                .toOffsetDateTime().withOffsetSameInstant(ZoneOffset.UTC);
+
+        // Act
+        final Reservation reservation = reservationService.createReservation(TUTOR_ID, student(), Language.EN,
+                start, start.plusHours(1));
+
+        // Assert
+        assertEquals(RESERVATION_ID, reservation.getReservationId());
     }
 
     /**
@@ -759,5 +789,131 @@ class ReservationServiceImplTest {
 
         // Assert
         assertEquals(RESERVATION_ID, thrown.getReservationId());
+    }
+
+    /**
+     * The first Monday of the default booking window (tomorrow to 30 days ahead), on the tutor's
+     * clock: it is always inside the first seven days of the window, and so is the next one inside
+     * the window.
+     */
+    private static final LocalDate SLOTS_MONDAY = LocalDate.now(TUTOR_ZONE).plusDays(1)
+            .with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
+
+    /** Monday 09:00 on the tutor's clock: block 18 of the grid's first row. */
+    private static final int NINE_O_CLOCK_BLOCK = 18;
+
+    private static OffsetDateTime onSlotsMonday(final int weeksLater, final int hour, final int minute) {
+        return ZonedDateTime.of(SLOTS_MONDAY.plusWeeks(weeksLater), LocalTime.of(hour, minute), TUTOR_ZONE)
+                .toOffsetDateTime();
+    }
+
+    /** The agenda (Monday 09:00-10:00 and 14:00-15:00) with nothing booked unless the test says so. */
+    private void givenAgendaWithoutClasses() {
+        when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(TUTOR_AVAILABILITY);
+        lenient().when(reservationDao.findActiveByTutorBetween(any(Tutor.class), any(), any()))
+                .thenReturn(Collections.emptyList());
+        lenient().when(recurringReservationService.getEffectiveRecurringBookedGrid(any(Tutor.class), any(), any()))
+                .thenReturn(new WeeklyGrid(TUTOR_ZONE, SLOTS_MONDAY));
+    }
+
+    private static List<Instant> startsOf(final List<SlotDTO> slots) {
+        return slots.stream().map(slot -> slot.getStart().toInstant()).collect(Collectors.toList());
+    }
+
+    private static List<Instant> instants(final OffsetDateTime... starts) {
+        return Arrays.stream(starts).map(OffsetDateTime::toInstant).collect(Collectors.toList());
+    }
+
+    /** Every 30' block of the agenda that day, in order, and all of them free. */
+    @Test
+    void theSlotsAreTheAgendasBlocksInOrder() {
+        // Arrange
+        givenAgendaWithoutClasses();
+
+        // Act
+        final List<SlotDTO> slots = reservationService.getSlots(tutor(), onSlotsMonday(0, 0, 0), onSlotsMonday(0, 23, 0));
+
+        // Assert
+        assertEquals(instants(onSlotsMonday(0, 9, 0), onSlotsMonday(0, 9, 30),
+                onSlotsMonday(0, 14, 0), onSlotsMonday(0, 14, 30)), startsOf(slots));
+        assertTrue(slots.stream().allMatch(SlotDTO::isAvailable));
+        assertEquals(onSlotsMonday(0, 9, 30).toInstant(), slots.get(0).getEnd().toInstant());
+    }
+
+    /**
+     * Seven days from a Monday at 09:30 end the next Monday at 09:30: that is an eighth date, and its
+     * 09:00 block is in the range. The 09:00 block of the first Monday is not.
+     */
+    @Test
+    void aRangeStartingMidDayReachesTheBlocksOfItsEighthDate() {
+        // Arrange
+        givenAgendaWithoutClasses();
+
+        // Act
+        final List<SlotDTO> slots = reservationService.getSlots(tutor(), onSlotsMonday(0, 9, 30), null);
+
+        // Assert
+        assertEquals(instants(onSlotsMonday(0, 9, 30), onSlotsMonday(0, 14, 0), onSlotsMonday(0, 14, 30),
+                onSlotsMonday(1, 9, 0)), startsOf(slots));
+    }
+
+    /** Without a range, the first seven days of the booking window: only one Monday fits. */
+    @Test
+    void withoutARangeTheSlotsAreTheFirstWeekOfTheBookingWindow() {
+        // Arrange
+        givenAgendaWithoutClasses();
+
+        // Act
+        final List<SlotDTO> slots = reservationService.getSlots(tutor(), null, null);
+
+        // Assert
+        assertEquals(instants(onSlotsMonday(0, 9, 0), onSlotsMonday(0, 9, 30),
+                onSlotsMonday(0, 14, 0), onSlotsMonday(0, 14, 30)), startsOf(slots));
+    }
+
+    /** The agenda goes on after the window closes (30 days ahead), but nothing there is offered. */
+    @Test
+    void nothingBeyondTheBookingWindowIsOffered() {
+        // Arrange
+        when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(TUTOR_AVAILABILITY);
+        final OffsetDateTime from = onSlotsMonday(10, 0, 0);
+
+        // Act
+        final List<SlotDTO> slots = reservationService.getSlots(tutor(), from, from.plusDays(1));
+
+        // Assert
+        assertTrue(slots.isEmpty());
+    }
+
+    @Test
+    void aBlockTakenByAClassIsOfferedAsUnavailable() {
+        // Arrange
+        givenAgendaWithoutClasses();
+        when(reservationDao.findActiveByTutorBetween(any(Tutor.class), any(), any()))
+                .thenReturn(List.of(reservation(onSlotsMonday(0, 9, 0), onSlotsMonday(0, 9, 30))));
+
+        // Act
+        final List<SlotDTO> slots = reservationService.getSlots(tutor(), onSlotsMonday(0, 0, 0), onSlotsMonday(0, 23, 0));
+
+        // Assert
+        assertEquals(List.of(false, true, true, true),
+                slots.stream().map(SlotDTO::isAvailable).collect(Collectors.toList()));
+    }
+
+    @Test
+    void aBlockTakenByAWeeklyClassIsOfferedAsUnavailable() {
+        // Arrange
+        givenAgendaWithoutClasses();
+        final WeeklyGrid recurring = new WeeklyGrid(TUTOR_ZONE, SLOTS_MONDAY);
+        recurring.getCells()[MONDAY][NINE_O_CLOCK_BLOCK] = true;
+        when(recurringReservationService.getEffectiveRecurringBookedGrid(any(Tutor.class), any(), any()))
+                .thenReturn(recurring);
+
+        // Act
+        final List<SlotDTO> slots = reservationService.getSlots(tutor(), onSlotsMonday(0, 0, 0), onSlotsMonday(0, 23, 0));
+
+        // Assert
+        assertEquals(List.of(false, true, true, true),
+                slots.stream().map(SlotDTO::isAvailable).collect(Collectors.toList()));
     }
 }

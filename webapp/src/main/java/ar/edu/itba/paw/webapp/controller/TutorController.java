@@ -28,16 +28,19 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.dto.SavedDTO;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
+import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.services.ReviewService;
 import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.webapp.auth.CurrentUser;
 import ar.edu.itba.paw.webapp.auth.JwtTokenUtil;
 import ar.edu.itba.paw.webapp.auth.PawUserDetails;
+import ar.edu.itba.paw.webapp.form.SlotRangeForm;
 import ar.edu.itba.paw.webapp.form.TutorForm;
 import ar.edu.itba.paw.webapp.form.TutorPatchForm;
 import ar.edu.itba.paw.webapp.form.TutorSearchForm;
 import ar.edu.itba.paw.webapp.representation.ApiMediaTypes;
 import ar.edu.itba.paw.webapp.representation.ApiPaths;
+import ar.edu.itba.paw.webapp.representation.SlotRepresentation;
 import ar.edu.itba.paw.webapp.representation.TutorRepresentation;
 import ar.edu.itba.paw.webapp.representation.TutorSummaryRepresentation;
 
@@ -48,14 +51,17 @@ public class TutorController {
 
     private final TutorService tutorService;
     private final ReviewService reviewService;
+    private final ReservationService reservationService;
     private final CurrentUser currentUser;
     private final JwtTokenUtil jwtTokenUtil;
 
     @Autowired
     public TutorController(final TutorService tutorService, final ReviewService reviewService,
-                           final CurrentUser currentUser, final JwtTokenUtil jwtTokenUtil) {
+                           final ReservationService reservationService, final CurrentUser currentUser,
+                           final JwtTokenUtil jwtTokenUtil) {
         this.tutorService = tutorService;
         this.reviewService = reviewService;
+        this.reservationService = reservationService;
         this.currentUser = currentUser;
         this.jwtTokenUtil = jwtTokenUtil;
     }
@@ -84,6 +90,22 @@ public class TutorController {
     public Response getById(@PathParam("id") final long id, @Context final UriInfo uriInfo) {
         final Tutor tutor = tutorService.getVisibleById(id, currentUser.get().orElse(null));
         return Response.ok(representationOf(tutor, uriInfo)).build();
+    }
+
+    /**
+     * The blocks of the tutor's agenda in a range of at most a week, free or taken; without a range,
+     * the first week a student can book. Visible to whoever can see the profile.
+     */
+    @GET
+    @Path("{id}/" + ApiPaths.SLOTS)
+    @Produces(ApiMediaTypes.SLOT)
+    public Response getSlots(@PathParam("id") final long id, @Valid @BeanParam final SlotRangeForm range) {
+        final Tutor tutor = tutorService.getVisibleById(id, currentUser.get().orElse(null));
+        final List<SlotRepresentation> slots = reservationService.getSlots(tutor, range.getFrom(), range.getTo())
+                .stream()
+                .map(SlotRepresentation::of)
+                .collect(Collectors.toList());
+        return Response.ok(new GenericEntity<List<SlotRepresentation>>(slots) { }).build();
     }
 
     /**
