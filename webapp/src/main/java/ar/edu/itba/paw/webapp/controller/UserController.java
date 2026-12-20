@@ -25,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
  
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.dto.UserDTO;
 import ar.edu.itba.paw.services.UserService;
  
 @Path("users")
@@ -34,16 +35,15 @@ public class UserController {
     @Autowired
     private UserService us;
  
-    // @GET
-    // @Path("/{id}")
-    // @Produces(value = { MediaType.APPLICATION_JSON, })
-    // public Response getById(@PathParam("id") final long id) {
-    //     final Optional<User> user = us.getById(id);
-    //     if (user.isPresent()) {
-    //         return Response.ok(UserDTO.fromUser(user.get())).build();
-    //     } else {
-    //         return Response.status(Status.NOT_FOUND).build();
-    //     }
-    // }
+    @GET
+    @Path("/{id}")
+    public Response getById(@PathParam("id") final long id) {
+        final Optional<User> user = us.findById(id);
+        if (user.isPresent()) {
+            return Response.ok(UserDTO.fromUser(user.get())).build();
+        } else {
+            return Response.status(Status.NOT_FOUND).build();
+        }
+    }
  
 }
