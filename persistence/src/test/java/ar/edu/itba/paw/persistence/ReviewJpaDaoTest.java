@@ -91,7 +91,7 @@ class ReviewJpaDaoTest {
         assertNotNull(review.getStudent());
         assertEquals(tutorId, review.getTutor().getId());
         assertEquals(studentId, review.getStudent().getUserId());
-        assertEquals("Ana Perez", review.getAuthorName());
+        assertEquals("Ana Perez", review.getStudent().getName());
         assertEquals(4, review.getRating());
         assertEquals("Muy buena tutora.", review.getComment());
     }
