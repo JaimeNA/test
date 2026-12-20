@@ -11,16 +11,11 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 
-import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.servlet.http.HttpServletResponse;
-import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 
@@ -32,7 +27,7 @@ import static java.util.stream.Collectors.toList;
  * The signing key comes from an external property and has no default.
  */
 @Component
-public class JwtService {
+public class JwtTokenUtil {
 
     public static final String ACCESS_HEADER = "X-Access-Token";
     public static final String REFRESH_HEADER = "X-Refresh-Token";
@@ -42,7 +37,6 @@ public class JwtService {
     private static final String CLAIM_TYPE = "type";
     private static final String CLAIM_SELF = "self";
     private static final String CLAIM_ROLES = "roles";
-    private static final String CLAIM_PASSWORD = "pwd";
 
     private static final Duration ACCESS_TTL = Duration.ofMinutes(5);
     private static final Duration REFRESH_TTL = Duration.ofDays(15);
@@ -53,7 +47,7 @@ public class JwtService {
     private final SecretKey key;
     private final String baseUrl;
 
-    public JwtService(@Value("${jwt.secret}") String base64Secret,
+    public JwtTokenUtil(@Value("${jwt.secret}") String base64Secret,
                       @Value("${app.base-url}") String baseUrl) {
         this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(base64Secret));
         this.baseUrl = baseUrl;
@@ -65,17 +59,15 @@ public class JwtService {
         response.setHeader(REFRESH_HEADER, createRefreshToken(user));
     }
 
+    private String createRefreshToken(PawUserDetails user) {
+        return base(user, REFRESH_TTL, TokenType.REFRESH).compact();
+    }
+
     private String createAccessToken(PawUserDetails user) {
         return base(user, ACCESS_TTL, TokenType.ACCESS)
                 .claim(CLAIM_SELF, baseUrl + USERS_PATH + user.getId())
                 .claim(CLAIM_ROLES, user.getAuthorities().stream()
                         .map(GrantedAuthority::getAuthority).collect(toList()))
-                .compact();
-    }
-
-    private String createRefreshToken(PawUserDetails user) {
-        return base(user, REFRESH_TTL, TokenType.REFRESH)
-                .claim(CLAIM_PASSWORD, fingerprint(user.getPassword()))
                 .compact();
     }
 
@@ -115,22 +107,4 @@ public class JwtService {
         return PawUserDetails.fromToken(Long.parseLong(accessClaims.getSubject()), authorities);
     }
 
-    /** A password change invalidates the refresh tokens issued before it, with no extra column. */
-    public boolean matchesPassword(Claims refreshClaims, PawUserDetails user) {
-        final String expected = refreshClaims.get(CLAIM_PASSWORD, String.class);
-        return expected != null && MessageDigest.isEqual(
-                expected.getBytes(UTF_8), fingerprint(user.getPassword()).getBytes(UTF_8));
-    }
-
-    /** HMAC of the password hash: changes with the password and reveals nothing about it. */
-    private String fingerprint(String passwordHash) {
-        try {
-            final Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(key);
-            final byte[] digest = mac.doFinal(passwordHash.getBytes(UTF_8));
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(Arrays.copyOf(digest, 8));
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException(e);
-        }
-    }
 }

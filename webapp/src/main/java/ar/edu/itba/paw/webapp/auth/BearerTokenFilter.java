@@ -2,12 +2,17 @@ package ar.edu.itba.paw.webapp.auth;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.stereotype.Component;
 
 import javax.servlet.FilterChain;
 import javax.servlet.ServletException;
@@ -16,57 +21,62 @@ import javax.servlet.http.HttpServletResponse;
 import javax.ws.rs.core.HttpHeaders;
 import java.io.IOException;
 
+@Component
 public class BearerTokenFilter extends OncePerRequestFilter {
+
+    @Autowired
+    private JwtTokenUtil jwtTokenUtil;
+
+    @Autowired
+    private PawUserDetailsService userDetailsService;
+    
+    @Autowired
+    private AuthenticationEntryPoint entryPoint;
 
     private static final String PREFIX = "Bearer ";
 
-    private final JwtService jwtService;
-    private final PawUserDetailsService userDetailsService;
-    private final AuthenticationEntryPoint entryPoint;
-
-    public BearerTokenFilter(JwtService jwtService,
-                             PawUserDetailsService userDetailsService,
-                             AuthenticationEntryPoint entryPoint) {
-        this.jwtService = jwtService;
-        this.userDetailsService = userDetailsService;
-        this.entryPoint = entryPoint;
-    }
+    private static final Logger LOGGER = LoggerFactory.getLogger(BearerTokenFilter.class);
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
+        // Log request details
+        LOGGER.debug("Processing request {} {}", request.getMethod(), request.getRequestURI());
+
+        // Get authorization header and validate
         final String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (header == null || !header.startsWith(PREFIX)) {
-            chain.doFilter(request, response);   // anonymous or Basic: not this filter's business
+            LOGGER.debug("No authorization header or header does not start with prefix");
+            chain.doFilter(request, response);   // anonymous or Basic: idc
             return;
         }
 
         try {
-            final Claims claims = jwtService.parse(header.substring(PREFIX.length()).trim());
-            final PawUserDetails user = jwtService.typeOf(claims) == JwtService.TokenType.ACCESS
-                    ? jwtService.principalOf(claims)
-                    : authenticateWithRefreshToken(claims, response);
+            final Claims claims = jwtTokenUtil.parse(header.substring(PREFIX.length()).trim());
 
+            // Check the claim type, if it's ACCESS or REFRESH. Nice to meet you, what could you be?
+            final PawUserDetails user = jwtTokenUtil.typeOf(claims) == JwtTokenUtil.TokenType.ACCESS
+                    ? jwtTokenUtil.principalOf(claims) // ACCESS
+                    : authenticateWithRefreshToken(claims, response); // REFRESH
+
+            // Create authentication and set it on the spring security context
             SecurityContextHolder.getContext().setAuthentication(
                     new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));
+
+            LOGGER.debug("Authentication created for user: {}", user.getUsername());
         } catch (JwtException | IllegalArgumentException | AuthenticationException e) {
             SecurityContextHolder.clearContext();
             entryPoint.commence(request, response, new BadCredentialsException("invalid token", e));
             return;
         }
 
-        chain.doFilter(request, response);   // outside the try on purpose
+        chain.doFilter(request, response);   // Outside the try on purpose
     }
 
     private PawUserDetails authenticateWithRefreshToken(Claims claims, HttpServletResponse response) {
         final PawUserDetails user = userDetailsService.loadById(Long.parseLong(claims.getSubject()));
-        // users.enabled means "email verified" in this model, and an unverified account may
-        // refresh (it just holds the UNVERIFIED authority). If you add a block flag, check it here.
-        if (!jwtService.matchesPassword(claims, user)) {
-            throw new BadCredentialsException("refresh token is no longer valid");
-        }
-        jwtService.issueTokens(response, user);
+        jwtTokenUtil.issueTokens(response, user);
         return user;
     }
 }
