@@ -11,10 +11,16 @@ public class TutorMatchDTO {
 
     private final Tutor tutor;
     private final Integer affinityPercent;
+    private final RatingSummaryDTO rating;
 
     public TutorMatchDTO(final Tutor tutor, final Integer affinityPercent) {
+        this(tutor, affinityPercent, RatingSummaryDTO.EMPTY);
+    }
+
+    public TutorMatchDTO(final Tutor tutor, final Integer affinityPercent, final RatingSummaryDTO rating) {
         this.tutor = tutor;
         this.affinityPercent = affinityPercent;
+        this.rating = rating == null ? RatingSummaryDTO.EMPTY : rating;
     }
 
     public Tutor getTutor() {
@@ -23,5 +29,13 @@ public class TutorMatchDTO {
 
     public Integer getAffinityPercent() {
         return affinityPercent;
+    }
+
+    public RatingSummaryDTO getRating() {
+        return rating;
+    }
+
+    public TutorMatchDTO withRating(final RatingSummaryDTO rating) {
+        return new TutorMatchDTO(tutor, affinityPercent, rating);
     }
 }

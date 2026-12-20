@@ -26,6 +26,7 @@ import org.springframework.dao.DuplicateKeyException;
 
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Certificate;
+import ar.edu.itba.paw.model.Image;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationPreferences;
@@ -147,7 +148,8 @@ class TutorServiceImplTest {
 
     private static User userWithPhoto() {
         return new User(USER_ID, EMAIL, null, NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(),
-                PHOTO_ID, null, Set.of(), true, NotificationPreferences.allEnabled());
+                new Image(PHOTO_ID, new byte[] { 1 }, "image/png"), null, Set.of(), true,
+                NotificationPreferences.allEnabled());
     }
 
     private static Tutor publishedTutor() {
@@ -166,9 +168,16 @@ class TutorServiceImplTest {
 
     /** A published tutor teaching English, with that certificate (or none). */
     private static Tutor tutorTeachingEnglish(final Long certificateId) {
-        final TutorLanguage english = new TutorLanguage(7L, USER_ID, Language.EN, ProficiencyLevel.B1,
-                ProficiencyLevel.C1, new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY, certificateId, false);
-        return Tutor.builder(USER_ID).published(true).languages(Collections.singletonList(english)).build();
+        return tutorTeachingEnglish(true, certificateId);
+    }
+
+    private static Tutor tutorTeachingEnglish(final boolean published, final Long certificateId) {
+        final Tutor tutorRef = Tutor.builder(USER_ID).published(published).build();
+        final Certificate certificate = certificateId == null ? null
+                : new Certificate(certificateId, PDF.getBytes(), PDF.getContentType());
+        final TutorLanguage english = new TutorLanguage(7L, tutorRef, Language.EN, ProficiencyLevel.B1,
+                ProficiencyLevel.C1, new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY, certificate, false);
+        return Tutor.builder(USER_ID).published(published).languages(Collections.singletonList(english)).build();
     }
 
     @Test
@@ -391,11 +400,10 @@ class TutorServiceImplTest {
         final PageDTO<TutorMatchDTO> page = tutorService.search(criteria);
 
         // Assert
-        final Map<Long, Tutor> byId = page.getItems().stream()
-                .map(TutorMatchDTO::getTutor)
-                .collect(Collectors.toMap(Tutor::getId, t -> t));
-        assertEquals(summaryA, byId.get(1L).getRating());
-        assertEquals(RatingSummaryDTO.EMPTY, byId.get(2L).getRating());
+        final Map<Long, RatingSummaryDTO> byId = page.getItems().stream()
+                .collect(Collectors.toMap(match -> match.getTutor().getId(), TutorMatchDTO::getRating));
+        assertEquals(summaryA, byId.get(1L));
+        assertEquals(RatingSummaryDTO.EMPTY, byId.get(2L));
     }
 
     @Test
@@ -416,7 +424,7 @@ class TutorServiceImplTest {
 
         // Assert
         assertEquals(66, page.getItems().get(0).getAffinityPercent());
-        assertEquals(summary, page.getItems().get(0).getTutor().getRating());
+        assertEquals(summary, page.getItems().get(0).getRating());
     }
 
     @Test
@@ -479,21 +487,6 @@ class TutorServiceImplTest {
 
         // Assert
         assertEquals(tutor, found);
-    }
-
-    @Test
-    void getPublishedByIdComposesTheTutorsRatingSummary() {
-        // Arrange
-        final Tutor tutor = publishedTutor();
-        final RatingSummaryDTO summary = new RatingSummaryDTO(new BigDecimal("4.5"), 8);
-        when(tutorDao.findPublishedById(USER_ID)).thenReturn(Optional.of(tutor));
-        when(reviewService.getSummary(USER_ID)).thenReturn(summary);
-
-        // Act
-        final Tutor found = tutorService.getPublishedById(USER_ID);
-
-        // Assert
-        assertEquals(summary, found.getRating());
     }
 
     @Test
@@ -591,8 +584,10 @@ class TutorServiceImplTest {
     private static final long REVIEWED_CERTIFICATE_ID = 5L;
 
     private static TutorLanguage englishWithCertificate(final Long certificateId) {
-        return new TutorLanguage(LANGUAGE_ROW_ID, USER_ID, Language.EN, ProficiencyLevel.B1,
-                ProficiencyLevel.C1, new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY, certificateId, false);
+        final Certificate certificate = certificateId == null ? null
+                : new Certificate(certificateId, PDF.getBytes(), PDF.getContentType());
+        return new TutorLanguage(LANGUAGE_ROW_ID, publishedTutor(), Language.EN, ProficiencyLevel.B1,
+                ProficiencyLevel.C1, new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY, certificate, false);
     }
 
     private void review(final boolean verify, final long reviewedCertificateId) {
@@ -680,7 +675,6 @@ class TutorServiceImplTest {
         // Arrange
         final Tutor paused = pausedTutor();
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(paused));
-        when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
 
         // Act
         final Tutor updated = tutorService.updateProfile(USER_ID, publication());
@@ -695,33 +689,12 @@ class TutorServiceImplTest {
         // Arrange
         final Tutor existing = publishedTutor();
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(existing));
-        when(userService.findById(USER_ID)).thenReturn(Optional.of(user()));
 
         // Act
         final Tutor updated = tutorService.updateProfile(USER_ID, publication());
 
         // Assert
         assertEquals(existing, updated);
-    }
-
-    /**
-     * The tutor listing's own row carries a partial User (no roles, no
-     * password); the returned profile must carry the full account userService
-     * hands back instead, not that partial one.
-     */
-    @Test
-    void updateProfileReturnsTheProfileWithTheCurrentAccount() {
-        // Arrange
-        final Tutor existing = publishedTutor();
-        final User account = user();
-        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(existing));
-        when(userService.findById(USER_ID)).thenReturn(Optional.of(account));
-
-        // Act
-        final Tutor updated = tutorService.updateProfile(USER_ID, publication());
-
-        // Assert
-        assertEquals(account, updated.getUser());
     }
 
     /**
@@ -990,7 +963,7 @@ class TutorServiceImplTest {
     void getCertificateReturnsAPausedTutorsCertificateToThatTutor() {
         // Arrange
         final Certificate certificate = new Certificate(CERTIFICATE_ID, PDF.getBytes(), PDF.getContentType());
-        final Tutor paused = tutorTeachingEnglish(CERTIFICATE_ID).toBuilder().published(false).build();
+        final Tutor paused = tutorTeachingEnglish(false, CERTIFICATE_ID);
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(paused));
         when(certificateService.findById(CERTIFICATE_ID)).thenReturn(Optional.of(certificate));
 
@@ -1004,7 +977,7 @@ class TutorServiceImplTest {
     @Test
     void getCertificateThrowsForAPausedTutorSeenByAnotherUser() {
         // Arrange
-        final Tutor paused = tutorTeachingEnglish(CERTIFICATE_ID).toBuilder().published(false).build();
+        final Tutor paused = tutorTeachingEnglish(false, CERTIFICATE_ID);
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(paused));
 
         // Act

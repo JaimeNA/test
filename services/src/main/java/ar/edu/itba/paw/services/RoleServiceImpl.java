@@ -1,6 +1,5 @@
 package ar.edu.itba.paw.services;
 
-import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Role;
+import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.persistence.RoleDao;
 
@@ -29,8 +29,8 @@ public class RoleServiceImpl implements RoleService {
 
     @Transactional
     @Override
-    public void assign(final long userId, final Role role) {
-        roleDao.assign(userId, role);
+    public void assign(final User user, final Role role) {
+        roleDao.assign(user, role);
     }
 
     @Transactional

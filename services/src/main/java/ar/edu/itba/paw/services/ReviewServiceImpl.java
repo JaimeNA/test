@@ -57,8 +57,9 @@ public class ReviewServiceImpl implements ReviewService {
             throw new ReviewNotAllowedException(studentId, tutorId);
         }
 
-        if (reviewDao.findByTutorAndStudent(tutorId, studentId).isPresent()) {
-            reviewDao.update(tutorId, studentId, rating, comment);
+        final Optional<Review> existing = reviewDao.findByTutorAndStudent(tutorId, studentId);
+        if (existing.isPresent()) {
+            reviewDao.update(existing.get(), rating, comment);
             LOGGER.info("Review updated: tutorId={}, studentId={}", tutorId, studentId);
             return;
         }

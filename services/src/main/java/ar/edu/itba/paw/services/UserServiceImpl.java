@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import ar.edu.itba.paw.model.AppLocale;
+import ar.edu.itba.paw.model.Image;
 import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.Language;
@@ -74,11 +75,6 @@ public class UserServiceImpl implements UserService {
         this.notificationService = notificationService;
     }
 
-    /** The user as it now reads; an unknown id is the domain error. */
-    private User reload(final long userId) {
-        return userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
-    }
-
     @Transactional
     @Override
     public User create(final String email, final String name, final String password, final AppLocale locale,
@@ -86,18 +82,17 @@ public class UserServiceImpl implements UserService {
         // Stored first so the user row is born pointing at its photo: no
         // second UPDATE, and a duplicate email below rolls the orphan image
         // back with the rest of the transaction.
-        final Long profileImageId = profilePhoto == null ? null : imageService.store(profilePhoto).getImageId();
+        final Image profileImage = profilePhoto == null ? null : imageService.store(profilePhoto);
         try {
             final User created = userDao.create(User.normalizeEmail(email), name, passwordEncoder.encode(password), locale, timezone,
-                    profileImageId);
-            roleService.assign(created.getUserId(), Role.STUDENT);
-            final User user = reload(created.getUserId());
+                    profileImage);
+            roleService.assign(created, Role.STUDENT);
 
             // Create token and send email for email verification
-            tokenService.createTokenForUser(user, TokenType.VERIFICATION);
+            tokenService.createTokenForUser(created, TokenType.VERIFICATION);
 
-            LOGGER.info("User created: id={}", user.getUserId());
-            return user;
+            LOGGER.info("User created: id={}", created.getUserId());
+            return created;
         } catch (final DuplicateKeyException e) {
             // The unique index on email is the only source of truth: checking it
             // before inserting would leave a race window between the check and the insert.
@@ -128,23 +123,18 @@ public class UserServiceImpl implements UserService {
         requireNoRepeatedLanguage(languages);
 
         final Long oldProfileImageId = current.getProfileImageId();
-        final Long profileImageId;
         final boolean hasNewPhoto = profilePhoto != null;
-        if (hasNewPhoto) {
-            profileImageId = imageService.store(profilePhoto).getImageId();
-        } else {
-            profileImageId = oldProfileImageId;
-        }
-            
-        userDao.update(userId, name, locale, timezone, profileImageId, nativeLanguage);
-        userDao.replaceLanguages(userId, languages);
+        final Image profileImage = hasNewPhoto ? imageService.store(profilePhoto) : current.getProfileImage();
+
+        userDao.update(current, name, locale, timezone, profileImage, nativeLanguage);
+        userDao.replaceLanguages(current, languages);
 
         if (hasNewPhoto && oldProfileImageId != null) {
             imageService.delete(oldProfileImageId);
         }
 
         LOGGER.info("Profile updated: userId={}", userId);
-        return reload(userId);
+        return current;
     }
 
     @Transactional
@@ -162,17 +152,15 @@ public class UserServiceImpl implements UserService {
         final User current = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
         final Long oldProfileImageId = current.getProfileImageId();
 
-        final long newProfileImageId = imageService.store(profilePhoto).getImageId();
-        userDao.updateProfileImage(userId, newProfileImageId);
+        final Image newProfileImage = imageService.store(profilePhoto);
+        userDao.updateProfileImage(current, newProfileImage);
 
         if (oldProfileImageId != null) {
             imageService.delete(oldProfileImageId);
         }
 
-        final User updated = reload(userId);
-
         LOGGER.info("Profile photo updated: userId={}", userId);
-        return updated;
+        return current;
     }
 
     @Transactional(readOnly = true)
@@ -198,9 +186,9 @@ public class UserServiceImpl implements UserService {
         if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
             throw new IncorrectPasswordException(userId);
         }
-        userDao.updatePassword(userId, passwordEncoder.encode(newPassword));
+        userDao.updatePassword(user, passwordEncoder.encode(newPassword));
         LOGGER.info("Password changed: userId={}", userId);
-        return reload(userId);
+        return user;
     }
 
     @Transactional
@@ -211,7 +199,7 @@ public class UserServiceImpl implements UserService {
 
         final User user = passwordToken.getUser();
 
-        userDao.updatePassword(user.getUserId(), passwordEncoder.encode(newPassword));
+        userDao.updatePassword(user, passwordEncoder.encode(newPassword));
         LOGGER.info("Password changed: userId={}", user.getUserId());
 
         // Token is one time use only
@@ -231,10 +219,10 @@ public class UserServiceImpl implements UserService {
     public User assignRole(final long userId, final Role role) {
         // Existence first: for an unknown id the INSERT would fail on the
         // user_roles foreign key, a raw constraint error instead of the domain one.
-        userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
-        roleService.assign(userId, role);
+        final User user = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        roleService.assign(user, role);
         LOGGER.info("Role assigned: userId={}, role={}", userId, role);
-        return reload(userId);
+        return user;
     }
 
     @Transactional
@@ -247,11 +235,11 @@ public class UserServiceImpl implements UserService {
             return user;
         }
 
-        roleService.assign(user.getUserId(), Role.ADMIN);
+        roleService.assign(user, Role.ADMIN);
         emailService.sendAdminAssignedEmail(user);
         notificationService.notifyMadeAdmin(user);
         LOGGER.info("Admin granted: userId={}", user.getUserId());
-        return reload(user.getUserId());
+        return user;
     }
 
     @Transactional(readOnly = true)
@@ -275,15 +263,15 @@ public class UserServiceImpl implements UserService {
         final Token verificationToken = tokenService.findByToken(token)
             .orElseThrow(() -> new InvalidVerificationTokenException(token));
 
-        final long userId = verificationToken.getUserId();
+        final User user = verificationToken.getUser();
 
-        userDao.enable(userId);
+        userDao.enable(user);
 
         // Remove token once we are done
         tokenService.delete(verificationToken.getTokenId());
 
-        LOGGER.info("Account verified: userId={}", userId);
-        return reload(userId);
+        LOGGER.info("Account verified: userId={}", user.getUserId());
+        return user;
     }
 
     @Transactional

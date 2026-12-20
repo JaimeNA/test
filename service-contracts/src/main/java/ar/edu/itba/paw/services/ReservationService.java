@@ -4,8 +4,10 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 
 import ar.edu.itba.paw.model.CalendarRole;
+import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
@@ -107,12 +109,31 @@ public interface ReservationService {
                                                   int page, int pageSize);
 
     /**
+     * All active (PENDING or CONFIRMED) reservations of the tutor touching {@code [from, to)},
+     * ordered by start time then id.
+     */
+    List<Reservation> findActiveByTutorBetween(Tutor tutor, OffsetDateTime from, OffsetDateTime to);
+
+    /**
      * A page of the PENDING or CONFIRMED reservations of the user starting in {@code [from, to)},
      * ordered by start time then id. A {@code null} {@code state} means both states; a {@code null}
      * {@code role} means the user on either side.
      */
     PageDTO<Reservation> findByUserBetween(User user, OffsetDateTime from, OffsetDateTime to,
                                            ReservationState state, CalendarRole role, int page, int pageSize);
+
+    /**
+     * All PENDING or CONFIRMED reservations of the user starting in {@code [from, to)},
+     * ordered by start time then id.
+     */
+    List<Reservation> findByUserBetween(User user, OffsetDateTime from, OffsetDateTime to,
+                                        ReservationState state, CalendarRole role);
+
+    /** Active single reservations overlapping {@code series} on or after its first class date (resolved in DB). */
+    List<Reservation> findConflictingWithSeries(RecurringReservation series);
+
+    /** Active single reservations overlapping each PENDING recurring series of {@code tutorUser} (resolved in DB). */
+    Map<Long, List<Reservation>> findPendingRecurringConflicts(User tutorUser, OffsetDateTime until);
 
     /**
      * Cancels (deletes) a reservation on behalf of the tutor, pending or

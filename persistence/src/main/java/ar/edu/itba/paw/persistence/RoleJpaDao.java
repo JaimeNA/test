@@ -52,11 +52,7 @@ public class RoleJpaDao implements RoleDao {
     }
 
     @Override
-    public void assign(final long userId, final Role role) {
-        final User user = em.find(User.class, userId);
-        if (user == null) {
-            return;
-        }
+    public void assign(final User user, final Role role) {
         findRoleEntity(role).ifPresent(user::addRole);
     }
 
