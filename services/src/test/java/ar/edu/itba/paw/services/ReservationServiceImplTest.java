@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Arrays;
@@ -242,6 +243,32 @@ class ReservationServiceImplTest {
         // Assert
         assertEquals(ReservationRejection.BOOKING_WINDOW_EXCEEDED, rejected.getRejection());
         assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    /**
+     * The last day of the window, at 22:00 on the tutor's clock (Buenos Aires), is already the next
+     * day in UTC. Sent in UTC, it is still on the last day: the window is read on the tutor's clock,
+     * whatever offset the client wrote and whatever zone the server runs in.
+     */
+    @Test
+    void theBookingWindowIsReadOnTheTutorsClock() {
+        // Arrange
+        givenBookingsPersist();
+        when(reservationDao.hasOverlappingReservation(any(Tutor.class), any(), any())).thenReturn(false);
+        final LocalDate lastDay = LocalDate.now(TUTOR_ZONE).plusDays(tutor().getMaxAdvanceDays());
+        final short weekday = (short) (lastDay.getDayOfWeek().getValue() - 1);
+        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+        when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(
+                Collections.singletonList(new WeeklyTimeRange(weekday, LocalTime.of(22, 0), LocalTime.of(23, 0))));
+        final OffsetDateTime start = ZonedDateTime.of(lastDay, LocalTime.of(22, 0), TUTOR_ZONE)
+                .toOffsetDateTime().withOffsetSameInstant(ZoneOffset.UTC);
+
+        // Act
+        final Reservation reservation = reservationService.createReservation(TUTOR_ID, student(), Language.EN,
+                start, start.plusHours(1));
+
+        // Assert
+        assertEquals(RESERVATION_ID, reservation.getReservationId());
     }
 
     /**

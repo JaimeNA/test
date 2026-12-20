@@ -175,12 +175,25 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         // Nothing outside the tutor's allowed advance days window may be booked.
-        final LocalDate today = LocalDate.now();
-        final LocalDate classDate = timeStart.toLocalDate();
-        if (classDate.isBefore(today.plusDays(tutor.getMinAdvanceDays()))
-                || classDate.isAfter(today.plusDays(tutor.getMaxAdvanceDays()))) {
+        final LocalDate today = LocalDate.now(tutor.getTimezone());
+        final LocalDate classDate = timeStart.atZoneSameInstant(tutor.getTimezone()).toLocalDate();
+        if (classDate.isBefore(firstBookableDate(tutor, today)) || classDate.isAfter(lastBookableDate(tutor, today))) {
             throw new ReservationOutsideBookingWindowException(tutor.getId());
         }
+    }
+
+    /**
+     * The booking window opens on this date. Like the agenda, its dates are read on the tutor's
+     * clock: on the server's or the student's, the same class would fall on another date depending on
+     * who asks, and the slots on offer would not be the ones a booking accepts.
+     */
+    private static LocalDate firstBookableDate(final Tutor tutor, final LocalDate today) {
+        return today.plusDays(tutor.getMinAdvanceDays());
+    }
+
+    /** The booking window closes after this date; see {@link #firstBookableDate}. */
+    private static LocalDate lastBookableDate(final Tutor tutor, final LocalDate today) {
+        return today.plusDays(tutor.getMaxAdvanceDays());
     }
 
     private boolean overlapsWeeklyReservation(final Tutor tutor, final OffsetDateTime timeStart,
