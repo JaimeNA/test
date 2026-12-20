@@ -1,9 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
-import { AuthProvider } from './AuthContext'
 import App from './App'
-import './styles.css'
+import { AuthProvider } from './auth/AuthContext'
+import './i18n'
+import './assets/css/parla.css'
+
+// The stylesheet scopes the base font/background/colour to body.paw-page.
+document.body.classList.add('paw-page')
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
