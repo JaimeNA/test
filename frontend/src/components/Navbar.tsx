@@ -1,27 +1,26 @@
-import { Link, useLocation } from 'react-router-dom'
-import { useAuth } from '../auth/AuthContext'
 import { useTranslation } from 'react-i18next'
+import { Link, useLocation } from 'react-router-dom'
+import { sameOriginPath } from '../api/Users'
 import logo from '../assets/images/logo.svg'
+import { useAuth } from '../auth/AuthContext'
+import { Role } from '../auth/Roles'
 
 /**
- * Site-wide navbar (port of navbar.tag). Auth-aware links come from the JWT roles
- * instead of <sec:authorize>. Active section = path comparison, as before.
- *
- * Not ported yet (needs endpoints/pages that do not exist in the SPA): the
- * notification bell and the avatar image (`currentUser.profileImageId`), so the
- * avatar shows the initial of the token's subject.
+ * Site-wide navbar (port of navbar.tag). Role links come from the JWT roles;
+ * the avatar and the calendar come from the user resource (`self`).
+ * Not ported yet: the notification bell.
  */
 export default function Navbar() {
   const { t } = useTranslation()
   const { pathname, search } = useLocation()
-  const { isAuthenticated, hasRole, user } = useAuth()
+  const { isAuthenticated, hasRole, profile, isVerified } = useAuth()
 
   const tab = new URLSearchParams(search).get('tab')
   const isClasses = pathname === '/classes'
   const active = (on: boolean) => (on ? ' paw-navbar-link-active' : '')
   const current = (on: boolean) => (on ? ({ 'aria-current': 'page' } as const) : {})
 
-  const initial = (user?.sub ?? '').charAt(0).toUpperCase()
+  const initial = profile?.name.charAt(0).toUpperCase() ?? ''
 
   return (
     <nav className="paw-navbar">
@@ -43,7 +42,7 @@ export default function Navbar() {
                 >
                   {t('nav.myTutors')}
                 </Link>
-                {hasRole('TUTOR') ? (
+                {hasRole(Role.TUTOR) ? (
                   <Link
                     className={`paw-navbar-link${active(isClasses && tab === 'TUTOR')}`}
                     {...current(isClasses && tab === 'TUTOR')}
@@ -60,7 +59,7 @@ export default function Navbar() {
                     {t('nav.becomeTutor')}
                   </Link>
                 )}
-                {hasRole('ADMIN') && (
+                {hasRole(Role.ADMIN) && (
                   <Link
                     className={`paw-navbar-link${active(pathname === '/admin')}`}
                     {...current(pathname === '/admin')}
@@ -86,7 +85,7 @@ export default function Navbar() {
 
           {isAuthenticated && (
             <>
-              {!hasRole('UNVERIFIED') && (
+              {isVerified === true && (
                 <Link
                   className={`paw-navbar-avatar-toggle${active(pathname.startsWith('/calendar'))}`}
                   {...current(pathname.startsWith('/calendar'))}
@@ -113,7 +112,11 @@ export default function Navbar() {
                 </Link>
               )}
               <Link className="paw-navbar-avatar-toggle" to="/profile" aria-label={t('nav.myProfile')}>
-                <span className="paw-navbar-avatar-initial">{initial}</span>
+                {profile?.image ? (
+                  <img src={sameOriginPath(profile.image)} alt="" />
+                ) : (
+                  <span className="paw-navbar-avatar-initial">{initial}</span>
+                )}
               </Link>
             </>
           )}

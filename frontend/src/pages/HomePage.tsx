@@ -8,7 +8,7 @@ import Navbar from '../components/Navbar'
 /** Placeholder so the login redirect has somewhere to land. Replace with the tutor listing. */
 export default function HomePage() {
   const { t } = useTranslation()
-  const { user, isAuthenticated, logout } = useAuth()
+  const { user, profile, profileLoading, isVerified, isAuthenticated, logout } = useAuth()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -29,12 +29,14 @@ export default function HomePage() {
               <Trans
                 i18nKey="home.signedInAs"
                 values={{
-                  name: user?.sub,
+                  name: profile?.name ?? user?.sub,
                   roles: user?.roles.length ? user.roles.join(', ') : t('home.noRoles'),
                 }}
                 components={{ 1: <strong /> }}
               />
             </p>
+            {/* TEMP debug: delete once the verification flow works */}
+            <pre>{JSON.stringify({ self: user?.claims.self, isVerified, profileLoading, profile }, null, 2)}</pre>
             <div>
               <button
                 type="button"

@@ -39,5 +39,25 @@
   "login.noAccount": "¿Todavía no tenés cuenta?",
   "login.registerLink": "Registrate",
   "login.required.email": "Ingresá tu email.",
-  "login.required.password": "Ingresá tu contraseña."
+  "login.required.password": "Ingresá tu contraseña.",
+
+  "verify.pageTitle": "Verificá tu email · Parla",
+  "verify.eyebrow": "Verificación de cuenta",
+  "verify.verifying.heading": "Verificando tu email…",
+  "verify.verifying.text": "Esperá un momento, esto tarda un instante.",
+  "verify.success.heading": "Email verificado",
+  "verify.success.text": "Tu cuenta está lista y ya iniciaste sesión.",
+  "verify.success.cta": "Continuar",
+  "verify.invalid.heading": "Este link no es válido",
+  "verify.invalid.text": "El código es incorrecto, venció o ya se usó. Iniciá sesión y te mandamos un nuevo email.",
+  "verify.invalid.cta": "Ir a iniciar sesión",
+  "verify.error.heading": "No pudimos verificar tu email",
+  "verify.error.text": "Algo salió mal de nuestro lado. Intentá de nuevo.",
+  "verify.error.cta": "Intentar de nuevo",
+  "pending.pageTitle": "Revisá tu email · Parla",
+  "pending.eyebrow": "Ya casi",
+  "pending.heading": "Verificá tu email",
+  "pending.text": "Te enviamos un email con un link para verificar tu cuenta. Abrilo para empezar a usar Parla.",
+  "pending.resend": "¿No te llegó? Iniciá sesión de nuevo y te mandamos uno nuevo.",
+  "pending.loginBtn": "Volver a iniciar sesión"
 }

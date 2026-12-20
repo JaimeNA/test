@@ -12,6 +12,8 @@ import javax.validation.constraints.Email;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.Size;
 
+import java.net.URI;
+
 import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Role;
@@ -44,6 +46,10 @@ public class UserDTO {
     @Valid
     private List<StudentLanguage> languages = new ArrayList<>();
 
+    private URI self;
+
+    private URI image;
+
     public UserDTO() {
     }
 
@@ -64,7 +70,13 @@ public class UserDTO {
                 : EnumSet.copyOf(user.getRoles());
         dto.enabled = user.isEnabled();
         dto.notificationPreferences = user.getNotificationPreferences();
-
+        // TODO: Finish
+        // dto.self = uriInfo.getBaseUriBuilder()
+        //         .path("users").path(String.valueOf(user.getUserId())).build();
+        // if (user.getProfileImageId() != null) {
+        //     dto.image = uriInfo.getBaseUriBuilder()
+        //             .path("images").path(String.valueOf(user.getProfileImageId())).build();
+        // }
         return dto;
     }
 
@@ -83,6 +95,8 @@ public class UserDTO {
         return notificationPreferences;
     }
     public List<StudentLanguage> getLanguages() { return languages; }
+    public URI getSelf() { return self; }
+    public URI getImage() { return image; }
 
     public void setUserId(final long userId) { this.userId = userId; }
     public void setEmail(final String email) { this.email = email; }
@@ -113,4 +127,7 @@ public class UserDTO {
                 ? new ArrayList<>()
                 : new ArrayList<>(languages);
     }
+
+    public void setSelf(URI self) { this.self = self; }
+    public void setImage(URI image) { this.image = image; }
 }

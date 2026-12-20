@@ -13,6 +13,8 @@ import org.springframework.security.web.authentication.www.BasicAuthenticationFi
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.stereotype.Component;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.util.Optional;
 import javax.servlet.FilterChain;
 import javax.servlet.ServletException;
@@ -38,12 +40,17 @@ public class TokenIssuingBasicFilter extends OncePerRequestFilter {
     private AuthenticationEntryPoint authenticationEntryPoint;
 
     @Autowired
+    private UserService userService;
+
+    @Autowired
     private JwtTokenUtil jwtTokenUtil;
 
     private static final int USER_IDX = 0;
     private static final int PASSWORD_IDX = 1;
 
     private static final String PREFIX = "Basic ";
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(TokenIssuingBasicFilter.class);
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
@@ -60,7 +67,20 @@ public class TokenIssuingBasicFilter extends OncePerRequestFilter {
                     new UsernamePasswordAuthenticationToken(credentials[USER_IDX], credentials[PASSWORD_IDX])
                 );
 
-            jwtTokenUtil.issueTokens(response, (PawUserDetails) authentication.getPrincipal());
+            PawUserDetails userDetails = (PawUserDetails) authentication.getPrincipal();
+
+            final User user = userService.findById(userDetails.getId())
+                .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
+
+            jwtTokenUtil.issueTokens(response, userDetails);
+
+            LOGGER.debug("Logging in user {}, verified: {}", user.getName(), user.isEnabled());
+
+            // Send verification email if the user isn't verified
+            if (!user.isEnabled()) {
+                LOGGER.debug("Sending verification email for {}", user.getEmail());
+                userService.resendVerificationEmail(userDetails.getId());
+            } 
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
         } catch (AuthenticationException failed) {

@@ -15,13 +15,6 @@ public class PawUserDetails extends org.springframework.security.core.userdetail
 
     private static final long serialVersionUID = 1L;
 
-    /**
-     * Role name ({@code hasRole(UNVERIFIED)}) of a signed-in account that has
-     * not verified its email yet. It is not a {@link Role}: it lives only in the
-     * session, derived from {@code users.enabled}, never in the roles table.
-     */
-    public static final String UNVERIFIED = "UNVERIFIED";
-
     // Spring requires a non-null password; principals rebuilt from a token have none.
     private static final String NO_PASSWORD = "";
 
@@ -60,11 +53,6 @@ public class PawUserDetails extends org.springframework.security.core.userdetail
     }
 
     private static Collection<? extends GrantedAuthority> buildAuthorities(final User user) {
-        // Alone, without the account's roles: no rule of WebAuthConfig grants
-        // anything to an unverified account unless it names this authority.
-        if (!user.isEnabled()) {
-            return Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + UNVERIFIED));
-        }
         final List<GrantedAuthority> authorities = new ArrayList<>();
         for (final Role role : user.getRoles()) {
             authorities.add(new SimpleGrantedAuthority(role.authority()));

@@ -19,6 +19,8 @@ import ar.edu.itba.paw.services.ReservationService;
 @Component
 public class PawPermissionEvaluator implements PermissionEvaluator {
 
+    private static final String USER = "user";
+    private static final String AS_SELF = "self";
     private static final String RESERVATION = "reservation";
     private static final String RECURRING_RESERVATION = "recurringReservation";
     private static final String NOTIFICATION = "notification";
@@ -73,6 +75,8 @@ public class PawPermissionEvaluator implements PermissionEvaluator {
             case NOTIFICATION:
                 return AS_RECIPIENT.equals(String.valueOf(permission))
                         && notificationService.getById(id).getRecipient().getUserId() == principalId;
+            case USER:
+                return AS_SELF.equals(String.valueOf(permission)) && id == principalId;
             default:
                 return false;
         }
