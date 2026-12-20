@@ -340,6 +340,21 @@ public class TutorJpaDao implements TutorDao {
         return findProfile(tutorId);
     }
 
+    /**
+     * The lock is taken by a query that reads only the profile's id, so its FOR UPDATE covers the
+     * {@code tutor_profiles} row alone: a locking load of the entity would also lock the joined users row.
+     * An unknown tutor locks nothing and the load below finds nothing. Locking before loading means the
+     * tutor read afterwards is the latest committed one.
+     */
+    @Override
+    public Optional<Tutor> findByIdForUpdate(final long tutorId) {
+        em.createQuery("SELECT t.id FROM Tutor t WHERE t.id = :tutorId", Long.class)
+                .setParameter("tutorId", tutorId)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultList();
+        return findById(tutorId);
+    }
+
     /** One row by its primary key: checking it is published needs no query of its own. */
     private Optional<Tutor> findProfile(final long tutorId) {
         return findByIdsInOrder(Collections.singletonList(tutorId)).stream().findFirst();

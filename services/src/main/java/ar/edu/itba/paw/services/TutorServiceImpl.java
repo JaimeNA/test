@@ -1,11 +1,11 @@
 package ar.edu.itba.paw.services;
 
 import java.util.Collections;
-import java.util.Optional;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Certificate;
@@ -267,6 +268,15 @@ public class TutorServiceImpl implements TutorService {
     @Override
     public Tutor getPublishedById(final long tutorId) {
         return tutorDao.findPublishedById(tutorId)
+                .orElseThrow(() -> new TutorNotFoundException(tutorId));
+    }
+
+    /** MANDATORY: the row lock lives as long as the caller's transaction, so there has to be one. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    public Tutor getPublishedByIdForBooking(final long tutorId) {
+        return tutorDao.findByIdForUpdate(tutorId)
+                .filter(Tutor::isPublished)
                 .orElseThrow(() -> new TutorNotFoundException(tutorId));
     }
 

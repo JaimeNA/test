@@ -74,6 +74,18 @@ public interface TutorService {
     Tutor getPublishedById(long tutorId);
 
     /**
+     * Same as {@link #getPublishedById}, but the tutor stays locked until the caller's transaction ends, so
+     * concurrent bookings for the same tutor are serialized: the availability and overlap checks a booking runs
+     * on the returned tutor, and its insert, cannot interleave with another booking. The lock is released when
+     * the transaction that took it ends, which is why there must already be one: called outside a transaction it
+     * fails instead of silently locking nothing.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException if there is no published tutor with that
+     *                                                                 id.
+     */
+    Tutor getPublishedByIdForBooking(long tutorId);
+
+    /**
      * The profile with that id whether it is published or paused, with its
      * languages: for what keeps working while the publication is paused
      * (editing it, the classes already requested).

@@ -134,6 +134,13 @@ public interface TutorDao {
     /** The tutor's active weekly availability slots as of today, ordered by weekday and start time. */
     List<WeeklyTimeRange> findCurrentAvailability(long tutorId);
 
+    /**
+     * Like {@link #findById}, but first takes a row lock on the tutor's profile that lasts until the current
+     * transaction ends: bookings for the same tutor run one after the other, so the overlap check and the insert
+     * that follow cannot interleave with another booking. Only meaningful inside a transaction.
+     */
+    Optional<Tutor> findByIdForUpdate(long tutorId);
+
     /** Pauses ({@code false}) or resumes ({@code true}) the tutor's publication. */
     void updatePublished(Tutor tutor, boolean published);
 

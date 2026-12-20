@@ -22,6 +22,7 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationCategory;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.ReservationUpdateDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.Tutor;
@@ -30,13 +31,14 @@ import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
+import ar.edu.itba.paw.model.exceptions.InvalidReservationTransitionException;
 import ar.edu.itba.paw.model.exceptions.RecurringReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
+import ar.edu.itba.paw.model.exceptions.ReservationTooLongException;
 import ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
-import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.persistence.RecurringReservationDao;
 
 @Service
@@ -94,13 +96,14 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
             final OffsetDateTime timeEnd
     ) {
 
-        final Tutor tutor = tutorService.getPublishedById(tutorId);
+        // Serialize concurrent bookings for this tutor: the overlap check and
+        // the insert below must be atomic, and a row lock on the tutor is the
+        // portable way to get that (no EXCLUDE constraint on the HSQLDB the
+        // tests run on).
+        final Tutor tutor = tutorService.getPublishedByIdForBooking(tutorId);
 
         if (tutor.getUser().equals(student)) {
             throw new ReservationSelfBookingException(tutor.getId());
-        }
-        if (!tutor.isPublished()) {
-            throw new TutorNotFoundException(tutor.getId());
         }
 
         final TutorLanguage offer = tutor.findLanguage(language)
@@ -147,18 +150,11 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     /** The weekly slot has to be inside the agenda the tutor published, read on the tutor's wall clock. */
     private void requireWithinAvailability(final Tutor tutor, final OffsetDateTime timeStart,
                                            final OffsetDateTime timeEnd) {
-        final ZonedDateTime startInTutorZone = timeStart.atZoneSameInstant(tutor.getTimezone());
-        final ZonedDateTime endInTutorZone = timeEnd.atZoneSameInstant(tutor.getTimezone());
-        final short weekdayTutor = (short) (startInTutorZone.getDayOfWeek().getValue() - 1);
-        final LocalTime slotStartTutor = startInTutorZone.toLocalTime();
-        final LocalTime slotEndTutor = WeeklyTimeRange.endTimeOf(startInTutorZone, endInTutorZone);
-
-        final boolean covered = tutorService.getCurrentAvailability(tutor.getId()).stream().anyMatch(rule ->
-                rule.getWeekday() == weekdayTutor &&
-                !slotStartTutor.isBefore(rule.getTimeStart()) &&
-                !slotEndTutor.isAfter(rule.getTimeEnd()));
-        if (!covered) {
+        if (!tutor.coversSpan(tutorService.getCurrentAvailability(tutor.getId()), timeStart, timeEnd)) {
             throw new ReservationOutsideAvailabilityException(tutor.getId());
+        }
+        if (Reservation.exceedsMaxDuration(timeStart, timeEnd)) {
+            throw new ReservationTooLongException(tutor.getId());
         }
     }
 
@@ -244,44 +240,53 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
 
     @Transactional
     @Override
-    public RecurringReservation confirmReservation(final long reservationId) {
-        final RecurringReservation r = getById(reservationId);
-        if (r.getState() != ReservationState.CONFIRMED) {
-            // The single classes in the way make room for the series.
-            final List<Reservation> conflicting = getConflictingSingleReservations(r);
-            if (!conflicting.isEmpty()) {
-                LOGGER.info("Cancelling {} single reservation(s) conflicting with recurring reservation id={}",
-                        conflicting.size(), r.getRecurringReservationId());
-                reservationService.cancelAllByTutor(conflicting);
+    public RecurringReservation update(final long recurringReservationId, final ReservationUpdateDTO changes) {
+        final RecurringReservation r = getById(recurringReservationId);
+        if (changes.getStatus() != null) {
+            if (changes.getStatus() != ReservationState.CONFIRMED) {
+                throw new InvalidReservationTransitionException(recurringReservationId, changes.getStatus());
             }
-
-            if (recurringReservationDao.confirm(r) == 0) {
-                throw new RecurringReservationNotFoundException(r.getRecurringReservationId());
-            }
-            LOGGER.info("Recurring reservation confirmed: id={}", r.getRecurringReservationId());
-
-            if (r.getStudent().wantsNotification(NotificationCategory.RESERVATIONS)) {
-                emailService.sendReservationConfirmedStudentEmail(r.getStudent(), r.getTutor().getUser(), r);
-            }
-            notificationService.notifyReservationConfirmed(r);
+            confirm(r);
         }
-        return getById(r.getRecurringReservationId());
+        if (changes.isClassInfoChanged()) {
+            recurringReservationDao.updateClassInfo(r, changes.getClassInfo());
+            LOGGER.info("Recurring reservation class info updated: id={}", r.getRecurringReservationId());
+        }
+        // Return what is stored now, not the state read before the writes.
+        return getById(recurringReservationId);
+    }
+
+    private void confirm(final RecurringReservation r) {
+        if (r.getState() == ReservationState.CONFIRMED) {
+            return;
+        }
+        // The single classes in the way make room for the series.
+        final List<Reservation> conflicting = getConflictingSingleReservations(r);
+        if (!conflicting.isEmpty()) {
+            LOGGER.info("Cancelling {} single reservation(s) conflicting with recurring reservation id={}",
+                    conflicting.size(), r.getRecurringReservationId());
+            reservationService.cancelAllByTutor(conflicting);
+        }
+
+        if (recurringReservationDao.confirm(r) == 0) {
+            throw new RecurringReservationNotFoundException(r.getRecurringReservationId());
+        }
+        LOGGER.info("Recurring reservation confirmed: id={}", r.getRecurringReservationId());
+
+        if (r.getStudent().wantsNotification(NotificationCategory.RESERVATIONS)) {
+            emailService.sendReservationConfirmedStudentEmail(r.getStudent(), r.getTutor().getUser(), r);
+        }
+        notificationService.notifyReservationConfirmed(r);
     }
 
     @Transactional
     @Override
-    public RecurringReservation updateClassInfo(final long reservationId, final String classInfo) {
-        final RecurringReservation r = getById(reservationId);
-        recurringReservationDao.updateClassInfo(r, classInfo);
-        LOGGER.info("Recurring reservation class info updated: id={}", r.getRecurringReservationId());
-        return r;
+    public RecurringReservation cancel(final long recurringReservationId, final User actor) {
+        final RecurringReservation r = getById(recurringReservationId);
+        return actor.equals(r.getStudent()) ? cancelByStudent(r) : cancelByTutor(r);
     }
 
-    @Transactional
-    @Override
-    public RecurringReservation cancelByStudent(final long reservationId) {
-        final RecurringReservation r = getById(reservationId);
-
+    private RecurringReservation cancelByStudent(final RecurringReservation r) {
         // Touch the lazy associations so they're loaded before the delete
         final User student = r.getStudent();
         final User tutorUser = r.getTutor().getUser();
@@ -298,10 +303,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         return r;
     }
 
-    @Transactional
-    @Override
-    public RecurringReservation cancelByTutor(final long reservationId) {
-        final RecurringReservation r = getById(reservationId);
+    private RecurringReservation cancelByTutor(final RecurringReservation r) {
         // Before the delete: the type (declined vs cancelled) depends on the state it has now.
         notificationService.notifyReservationCancelledByTutor(r);
         recurringReservationDao.delete(r);

@@ -1224,6 +1224,34 @@ class TutorJpaDaoTest {
         assertFalse(found.isPresent());
     }
 
+    // ---- findByIdForUpdate: the booking lock --------------------------------
+
+    @Test
+    void findByIdForUpdateReturnsThePausedProfileWithItsLanguages() {
+        // Arrange
+        final long paused = tutorWith(CARLA_EMAIL, "Carla Diaz", false, Modality.VIRTUAL, "en");
+
+        // Act
+        final Optional<Tutor> found = tutorDao.findByIdForUpdate(paused);
+
+        // Assert
+        final Tutor tutor = found.orElseThrow(AssertionError::new);
+        assertEquals(paused, tutor.getId());
+        assertFalse(tutor.isPublished());
+        assertEquals(Language.EN, tutor.getLanguages().get(0).getLanguage());
+    }
+
+    @Test
+    void findByIdForUpdateReturnsNothingForAUserWithoutAProfile() {
+        // Arrange: the owning user exists, but never published a profile.
+
+        // Act
+        final Optional<Tutor> found = tutorDao.findByIdForUpdate(tutorId);
+
+        // Assert
+        assertFalse(found.isPresent());
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = { true, false })
     void updatePublishedStoresTheNewState(final boolean published) {
