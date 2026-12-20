@@ -1,0 +1,260 @@
+package ar.edu.itba.paw.model.dto;
+
+import java.util.Collections;
+import java.util.List;
+
+public class UserDTO {
+   
+    public static final ZoneId DEFAULT_TIMEZONE = ZoneId.of("America/Argentina/Buenos_Aires");
+
+    /**
+     * The form an email is stored and looked up in. An address identifies one
+     * account whatever case it is typed in, so "Ana@Mail.com" and
+     * "ana@mail.com" must hit the same row and never create two.
+     */
+    public static String normalizeEmail(final String email) {
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * IDENTITY inserts the row on persist instead of at flush: right after
+     * creating a user, the same transaction writes its {@code user_roles} row
+     * through JDBC, and a JDBC statement does not trigger a flush.
+     */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "user_id")
+    private long userId;
+
+    @Column(length = 254, nullable = false, unique = true)
+    private String email;
+
+    @Column(length = 60)
+    private String password;
+
+    @Column(length = 120, nullable = false)
+    private String name;
+
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    @Convert(converter = AppLocaleCodeConverter.class)
+    @Column(length = 10, nullable = false)
+    private AppLocale locale;
+
+    /** The zone's region id ("Europe/Madrid"); {@link #getTimezone()} turns it back into a ZoneId. */
+    @Column(length = 50, nullable = false)
+    private String timezone;
+
+    // Spelled out so validation also accepts it on HSQLDB, which reports a
+    // timestamptz column as "TIMESTAMP WITH TIME ZONE" rather than as TIMESTAMP.
+    @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
+    private OffsetDateTime createdAt;
+
+    /** The id only: the bytes live in {@code images} and no user query loads them. */
+    @Column(name = "profile_image_id")
+    private Long profileImageId;
+
+    @Convert(converter = LanguageCodeConverter.class)
+    @Column(name = "native_language_code", length = 8)
+    private Language nativeLanguage;
+
+    /** Not a column: {@code user_roles} belongs to RoleDao, and the service attaches them. */
+    @Transient
+    private Set<Role> roles = EnumSet.noneOf(Role.class);
+
+    @Column(nullable = false)
+    private boolean enabled;
+
+    @Embedded
+    private NotificationPreferences notificationPreferences;
+
+    /**
+     * The languages this user studies, read-only: {@code UserDao} owns
+     * {@code student_languages} and writes it with bulk statements. Lazy, so it
+     * only comes loaded where a query fetches it.
+     */
+    @OneToMany(fetch = FetchType.LAZY)
+    @JoinColumn(name = "student_id", insertable = false, updatable = false)
+    private List<StudentLanguage> languages = new ArrayList<>();
+
+    protected User() {
+        // For Hibernate.
+    }
+
+    /** A new account, before it is stored: not verified yet, created now. */
+    public User(
+            final String email,
+            final String password,
+            final String name,
+            final AppLocale locale,
+            final ZoneId timezone,
+            final Long profileImageId
+    ) {
+        this.email = email;
+        this.password = password;
+        this.name = name;
+        this.locale = locale;
+        this.timezone = timezone.getId();
+        this.createdAt = OffsetDateTime.now();
+        this.profileImageId = profileImageId;
+        this.enabled = false;
+        this.notificationPreferences = NotificationPreferences.allEnabled();
+    }
+
+    public User(
+            final long userId,
+            final String email,
+            final String password,
+            final String name,
+            final String description,
+            final AppLocale locale,
+            final ZoneId timezone,
+            final OffsetDateTime createdAt,
+            final boolean enabled
+    ) {
+        this(userId, email, password, name, description, locale, timezone, createdAt, null, null, enabled,
+                NotificationPreferences.allEnabled());
+    }
+
+    /**
+     * A user as the {@code users} row alone describes it: no roles yet. The
+     * DAO of that table does not own {@code user_roles}, so the roles are
+     * attached afterwards with {@link #withRoles(Set)}.
+     */
+    public User(
+            final long userId,
+            final String email,
+            final String password,
+            final String name,
+            final String description,
+            final AppLocale locale,
+            final ZoneId timezone,
+            final OffsetDateTime createdAt,
+            final Long profileImageId,
+            final Language nativeLanguage,
+            final boolean enabled,
+            final NotificationPreferences notificationPreferences
+    ) {
+        this(userId, email, password, name, description, locale, timezone, createdAt, profileImageId,
+                nativeLanguage, EnumSet.noneOf(Role.class), enabled, notificationPreferences);
+    }
+
+    public User(
+            final long userId,
+            final String email,
+            final String password,
+            final String name,
+            final String description,
+            final AppLocale locale,
+            final ZoneId timezone,
+            final OffsetDateTime createdAt,
+            final Long profileImageId,
+            final Language nativeLanguage,
+            final Set<Role> roles,
+            final boolean enabled,
+            final NotificationPreferences notificationPreferences
+    ) {
+        this.userId = userId;
+        this.email = email;
+        this.password = password;
+        this.name = name;
+        this.description = description;
+        this.locale = locale;
+        this.timezone = timezone.getId();
+        this.createdAt = createdAt;
+        this.profileImageId = profileImageId;
+        this.nativeLanguage = nativeLanguage;
+        this.roles = roles;
+        this.enabled = enabled;
+        this.notificationPreferences = notificationPreferences;
+    }
+
+    public long getUserId() { return userId; }
+    public String getEmail() { return email; }
+    public String getPassword() { return password; }
+    public String getName() { return name; }
+    public String getDescription() { return description; }
+    /** The language this user reads the site and their mails in. */
+    public AppLocale getLocale() { return locale; }
+    /** The zone this user reads every date and time in; a tutor writes their agenda in it. */
+    public ZoneId getTimezone() { return ZoneId.of(timezone); }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    /** Null when the user never uploaded a profile photo. */
+    public Long getProfileImageId() { return profileImageId; }
+    /** Null when the user never said which language they already speak. */
+    public Language getNativeLanguage() { return nativeLanguage; }
+    public Set<Role> getRoles() { return roles; }
+    /** Whether the account verified its email; until then it signs in with no roles. */
+    public boolean isEnabled() { return enabled; }
+    /** Which categories of notifications this user wants. */
+    public NotificationPreferences getNotificationPreferences() { return notificationPreferences; }
+
+    /** Whether a notification of {@code category} (mail or in-app) reaches this user. */
+    public boolean wantsNotification(final NotificationCategory category) {
+        return notificationPreferences.allows(category);
+    }
+
+    /** The level this user has in {@code language}; empty when they do not study it. */
+    public Optional<ProficiencyLevel> findLevel(final Language language) {
+        return languages.stream()
+                .filter(studied -> studied.getLanguage() == language)
+                .map(StudentLanguage::getLevel)
+                .findFirst();
+    }
+
+    /** The same user with {@code roles} attached; every other field is kept. */
+    public User withRoles(final Set<Role> roles) {
+        return new User(userId, email, password, name, description, locale, getTimezone(), createdAt,
+                profileImageId, nativeLanguage, roles, enabled, notificationPreferences);
+    }
+
+    // The changes below are for UserDao only: on a managed instance Hibernate
+    // writes them at flush (dirty checking), so a change made anywhere else
+    // inside a transaction would also end up in the database.
+
+    /** The editable profile fields; never the password. */
+    public void updateProfile(final String name, final AppLocale locale, final ZoneId timezone,
+                              final Long profileImageId, final Language nativeLanguage) {
+        this.name = name;
+        this.locale = locale;
+        this.timezone = timezone.getId();
+        this.profileImageId = profileImageId;
+        this.nativeLanguage = nativeLanguage;
+    }
+
+    public void changeNotificationPreferences(final NotificationPreferences notificationPreferences) {
+        this.notificationPreferences = notificationPreferences;
+    }
+
+    public void changeProfileImage(final long profileImageId) {
+        this.profileImageId = profileImageId;
+    }
+
+    public void changePassword(final String passwordHash) {
+        this.password = passwordHash;
+    }
+
+    public void enable() {
+        this.enabled = true;
+    }
+
+    // Through the getter: on a lazy proxy only the getter answers with the id.
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof User)) return false;
+        return getUserId() == ((User) o).getUserId();
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(getUserId());
+    }
+
+    /** No password nor hash: this toString ends up in the logs. */
+    @Override
+    public String toString() {
+        return "User{id=" + userId + ", email=" + email + "}";
+    }
+}
