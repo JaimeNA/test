@@ -869,7 +869,7 @@ public class RecurringReservationServiceImplTest {
 
         // Assert
         assertEquals(target, thrown.getTarget());
-        assertEquals(100L, thrown.getReservationId());
+        assertEquals(100L, thrown.getId());
     }
 
     @Test

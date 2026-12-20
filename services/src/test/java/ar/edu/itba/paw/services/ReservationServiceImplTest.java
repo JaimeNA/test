@@ -900,7 +900,7 @@ class ReservationServiceImplTest {
 
         // Assert
         assertEquals(target, thrown.getTarget());
-        assertEquals(RESERVATION_ID, thrown.getReservationId());
+        assertEquals(RESERVATION_ID, thrown.getId());
     }
 
     @Test
