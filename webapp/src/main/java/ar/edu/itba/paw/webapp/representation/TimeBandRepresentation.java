@@ -39,8 +39,16 @@ public class TimeBandRepresentation {
                 .collect(Collectors.toList());
     }
 
+    /** A time on a boundary of the half-hour slots ({@code Tutor.SLOT_MINUTES}), as {@link #format} writes it. */
+    public static final String SLOT_TIME = "([01][0-9]|2[0-3]):(00|30)|24:00";
+
     static String format(final LocalTime time) {
         return WeeklyTimeRange.isEndOfDay(time) ? END_OF_DAY : time.format(TIME);
+    }
+
+    /** The inverse of {@link #format}, for a time that matches {@link #SLOT_TIME}. */
+    public static LocalTime parse(final String time) {
+        return END_OF_DAY.equals(time) ? WeeklyTimeRange.END_OF_DAY : LocalTime.parse(time, TIME);
     }
 
     public String getCode() { return code; }

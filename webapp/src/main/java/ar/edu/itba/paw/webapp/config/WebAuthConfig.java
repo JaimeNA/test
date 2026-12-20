@@ -124,6 +124,9 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter {
                 // EXAMPLES: replace with one explicit rule per endpoint and verb of your contract.
                 .antMatchers(HttpMethod.POST, "/api/users").permitAll()
                 .antMatchers(HttpMethod.GET, "/api/tutors", "/api/tutors/*").permitAll()
+                // A verified user's own profile; ownership is the resource's @PreAuthorize.
+                .antMatchers(HttpMethod.PUT, "/api/tutors/*").hasRole(Role.STUDENT.name())
+                .antMatchers(HttpMethod.PATCH, "/api/tutors/*").hasRole(Role.STUDENT.name())
                 .antMatchers(HttpMethod.DELETE, "/api/tutors/*").hasRole(Role.ADMIN.name())
                 // The default is closed: whatever no rule covers (including a trailing slash) is rejected.
                 .antMatchers(API_PATTERN).denyAll()

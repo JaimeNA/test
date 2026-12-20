@@ -16,6 +16,8 @@ public final class ApiMediaTypes {
 
     /** Every error of the API (RFC 7807). */
     public static final String PROBLEM = "application/problem+json";
+    /** A JSON merge patch (RFC 7396): the fields it carries replace the resource's. */
+    public static final String MERGE_PATCH = "application/merge-patch+json";
 
     private ApiMediaTypes() {
     }

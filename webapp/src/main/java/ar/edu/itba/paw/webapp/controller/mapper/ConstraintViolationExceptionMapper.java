@@ -54,12 +54,30 @@ public class ConstraintViolationExceptionMapper implements ExceptionMapper<Const
                 .anyMatch(node -> node.getKind() == ElementKind.RETURN_VALUE);
     }
 
-    /** The last node of the path: the form field, which is named as its parameter. */
+    /**
+     * The field as the client wrote it, from the body or query it sent:
+     * {@code pageSize}, {@code availability[0].day}. The method and its
+     * parameter are Java names, so they are left out unless the parameter itself
+     * is what is invalid.
+     */
     private static String field(final ConstraintViolation<?> violation) {
-        String last = null;
+        final StringBuilder field = new StringBuilder();
+        String parameter = null;
         for (final Path.Node node : violation.getPropertyPath()) {
-            last = node.getName();
+            if (node.getKind() == ElementKind.METHOD) {
+                continue;
+            }
+            if (node.getKind() == ElementKind.PARAMETER) {
+                parameter = node.getName();
+                continue;
+            }
+            if (node.isInIterable()) {
+                field.append('[').append(node.getIndex() != null ? node.getIndex() : node.getKey()).append(']');
+            }
+            if (node.getKind() != ElementKind.CONTAINER_ELEMENT && node.getName() != null) {
+                field.append(field.length() == 0 ? "" : ".").append(node.getName());
+            }
         }
-        return last;
+        return field.length() == 0 ? parameter : field.toString();
     }
 }
