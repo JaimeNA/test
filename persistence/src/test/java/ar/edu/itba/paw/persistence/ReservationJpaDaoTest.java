@@ -50,7 +50,6 @@ class ReservationJpaDaoTest {
     private static final BigDecimal PRICE = new BigDecimal("8000.00");
     private static final String PENDING = "PENDING";
     private static final String CONFIRMED = "CONFIRMED";
-    private static final long UNKNOWN_TUTOR_ID = 999_999L;
 
     @Autowired
     private ReservationJpaDao reservationDao;
@@ -155,33 +154,6 @@ class ReservationJpaDaoTest {
 
         // Assert
         assertFalse(overlapping);
-    }
-
-    /** The lock is held by this same transaction, so its own later writes go through. */
-    @Test
-    void lockForBookingDoesNotBlockASingleCaller() {
-        // Arrange: the tutor profile to lock is inserted in @BeforeEach
-
-        // Act
-        reservationDao.lockForBooking(tutor);
-
-        // Assert
-        final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
-        assertEquals(1, countReservations(reservationId));
-    }
-
-    /** No tutor_profiles row to lock is not an error: the transaction stays usable. */
-    @Test
-    void lockForBookingToleratesAnUnknownTutor() {
-        // Arrange: nothing to insert, no tutor profile has UNKNOWN_TUTOR_ID
-
-        // Act
-        reservationDao.lockForBooking(Tutor.builder(UNKNOWN_TUTOR_ID).build());
-
-        // Assert
-        final Integer profiles = jdbcTemplate.getJdbcOperations().queryForObject(
-                "SELECT COUNT(*) FROM tutor_profiles WHERE tutor_id = ?", Integer.class, UNKNOWN_TUTOR_ID);
-        assertEquals(0, profiles);
     }
 
     /**

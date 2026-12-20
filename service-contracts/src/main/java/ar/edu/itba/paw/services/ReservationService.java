@@ -67,11 +67,6 @@ public interface ReservationService {
     );
 
     /**
-     * Serializes bookings for this tutor until the caller's transaction ends; only meaningful inside one.
-     */
-    void lockTutorForBooking(Tutor tutor);
-
-    /**
      * Returns a reservation by its id.
      *
      * @throws ar.edu.itba.paw.model.exceptions.ReservationNotFoundException if the reservation does not exist.

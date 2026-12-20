@@ -44,7 +44,6 @@ import ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException
 import ar.edu.itba.paw.model.exceptions.ReservationTooLongException;
 import ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
-import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.persistence.ReservationDao;
 
 @Service
@@ -100,17 +99,12 @@ public class ReservationServiceImpl implements ReservationService {
             final OffsetDateTime timeStart,
             final OffsetDateTime timeEnd
     ) {
-        final Tutor tutor = tutorService.getPublishedById(tutorId);
-
         // Serialize concurrent bookings for this tutor: the overlap check and
         // the insert below must be atomic, and a row lock on the tutor is the
         // portable way to get that (no EXCLUDE constraint on the HSQLDB the
         // tests run on).
-        reservationDao.lockForBooking(tutor);
+        final Tutor tutor = tutorService.getPublishedByIdForBooking(tutorId);
 
-        if (!tutor.isPublished()) {
-            throw new TutorNotFoundException(tutor.getId());
-        }
         if (tutor.getUser().equals(student)) {
             throw new ReservationSelfBookingException(tutor.getId());
         }
@@ -192,12 +186,6 @@ public class ReservationServiceImpl implements ReservationService {
                 || classDate.isAfter(today.plusDays(tutor.getMaxAdvanceDays()))) {
             throw new ReservationOutsideBookingWindowException(tutor.getId());
         }
-    }
-
-    @Transactional
-    @Override
-    public void lockTutorForBooking(final Tutor tutor) {
-        reservationDao.lockForBooking(tutor);
     }
 
     private boolean overlapsWeeklyReservation(final Tutor tutor, final OffsetDateTime timeStart,

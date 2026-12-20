@@ -88,13 +88,6 @@ public interface ReservationDao {
      */
     PageDTO<Reservation> findConfirmedBetween(OffsetDateTime from, OffsetDateTime to, final int page, final int pageSize);
 
-    /**
-     * Takes a row lock on the tutor for the rest of the current transaction, so
-     * that the overlap check and the insert that follow it run without another
-     * booking for the same tutor slipping in between.
-     */
-    void lockForBooking(Tutor tutor);
-
     boolean hasOverlappingReservation(Tutor tutor, OffsetDateTime timeStart, OffsetDateTime timeEnd);
 
     /** How many PENDING requests this exact student has open against this exact tutor. */

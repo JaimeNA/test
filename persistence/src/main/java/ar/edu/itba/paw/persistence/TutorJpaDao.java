@@ -74,6 +74,9 @@ public class TutorJpaDao implements TutorDao {
             "UPDATE AvailabilityRule a SET a.validUntil = CURRENT_DATE "
             + "WHERE a.tutorId = :tutorId AND a.validUntil IS NULL";
 
+    private static final String LOCK_PROFILE =
+            "SELECT tutor_id FROM tutor_profiles WHERE tutor_id = :tutorId FOR UPDATE";
+
     private static final String SELECT_AVAILABILITY =
             "SELECT a.* FROM availability_rules a"
             + " WHERE a.tutor_id = :tutorId AND" + CURRENT_AVAILABILITY
@@ -345,6 +348,16 @@ public class TutorJpaDao implements TutorDao {
     @Override
     public Optional<Tutor> findById(final long tutorId) {
         return findProfile(tutorId).map(this::withCurrentAvailability);
+    }
+
+    /**
+     * The lock is a native FOR UPDATE on the profile row alone: a locking load of the entity would also lock
+     * the joined users row. Locking before loading means the tutor read afterwards is the latest committed one.
+     */
+    @Override
+    public Optional<Tutor> findByIdForUpdate(final long tutorId) {
+        em.createNativeQuery(LOCK_PROFILE).setParameter("tutorId", tutorId).getResultList();
+        return findById(tutorId);
     }
 
     /** One row by its primary key: checking it is published needs no query of its own. */

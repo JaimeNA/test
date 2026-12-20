@@ -50,7 +50,6 @@ import ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsExcepti
 import ar.edu.itba.paw.model.exceptions.ReservationRejectedException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
-import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.persistence.ReservationDao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -184,7 +183,7 @@ class ReservationServiceImplTest {
 	}
 
     private Reservation book(final OffsetDateTime start, final OffsetDateTime end) {
-		when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+		when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(tutor());
         return reservationService.createReservation(TUTOR_ID, student(), Language.EN, start, end);
     }
 
@@ -397,7 +396,7 @@ class ReservationServiceImplTest {
     void aTutorCannotBookAClassWithThemselves() {
         // Arrange
         givenBookingsPersist();
-		when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+		when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(tutor());
 
         // Act
         final ReservationRejectedException rejected = assertThrows(
@@ -407,22 +406,6 @@ class ReservationServiceImplTest {
 
         // Assert
         assertEquals(ReservationRejection.SELF_BOOKING, rejected.getRejection());
-    }
-
-    @Test
-    void aPausedTutorCannotBeBooked() {
-        // Arrange
-        givenBookingsPersist();
-        final Tutor paused = tutor().toBuilder().published(false).build();
-		when(tutorService.getPublishedById(paused.getId())).thenReturn(paused);
-
-        // Act
-        final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
-                () -> reservationService.createReservation(paused.getId(), student(), Language.EN,
-                        NEAR_MONDAY_MORNING, NEAR_MONDAY_MORNING.plusHours(1)));
-
-        // Assert
-        assertEquals(TUTOR_ID, thrown.getTutorId());
     }
 
     @Test
@@ -445,7 +428,7 @@ class ReservationServiceImplTest {
     void aLanguageTheTutorDoesNotTeachIsRefused() {
         // Arrange
         givenBookingsPersist();
-		when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+		when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(tutor());
 
         // Act
         final ReservationRejectedException rejected = assertThrows(
@@ -626,7 +609,7 @@ class ReservationServiceImplTest {
                 .build();
         final OffsetDateTime startAt = ZonedDateTime.of(tooSoonMonday, LocalTime.of(9, 0), TUTOR_ZONE).toOffsetDateTime();
 
-		when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(customTutor);
+		when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(customTutor);
 
         // Act
         final ReservationRejectedException rejected = assertThrows(
@@ -657,7 +640,7 @@ class ReservationServiceImplTest {
     @Test
     void aSpanLongerThanTheMaximumDurationIsRefused() {
         // Arrange
-        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutorWithMondayAgendaUntilOneOClock());
+        when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(tutorWithMondayAgendaUntilOneOClock());
 
         // Act
         final ReservationRejectedException rejected = assertThrows(
@@ -674,7 +657,7 @@ class ReservationServiceImplTest {
     void aSpanOfExactlyTheMaximumDurationIsAccepted() {
         // Arrange
         givenBookingsPersist();
-        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutorWithMondayAgendaUntilOneOClock());
+        when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(tutorWithMondayAgendaUntilOneOClock());
         when(reservationDao.hasOverlappingReservation(any(Tutor.class), any(), any())).thenReturn(false);
 
         // Act
@@ -716,7 +699,7 @@ class ReservationServiceImplTest {
         final OffsetDateTime start = ZonedDateTime.of(tomorrowForTutor, LocalTime.of(10, 0), tutorZone)
                 .withZoneSameInstant(kiritimati).toOffsetDateTime();
         givenBookingsPersist();
-        when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor);
+        when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(tutor);
         when(reservationDao.hasOverlappingReservation(any(Tutor.class), any(), any())).thenReturn(false);
 
         // Act

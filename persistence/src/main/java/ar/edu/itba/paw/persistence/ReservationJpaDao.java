@@ -30,17 +30,9 @@ import ar.edu.itba.paw.model.ReservationState;
  * The id pages of the listings are native SQL; the entity loads, writes, counts and bulk statements are plain
  * JPQL, exactly like {@code TokenJpaDao}/{@code TutorJpaDao}. Every query binds the id of the entity it
  * receives ({@code tutor.getId()}, {@code user.getUserId()}): the caller may hand over a detached copy.
- *
- * {@code lockForBooking} reads {@code tutor_profiles}, a table
- * {@code TutorJpaDao} owns, directly — pre-existing in the JDBC version this
- * replaces, translated as-is rather than reassigned as part of this
- * migration.
  */
 @Repository
 public class ReservationJpaDao implements ReservationDao {
-
-    private static final String LOCK_TUTOR_FOR_BOOKING =
-            "SELECT tutor_id FROM tutor_profiles WHERE tutor_id = :tutorId FOR UPDATE";
 
     @PersistenceContext
     private EntityManager em;
@@ -367,13 +359,6 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
-    public void lockForBooking(final Tutor tutor) {
-        // Tolerates an unknown tutor (no row to lock, no error): the service
-        // still throws TutorNotFoundException from its own lookup right after.
-        em.createNativeQuery(LOCK_TUTOR_FOR_BOOKING).setParameter("tutorId", tutor.getId()).getResultList();
-    }
-
-    @Override
     public boolean hasOverlappingReservation(final Tutor tutor, final OffsetDateTime timeStart,
                                              final OffsetDateTime timeEnd) {
         final long count = (Long) em.createQuery(
@@ -398,7 +383,7 @@ public class ReservationJpaDao implements ReservationDao {
     public List<Reservation> findStalePending(final OffsetDateTime cutoff) {
         // 1: the ids, locked and without joins. A FOR UPDATE over a JOIN FETCH
         // would also lock tutor_profiles and users, in the opposite order to
-        // createReservation / lockForBooking, and block unrelated profile writes.
+        // the booking lock (TutorDao.findByIdForUpdate), and block unrelated profile writes.
         final List<Long> ids = em.createQuery(
                 "SELECT r.reservationId FROM Reservation r WHERE r.state = :pending AND r.createdAt < :cutoff "
                 + "ORDER BY r.reservationId", Long.class)

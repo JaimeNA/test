@@ -509,6 +509,45 @@ class TutorServiceImplTest {
         assertEquals(USER_ID, thrown.getTutorId());
     }
 
+    @Test
+    void getPublishedByIdForBookingReturnsThePublishedProfile() {
+        // Arrange
+        final Tutor tutor = publishedTutor();
+        when(tutorDao.findByIdForUpdate(USER_ID)).thenReturn(Optional.of(tutor));
+
+        // Act
+        final Tutor found = tutorService.getPublishedByIdForBooking(USER_ID);
+
+        // Assert
+        assertEquals(tutor, found);
+    }
+
+    @Test
+    void getPublishedByIdForBookingThrowsWhenTheTutorDoesNotExist() {
+        // Arrange
+        when(tutorDao.findByIdForUpdate(USER_ID)).thenReturn(Optional.empty());
+
+        // Act
+        final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
+                () -> tutorService.getPublishedByIdForBooking(USER_ID));
+
+        // Assert
+        assertEquals(USER_ID, thrown.getTutorId());
+    }
+
+    @Test
+    void getPublishedByIdForBookingThrowsWhenThePublicationIsPaused() {
+        // Arrange
+        when(tutorDao.findByIdForUpdate(USER_ID)).thenReturn(Optional.of(pausedTutor()));
+
+        // Act
+        final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
+                () -> tutorService.getPublishedByIdForBooking(USER_ID));
+
+        // Assert
+        assertEquals(USER_ID, thrown.getTutorId());
+    }
+
     // ---- paused publication ----------------------------------------------
 
     @Test

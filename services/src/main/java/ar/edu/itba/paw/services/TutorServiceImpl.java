@@ -5,6 +5,7 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -13,6 +14,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Certificate;
@@ -268,9 +270,19 @@ public class TutorServiceImpl implements TutorService {
     @Transactional(readOnly = true)
     @Override
     public Tutor getPublishedById(final long tutorId) {
-        final Tutor tutor = tutorDao.findPublishedById(tutorId)
-                .orElseThrow(() -> new TutorNotFoundException(tutorId));
-        return withRating(tutor);
+        return published(tutorDao.findPublishedById(tutorId), tutorId);
+    }
+
+    /** MANDATORY: the row lock lives as long as the caller's transaction, so there has to be one. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    public Tutor getPublishedByIdForBooking(final long tutorId) {
+        return published(tutorDao.findByIdForUpdate(tutorId), tutorId);
+    }
+
+    private Tutor published(final Optional<Tutor> tutor, final long tutorId) {
+        return withRating(tutor.filter(Tutor::isPublished)
+                .orElseThrow(() -> new TutorNotFoundException(tutorId)));
     }
 
     @Transactional(readOnly = true)
