@@ -201,13 +201,20 @@ public class ReservationJpaDao implements ReservationDao {
         // Bulk UPDATE, not em.find + save: the WHERE clause re-checks the
         // state itself, which a load-then-save cannot do atomically against
         // a concurrent cancel or the stale-PENDING sweep.
-        return em.createQuery(
+        final int updated = em.createQuery(
                 "UPDATE Reservation r SET r.state = :confirmed "
                 + "WHERE r.reservationId = :reservationId AND r.state = :pending")
                 .setParameter("confirmed", ReservationState.CONFIRMED)
                 .setParameter("pending", ReservationState.PENDING)
                 .setParameter("reservationId", reservation.getReservationId())
                 .executeUpdate();
+        // A bulk UPDATE bypasses the persistence context: without a refresh
+        // the managed instance keeps PENDING, and the next dirty flush of
+        // it (e.g. a class info change) writes PENDING back over the row.
+        if (updated == 1 && em.contains(reservation)) {
+            em.refresh(reservation);
+        }
+        return updated;
     }
 
     @Override

@@ -354,13 +354,20 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
 
     @Override
     public int confirm(final RecurringReservation recurringReservation) {
-        return em.createQuery(
+        final int updated = em.createQuery(
                 "UPDATE RecurringReservation r SET r.state = :confirmed "
                 + "WHERE r.recurringReservationId = :recurringReservationId AND r.state = :pending")
                 .setParameter("confirmed", ReservationState.CONFIRMED)
                 .setParameter("pending", ReservationState.PENDING)
                 .setParameter("recurringReservationId", recurringReservation.getRecurringReservationId())
                 .executeUpdate();
+        // A bulk UPDATE bypasses the persistence context: without a refresh
+        // the managed instance keeps PENDING, and the next dirty flush of
+        // it (e.g. a class info change) writes PENDING back over the row.
+        if (updated == 1 && em.contains(recurringReservation)) {
+            em.refresh(recurringReservation);
+        }
+        return updated;
     }
 
     @Override

@@ -1030,4 +1030,18 @@ class ReservationJpaDaoTest {
     private static OffsetDateTime utc(final int hour, final int minute) {
         return OffsetDateTime.of(2026, 9, 7, hour, minute, 0, 0, ZoneOffset.UTC);
     }
+
+    @Test
+    void confirmSyncsTheManagedReservationWithTheConfirmedRow() {
+        // Arrange
+        final long reservationId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        final Reservation managed = em.find(Reservation.class, reservationId);
+
+        // Act
+        final int updated = reservationDao.confirm(managed);
+
+        // Assert
+        assertEquals(1, updated);
+        assertEquals(ReservationState.CONFIRMED, managed.getState());
+    }
 }
