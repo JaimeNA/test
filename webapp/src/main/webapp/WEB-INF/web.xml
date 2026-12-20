@@ -85,7 +85,10 @@
     <filter-class>org.glassfish.jersey.servlet.ServletContainer</filter-class>
     <init-param>
       <param-name>jersey.config.server.provider.packages</param-name>
-      <param-value>ar.edu.itba.paw.webapp.controller</param-value>
+      <param-value>
+        ar.edu.itba.paw.webapp.controller,
+        ar.edu.itba.paw.webapp.providers
+      </param-value>
     </init-param>
     <init-param>
       <param-name>jersey.config.servlet.filter.contextPath</param-name>
@@ -105,6 +108,10 @@
   </filter-mapping>
  
   <!-- 2. Archivos estáticos → servlet por defecto -->
+  <servlet-mapping>
+    <servlet-name>default</servlet-name>
+    <url-pattern>/_next/*</url-pattern>
+  </servlet-mapping>
   <servlet-mapping>
     <servlet-name>default</servlet-name>
     <url-pattern>/assets/*</url-pattern>

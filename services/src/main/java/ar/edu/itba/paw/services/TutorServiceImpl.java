@@ -44,7 +44,6 @@ import ar.edu.itba.paw.model.exceptions.SelfFavoriteException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
-import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotFoundException;
 import ar.edu.itba.paw.persistence.TutorDao;
 
@@ -131,15 +130,15 @@ public class TutorServiceImpl implements TutorService {
                 publication.getMinAdvanceDays(),
                 publication.getMaxAdvanceDays());
 
-        tutorDao.createLanguages(tutor.getId(), publication.getLanguages(),
+        tutorDao.createLanguages(tutor, publication.getLanguages(),
                 publication.getHourlyRate(), TutorLanguage.DEFAULT_CURRENCY);
         attachCertificates(tutor, publication.getCertificates());
 
-        tutorDao.createCategories(tutor.getId(), publication.getCategories());
+        tutorDao.createCategories(tutor, publication.getCategories());
 
         final List<WeeklyTimeRange> availability = publication.getAvailability();
 
-        tutorDao.createAvailability(tutor.getId(), availability);
+        tutorDao.createAvailability(tutor, availability);
 
         LOGGER.info("Tutor profile published: tutorId={}, languages={}, certificates={}, ranges={}",
                 tutor.getId(), publication.getLanguages().size(), publication.getCertificates().size(),
@@ -255,34 +254,33 @@ public class TutorServiceImpl implements TutorService {
         final List<Long> ids = matches.stream().map(match -> match.getTutor().getId()).collect(Collectors.toList());
         final Map<Long, RatingSummaryDTO> summaries = reviewService.getSummaries(ids);
         return matches.stream()
-                .map(match -> new TutorMatchDTO(withRating(match.getTutor(), summaries), match.getAffinityPercent()))
+                .map(match -> match.withRating(summaries.getOrDefault(match.getTutor().getId(), RatingSummaryDTO.EMPTY)))
                 .collect(Collectors.toList());
-    }
-
-    private static Tutor withRating(final Tutor tutor, final Map<Long, RatingSummaryDTO> summaries) {
-        return tutor.toBuilder()
-                .rating(summaries.getOrDefault(tutor.getId(), RatingSummaryDTO.EMPTY))
-                .build();
     }
 
     @Transactional(readOnly = true)
     @Override
     public Tutor getPublishedById(final long tutorId) {
-        final Tutor tutor = tutorDao.findPublishedById(tutorId)
+        return tutorDao.findPublishedById(tutorId)
                 .orElseThrow(() -> new TutorNotFoundException(tutorId));
-        return withRating(tutor);
     }
 
     @Transactional(readOnly = true)
     @Override
     public Tutor getById(final long tutorId) {
-        return withRating(requireProfile(tutorId));
+        return requireProfile(tutorId);
     }
 
     @Transactional(readOnly = true)
     @Override
     public Tutor getVisibleById(final long tutorId, final User viewer) {
-        return withRating(requireVisible(tutorId, viewer));
+        return requireVisible(tutorId, viewer);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<WeeklyTimeRange> getCurrentAvailability(final long tutorId) {
+        return tutorDao.findCurrentAvailability(tutorId);
     }
 
     /** A paused profile is hidden from everyone but its own tutor and the admins. */
@@ -299,12 +297,6 @@ public class TutorServiceImpl implements TutorService {
 
     private Tutor requireProfile(final long tutorId) {
         return tutorDao.findById(tutorId).orElseThrow(() -> new TutorNotFoundException(tutorId));
-    }
-
-    private Tutor withRating(final Tutor tutor) {
-        return tutor.toBuilder()
-                .rating(reviewService.getSummary(tutor.getId()))
-                .build();
     }
 
     @Transactional
@@ -333,30 +325,27 @@ public class TutorServiceImpl implements TutorService {
         final Neighborhood neighborhood = resolveNeighborhood(publication.getEffectiveNeighborhoodId());
 
         // Same photo as the account (see publish): a blank file input keeps it.
-        final User account = publication.hasProfilePhoto()
-                ? userService.updateProfilePhoto(tutorId, publication.getProfilePhoto())
-                : userService.findById(tutorId).orElseThrow(() -> new UserNotFoundException(tutorId));
+        if (publication.hasProfilePhoto()) {
+            userService.updateProfilePhoto(tutorId, publication.getProfilePhoto());
+        }
 
-        tutorDao.updateProfile(tutorId, current.getHeadline(), publication.getPresentation(),
+        tutorDao.updateProfile(current, current.getHeadline(), publication.getPresentation(),
                 publication.getModalities(), neighborhood,
                 publication.getMinAdvanceDays(), publication.getMaxAdvanceDays());
 
         final int deletedCertificates = updateLanguagesAndCertificates(current, publication);
 
-        tutorDao.updateCategories(tutorId, publication.getCategories());
+        tutorDao.updateCategories(current, publication.getCategories());
 
         final List<WeeklyTimeRange> availability = publication.getAvailability();
 
-        tutorDao.updateAvailability(tutorId, availability);
+        tutorDao.updateAvailability(current, availability);
 
         LOGGER.info("Tutor profile updated: tutorId={}, languages={}, certificatesAttached={}, "
                 + "certificatesDeleted={}, ranges={}", tutorId, publication.getLanguages().size(),
                 publication.getCertificates().size(), deletedCertificates, availability.size());
 
-        return requireProfile(tutorId)
-                .toBuilder()
-                .user(account)
-                .build();
+        return current;
     }
 
     /**
@@ -370,7 +359,7 @@ public class TutorServiceImpl implements TutorService {
     private int updateLanguagesAndCertificates(final Tutor current, final TutorPublicationDTO publication) {
         final List<Long> discarded = discardedCertificates(current, publication);
 
-        tutorDao.updateLanguages(current.getId(), publication.getLanguages(), publication.getHourlyRate(),
+        tutorDao.updateLanguages(current, publication.getLanguages(), publication.getHourlyRate(),
                 TutorLanguage.DEFAULT_CURRENCY);
 
         final Set<Language> removed = EnumSet.noneOf(Language.class);

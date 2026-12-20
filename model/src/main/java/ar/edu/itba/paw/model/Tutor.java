@@ -1,7 +1,5 @@
 package ar.edu.itba.paw.model;
 
-import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -33,7 +31,6 @@ import javax.persistence.OneToMany;
 import javax.persistence.OneToOne;
 import javax.persistence.OrderBy;
 import javax.persistence.Table;
-import javax.persistence.Transient;
 
 /**
  * Tutor profile. It shares its id with the {@link User} that owns it
@@ -41,14 +38,12 @@ import javax.persistence.Transient;
  * along, so the view has the name and the email without a second query.
  *
  * Every relation is lazy: which ones come loaded depends on what the tutor
- * was asked for. The availability is not a mapped collection: only the slots
- * current today count, so {@code TutorDao} reads them with that filter and
- * attaches them (the tutor page shows them, the listing does not).
+ * was asked for. Current availability and rating summaries are queried and
+ * transported separately rather than stored in transient fields on this entity.
  *
  * The id is the user's, not generated, so {@code persist} does not insert the
  * row right away: Hibernate writes it at the next flush, or right before the
- * IDENTITY insert of a language or a slot that references it. No JDBC DAO
- * reads {@code tutor_profiles} in the transaction that creates it.
+ * IDENTITY insert of a language or a slot that references it.
  */
 @Entity
 @Table(name = "tutor_profiles")
@@ -125,22 +120,12 @@ public class Tutor {
     private OffsetDateTime createdAt;
 
     /**
-     * Each language writes its own {@code tutor_id} ({@link TutorLanguage#getTutorId()}),
-     * so the key is read-only here. New languages are persisted along with the
-     * tutor and the ones it stops offering are deleted (see {@link #offerLanguages}).
+     * New languages are persisted along with the tutor and the ones it stops
+     * offering are deleted (see {@link #offerLanguages}).
      */
-    @OneToMany(fetch = FetchType.LAZY, cascade = CascadeType.PERSIST, orphanRemoval = true)
-    @JoinColumn(name = "tutor_id", insertable = false, updatable = false)
+    @OneToMany(mappedBy = "tutor", fetch = FetchType.LAZY, cascade = CascadeType.PERSIST, orphanRemoval = true)
     @OrderBy("language")
     private List<TutorLanguage> languages = new ArrayList<>();
-
-    /** The slots current today, attached by {@code TutorDao} when the page needs them. */
-    @Transient
-    private List<WeeklyTimeRange> availability = Collections.emptyList();
-
-    /** Not stored with the profile: the service attaches it from the reviews. */
-    @Transient
-    private RatingSummaryDTO rating = RatingSummaryDTO.EMPTY;
 
     protected Tutor() {
         // For Hibernate.
@@ -160,8 +145,6 @@ public class Tutor {
         this.neighborhood = builder.neighborhood;
         this.createdAt = builder.createdAt;
         this.languages = builder.languages;
-        this.availability = builder.availability;
-        this.rating = builder.rating;
     }
 
     public long getId() {
@@ -243,14 +226,6 @@ public class Tutor {
                 .findFirst();
     }
 
-    public List<WeeklyTimeRange> getAvailability() {
-        return Collections.unmodifiableList(availability);
-    }
-
-    public RatingSummaryDTO getRating() {
-        return rating;
-    }
-
     /**
      * Shop-window price: the tutor charges per language, and the card shows
      * the cheapest hour they offer.
@@ -271,15 +246,16 @@ public class Tutor {
      * The published agenda as one concrete week reads in another zone: what a
      * visitor sees on the tutor page, every block shifted to their own clock.
      */
-    public WeeklyGrid agendaFor(final ZoneId zone, final LocalDate firstDay) {
-        return agendaFor(zone, firstDay, null, null);
+    public WeeklyGrid agendaFor(final List<WeeklyTimeRange> availability, final ZoneId zone, final LocalDate firstDay) {
+        return agendaFor(availability, zone, firstDay, null, null);
     }
 
     /**
      * The published agenda restricted to the tutor's valid booking window
      * [minDate, maxDate].
      */
-    public WeeklyGrid agendaFor(final ZoneId zone, final LocalDate firstDay, final LocalDate minDate, final LocalDate maxDate) {
+    public WeeklyGrid agendaFor(final List<WeeklyTimeRange> availability, final ZoneId zone, final LocalDate firstDay,
+                                final LocalDate minDate, final LocalDate maxDate) {
         final WeeklyGrid grid = new WeeklyGrid(zone, firstDay, minDate, maxDate);
         for (final WeeklyTimeRange range : availability) {
             grid.mark(range, getTimezone());
@@ -289,29 +265,6 @@ public class Tutor {
 
     public static Builder builder(final long id) {
         return new Builder(id);
-    }
-
-    /**
-     * A detached copy, to attach what is not stored with the profile (the
-     * rating, the current availability). It shares this tutor's collections,
-     * read-only: copying them would load every lazy one.
-     */
-    public Builder toBuilder() {
-        return new Builder(getId())
-                .user(getUser())
-                .headline(getHeadline())
-                .presentation(getPresentation())
-                .published(isPublished())
-                .minutesPerClass(getMinutesPerClass())
-                .minAdvanceDays(getMinAdvanceDays())
-                .maxAdvanceDays(getMaxAdvanceDays())
-                .modalities(getModalities())
-                .categories(getCategories())
-                .neighborhood(getNeighborhood())
-                .createdAt(getCreatedAt())
-                .languages(getLanguages())
-                .availability(getAvailability())
-                .rating(getRating());
     }
 
     // The changes below are for the DAOs only: on a managed instance Hibernate
@@ -348,7 +301,7 @@ public class Tutor {
         for (final TutorLanguage language : languages) {
             language.update(pending.remove(language.getLanguage()), hourlyRate, currency);
         }
-        pending.values().forEach(offer -> languages.add(new TutorLanguage(getId(), offer, hourlyRate, currency)));
+        pending.values().forEach(offer -> languages.add(new TutorLanguage(this, offer, hourlyRate, currency)));
     }
 
     /**
@@ -399,8 +352,6 @@ public class Tutor {
         private Neighborhood neighborhood;
         private OffsetDateTime createdAt;
         private List<TutorLanguage> languages = new ArrayList<>();
-        private List<WeeklyTimeRange> availability = Collections.emptyList();
-        private RatingSummaryDTO rating = RatingSummaryDTO.EMPTY;
 
         private Builder(final long id) {
             this.id = id;
@@ -463,16 +414,6 @@ public class Tutor {
 
         public Builder languages(final List<TutorLanguage> languages) {
             this.languages = languages;
-            return this;
-        }
-
-        public Builder availability(final List<WeeklyTimeRange> availability) {
-            this.availability = availability;
-            return this;
-        }
-
-        public Builder rating(final RatingSummaryDTO rating) {
-            this.rating = rating;
             return this;
         }
 

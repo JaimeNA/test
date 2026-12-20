@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title th:text="#{email.reservation.cancelled.tutor.title}">Booking cancelled</title>
+    <title th:text="#{email.reservation.made.tutor.title}">New booking</title>
     <th:block th:replace="~{email-fragments :: emailStyles}"></th:block>
 </head>
 
@@ -72,7 +72,7 @@
                             <table role="presentation" cellpadding="0" cellspacing="0">
                                 <tr>
                                     <td align="center" bgcolor="#1f3d34" style="background-color:#1f3d34;border-radius:8px;">
-                                        <a th:href="${baseUrl}"
+                                        <a th:href="${actionUrl}"
                                         class="cta-welcome"
                                         style="display:inline-block;background-color:#1f3d34;color:#f2f0ea;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:700;font-family:Arial,Helvetica,sans-serif;font-size:15px;"
                                         th:text="#{email.reservation.cta}">
@@ -88,7 +88,7 @@
                 <p style="color:#8a8578;font-size:13px;line-height:1.5;margin:24px 0 0;text-align:center;font-family:Arial,Helvetica,sans-serif;">
                     <span th:text="#{email.welcome.altText}">¿Problemas con el botón?</span>
                     <span th:text="#{email.welcome.copyLink}">Copiá y pegá este enlace en tu navegador:</span><br>
-                    <a th:href="${baseUrl}" th:text="${baseUrl}"
+                    <a th:href="${actionUrl}" th:text="${actionUrl}"
                     style="color:#1f2a24;word-break:break-all;">https://pawserver.it.itba.edu.ar/paw-2026b-02/</a>
                 </p>
             </div>

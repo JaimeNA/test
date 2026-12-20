@@ -1,10 +1,19 @@
 package ar.edu.itba.paw.webapp.config;
 
+import java.util.Arrays;
+import java.util.Collections;
+
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.http.HttpMethod;
+import org.springframework.core.io.Resource;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.config.annotation.method.configuration.EnableGlobalMethodSecurity;
@@ -20,12 +29,12 @@ import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 
 import ar.edu.itba.paw.model.Role;
-import ar.edu.itba.paw.webapp.auth.JwtService;
 import ar.edu.itba.paw.webapp.auth.ApiAuthenticationEntryPoint;
 import ar.edu.itba.paw.webapp.auth.ApiAccessDeniedHandler;
 import ar.edu.itba.paw.webapp.auth.PawUserDetailsService;
 import ar.edu.itba.paw.webapp.auth.BearerTokenFilter;
 import ar.edu.itba.paw.webapp.auth.TokenIssuingBasicFilter;
+import ar.edu.itba.paw.webapp.auth.TokenAuthenticationProvider;
 
 /**
  * Every access decision lives here (rules per URL and verb) or in PawPermissionEvaluator
@@ -40,29 +49,49 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter {
     private static final String API_PATTERN = "/api/**";
     private static final String API_ROOT = "/api";
 
-    private final PawUserDetailsService userDetailsService;
-    private final JwtService jwtService;
-    private final ApiAuthenticationEntryPoint entryPoint;
-    private final ApiAccessDeniedHandler accessDeniedHandler;
+    @Autowired
+    private PawUserDetailsService userDetailsService;
 
     @Autowired
-    public WebAuthConfig(PawUserDetailsService userDetailsService,
-                         JwtService jwtService,
-                         ApiAuthenticationEntryPoint entryPoint,
-                         ApiAccessDeniedHandler accessDeniedHandler) {
-        this.userDetailsService = userDetailsService;
-        this.jwtService = jwtService;
-        this.entryPoint = entryPoint;
-        this.accessDeniedHandler = accessDeniedHandler;
+    private ApiAuthenticationEntryPoint entryPoint;
+
+    @Autowired
+    private ApiAccessDeniedHandler accessDeniedHandler;
+
+    @Autowired
+    private BearerTokenFilter jwtTokenFilter;
+
+    @Autowired
+    private TokenIssuingBasicFilter tokenIssuingBasicFilter;
+
+    @Autowired
+    private TokenAuthenticationProvider tokenProvider;
+
+    @Value("${app.base-url}")
+    private String allowedOrigin;
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
     }
 
-    /**
-     * Static on purpose: the services also inject this encoder, and a non-static @Bean here would
-     * make this class a dependency of the services it depends on (circular reference).
-     */
     @Bean
-    public static PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+    @Override
+    public AuthenticationManager authenticationManagerBean() throws Exception {
+        return super.authenticationManagerBean();
+    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        final CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOrigins(Collections.singletonList(allowedOrigin));
+        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "Accept", "If-None-Match"));
+        configuration.setExposedHeaders(Arrays.asList("X-Access-Token", "X-Refresh-Token", "Link", "Location", "ETag"));
+
+        final UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration(API_PATTERN, configuration);
+        return source;
     }
 
     @Override
@@ -70,7 +99,8 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter {
         final DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
         provider.setUserDetailsService(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder());
-        auth.authenticationProvider(provider);
+        auth.authenticationProvider(provider)       // Normal login
+            .authenticationProvider(tokenProvider); // Token login
     }
 
     /** SPA files (everything outside /api) skip the filter chain entirely. */
@@ -82,18 +112,12 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter {
     @Override
     protected void configure(HttpSecurity http) throws Exception {
         http
-            .csrf().disable() // safe only because tokens never travel in cookies
             .sessionManagement().sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             .and()
             .exceptionHandling()
                 .authenticationEntryPoint(entryPoint)
                 .accessDeniedHandler(accessDeniedHandler)
             .and()
-            // No httpBasic(): our own subclass takes its place in the chain.
-            .addFilterAt(new TokenIssuingBasicFilter(authenticationManager(), entryPoint, jwtService),
-                    BasicAuthenticationFilter.class)
-            .addFilterBefore(new BearerTokenFilter(jwtService, userDetailsService, entryPoint),
-                    BasicAuthenticationFilter.class)
             .authorizeRequests()
                 // API root: public, and the request where the SPA sends its Basic credentials.
                 .antMatchers(HttpMethod.GET, API_ROOT).permitAll()
@@ -102,6 +126,12 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter {
                 .antMatchers(HttpMethod.GET, "/api/tutors", "/api/tutors/*").permitAll()
                 .antMatchers(HttpMethod.DELETE, "/api/tutors/*").hasRole(Role.ADMIN.name())
                 // The default is closed: whatever no rule covers (including a trailing slash) is rejected.
-                .antMatchers(API_PATTERN).denyAll();
+                .antMatchers(API_PATTERN).denyAll()
+            // Enable CORS
+            .and().cors()
+            // Disable CSRF
+            .and().csrf().disable()
+            .addFilterBefore(jwtTokenFilter, BasicAuthenticationFilter.class)
+            .addFilterBefore(tokenIssuingBasicFilter, BasicAuthenticationFilter.class);
     }
 }

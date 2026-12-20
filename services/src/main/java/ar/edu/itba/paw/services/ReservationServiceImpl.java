@@ -7,6 +7,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 import org.slf4j.Logger;
@@ -20,10 +21,10 @@ import org.springframework.transaction.annotation.Transactional;
 import ar.edu.itba.paw.model.ClassRecord;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
-import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationCategory;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.CalendarRole;
@@ -46,9 +47,6 @@ import ar.edu.itba.paw.persistence.ReservationDao;
 
 @Service
 public class ReservationServiceImpl implements ReservationService {
-
-    private static final int MAX_RECURRING_PAGES =
-        (Tutor.SLOTS_PER_DAY*Tutor.DAYS_PER_WEEK + CalendarMonthDTO.CALENDAR_PAGE_SIZE - 1) / CalendarMonthDTO.CALENDAR_PAGE_SIZE + 1; // ceil + 1 page of slack
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservationServiceImpl.class);
 
@@ -279,16 +277,10 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public WeeklyGrid getBookedGrid(final Tutor tutor, final ZoneId zone, final LocalDate firstDay) {
         final WeeklyGrid grid = new WeeklyGrid(zone, firstDay);
-        int page = 1;
-        PageDTO<Reservation> taken;
-        do {
-            taken = reservationDao.findActiveByTutorBetween(
-                    tutor, grid.getStart(), grid.getEnd(), page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
-            for (final Reservation reservation : taken.getItems()) {
-                grid.mark(reservation.getTimeStart(), reservation.getTimeEnd());
-            }
-            page++;
-        } while (taken.isHasNext() && page <= WeeklyGrid.MAX_GRID_PAGES);
+        final List<Reservation> taken = reservationDao.findActiveByTutorBetween(tutor, grid.getStart(), grid.getEnd());
+        for (final Reservation reservation : taken) {
+            grid.mark(reservation.getTimeStart(), reservation.getTimeEnd());
+        }
         return grid;
     }
 
@@ -318,9 +310,10 @@ public class ReservationServiceImpl implements ReservationService {
         return false;
     }
 
-    private boolean isWeekBookable(final Tutor tutor, final ZoneId zone, final LocalDate weekMonday,
+    private boolean isWeekBookable(final Tutor tutor, final List<WeeklyTimeRange> currentAvailability,
+                                   final ZoneId zone, final LocalDate weekMonday,
                                    final LocalDate minBookingDate, final LocalDate maxBookingDate) {
-        final WeeklyGrid availability = tutor.agendaFor(zone, weekMonday, minBookingDate, maxBookingDate);
+        final WeeklyGrid availability = tutor.agendaFor(currentAvailability, zone, weekMonday, minBookingDate, maxBookingDate);
         if (!hasAnyAvailableSlot(availability)) {
             return false;
         }
@@ -336,12 +329,14 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional(readOnly = true)
     @Override
     public BookingCalendarDTO getBookingCalendar(final Tutor tutor, final ZoneId zone, final LocalDate requestedWeek) {
+        final List<WeeklyTimeRange> currentAvailability = tutorService.getCurrentAvailability(tutor.getId());
         final LocalDate today = LocalDate.now(zone);
         final LocalDate minBookingDate = today.plusDays(tutor.getMinAdvanceDays());
         final LocalDate maxBookingDate = today.plusDays(tutor.getMaxAdvanceDays());
         final LocalDate firstValidWeekMonday = mondayOf(minBookingDate);
         final LocalDate lastValidWeekMonday = mondayOf(maxBookingDate);
-        final Predicate<LocalDate> bookable = week -> isWeekBookable(tutor, zone, week, minBookingDate, maxBookingDate);
+        final Predicate<LocalDate> bookable = week ->
+                isWeekBookable(tutor, currentAvailability, zone, week, minBookingDate, maxBookingDate);
 
         final LocalDate selectedWeekMonday;
         if (requestedWeek != null) {
@@ -357,7 +352,8 @@ public class ReservationServiceImpl implements ReservationService {
         final LocalDate nextWeekMonday =
                 findBookableWeek(selectedWeekMonday.plusWeeks(1), 1, lastValidWeekMonday, bookable);
 
-        final WeeklyGrid availability = tutor.agendaFor(zone, selectedWeekMonday, minBookingDate, maxBookingDate);
+        final WeeklyGrid availability =
+                tutor.agendaFor(currentAvailability, zone, selectedWeekMonday, minBookingDate, maxBookingDate);
         final WeeklyGrid singleBooked = getBookedGrid(tutor, zone, selectedWeekMonday);
         final WeeklyGrid recurringBooked = recurringReservationService.getRecurringBookedGrid(tutor, zone, selectedWeekMonday);
         final WeeklyGrid effectiveRecurringBooked =
@@ -420,10 +416,37 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Transactional(readOnly = true)
     @Override
+    public List<Reservation> findActiveByTutorBetween(final Tutor tutor, final OffsetDateTime from,
+                                                      final OffsetDateTime to) {
+        return reservationDao.findActiveByTutorBetween(tutor, from, to);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
     public PageDTO<Reservation> findByUserBetween(final User user, final OffsetDateTime from, final OffsetDateTime to,
                                                   final ReservationState state, final CalendarRole role,
                                                   final int page, final int pageSize) {
         return reservationDao.findByUserBetween(user, from, to, state, role, page, pageSize);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<Reservation> findByUserBetween(final User user, final OffsetDateTime from, final OffsetDateTime to,
+                                               final ReservationState state, final CalendarRole role) {
+        return reservationDao.findByUserBetween(user, from, to, state, role);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<Reservation> findConflictingWithSeries(final RecurringReservation series) {
+        return reservationDao.findConflictingWithSeries(series);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Map<Long, List<Reservation>> findPendingRecurringConflicts(final User tutorUser,
+                                                                      final OffsetDateTime until) {
+        return reservationDao.findPendingRecurringConflicts(tutorUser, until);
     }
 
     /**
@@ -554,7 +577,7 @@ public class ReservationServiceImpl implements ReservationService {
      * when it is not aligned to the 30' grid, or when it leaves the day it starts
      * on; ending at midnight of the next day is the one exception.
      */
-    private static boolean coversSpan(final Tutor tutor, final OffsetDateTime start, final OffsetDateTime end) {
+    private boolean coversSpan(final Tutor tutor, final OffsetDateTime start, final OffsetDateTime end) {
         if (start == null || end == null || !end.isAfter(start)) {
             return false;
         }
@@ -572,7 +595,7 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         final int weekday = from.getDayOfWeek().getValue() - 1;
-        return tutor.getAvailability().stream().anyMatch(range ->
+        return tutorService.getCurrentAvailability(tutor.getId()).stream().anyMatch(range ->
                 range.getWeekday() == weekday
                         && WeeklyTimeRange.minutesOf(range.getTimeStart()) <= fromMinutes
                         && toMinutes <= WeeklyTimeRange.minutesOf(range.getTimeEnd()));

@@ -45,7 +45,7 @@ public class TutorSummaryRepresentation {
                 .map(offer -> TutorLanguageRepresentation.of(uriInfo, offer))
                 .collect(Collectors.toList());
         representation.hourlyRate = tutor.getHourlyRate();
-        representation.rating = RatingRepresentation.of(tutor.getRating());
+        representation.rating = RatingRepresentation.of(match.getRating());
         representation.affinity = match.getAffinityPercent();
         representation.self = TutorLinks.self(uriInfo, tutor).build();
         representation.image = TutorLinks.image(uriInfo, tutor);

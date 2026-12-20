@@ -21,6 +21,7 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
+import ar.edu.itba.paw.services.ReviewService;
 import ar.edu.itba.paw.services.TutorService;
 import ar.edu.itba.paw.webapp.form.TutorSearchForm;
 import ar.edu.itba.paw.webapp.representation.ApiMediaTypes;
@@ -34,10 +35,12 @@ import ar.edu.itba.paw.webapp.representation.TutorSummaryRepresentation;
 public class TutorController {
 
     private final TutorService tutorService;
+    private final ReviewService reviewService;
 
     @Autowired
-    public TutorController(final TutorService tutorService) {
+    public TutorController(final TutorService tutorService, final ReviewService reviewService) {
         this.tutorService = tutorService;
+        this.reviewService = reviewService;
     }
 
     /**
@@ -63,7 +66,8 @@ public class TutorController {
     @Produces(ApiMediaTypes.TUTOR)
     public Response getById(@PathParam("id") final long id, @Context final UriInfo uriInfo) {
         final Tutor tutor = tutorService.getVisibleById(id, null);
-        return Response.ok(TutorRepresentation.of(uriInfo, tutor)).build();
+        return Response.ok(TutorRepresentation.of(uriInfo, tutor,
+                tutorService.getCurrentAvailability(id), reviewService.getSummary(id))).build();
     }
 
     // TODO(tutors): soft delete with its rules (see the tutors REST plan); admin only (WebAuthConfig).

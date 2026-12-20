@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 import ar.edu.itba.paw.model.AppLocale;
+import ar.edu.itba.paw.model.Image;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.StudentLanguage;
@@ -16,12 +17,12 @@ public interface UserDao {
 
     /**
      * Registers a user in the given locale and time zone, already pointing at
-     * its profile photo ({@code profileImageId} may be null: no photo yet).
+     * its profile photo ({@code profileImage} may be null: no photo yet).
      * The email is unique: if it already exists the insert fails with
      * {@code DuplicateKeyException} instead of querying first (avoids the
      * "look up, then insert" TOCTOU).
      */
-    User create(String email, String name, String password, AppLocale locale, ZoneId timezone, Long profileImageId);
+    User create(String email, String name, String password, AppLocale locale, ZoneId timezone, Image profileImage);
 
     Optional<User> findByEmail(String email);
 
@@ -31,31 +32,31 @@ public interface UserDao {
     List<User> findByIds(Collection<Long> userIds);
 
     /**
-     * Updates the editable profile fields; never touches the password.
-     * {@code profileImageId}/{@code nativeLanguage} may be null (no
+     * Updates the editable profile fields on the managed {@link User}; never touches the password.
+     * {@code profileImage}/{@code nativeLanguage} may be null (no
      * photo / no native language said yet).
      */
-    void update(long userId, String name, AppLocale locale, ZoneId timezone,
-                Long profileImageId, Language nativeLanguage);
+    void update(User user, String name, AppLocale locale, ZoneId timezone,
+                Image profileImage, Language nativeLanguage);
 
-    /** Replaces every notification switch of the user at once. */
+    /** Replaces every notification switch of the managed user at once. */
     void updateNotificationPreferences(User user, NotificationPreferences preferences);
 
     /**
-     * Replaces only the profile photo. Every flow that uploads one (the
+     * Replaces only the profile photo on the managed {@link User}. Every flow that uploads one (the
      * account page, publishing or editing a tutor profile) lands here: a
      * user has a single photo, whatever page they changed it from.
      */
-    void updateProfileImage(long userId, long profileImageId);
+    void updateProfileImage(User user, Image profileImage);
 
-    /** Updates only the password hash. */
-    void updatePassword(long userId, String passwordHash);
+    /** Updates only the password hash on the managed {@link User}. */
+    void updatePassword(User user, String passwordHash);
 
-    void enable(final long userId);
+    void enable(User user);
 
     /** The languages the user is learning; empty if none. */
     List<StudentLanguage> findLanguages(long userId);
 
-    /** Replaces every language the user is learning with the given ones; an empty list clears them. */
-    void replaceLanguages(long userId, List<StudentLanguage> languages);
+    /** Replaces every language the managed user is learning with the given ones; an empty list clears them. */
+    void replaceLanguages(User user, List<StudentLanguage> languages);
 }

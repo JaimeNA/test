@@ -108,7 +108,7 @@ public class TutorProfileForm {
     private Set<Language> removedCertificates = EnumSet.noneOf(Language.class);
 
     /** Pre-filled with the current values of the already published profile. */
-    public static TutorProfileForm of(final Tutor tutor) {
+    public static TutorProfileForm of(final Tutor tutor, final List<WeeklyTimeRange> availability) {
         final TutorProfileForm form = new TutorProfileForm();
         form.setHourlyRate(tutor.getHourlyRate());
         form.setMinAdvanceDays(tutor.getMinAdvanceDays());
@@ -120,7 +120,7 @@ public class TutorProfileForm {
         form.setLanguages(tutor.getLanguages().stream()
                 .map(TutorProfileForm::toLanguageForm)
                 .collect(Collectors.toList()));
-        form.setAvailability(toSlotGrid(tutor.getAvailability()));
+        form.setAvailability(toSlotGrid(availability));
         return form;
     }
 

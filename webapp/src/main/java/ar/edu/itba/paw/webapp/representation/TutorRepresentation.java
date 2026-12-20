@@ -10,6 +10,8 @@ import javax.ws.rs.core.UriInfo;
 
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorCategory;
+import ar.edu.itba.paw.model.WeeklyTimeRange;
+import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
 
 /**
  * A tutor's full profile ({@link ApiMediaTypes#TUTOR}): its page, and what the
@@ -46,7 +48,9 @@ public class TutorRepresentation {
         // For MOXy.
     }
 
-    public static TutorRepresentation of(final UriInfo uriInfo, final Tutor tutor) {
+    /** The availability and the rating are not stored with the profile: the caller reads them apart. */
+    public static TutorRepresentation of(final UriInfo uriInfo, final Tutor tutor,
+                                         final List<WeeklyTimeRange> availability, final RatingSummaryDTO rating) {
         final TutorRepresentation representation = new TutorRepresentation();
         representation.id = tutor.getId();
         representation.name = tutor.getUser().getName();
@@ -66,10 +70,10 @@ public class TutorRepresentation {
         representation.languages = tutor.getLanguages().stream()
                 .map(offer -> TutorLanguageRepresentation.of(uriInfo, offer))
                 .collect(Collectors.toList());
-        representation.availability = tutor.getAvailability().stream()
+        representation.availability = availability.stream()
                 .map(AvailabilityRepresentation::of)
                 .collect(Collectors.toList());
-        representation.rating = RatingRepresentation.of(tutor.getRating());
+        representation.rating = RatingRepresentation.of(rating);
         representation.self = TutorLinks.self(uriInfo, tutor).build();
         representation.image = TutorLinks.image(uriInfo, tutor);
         representation.slots = TutorLinks.self(uriInfo, tutor).path(ApiPaths.SLOTS).build();

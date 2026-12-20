@@ -17,6 +17,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Role;
+import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.PageDTO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -78,10 +79,11 @@ class RoleJpaDaoTest {
 
     @Test
     void assignGrantsTheRoleToTheUser() {
-        // Arrange: the user from @BeforeEach holds no roles
+        // Arrange
+        final User user = em.find(User.class, userId);
 
         // Act
-        roleDao.assign(userId, Role.STUDENT);
+        roleDao.assign(user, Role.STUDENT);
 
         // Assert
         em.flush();
@@ -92,9 +94,10 @@ class RoleJpaDaoTest {
     void assignTwiceDoesNotDuplicateTheRow() {
         // Arrange
         insertRole(Role.STUDENT);
+        final User user = em.find(User.class, userId);
 
         // Act
-        roleDao.assign(userId, Role.STUDENT);
+        roleDao.assign(user, Role.STUDENT);
 
         // Assert
         em.flush();
@@ -105,9 +108,10 @@ class RoleJpaDaoTest {
     void assignASecondRoleKeepsTheFirst() {
         // Arrange
         insertRole(Role.STUDENT);
+        final User user = em.find(User.class, userId);
 
         // Act
-        roleDao.assign(userId, Role.TUTOR);
+        roleDao.assign(user, Role.TUTOR);
 
         // Assert
         em.flush();
