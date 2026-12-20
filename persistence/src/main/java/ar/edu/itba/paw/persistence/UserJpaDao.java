@@ -38,7 +38,9 @@ public class UserJpaDao implements UserDao {
 
     @Override
     public Optional<User> findByEmail(final String email) {
-        return em.createQuery("FROM User u WHERE u.email = :email", User.class)
+        return em.createQuery(
+                        "SELECT DISTINCT u FROM User u LEFT JOIN FETCH u.roleEntities WHERE u.email = :email",
+                        User.class)
                 .setParameter("email", email)
                 .getResultList()
                 .stream()
@@ -47,7 +49,13 @@ public class UserJpaDao implements UserDao {
 
     @Override
     public Optional<User> findById(final long id) {
-        return Optional.ofNullable(em.find(User.class, id));
+        return em.createQuery(
+                        "SELECT DISTINCT u FROM User u LEFT JOIN FETCH u.roleEntities WHERE u.userId = :id",
+                        User.class)
+                .setParameter("id", id)
+                .getResultList()
+                .stream()
+                .findFirst();
     }
 
     @Override
@@ -55,7 +63,9 @@ public class UserJpaDao implements UserDao {
         if (userIds.isEmpty()) {
             return List.of();
         }
-        return em.createQuery("FROM User u WHERE u.userId IN :ids", User.class)
+        return em.createQuery(
+                        "SELECT DISTINCT u FROM User u LEFT JOIN FETCH u.roleEntities WHERE u.userId IN :ids",
+                        User.class)
                 .setParameter("ids", userIds)
                 .getResultList();
     }
@@ -91,20 +101,18 @@ public class UserJpaDao implements UserDao {
 
     @Override
     public List<StudentLanguage> findLanguages(final long userId) {
-        return em.createQuery("FROM StudentLanguage sl WHERE sl.studentId = :studentId", StudentLanguage.class)
+        return em.createQuery("FROM StudentLanguage sl WHERE sl.student.userId = :studentId", StudentLanguage.class)
                 .setParameter("studentId", userId)
                 .getResultList();
     }
 
     @Override
     public void replaceLanguages(final long userId, final List<StudentLanguage> languages) {
-        em.createQuery("DELETE FROM StudentLanguage sl WHERE sl.studentId = :studentId")
-                .setParameter("studentId", userId)
-                .executeUpdate();
-
-        for (final StudentLanguage language : languages) {
-            em.persist(language);
-        }
-        em.flush();
+        findById(userId).ifPresent(user -> {
+            user.clearLanguages();
+            em.flush();
+            user.addLanguages(languages);
+            em.flush();
+        });
     }
 }

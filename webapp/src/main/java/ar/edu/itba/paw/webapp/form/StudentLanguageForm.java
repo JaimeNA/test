@@ -34,7 +34,7 @@ public class StudentLanguageForm {
     public String getGoal() { return FormValues.trimmed(goal); }
     public void setGoal(final String goal) { this.goal = goal; }
 
-    public StudentLanguage toStudentLanguage(final long studentId) {
-        return new StudentLanguage(studentId, language, level, getGoal());
+    public StudentLanguage toStudentLanguage() {
+        return new StudentLanguage(language, level, getGoal());
     }
 }

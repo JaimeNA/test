@@ -55,7 +55,7 @@ public class TokenServiceImpl implements TokenService {
 
         Instant expiryDate = Instant.now().plus(Duration.ofMinutes(EXPIRATION));
 
-        tokenDao.createToken(user.getUserId(), token, type, expiryDate);
+        tokenDao.createToken(user, token, type, expiryDate);
 
         switch(type) {
             case TokenType.RESET_PASSWORD:
@@ -75,7 +75,7 @@ public class TokenServiceImpl implements TokenService {
 
         Instant expiryDate = Instant.now().plus(Duration.ofMinutes(EXPIRATION));
 
-        tokenDao.createToken(user.getUserId(), token, type, expiryDate);
+        tokenDao.createToken(user, token, type, expiryDate);
 
         switch(type) {
             case TokenType.RESET_PASSWORD:

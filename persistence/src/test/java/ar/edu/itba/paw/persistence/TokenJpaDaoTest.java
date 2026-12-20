@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.itba.paw.model.Token;
 import ar.edu.itba.paw.model.TokenType;
+import ar.edu.itba.paw.model.User;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -57,10 +58,11 @@ class TokenJpaDaoTest {
 
     @Test
     void createTokenStoresEveryColumn() {
-        // Arrange: the user from @BeforeEach holds no tokens
+        // Arrange
+        final User user = em.getReference(User.class, userId);
 
         // Act
-        tokenDao.createToken(userId, TOKEN, TokenType.VERIFICATION, EXPIRATION);
+        tokenDao.createToken(user, TOKEN, TokenType.VERIFICATION, EXPIRATION);
 
         // Assert
         em.flush();
@@ -74,9 +76,10 @@ class TokenJpaDaoTest {
     void createTokenReplacesThePreviousTokenOfTheSameType() {
         // Arrange
         insertToken(OLD_TOKEN, TokenType.VERIFICATION);
+        final User user = em.getReference(User.class, userId);
 
         // Act
-        tokenDao.createToken(userId, TOKEN, TokenType.VERIFICATION, EXPIRATION);
+        tokenDao.createToken(user, TOKEN, TokenType.VERIFICATION, EXPIRATION);
 
         // Assert
         em.flush();
@@ -89,9 +92,10 @@ class TokenJpaDaoTest {
     void createTokenKeepsTheTokenOfTheOtherType() {
         // Arrange
         insertToken(OLD_TOKEN, TokenType.RESET_PASSWORD);
+        final User user = em.getReference(User.class, userId);
 
         // Act
-        tokenDao.createToken(userId, TOKEN, TokenType.VERIFICATION, EXPIRATION);
+        tokenDao.createToken(user, TOKEN, TokenType.VERIFICATION, EXPIRATION);
 
         // Assert
         em.flush();

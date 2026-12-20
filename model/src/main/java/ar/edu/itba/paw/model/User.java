@@ -4,12 +4,14 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+import javax.persistence.CascadeType;
 import javax.persistence.Column;
 import javax.persistence.Convert;
 import javax.persistence.Embedded;
@@ -19,9 +21,10 @@ import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
 import javax.persistence.JoinColumn;
+import javax.persistence.JoinTable;
+import javax.persistence.ManyToMany;
 import javax.persistence.OneToMany;
 import javax.persistence.Table;
-import javax.persistence.Transient;
 
 import ar.edu.itba.paw.model.converter.AppLocaleCodeConverter;
 import ar.edu.itba.paw.model.converter.LanguageCodeConverter;
@@ -46,11 +49,6 @@ public class User {
         return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
-    /**
-     * IDENTITY inserts the row on persist instead of at flush: right after
-     * creating a user, the same transaction writes its {@code user_roles} row
-     * through JDBC, and a JDBC statement does not trigger a flush.
-     */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "user_id")
@@ -89,9 +87,13 @@ public class User {
     @Column(name = "native_language_code", length = 8)
     private Language nativeLanguage;
 
-    /** Not a column: {@code user_roles} belongs to RoleDao, and the service attaches them. */
-    @Transient
-    private Set<Role> roles = EnumSet.noneOf(Role.class);
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "user_roles",
+            joinColumns = @JoinColumn(name = "user_id"),
+            inverseJoinColumns = @JoinColumn(name = "role_id")
+    )
+    private Set<RoleEntity> roleEntities = new HashSet<>();
 
     @Column(nullable = false)
     private boolean enabled;
@@ -100,12 +102,10 @@ public class User {
     private NotificationPreferences notificationPreferences;
 
     /**
-     * The languages this user studies, read-only: {@code UserDao} owns
-     * {@code student_languages} and writes it with bulk statements. Lazy, so it
-     * only comes loaded where a query fetches it.
+     * The languages this user studies. Lazy, so it only comes loaded where
+     * a query fetches it or inside a transaction.
      */
-    @OneToMany(fetch = FetchType.LAZY)
-    @JoinColumn(name = "student_id", insertable = false, updatable = false)
+    @OneToMany(mappedBy = "student", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     private List<StudentLanguage> languages = new ArrayList<>();
 
     protected User() {
@@ -147,11 +147,6 @@ public class User {
                 NotificationPreferences.allEnabled());
     }
 
-    /**
-     * A user as the {@code users} row alone describes it: no roles yet. The
-     * DAO of that table does not own {@code user_roles}, so the roles are
-     * attached afterwards with {@link #withRoles(Set)}.
-     */
     public User(
             final long userId,
             final String email,
@@ -195,7 +190,12 @@ public class User {
         this.createdAt = createdAt;
         this.profileImageId = profileImageId;
         this.nativeLanguage = nativeLanguage;
-        this.roles = roles;
+        this.roleEntities = new HashSet<>();
+        if (roles != null) {
+            for (final Role role : roles) {
+                this.roleEntities.add(new RoleEntity(role));
+            }
+        }
         this.enabled = enabled;
         this.notificationPreferences = notificationPreferences;
     }
@@ -214,7 +214,13 @@ public class User {
     public Long getProfileImageId() { return profileImageId; }
     /** Null when the user never said which language they already speak. */
     public Language getNativeLanguage() { return nativeLanguage; }
-    public Set<Role> getRoles() { return roles; }
+    public Set<Role> getRoles() {
+        final Set<Role> result = EnumSet.noneOf(Role.class);
+        for (final RoleEntity entity : roleEntities) {
+            result.add(entity.getRole());
+        }
+        return result;
+    }
     /** Whether the account verified its email; until then it signs in with no roles. */
     public boolean isEnabled() { return enabled; }
     /** Which categories of notifications this user wants. */
@@ -233,10 +239,22 @@ public class User {
                 .findFirst();
     }
 
-    /** The same user with {@code roles} attached; every other field is kept. */
-    public User withRoles(final Set<Role> roles) {
-        return new User(userId, email, password, name, description, locale, getTimezone(), createdAt,
-                profileImageId, nativeLanguage, roles, enabled, notificationPreferences);
+    public void addRole(final RoleEntity role) {
+        this.roleEntities.add(role);
+    }
+
+    public void removeRole(final RoleEntity role) {
+        this.roleEntities.remove(role);
+    }
+
+    public void clearLanguages() {
+        this.languages.clear();
+    }
+
+    public void addLanguages(final List<StudentLanguage> newLanguages) {
+        for (final StudentLanguage language : newLanguages) {
+            this.languages.add(new StudentLanguage(this, language.getLanguage(), language.getLevel(), language.getGoal()));
+        }
     }
 
     // The changes below are for UserDao only: on a managed instance Hibernate
