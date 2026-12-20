@@ -1,6 +1,7 @@
 package ar.edu.itba.paw.services;
 
 import java.util.Collections;
+import java.util.Optional;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -23,6 +24,7 @@ import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.dto.PendingCertificateDTO;
 import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
+import ar.edu.itba.paw.model.dto.SavedDTO;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Tutor;
@@ -33,7 +35,6 @@ import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
-import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
 import ar.edu.itba.paw.model.exceptions.CertificateChangedException;
 import ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException;
 import ar.edu.itba.paw.model.exceptions.CertificateNotFoundException;
@@ -53,9 +54,10 @@ public class TutorServiceImpl implements TutorService {
     private static final Logger LOGGER = LoggerFactory.getLogger(TutorServiceImpl.class);
 
     /**
-     * Publishing a profile is exactly what creating it does: it is born visible.
+     * A new profile is a draft: students find it once the tutor publishes it,
+     * after adding what does not travel with it (photo, certificates).
      */
-    private static final boolean PUBLISHED_ON_CREATION = true;
+    private static final boolean PUBLISHED_ON_CREATION = false;
 
     /**
      * Sign-up doesn't ask for a headline yet; the profile shows its presentation
@@ -93,14 +95,17 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional
     @Override
-    public Tutor publish(final long userId, final TutorPublicationDTO publication) {
-        // tutor_profiles.tutor_id is the user's own id (1:1, no surrogate),
-        // so a second publish would otherwise reach the DAO and blow up on
-        // the primary key: catch it here as the domain rule it actually is.
-        // A paused profile still holds that key, so it counts as well.
-        if (tutorDao.findById(userId).isPresent()) {
-            throw new AlreadyTutorException(userId);
+    public SavedDTO<Tutor> save(final long tutorId, final TutorPublicationDTO publication) {
+        // tutor_profiles.tutor_id is the user's own id (1:1, no surrogate): a
+        // profile at that id, published or not, is the one being replaced.
+        final Optional<Tutor> current = tutorDao.findById(tutorId);
+        if (current.isPresent()) {
+            return SavedDTO.replaced(update(current.get(), publication));
         }
+        return SavedDTO.created(create(tutorId, publication));
+    }
+
+    private Tutor create(final long userId, final TutorPublicationDTO publication) {
         requireNoRepeatedLanguage(publication.getLanguages());
         requireAtMostMaxCategories(publication.getCategories());
         requireCertificatesOfOfferedLanguages(publication);
@@ -140,7 +145,7 @@ public class TutorServiceImpl implements TutorService {
 
         tutorDao.createAvailability(tutor, availability);
 
-        LOGGER.info("Tutor profile published: tutorId={}, languages={}, certificates={}, ranges={}",
+        LOGGER.info("Tutor profile created: tutorId={}, languages={}, certificates={}, ranges={}",
                 tutor.getId(), publication.getLanguages().size(), publication.getCertificates().size(),
                 availability.size());
 
@@ -313,10 +318,8 @@ public class TutorServiceImpl implements TutorService {
         LOGGER.info("Tutor publication resumed: tutorId={}", tutorId);
     }
 
-    @Transactional
-    @Override
-    public Tutor updateProfile(final long tutorId, final TutorPublicationDTO publication) {
-        final Tutor current = requireProfile(tutorId);
+    private Tutor update(final Tutor current, final TutorPublicationDTO publication) {
+        final long tutorId = current.getId();
         requireNoRepeatedLanguage(publication.getLanguages());
         requireAtMostMaxCategories(publication.getCategories());
         requireCertificatesOfOfferedLanguages(publication);
@@ -324,7 +327,7 @@ public class TutorServiceImpl implements TutorService {
 
         final Neighborhood neighborhood = resolveNeighborhood(publication.getEffectiveNeighborhoodId());
 
-        // Same photo as the account (see publish): a blank file input keeps it.
+        // Same photo as the account (see create): no new photo keeps it.
         if (publication.hasProfilePhoto()) {
             userService.updateProfilePhoto(tutorId, publication.getProfilePhoto());
         }
