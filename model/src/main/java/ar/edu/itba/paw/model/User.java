@@ -23,6 +23,7 @@ import javax.persistence.Id;
 import javax.persistence.JoinColumn;
 import javax.persistence.JoinTable;
 import javax.persistence.ManyToMany;
+import javax.persistence.ManyToOne;
 import javax.persistence.OneToMany;
 import javax.persistence.Table;
 
@@ -79,9 +80,10 @@ public class User {
     @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
     private OffsetDateTime createdAt;
 
-    /** The id only: the bytes live in {@code images} and no user query loads them. */
-    @Column(name = "profile_image_id")
-    private Long profileImageId;
+    /** Lazy: the bytes live in {@code images} and user queries never load them. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "profile_image_id")
+    private Image profileImage;
 
     @Convert(converter = LanguageCodeConverter.class)
     @Column(name = "native_language_code", length = 8)
@@ -127,7 +129,7 @@ public class User {
             final String name,
             final AppLocale locale,
             final ZoneId timezone,
-            final Long profileImageId
+            final Image profileImage
     ) {
         this.email = email;
         this.password = password;
@@ -135,7 +137,7 @@ public class User {
         this.locale = locale;
         this.timezone = timezone.getId();
         this.createdAt = OffsetDateTime.now();
-        this.profileImageId = profileImageId;
+        this.profileImage = profileImage;
         this.enabled = false;
         this.notificationPreferences = NotificationPreferences.allEnabled();
     }
@@ -164,12 +166,12 @@ public class User {
             final AppLocale locale,
             final ZoneId timezone,
             final OffsetDateTime createdAt,
-            final Long profileImageId,
+            final Image profileImage,
             final Language nativeLanguage,
             final boolean enabled,
             final NotificationPreferences notificationPreferences
     ) {
-        this(userId, email, password, name, description, locale, timezone, createdAt, profileImageId,
+        this(userId, email, password, name, description, locale, timezone, createdAt, profileImage,
                 nativeLanguage, EnumSet.noneOf(Role.class), enabled, notificationPreferences);
     }
 
@@ -182,7 +184,7 @@ public class User {
             final AppLocale locale,
             final ZoneId timezone,
             final OffsetDateTime createdAt,
-            final Long profileImageId,
+            final Image profileImage,
             final Language nativeLanguage,
             final Set<Role> roles,
             final boolean enabled,
@@ -196,7 +198,7 @@ public class User {
         this.locale = locale;
         this.timezone = timezone.getId();
         this.createdAt = createdAt;
-        this.profileImageId = profileImageId;
+        this.profileImage = profileImage;
         this.nativeLanguage = nativeLanguage;
         this.roleEntities = new HashSet<>();
         if (roles != null) {
@@ -219,7 +221,9 @@ public class User {
     public ZoneId getTimezone() { return ZoneId.of(timezone); }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     /** Null when the user never uploaded a profile photo. */
-    public Long getProfileImageId() { return profileImageId; }
+    public Image getProfileImage() { return profileImage; }
+    /** Null when the user never uploaded a profile photo; reads the proxy id without loading bytes. */
+    public Long getProfileImageId() { return profileImage == null ? null : profileImage.getImageId(); }
     /** Null when the user never said which language they already speak. */
     public Language getNativeLanguage() { return nativeLanguage; }
     public Set<Role> getRoles() {
@@ -279,11 +283,11 @@ public class User {
 
     /** The editable profile fields; never the password. */
     public void updateProfile(final String name, final AppLocale locale, final ZoneId timezone,
-                              final Long profileImageId, final Language nativeLanguage) {
+                              final Image profileImage, final Language nativeLanguage) {
         this.name = name;
         this.locale = locale;
         this.timezone = timezone.getId();
-        this.profileImageId = profileImageId;
+        this.profileImage = profileImage;
         this.nativeLanguage = nativeLanguage;
     }
 
@@ -291,8 +295,8 @@ public class User {
         this.notificationPreferences = notificationPreferences;
     }
 
-    public void changeProfileImage(final long profileImageId) {
-        this.profileImageId = profileImageId;
+    public void changeProfileImage(final Image profileImage) {
+        this.profileImage = profileImage;
     }
 
     public void changePassword(final String passwordHash) {

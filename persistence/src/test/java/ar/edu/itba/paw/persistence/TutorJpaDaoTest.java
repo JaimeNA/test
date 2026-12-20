@@ -168,9 +168,10 @@ class TutorJpaDaoTest {
     void createLanguagesInsertsEveryLanguage() {
         // Arrange
         insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+        final Tutor tutor = em.find(Tutor.class, tutorId);
 
         // Act
-        tutorDao.createLanguages(tutorId,
+        tutorDao.createLanguages(tutor,
                 Arrays.asList(
                         new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C1),
                         new LanguageOffer(Language.DE, ProficiencyLevel.A2, ProficiencyLevel.A1)),
@@ -197,9 +198,10 @@ class TutorJpaDaoTest {
     void createAvailabilityStoresOneRowPerRange() {
         // Arrange
         insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+        final Tutor tutor = em.find(Tutor.class, tutorId);
 
         // Act
-        tutorDao.createAvailability(tutorId, Collections.singletonList(
+        tutorDao.createAvailability(tutor, Collections.singletonList(
                 new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(9, 30))));
 
         // Assert
@@ -218,9 +220,10 @@ class TutorJpaDaoTest {
         // Arrange
         insertProfile(tutorId, "Old headline", "Old presentation", true, Modality.PRESENCIAL, BELGRANO.getId(),
                 JANUARY);
+        final Tutor tutor = em.find(Tutor.class, tutorId);
 
         // Act
-        tutorDao.updateProfile(tutorId, "New headline", "New presentation",
+        tutorDao.updateProfile(tutor, "New headline", "New presentation",
                 EnumSet.of(Modality.VIRTUAL), PALERMO, 5, 60);
 
         // Assert
@@ -240,9 +243,10 @@ class TutorJpaDaoTest {
         // Arrange
         insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
         insertLanguage(tutorId, "en", "A1", "C2", "7000");
+        final Tutor tutor = em.find(Tutor.class, tutorId);
 
         // Act
-        tutorDao.updateLanguages(tutorId, Collections.singletonList(
+        tutorDao.updateLanguages(tutor, Collections.singletonList(
                 new LanguageOffer(Language.DE, ProficiencyLevel.B1, ProficiencyLevel.B2)),
                 new BigDecimal("9000"), TutorLanguage.DEFAULT_CURRENCY);
 
@@ -263,9 +267,10 @@ class TutorJpaDaoTest {
         // Arrange
         insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
         insertLanguage(tutorId, "en", "A1", "C2", "7000");
+        final Tutor tutor = em.find(Tutor.class, tutorId);
 
         // Act
-        tutorDao.updateLanguages(tutorId, Arrays.asList(
+        tutorDao.updateLanguages(tutor, Arrays.asList(
                 new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.B2),
                 new LanguageOffer(Language.DE, ProficiencyLevel.A1, ProficiencyLevel.A2)),
                 new BigDecimal("9000"), TutorLanguage.DEFAULT_CURRENCY);
@@ -294,9 +299,10 @@ class TutorJpaDaoTest {
         insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
         final long certificateId = insertCertificate();
         insertLanguageWithCertificate(tutorId, "en", "A1", "C2", certificateId, true);
+        final Tutor tutor = em.find(Tutor.class, tutorId);
 
         // Act
-        tutorDao.updateLanguages(tutorId, Collections.singletonList(
+        tutorDao.updateLanguages(tutor, Collections.singletonList(
                 new LanguageOffer(Language.EN, ProficiencyLevel.B1, ProficiencyLevel.C2)),
                 new BigDecimal("9000"), TutorLanguage.DEFAULT_CURRENCY);
 
@@ -313,9 +319,10 @@ class TutorJpaDaoTest {
         insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
         final long certificateId = insertCertificate();
         insertLanguageWithCertificate(tutorId, "en", "A1", "B2", certificateId, true);
+        final Tutor tutor = em.find(Tutor.class, tutorId);
 
         // Act
-        tutorDao.updateLanguages(tutorId, Collections.singletonList(
+        tutorDao.updateLanguages(tutor, Collections.singletonList(
                 new LanguageOffer(Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2)),
                 new BigDecimal("9000"), TutorLanguage.DEFAULT_CURRENCY);
 
@@ -372,9 +379,10 @@ class TutorJpaDaoTest {
     void createCategoriesInsertsEveryChosenCategory() {
         // Arrange
         insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+        final Tutor tutor = em.find(Tutor.class, tutorId);
 
         // Act
-        tutorDao.createCategories(tutorId, EnumSet.of(TutorCategory.LEGAL, TutorCategory.BUSINESS));
+        tutorDao.createCategories(tutor, EnumSet.of(TutorCategory.LEGAL, TutorCategory.BUSINESS));
 
         // Assert
         em.flush();
@@ -385,9 +393,10 @@ class TutorJpaDaoTest {
     void createCategoriesInsertsNothingForAnEmptySet() {
         // Arrange
         insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
+        final Tutor tutor = em.find(Tutor.class, tutorId);
 
         // Act
-        tutorDao.createCategories(tutorId, EnumSet.noneOf(TutorCategory.class));
+        tutorDao.createCategories(tutor, EnumSet.noneOf(TutorCategory.class));
 
         // Assert
         em.flush();
@@ -400,9 +409,10 @@ class TutorJpaDaoTest {
         insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
         insertCategory(tutorId, TutorCategory.BUSINESS);
         insertCategory(tutorId, TutorCategory.LEGAL);
+        final Tutor tutor = em.find(Tutor.class, tutorId);
 
         // Act
-        tutorDao.updateCategories(tutorId, EnumSet.of(TutorCategory.HEALTH));
+        tutorDao.updateCategories(tutor, EnumSet.of(TutorCategory.HEALTH));
 
         // Assert
         em.flush();
@@ -414,9 +424,10 @@ class TutorJpaDaoTest {
         // Arrange
         insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
         insertCategory(tutorId, TutorCategory.BUSINESS);
+        final Tutor tutor = em.find(Tutor.class, tutorId);
 
         // Act
-        tutorDao.updateCategories(tutorId, EnumSet.noneOf(TutorCategory.class));
+        tutorDao.updateCategories(tutor, EnumSet.noneOf(TutorCategory.class));
 
         // Assert
         em.flush();
@@ -614,9 +625,10 @@ class TutorJpaDaoTest {
                 tutorId, studentId, oldAvailabilityId,
                 Timestamp.from(classStart.toInstant()), Timestamp.from(classStart.plusHours(1).toInstant()),
                 new BigDecimal("7000"), TutorLanguage.DEFAULT_CURRENCY);
+        final Tutor tutor = em.find(Tutor.class, tutorId);
 
         // Act
-        tutorDao.updateAvailability(tutorId, Collections.singletonList(
+        tutorDao.updateAvailability(tutor, Collections.singletonList(
                 new WeeklyTimeRange(TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0))));
 
         // Assert
@@ -639,9 +651,10 @@ class TutorJpaDaoTest {
         // Arrange
         insertProfile(tutorId, null, "My presentation", true, Modality.VIRTUAL, null, JANUARY);
         insertAvailability(tutorId, MONDAY, "08:00:00", "09:30:00");
+        final Tutor tutor = em.find(Tutor.class, tutorId);
 
         // Act
-        tutorDao.updateAvailability(tutorId, Collections.singletonList(
+        tutorDao.updateAvailability(tutor, Collections.singletonList(
                 new WeeklyTimeRange(TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0))));
 
         // Assert
@@ -1216,7 +1229,7 @@ class TutorJpaDaoTest {
     void updatePublishedStoresTheNewState(final boolean published) {
         // Arrange
         insertProfile(tutorId, null, "My presentation", !published, Modality.VIRTUAL, null, JANUARY);
-        final Tutor tutor = Tutor.builder(tutorId).published(!published).build();
+        final Tutor tutor = em.find(Tutor.class, tutorId);
 
         // Act
         tutorDao.updatePublished(tutor, published);
@@ -1233,7 +1246,7 @@ class TutorJpaDaoTest {
         insertProfile(tutorId, "Headline", "My presentation", true, Modality.PRESENCIAL, BELGRANO.getId(), JANUARY);
         insertLanguage(tutorId, "en", "A1", "C2", "7000");
         insertAvailability(tutorId, MONDAY, "08:00:00", "11:00:00");
-        final Tutor tutor = Tutor.builder(tutorId).published(true).build();
+        final Tutor tutor = em.find(Tutor.class, tutorId);
 
         // Act
         tutorDao.updatePublished(tutor, false);

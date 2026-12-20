@@ -39,16 +39,8 @@ public class ReviewJpaDao implements ReviewDao {
     }
 
     @Override
-    public void update(final long tutorId, final long studentId, final int rating, final String comment) {
-        em.createQuery(
-                        "SELECT r FROM Review r WHERE r.tutor.id = :tutorId AND r.student.userId = :studentId",
-                        Review.class)
-                .setParameter("tutorId", tutorId)
-                .setParameter("studentId", studentId)
-                .getResultList()
-                .stream()
-                .findFirst()
-                .ifPresent(review -> review.edit(rating, comment));
+    public void update(final Review review, final int rating, final String comment) {
+        review.edit(rating, comment);
     }
 
     @Override

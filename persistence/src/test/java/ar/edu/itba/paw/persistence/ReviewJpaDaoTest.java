@@ -111,9 +111,12 @@ class ReviewJpaDaoTest {
     void updateChangesRatingAndComment() {
         // Arrange
         insertReview(tutorId, studentId, 2, "Meh.");
+        final long reviewId = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT review_id FROM reviews WHERE tutor_id = ? AND student_id = ?", Long.class, tutorId, studentId);
+        final Review review = em.find(Review.class, reviewId);
 
         // Act
-        reviewDao.update(tutorId, studentId, 5, "Mejoró mucho.");
+        reviewDao.update(review, 5, "Mejoró mucho.");
 
         // Assert
         em.flush();
