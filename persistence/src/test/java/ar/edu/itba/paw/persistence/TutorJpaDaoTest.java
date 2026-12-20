@@ -1608,8 +1608,8 @@ class TutorJpaDaoTest {
      */
     private static List<StudentLanguage> learningEnAndPt() {
         return Arrays.asList(
-                new StudentLanguage(0, Language.EN, ProficiencyLevel.B1, null),
-                new StudentLanguage(0, Language.PT, ProficiencyLevel.B2, null));
+                new StudentLanguage(Language.EN, ProficiencyLevel.B1, null),
+                new StudentLanguage(Language.PT, ProficiencyLevel.B2, null));
     }
 
     /**

@@ -82,29 +82,32 @@ class UserServiceImplTest {
     private UserServiceImpl userService;
 
     private static User persistedUser() {
+        return persistedUserWithRoles(EnumSet.of(Role.STUDENT));
+    }
+
+    private static User persistedUserWithRoles(final java.util.Set<Role> roles) {
         return new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
-                OffsetDateTime.now(), true);
+                OffsetDateTime.now(), null, null, roles, true, NotificationPreferences.allEnabled());
     }
 
     /**
      * The DAO is stubbed on the hashed password: the service must never
-     * persist the raw one. create's return value carries the roles
-     * RoleService reports (STUDENT, just granted), not the DAO's role-less
-     * create() result.
+     * persist the raw one. create's return value carries the STUDENT role.
      */
     @Test
     void createHashesThePasswordAndReturnsTheUserWithTheStudentRole() {
         // Arrange
+        final User studentUser = persistedUser();
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
         when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE, null))
-                .thenReturn(persistedUser());
-        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
+                .thenReturn(studentUser);
+        when(userDao.findById(USER_ID)).thenReturn(Optional.of(studentUser));
 
         // Act
         final User created = userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE, null);
 
         // Assert
-        assertEquals(persistedUser(), created);
+        assertEquals(studentUser, created);
         assertEquals(EnumSet.of(Role.STUDENT), created.getRoles());
     }
 
@@ -112,10 +115,11 @@ class UserServiceImplTest {
     @Test
     void createKeepsTheZoneTheVisitorSignedUpIn() {
         // Arrange
+        final User madridUser = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, MADRID,
+                OffsetDateTime.now(), true);
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
-        when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, MADRID, null)).thenReturn(
-                new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, MADRID, OffsetDateTime.now(), true));
-        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
+        when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, MADRID, null)).thenReturn(madridUser);
+        when(userDao.findById(USER_ID)).thenReturn(Optional.of(madridUser));
 
         // Act
         final User created = userService.create(EMAIL, NAME, RAW_PASSWORD, LOCALE, MADRID, null);
@@ -132,17 +136,18 @@ class UserServiceImplTest {
     @Test
     void createStoresTheEmailNormalized() {
         // Arrange
+        final User studentUser = persistedUser();
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
         when(userDao.create(EMAIL, NAME, HASHED_PASSWORD, LOCALE, User.DEFAULT_TIMEZONE, null))
-                .thenReturn(persistedUser());
-        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
+                .thenReturn(studentUser);
+        when(userDao.findById(USER_ID)).thenReturn(Optional.of(studentUser));
 
         // Act
         final User created = userService.create(" Student@Mail.COM ", NAME, RAW_PASSWORD, LOCALE,
                 User.DEFAULT_TIMEZONE, null);
 
         // Assert
-        assertEquals(persistedUser(), created);
+        assertEquals(studentUser, created);
     }
 
     /** Also the login lookup: the account is found whatever case the address is typed in. */
@@ -151,7 +156,6 @@ class UserServiceImplTest {
     void findByEmailFindsTheAccountRegardlessOfCase(final String typedEmail) {
         // Arrange
         when(userDao.findByEmail(EMAIL)).thenReturn(Optional.of(persistedUser()));
-        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
 
         // Act
         final Optional<User> found = userService.findByEmail(typedEmail);
@@ -185,12 +189,11 @@ class UserServiceImplTest {
         // Arrange
         final FileContentDTO photo = new FileContentDTO(new byte[] {1, 2, 3}, "image/png");
         final User current = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
-                OffsetDateTime.now(), null, null, true, NotificationPreferences.allEnabled());
+                OffsetDateTime.now(), null, null, EnumSet.of(Role.STUDENT), true, NotificationPreferences.allEnabled());
         final User reloaded = new User(USER_ID, EMAIL, HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
-                OffsetDateTime.now(), PHOTO_ID, null, true, NotificationPreferences.allEnabled());
+                OffsetDateTime.now(), PHOTO_ID, null, EnumSet.of(Role.STUDENT), true, NotificationPreferences.allEnabled());
         when(imageService.store(photo)).thenReturn(new Image(PHOTO_ID, photo.getBytes(), photo.getContentType()));
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(current), Optional.of(reloaded));
-        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
 
         // Act
         final User updated = userService.updateProfilePhoto(USER_ID, photo);
@@ -252,9 +255,9 @@ class UserServiceImplTest {
         // Arrange
         final User current = persistedUser();
         final User reloaded = new User(USER_ID, EMAIL, HASHED_PASSWORD, "New Name", null, LOCALE,
-                User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true);
+                User.DEFAULT_TIMEZONE, OffsetDateTime.now(), null, null, EnumSet.of(Role.STUDENT, Role.TUTOR),
+                true, NotificationPreferences.allEnabled());
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(current), Optional.of(reloaded));
-        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT, Role.TUTOR));
 
         // Act
         final User updated = userService.updateProfile(USER_ID, "New Name", LOCALE, User.DEFAULT_TIMEZONE,
@@ -266,10 +269,9 @@ class UserServiceImplTest {
     }
 
     @Test
-    void findByIdAttachesTheRolesTheUserHolds() {
+    void findByIdReturnsTheRolesTheUserHolds() {
         // Arrange
-        when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()));
-        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT, Role.TUTOR));
+        when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUserWithRoles(EnumSet.of(Role.STUDENT, Role.TUTOR))));
 
         // Act
         final Optional<User> found = userService.findById(USER_ID);
@@ -279,10 +281,9 @@ class UserServiceImplTest {
     }
 
     @Test
-    void findByEmailAttachesTheRolesTheUserHolds() {
+    void findByEmailReturnsTheRolesTheUserHolds() {
         // Arrange
-        when(userDao.findByEmail(EMAIL)).thenReturn(Optional.of(persistedUser()));
-        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
+        when(userDao.findByEmail(EMAIL)).thenReturn(Optional.of(persistedUserWithRoles(EnumSet.of(Role.STUDENT))));
 
         // Act
         final Optional<User> found = userService.findByEmail(EMAIL);
@@ -291,18 +292,18 @@ class UserServiceImplTest {
         assertEquals(EnumSet.of(Role.STUDENT), found.orElseThrow(AssertionError::new).getRoles());
     }
 
-    /** What comes back is the account as RoleService now reports it, the new role included. */
+    /** What comes back is the reloaded account with the new role included. */
     @Test
     void assignRoleReturnsTheUserWithItsRoles() {
         // Arrange
-        when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()));
-        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT, Role.TUTOR));
+        final User withTutor = persistedUserWithRoles(EnumSet.of(Role.STUDENT, Role.TUTOR));
+        when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()), Optional.of(withTutor));
 
         // Act
         final User updated = userService.assignRole(USER_ID, Role.TUTOR);
 
         // Assert
-        assertEquals(persistedUser(), updated);
+        assertEquals(withTutor, updated);
         assertEquals(EnumSet.of(Role.STUDENT, Role.TUTOR), updated.getRoles());
     }
 
@@ -324,8 +325,8 @@ class UserServiceImplTest {
         // Arrange
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()));
         final List<StudentLanguage> repeated = List.of(
-                new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.B2, null),
-                new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.C1, null));
+                new StudentLanguage(Language.EN, ProficiencyLevel.B2, null),
+                new StudentLanguage(Language.EN, ProficiencyLevel.C1, null));
 
         // Act
         final DuplicateStudentLanguageException thrown = assertThrows(DuplicateStudentLanguageException.class,
@@ -362,7 +363,6 @@ class UserServiceImplTest {
                 new User(USER_ID, EMAIL, newHash, NAME, null, LOCALE, User.DEFAULT_TIMEZONE, OffsetDateTime.now(), true)));
         when(passwordEncoder.matches("current-raw", HASHED_PASSWORD)).thenReturn(true);
         when(passwordEncoder.encode("new-raw")).thenReturn(newHash);
-        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
 
         // Act
         final User updated = userService.changePassword(USER_ID, "current-raw", "new-raw");
@@ -421,17 +421,17 @@ class UserServiceImplTest {
     @Test
     void verifyReturnsTheReloadedUserWithRoles() {
         // Arrange
-        final Token verificationToken = new Token(USER_ID, VERIFICATION_TOKEN, 
+        final User verifiedUser = persistedUser();
+        final Token verificationToken = new Token(verifiedUser, VERIFICATION_TOKEN,
             TokenType.VERIFICATION, Instant.now().plusSeconds(3600));
         when(tokenService.findByToken(VERIFICATION_TOKEN)).thenReturn(Optional.of(verificationToken));
-        when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()));
-        when(roleService.findByUser(USER_ID)).thenReturn(EnumSet.of(Role.STUDENT));
+        when(userDao.findById(USER_ID)).thenReturn(Optional.of(verifiedUser));
 
         // Act
         final User verified = userService.verify(VERIFICATION_TOKEN);
 
         // Assert
-        assertEquals(persistedUser(), verified);
+        assertEquals(verifiedUser, verified);
         assertEquals(EnumSet.of(Role.STUDENT), verified.getRoles());
     }
 
@@ -455,8 +455,12 @@ class UserServiceImplTest {
     }
 
     private static User userWithId(final long id) {
+        return userWithIdAndRoles(id, EnumSet.noneOf(Role.class));
+    }
+
+    private static User userWithIdAndRoles(final long id, final java.util.Set<Role> roles) {
         return new User(id, "user" + id + "@mail.com", HASHED_PASSWORD, NAME, null, LOCALE, User.DEFAULT_TIMEZONE,
-                OffsetDateTime.now(), true);
+                OffsetDateTime.now(), null, null, roles, true, NotificationPreferences.allEnabled());
     }
 
     @Test
@@ -490,8 +494,8 @@ class UserServiceImplTest {
     @Test
     void makeAdminFindsTheUserRegardlessOfEmailCase() {
         // Arrange
-        when(userDao.findByEmail("ana@mail.com")).thenReturn(Optional.of(userWithId(3L)));
-        when(roleService.findByUser(3L)).thenReturn(EnumSet.of(Role.ADMIN));
+        when(userDao.findByEmail("ana@mail.com"))
+                .thenReturn(Optional.of(userWithIdAndRoles(3L, EnumSet.of(Role.ADMIN))));
 
         // Act
         final User result = userService.makeAdmin("  Ana@Mail.com ");
@@ -503,8 +507,8 @@ class UserServiceImplTest {
     @Test
     void makeAdminReturnsTheUserWithoutChangesWhenAlreadyAdmin() {
         // Arrange
-        when(userDao.findByEmail("ana@mail.com")).thenReturn(Optional.of(userWithId(3L)));
-        when(roleService.findByUser(3L)).thenReturn(EnumSet.of(Role.STUDENT, Role.ADMIN));
+        when(userDao.findByEmail("ana@mail.com"))
+                .thenReturn(Optional.of(userWithIdAndRoles(3L, EnumSet.of(Role.STUDENT, Role.ADMIN))));
 
         // Act
         final User result = userService.makeAdmin("ana@mail.com");
@@ -518,7 +522,7 @@ class UserServiceImplTest {
     void makeAdminReturnsTheUserWithAdminRoleWhenNotYetAdmin() {
         // Arrange
         when(userDao.findByEmail("ana@mail.com")).thenReturn(Optional.of(userWithId(3L)));
-        when(roleService.findByUser(3L)).thenReturn(EnumSet.noneOf(Role.class), EnumSet.of(Role.ADMIN));
+        when(userDao.findById(3L)).thenReturn(Optional.of(userWithIdAndRoles(3L, EnumSet.of(Role.ADMIN))));
 
         // Act
         final User result = userService.makeAdmin("ana@mail.com");

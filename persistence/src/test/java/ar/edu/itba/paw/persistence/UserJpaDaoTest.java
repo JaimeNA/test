@@ -27,6 +27,7 @@ import ar.edu.itba.paw.model.AppLocale;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationPreferences;
 import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.User;
 
@@ -421,8 +422,8 @@ class UserJpaDaoTest {
         // Arrange
         final long id = insertUser("student@test.com");
         final List<StudentLanguage> languages = List.of(
-                new StudentLanguage(id, Language.EN, ProficiencyLevel.B2, "Trabajo remoto"),
-                new StudentLanguage(id, Language.FR, ProficiencyLevel.A1, null));
+                new StudentLanguage(Language.EN, ProficiencyLevel.B2, "Trabajo remoto"),
+                new StudentLanguage(Language.FR, ProficiencyLevel.A1, null));
 
         // Act
         userDao.replaceLanguages(id, languages);
@@ -446,7 +447,7 @@ class UserJpaDaoTest {
 
         // Act
         userDao.replaceLanguages(id, List.of(
-                new StudentLanguage(id, Language.DE, ProficiencyLevel.C1, "Mudarme a Berlin")));
+                new StudentLanguage(Language.DE, ProficiencyLevel.C1, "Mudarme a Berlin")));
 
         // Assert
         final List<Map<String, Object>> rows = storedLanguages(id);
@@ -470,6 +471,24 @@ class UserJpaDaoTest {
     }
 
     @Test
+    void replaceLanguagesUpdatesExistingLanguageLevelAndGoal() {
+        // Arrange
+        final long id = insertUser("student@test.com");
+        insertLanguage(id, "en", "B2", "Old goal");
+
+        // Act
+        userDao.replaceLanguages(id, List.of(
+                new StudentLanguage(Language.EN, ProficiencyLevel.C1, "New goal")));
+
+        // Assert
+        final List<Map<String, Object>> rows = storedLanguages(id);
+        assertEquals(1, rows.size());
+        assertEquals("en", rows.get(0).get("language_code"));
+        assertEquals("C1", rows.get(0).get("level"));
+        assertEquals("New goal", rows.get(0).get("goal"));
+    }
+
+    @Test
     void replaceLanguagesNeverTouchesAnotherUsersLanguages() {
         // Arrange
         final long id = insertUser("student@test.com");
@@ -478,7 +497,7 @@ class UserJpaDaoTest {
 
         // Act
         userDao.replaceLanguages(id, List.of(
-                new StudentLanguage(id, Language.EN, ProficiencyLevel.B2, null)));
+                new StudentLanguage(Language.EN, ProficiencyLevel.B2, null)));
 
         // Assert
         final List<Map<String, Object>> otherRows = storedLanguages(otherId);
@@ -511,6 +530,39 @@ class UserJpaDaoTest {
 
         // Assert
         assertTrue(users.isEmpty());
+    }
+
+    @Test
+    void findByEmailLoadsMappedRoles() {
+        // Arrange
+        final long id = insertUser("roles@test.com");
+        insertRole(id, Role.STUDENT);
+        insertRole(id, Role.ADMIN);
+
+        // Act
+        final Optional<User> found = userDao.findByEmail("roles@test.com");
+
+        // Assert
+        assertEquals(Set.of(Role.STUDENT, Role.ADMIN), found.orElseThrow(AssertionError::new).getRoles());
+    }
+
+    @Test
+    void findByIdLoadsMappedRoles() {
+        // Arrange
+        final long id = insertUser("roles-id@test.com");
+        insertRole(id, Role.TUTOR);
+
+        // Act
+        final Optional<User> found = userDao.findById(id);
+
+        // Assert
+        assertEquals(Set.of(Role.TUTOR), found.orElseThrow(AssertionError::new).getRoles());
+    }
+
+    private void insertRole(final long ownerId, final Role role) {
+        jdbcTemplate.getJdbcOperations().update(
+                "INSERT INTO user_roles (user_id, role_id) SELECT ?, role_id FROM roles WHERE role_name = ?",
+                ownerId, role.authority());
     }
 
     private long insertUser(final String email) {

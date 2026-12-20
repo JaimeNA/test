@@ -10,20 +10,20 @@ public class StudentLanguageId implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    private long studentId;
+    private long student;
     private String languageCode;
 
     public StudentLanguageId() {
         // For Hibernate.
     }
 
-    public StudentLanguageId(final long studentId, final String languageCode) {
-        this.studentId = studentId;
+    public StudentLanguageId(final long student, final String languageCode) {
+        this.student = student;
         this.languageCode = languageCode;
     }
 
-    public long getStudentId() {
-        return studentId;
+    public long getStudent() {
+        return student;
     }
 
     public String getLanguageCode() {
@@ -35,11 +35,11 @@ public class StudentLanguageId implements Serializable {
         if (this == o) return true;
         if (!(o instanceof StudentLanguageId)) return false;
         final StudentLanguageId that = (StudentLanguageId) o;
-        return studentId == that.studentId && Objects.equals(languageCode, that.languageCode);
+        return student == that.student && Objects.equals(languageCode, that.languageCode);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(studentId, languageCode);
+        return Objects.hash(student, languageCode);
     }
 }

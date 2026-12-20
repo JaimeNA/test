@@ -422,7 +422,7 @@ class TutorServiceImplTest {
     @Test
     void searchSuggestedForAStudentReplacesTheChosenLanguageFiltersWithTheirLanguages() {
         // Arrange
-        final List<StudentLanguage> studying = List.of(new StudentLanguage(USER_ID, Language.EN, ProficiencyLevel.B1, null));
+        final List<StudentLanguage> studying = List.of(new StudentLanguage(Language.EN, ProficiencyLevel.B1, null));
         final TutorSearchCriteriaDTO criteria = TutorSearchCriteriaDTO.builder()
                 .language(Language.DE)
                 .minLevel(ProficiencyLevel.C1)

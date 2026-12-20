@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import ar.edu.itba.paw.model.Token;
 import ar.edu.itba.paw.model.TokenType;
+import ar.edu.itba.paw.model.User;
 
 @Repository
 public class TokenJpaDao implements TokenDao {
@@ -19,11 +20,11 @@ public class TokenJpaDao implements TokenDao {
     private EntityManager em;
 
     @Override
-    public Token createToken(final long userId, final String token, final TokenType type, final Instant expirationDate) {
-        final Token newToken = new Token(userId, token, type, expirationDate);
+    public Token createToken(final User user, final String token, final TokenType type, final Instant expirationDate) {
+        final Token newToken = new Token(user, token, type, expirationDate);
 
-        em.createQuery("DELETE FROM Token WHERE userId = :userId AND type = :type")
-            .setParameter("userId", userId)
+        em.createQuery("DELETE FROM Token t WHERE t.user = :user AND t.type = :type")
+            .setParameter("user", user)
             .setParameter("type", type)
             .executeUpdate();
 
@@ -33,7 +34,7 @@ public class TokenJpaDao implements TokenDao {
 
     @Override
     public void delete(final long tokenId) {
-        em.createQuery("DELETE FROM Token WHERE tokenId = :tokenId")
+        em.createQuery("DELETE FROM Token t WHERE t.tokenId = :tokenId")
             .setParameter("tokenId", tokenId)
             .executeUpdate();
     }
@@ -41,7 +42,7 @@ public class TokenJpaDao implements TokenDao {
     @Override
     public Optional<Token> findByToken(final String token) {
         final TypedQuery<Token> query = em.createQuery(
-            "FROM Token WHERE token = :token", Token.class
+            "SELECT t FROM Token t JOIN FETCH t.user WHERE t.token = :token", Token.class
         );
 
         query.setParameter("token", token);
