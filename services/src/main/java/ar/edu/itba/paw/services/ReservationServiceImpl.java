@@ -534,7 +534,8 @@ public class ReservationServiceImpl implements ReservationService {
             reservationDao.updateClassInfo(reservation, changes.getClassInfo());
             LOGGER.info("Reservation class info updated: id={}", reservation.getReservationId());
         }
-        return reservation;
+        // Return what is stored now, not the state read before the writes.
+        return getById(reservationId);
     }
 
     private void confirm(final Reservation reservation) {

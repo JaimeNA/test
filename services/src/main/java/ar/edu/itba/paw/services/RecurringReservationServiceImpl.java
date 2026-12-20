@@ -347,6 +347,7 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
             recurringReservationDao.updateClassInfo(r, changes.getClassInfo());
             LOGGER.info("Recurring reservation class info updated: id={}", r.getRecurringReservationId());
         }
+        // Return what is stored now, not the state read before the writes.
         return getById(recurringReservationId);
     }
 

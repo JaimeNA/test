@@ -905,8 +905,10 @@ class ReservationServiceImplTest {
     @Test
     void updateConfirmsAPendingReservation() {
         // Arrange
-        final Reservation pending = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.PENDING);
-        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pending));
+        final OffsetDateTime timeEnd = OffsetDateTime.now().plusHours(2);
+        final Reservation pending = reservationEnding(timeEnd, ReservationState.PENDING);
+        final Reservation confirmed = reservationEnding(timeEnd, ReservationState.CONFIRMED);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pending), Optional.of(confirmed));
         when(reservationDao.confirm(pending)).thenReturn(1);
 
         // Act
@@ -915,6 +917,7 @@ class ReservationServiceImplTest {
 
         // Assert
         assertEquals(RESERVATION_ID, result.getReservationId());
+        assertEquals(ReservationState.CONFIRMED, result.getState());
     }
 
     @ParameterizedTest
