@@ -10,6 +10,7 @@ import org.springframework.validation.beanvalidation.MessageSourceResourceBundle
 import org.glassfish.jersey.server.validation.ValidationConfig;
 import org.springframework.stereotype.Component;
 
+import ar.edu.itba.paw.model.dto.ErrorDTO;
 
 @Provider
 @Component 
