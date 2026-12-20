@@ -7,6 +7,9 @@ public class PageDTO<T> {
 
     public static final int DEFAULT_PAGE_SIZE = 12;
 
+    /** The largest page a client may ask for: without a cap, one request could fetch a whole table. */
+    public static final int MAX_PAGE_SIZE = 50;
+
     private final List<T> items;
     private final int page;
     private final int pageSize;

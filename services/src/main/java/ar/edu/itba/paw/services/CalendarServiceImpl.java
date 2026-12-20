@@ -24,7 +24,6 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.dto.CalendarEntryDTO;
 import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
-import ar.edu.itba.paw.model.dto.PageDTO;
 
 @Service
 @Transactional(readOnly = true)
@@ -68,34 +67,24 @@ public class CalendarServiceImpl implements CalendarService {
     }
 
     private void addSingleReservations(final List<CalendarEntryDTO> entries, final User user,
-                                    final OffsetDateTime from, final OffsetDateTime to,
-                                    final ReservationState state, final CalendarRole role) {
-        int page = 1;
-        PageDTO<Reservation> result;
-        do {
-            result = reservationService.findByUserBetween(user, from, to, state, role, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
-            for (final Reservation reservation : result.getItems()) {
-                entries.add(new CalendarEntryDTO(roleOf(user, reservation.getTutor().getUser()),
-                        reservation.getTimeStart(), reservation.getTimeEnd(), reservation, null));
-            }
-            page++;
-        } while (result.isHasNext() && page <= CalendarMonthDTO.MAX_CALENDAR_PAGES);
+                                       final OffsetDateTime from, final OffsetDateTime to,
+                                       final ReservationState state, final CalendarRole role) {
+        final List<Reservation> reservations = reservationService.findByUserBetween(user, from, to, state, role);
+        for (final Reservation reservation : reservations) {
+            entries.add(new CalendarEntryDTO(roleOf(user, reservation.getTutor().getUser()),
+                    reservation.getTimeStart(), reservation.getTimeEnd(), reservation, null));
+        }
     }
 
     private void addRecurringReservations(final List<CalendarEntryDTO> entries, final User user,
                                           final OffsetDateTime from, final OffsetDateTime to,
                                           final LocalDate lastUtcDay, final OffsetDateTime now,
                                           final CalendarRole role, final ReservationState state) {
-        int page = 1;
-        PageDTO<RecurringReservation> result;
-        do {
-            result = recurringReservationService.findActiveByUser(
-                     user, role, state, lastUtcDay, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
-            for (final RecurringReservation series : result.getItems()) {
-                entries.addAll(occurrencesOf(user, series, from, to, lastUtcDay, now));
-            }
-            page++;
-        } while (result.isHasNext());
+        final List<RecurringReservation> recurring = recurringReservationService.findActiveByUser(
+                user, role, state, lastUtcDay);
+        for (final RecurringReservation series : recurring) {
+            entries.addAll(occurrencesOf(user, series, from, to, lastUtcDay, now));
+        }
     }
 
     private static CalendarRole roleOf(final User user, final User tutorUser) {

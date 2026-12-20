@@ -94,6 +94,11 @@
       <param-name>jersey.config.servlet.filter.contextPath</param-name>
       <param-value>/api</param-value>
     </init-param>
+    <!-- Bean Validation registers itself when it is on the classpath; multipart has to be named. -->
+    <init-param>
+      <param-name>jersey.config.server.provider.classnames</param-name>
+      <param-value>org.glassfish.jersey.media.multipart.MultiPartFeature</param-value>
+    </init-param>
   </filter>
 
   <!-- Es importante que el filter-mapping este último, por detrás del de OpenEntityManagerInView y el de Spring Security para procurar que estos apliquen primero.-->

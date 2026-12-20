@@ -30,7 +30,6 @@ import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
-import ar.edu.itba.paw.model.dto.TutorRecommendationCriteriaDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
@@ -45,7 +44,6 @@ import ar.edu.itba.paw.model.exceptions.SelfFavoriteException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TooManyCategoriesException;
 import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
-import ar.edu.itba.paw.model.exceptions.UserNotFoundException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotFoundException;
 import ar.edu.itba.paw.persistence.TutorDao;
 
@@ -132,15 +130,15 @@ public class TutorServiceImpl implements TutorService {
                 publication.getMinAdvanceDays(),
                 publication.getMaxAdvanceDays());
 
-        tutorDao.createLanguages(tutor.getId(), publication.getLanguages(),
+        tutorDao.createLanguages(tutor, publication.getLanguages(),
                 publication.getHourlyRate(), TutorLanguage.DEFAULT_CURRENCY);
         attachCertificates(tutor, publication.getCertificates());
 
-        tutorDao.createCategories(tutor.getId(), publication.getCategories());
+        tutorDao.createCategories(tutor, publication.getCategories());
 
         final List<WeeklyTimeRange> availability = publication.getAvailability();
 
-        tutorDao.createAvailability(tutor.getId(), availability);
+        tutorDao.createAvailability(tutor, availability);
 
         LOGGER.info("Tutor profile published: tutorId={}, languages={}, certificates={}, ranges={}",
                 tutor.getId(), publication.getLanguages().size(), publication.getCertificates().size(),
@@ -216,28 +214,28 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional(readOnly = true)
     @Override
-    public PageDTO<Tutor> search(final TutorSearchCriteriaDTO criteria) {
-        final TutorSearchCriteriaDTO forYou = withForYouLanguages(criteria);
+    public PageDTO<TutorMatchDTO> search(final TutorSearchCriteriaDTO criteria) {
+        final TutorSearchCriteriaDTO suggested = withSuggestedLanguages(criteria);
         // Typing a language's name (e.g. "aleman") also finds the tutors teaching it.
-        final TutorSearchCriteriaDTO resolved = languageNameMatcher.match(forYou.getQuery())
-                .map(forYou::withQueryLanguage)
-                .orElse(forYou);
+        final TutorSearchCriteriaDTO resolved = languageNameMatcher.match(suggested.getQuery())
+                .map(suggested::withQueryLanguage)
+                .orElse(suggested);
 
-        final PageDTO<Tutor> page = tutorDao.search(resolved);
+        final PageDTO<TutorMatchDTO> page = tutorDao.search(resolved);
 
         return new PageDTO<>(withRatings(page.getItems()), page.getPage(), page.getPageSize(), page.getTotalItems());
     }
 
     /**
      * "Tutors for you": the languages the student is learning replace the
-     * language/level filters they picked by hand. A student with none loaded
-     * gets the search as filtered, so the shortcut never empties the listing.
+     * language/level filters picked by hand. A student with none loaded gets
+     * the search as filtered, so the suggestion never empties the listing.
      */
-    private TutorSearchCriteriaDTO withForYouLanguages(final TutorSearchCriteriaDTO criteria) {
-        if (criteria.getForYouUserId() == null) {
+    private TutorSearchCriteriaDTO withSuggestedLanguages(final TutorSearchCriteriaDTO criteria) {
+        if (criteria.getSuggestedForUserId() == null) {
             return criteria;
         }
-        final List<StudentLanguage> languages = userService.getLanguages(criteria.getForYouUserId());
+        final List<StudentLanguage> languages = userService.getLanguages(criteria.getSuggestedForUserId());
         if (languages.isEmpty()) {
             return criteria;
         }
@@ -249,41 +247,40 @@ public class TutorServiceImpl implements TutorService {
     }
 
     /** One grouped query for the whole page, never one lookup per tutor. */
-    private List<Tutor> withRatings(final List<Tutor> tutors) {
-        if (tutors.isEmpty()) {
-            return tutors;
+    private List<TutorMatchDTO> withRatings(final List<TutorMatchDTO> matches) {
+        if (matches.isEmpty()) {
+            return matches;
         }
-        final List<Long> ids = tutors.stream().map(Tutor::getId).collect(Collectors.toList());
+        final List<Long> ids = matches.stream().map(match -> match.getTutor().getId()).collect(Collectors.toList());
         final Map<Long, RatingSummaryDTO> summaries = reviewService.getSummaries(ids);
-        return tutors.stream()
-                .map(tutor -> withRating(tutor, summaries))
+        return matches.stream()
+                .map(match -> match.withRating(summaries.getOrDefault(match.getTutor().getId(), RatingSummaryDTO.EMPTY)))
                 .collect(Collectors.toList());
-    }
-
-    private static Tutor withRating(final Tutor tutor, final Map<Long, RatingSummaryDTO> summaries) {
-        return tutor.toBuilder()
-                .rating(summaries.getOrDefault(tutor.getId(), RatingSummaryDTO.EMPTY))
-                .build();
     }
 
     @Transactional(readOnly = true)
     @Override
     public Tutor getPublishedById(final long tutorId) {
-        final Tutor tutor = tutorDao.findPublishedById(tutorId)
+        return tutorDao.findPublishedById(tutorId)
                 .orElseThrow(() -> new TutorNotFoundException(tutorId));
-        return withRating(tutor);
     }
 
     @Transactional(readOnly = true)
     @Override
     public Tutor getById(final long tutorId) {
-        return withRating(requireProfile(tutorId));
+        return requireProfile(tutorId);
     }
 
     @Transactional(readOnly = true)
     @Override
     public Tutor getVisibleById(final long tutorId, final User viewer) {
-        return withRating(requireVisible(tutorId, viewer));
+        return requireVisible(tutorId, viewer);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<WeeklyTimeRange> getCurrentAvailability(final long tutorId) {
+        return tutorDao.findCurrentAvailability(tutorId);
     }
 
     /** A paused profile is hidden from everyone but its own tutor and the admins. */
@@ -300,12 +297,6 @@ public class TutorServiceImpl implements TutorService {
 
     private Tutor requireProfile(final long tutorId) {
         return tutorDao.findById(tutorId).orElseThrow(() -> new TutorNotFoundException(tutorId));
-    }
-
-    private Tutor withRating(final Tutor tutor) {
-        return tutor.toBuilder()
-                .rating(reviewService.getSummary(tutor.getId()))
-                .build();
     }
 
     @Transactional
@@ -334,30 +325,27 @@ public class TutorServiceImpl implements TutorService {
         final Neighborhood neighborhood = resolveNeighborhood(publication.getEffectiveNeighborhoodId());
 
         // Same photo as the account (see publish): a blank file input keeps it.
-        final User account = publication.hasProfilePhoto()
-                ? userService.updateProfilePhoto(tutorId, publication.getProfilePhoto())
-                : userService.findById(tutorId).orElseThrow(() -> new UserNotFoundException(tutorId));
+        if (publication.hasProfilePhoto()) {
+            userService.updateProfilePhoto(tutorId, publication.getProfilePhoto());
+        }
 
-        tutorDao.updateProfile(tutorId, current.getHeadline(), publication.getPresentation(),
+        tutorDao.updateProfile(current, current.getHeadline(), publication.getPresentation(),
                 publication.getModalities(), neighborhood,
                 publication.getMinAdvanceDays(), publication.getMaxAdvanceDays());
 
         final int deletedCertificates = updateLanguagesAndCertificates(current, publication);
 
-        tutorDao.updateCategories(tutorId, publication.getCategories());
+        tutorDao.updateCategories(current, publication.getCategories());
 
         final List<WeeklyTimeRange> availability = publication.getAvailability();
 
-        tutorDao.updateAvailability(tutorId, availability);
+        tutorDao.updateAvailability(current, availability);
 
         LOGGER.info("Tutor profile updated: tutorId={}, languages={}, certificatesAttached={}, "
                 + "certificatesDeleted={}, ranges={}", tutorId, publication.getLanguages().size(),
                 publication.getCertificates().size(), deletedCertificates, availability.size());
 
-        return requireProfile(tutorId)
-                .toBuilder()
-                .user(account)
-                .build();
+        return current;
     }
 
     /**
@@ -371,7 +359,7 @@ public class TutorServiceImpl implements TutorService {
     private int updateLanguagesAndCertificates(final Tutor current, final TutorPublicationDTO publication) {
         final List<Long> discarded = discardedCertificates(current, publication);
 
-        tutorDao.updateLanguages(current.getId(), publication.getLanguages(), publication.getHourlyRate(),
+        tutorDao.updateLanguages(current, publication.getLanguages(), publication.getHourlyRate(),
                 TutorLanguage.DEFAULT_CURRENCY);
 
         final Set<Language> removed = EnumSet.noneOf(Language.class);
@@ -428,21 +416,6 @@ public class TutorServiceImpl implements TutorService {
                 .orElseThrow(() -> new CertificateNotFoundException(tutorId, language));
         return certificateService.findById(certified.getCertificateId())
                 .orElseThrow(() -> new CertificateNotFoundException(tutorId, language));
-    }
-
-    @Transactional(readOnly = true)
-    @Override
-    public List<TutorMatchDTO> recommend(final TutorRecommendationCriteriaDTO criteria) {
-        final List<TutorMatchDTO> matches = tutorDao.recommend(criteria);
-        if (matches.isEmpty()) {
-            return matches;
-        }
-        final Map<Long, RatingSummaryDTO> summaries = reviewService.getSummaries(matches.stream()
-                .map(match -> match.getTutor().getId())
-                .collect(Collectors.toList()));
-        return matches.stream()
-                .map(match -> new TutorMatchDTO(withRating(match.getTutor(), summaries), match.getAffinityPercent()))
-                .collect(Collectors.toList());
     }
 
     @Transactional

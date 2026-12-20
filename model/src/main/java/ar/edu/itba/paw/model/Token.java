@@ -8,9 +8,12 @@ import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.EnumType;
 import javax.persistence.Enumerated;
+import javax.persistence.FetchType;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
+import javax.persistence.JoinColumn;
+import javax.persistence.ManyToOne;
 import javax.persistence.Table;
 
 @Entity
@@ -29,8 +32,9 @@ public class Token {
     @Column(name = "type", nullable = false)
     private TokenType type;
 
-    @Column(name = "user_id", nullable = false)
-    private long userId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
 
     @Column(name = "expiration_date", nullable = false)
     private Instant expirationDate;
@@ -39,8 +43,8 @@ public class Token {
         // Just for Hibernate, we love you!
     }
 
-    public Token(final long userId, final String token, final TokenType type, final Instant expirationDate) {
-        this.userId = userId;
+    public Token(final User user, final String token, final TokenType type, final Instant expirationDate) {
+        this.user = user;
         this.token = token;
         this.type = type;
         this.expirationDate = expirationDate;
@@ -50,8 +54,12 @@ public class Token {
         return tokenId;
     }
 
+    public User getUser() {
+        return user;
+    }
+
     public long getUserId() {
-        return userId;
+        return user.getUserId();
     }
 
     public String getToken() {

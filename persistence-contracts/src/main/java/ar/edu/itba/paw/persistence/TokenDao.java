@@ -5,9 +5,10 @@ import java.time.Instant;
 
 import ar.edu.itba.paw.model.Token;
 import ar.edu.itba.paw.model.TokenType;
+import ar.edu.itba.paw.model.User;
 
 public interface TokenDao {
-    Token createToken(final long userId, final String token, final TokenType type, final Instant expirationDate);
+    Token createToken(final User user, final String token, final TokenType type, final Instant expirationDate);
 
     void delete(final long tokenId);
 

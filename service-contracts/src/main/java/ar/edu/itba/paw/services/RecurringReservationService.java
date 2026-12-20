@@ -69,6 +69,13 @@ public interface RecurringReservationService {
     PageDTO<RecurringReservation> findActiveByUser(User user, CalendarRole role, ReservationState state,
                                                    LocalDate firstClassOnOrBefore, int page, int pageSize);
 
+    /**
+     * All PENDING or CONFIRMED recurring reservations of the user whose first class is on or before
+     * the given date. A null role means either side; a non-null state narrows further.
+     */
+    List<RecurringReservation> findActiveByUser(User user, CalendarRole role, ReservationState state,
+                                                LocalDate firstClassOnOrBefore);
+
     PageDTO<RecurringReservation> getByStudent(User student, int page, int pageSize);
 
     /** The series booked with the tutor behind {@code tutorUser}; empty for a user who is not a tutor. */

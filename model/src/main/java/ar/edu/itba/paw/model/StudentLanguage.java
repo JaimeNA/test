@@ -6,8 +6,11 @@ import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.EnumType;
 import javax.persistence.Enumerated;
+import javax.persistence.FetchType;
 import javax.persistence.Id;
 import javax.persistence.IdClass;
+import javax.persistence.JoinColumn;
+import javax.persistence.ManyToOne;
 import javax.persistence.Table;
 
 /**
@@ -23,8 +26,9 @@ import javax.persistence.Table;
 public class StudentLanguage {
 
     @Id
-    @Column(name = "student_id")
-    private long studentId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "student_id", nullable = false)
+    private User student;
 
     @Id
     @Column(name = "language_code", length = 8)
@@ -41,16 +45,24 @@ public class StudentLanguage {
         // For Hibernate.
     }
 
-    public StudentLanguage(final long studentId, final Language language, final ProficiencyLevel level,
+    public StudentLanguage(final User student, final Language language, final ProficiencyLevel level,
                            final String goal) {
-        this.studentId = studentId;
+        this.student = student;
         this.languageCode = language == null ? null : language.getCode();
         this.level = level;
         this.goal = goal;
     }
 
+    public StudentLanguage(final Language language, final ProficiencyLevel level, final String goal) {
+        this(null, language, level, goal);
+    }
+
+    public User getStudent() {
+        return student;
+    }
+
     public long getStudentId() {
-        return studentId;
+        return student == null ? 0L : student.getUserId();
     }
 
     public Language getLanguage() {
@@ -81,6 +93,6 @@ public class StudentLanguage {
 
     @Override
     public String toString() {
-        return "StudentLanguage{studentId=" + studentId + ", language=" + getLanguage() + ", level=" + level + "}";
+        return "StudentLanguage{studentId=" + getStudentId() + ", language=" + getLanguage() + ", level=" + level + "}";
     }
 }

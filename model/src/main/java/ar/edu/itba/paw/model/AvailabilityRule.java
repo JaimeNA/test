@@ -6,9 +6,12 @@ import java.util.Objects;
 
 import javax.persistence.Column;
 import javax.persistence.Entity;
+import javax.persistence.FetchType;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
+import javax.persistence.JoinColumn;
+import javax.persistence.ManyToOne;
 import javax.persistence.Table;
 
 /**
@@ -26,8 +29,9 @@ public class AvailabilityRule {
     @Column(name = "availability_id")
     private long id;
 
-    @Column(name = "tutor_id", nullable = false)
-    private long tutorId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "tutor_id", nullable = false)
+    private Tutor tutor;
 
     @Column(nullable = false)
     private short weekday;
@@ -39,11 +43,14 @@ public class AvailabilityRule {
     private LocalTime timeEnd;
 
     /**
-     * Exclusive: the slot stops being current on this day. Its counterpart
-     * {@code valid_from} is not mapped, so the insert leaves it to the column
-     * default ({@code CURRENT_DATE}): the database's date is the one that
-     * expires a slot and decides which ones are current, and the JVM's could
-     * be a different day.
+     * Read-only: inserts leave this to the column default ({@code CURRENT_DATE}),
+     * so the database's date decides which slots are current.
+     */
+    @Column(name = "valid_from", insertable = false, updatable = false)
+    private LocalDate validFrom;
+
+    /**
+     * Exclusive: the slot stops being current on this day.
      */
     @Column(name = "valid_until")
     private LocalDate validUntil;
@@ -53,15 +60,16 @@ public class AvailabilityRule {
     }
 
     /** A slot valid from today (the database's), before it is stored. */
-    public AvailabilityRule(final long tutorId, final WeeklyTimeRange range) {
-        this.tutorId = tutorId;
+    public AvailabilityRule(final Tutor tutor, final WeeklyTimeRange range) {
+        this.tutor = tutor;
         this.weekday = range.getWeekday();
         this.timeStart = range.getTimeStart();
         this.timeEnd = range.getTimeEnd();
     }
 
     public long getId() { return id; }
-    public long getTutorId() { return tutorId; }
+    public Tutor getTutor() { return tutor; }
+    public long getTutorId() { return tutor == null ? 0L : tutor.getId(); }
 
     public WeeklyTimeRange toRange() {
         return new WeeklyTimeRange(weekday, timeStart, timeEnd);
@@ -82,6 +90,6 @@ public class AvailabilityRule {
 
     @Override
     public String toString() {
-        return "AvailabilityRule{id=" + id + ", tutorId=" + tutorId + ", " + toRange() + "}";
+        return "AvailabilityRule{id=" + id + ", tutorId=" + getTutorId() + ", " + toRange() + "}";
     }
 }

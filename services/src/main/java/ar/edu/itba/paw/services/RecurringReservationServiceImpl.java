@@ -6,12 +6,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.scheduling.annotation.Scheduled;
 
-import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
 import ar.edu.itba.paw.model.CalendarRole;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationCategory;
@@ -47,8 +42,6 @@ import ar.edu.itba.paw.persistence.RecurringReservationDao;
 @Service
 @Transactional(readOnly = true)
 public class RecurringReservationServiceImpl implements RecurringReservationService {
-
-    private static final int MAX_SCAN_PAGES = WeeklyGrid.MAX_GRID_PAGES*5;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RecurringReservationServiceImpl.class);
 
@@ -82,6 +75,13 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
                                                           final LocalDate firstClassOnOrBefore,
                                                           final int page, final int pageSize) {
         return recurringReservationDao.findActiveByUser(user, role, state, firstClassOnOrBefore, page, pageSize);
+    }
+
+    @Override
+    public List<RecurringReservation> findActiveByUser(final User user, final CalendarRole role,
+                                                       final ReservationState state,
+                                                       final LocalDate firstClassOnOrBefore) {
+        return recurringReservationDao.findActiveByUser(user, role, state, firstClassOnOrBefore);
     }
 
     @Transactional
@@ -145,15 +145,15 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     }
 
     /** The weekly slot has to be inside the agenda the tutor published, read on the tutor's wall clock. */
-    private static void requireWithinAvailability(final Tutor tutor, final OffsetDateTime timeStart,
-                                                  final OffsetDateTime timeEnd) {
+    private void requireWithinAvailability(final Tutor tutor, final OffsetDateTime timeStart,
+                                           final OffsetDateTime timeEnd) {
         final ZonedDateTime startInTutorZone = timeStart.atZoneSameInstant(tutor.getTimezone());
         final ZonedDateTime endInTutorZone = timeEnd.atZoneSameInstant(tutor.getTimezone());
         final short weekdayTutor = (short) (startInTutorZone.getDayOfWeek().getValue() - 1);
         final LocalTime slotStartTutor = startInTutorZone.toLocalTime();
         final LocalTime slotEndTutor = WeeklyTimeRange.endTimeOf(startInTutorZone, endInTutorZone);
 
-        final boolean covered = tutor.getAvailability().stream().anyMatch(rule ->
+        final boolean covered = tutorService.getCurrentAvailability(tutor.getId()).stream().anyMatch(rule ->
                 rule.getWeekday() == weekdayTutor &&
                 !slotStartTutor.isBefore(rule.getTimeStart()) &&
                 !slotEndTutor.isAfter(rule.getTimeEnd()));
@@ -172,16 +172,10 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     @Override
     public WeeklyGrid getRecurringBookedGrid(final Tutor tutor, final ZoneId zone, final LocalDate firstDay) {
         final WeeklyGrid grid = new WeeklyGrid(zone, firstDay);
-        int page = 1;
-        PageDTO<RecurringReservation> active;
-        do {
-            active = recurringReservationDao.findActiveByTutor(tutor, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
-            for (final RecurringReservation r : active.getItems()) {
-                grid.mark(r.toWeeklyTimeRange(), ZoneOffset.UTC);
-            }
-            page++;
-        } while (active.isHasNext() && page <= WeeklyGrid.MAX_GRID_PAGES);
-
+        final List<RecurringReservation> active = recurringReservationDao.findActiveByTutor(tutor);
+        for (final RecurringReservation r : active) {
+            grid.mark(r.toWeeklyTimeRange(), ZoneOffset.UTC);
+        }
         return grid;
     }
 
@@ -191,15 +185,10 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         final WeeklyGrid grid = new WeeklyGrid(zone, firstDay);
         final LocalDate eve = firstDay.minusDays(1);
         final LocalDate dayAfter = firstDay.plusDays(7);
-        int page = 1;
-        PageDTO<RecurringReservation> active;
-        do {
-            active = recurringReservationDao.findActiveByTutor(tutor, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
-            for (final RecurringReservation r : active.getItems()) {
-                markEffectiveOccurrences(grid, r, eve, dayAfter);
-            }
-            page++;
-        } while (active.isHasNext() && page <= WeeklyGrid.MAX_GRID_PAGES);
+        final List<RecurringReservation> active = recurringReservationDao.findActiveByTutor(tutor);
+        for (final RecurringReservation r : active) {
+            markEffectiveOccurrences(grid, r, eve, dayAfter);
+        }
         return grid;
     }
 
@@ -234,91 +223,13 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     @Transactional(readOnly = true)
     @Override
     public Map<Long, List<Reservation>> getPendingConflictsForTutor(final User tutorUser, final OffsetDateTime until) {
-        // A series can only clash with singles from its first class on, so none that first
-        // class date is past the day of `until` matters when the caller bounds the window.
-        final LocalDate firstClassOnOrBefore = until == null
-                ? null
-                : until.withOffsetSameInstant(ZoneOffset.UTC).toLocalDate();
-        final List<RecurringReservation> pending = loadPendingForTutor(tutorUser, firstClassOnOrBefore);
-        if (pending.isEmpty()) {
-            return Collections.emptyMap();
-        }
-
-        final LocalDate minFirstClassDate = pending.stream()
-                .map(RecurringReservation::getFirstClassDate)
-                .min(LocalDate::compareTo)
-                .orElseThrow();
-        final OffsetDateTime from = minFirstClassDate.atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
-        final List<Reservation> activeSingles = loadActiveSinglesBetween(pending.get(0).getTutor(), from, until);
-
-        final Map<Long, List<Reservation>> conflictsByRecurringId = new HashMap<>();
-        for (final RecurringReservation r : pending) {
-            final List<Reservation> conflicts = findConflicts(r, activeSingles);
-            if (!conflicts.isEmpty()) {
-                conflictsByRecurringId.put(r.getRecurringReservationId(), conflicts);
-            }
-        }
-        return conflictsByRecurringId;
-    }
-
-    private List<RecurringReservation> loadPendingForTutor(final User tutorUser,
-                                                           final LocalDate firstClassOnOrBefore) {
-        final List<RecurringReservation> pending = new ArrayList<>();
-        int page = 1;
-        PageDTO<RecurringReservation> result;
-        do {
-            result = recurringReservationDao.findActiveByUser(
-                    tutorUser, CalendarRole.TUTOR, ReservationState.PENDING,
-                    firstClassOnOrBefore, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
-            pending.addAll(result.getItems());
-            page++;
-        } while (result.isHasNext() && page <= MAX_SCAN_PAGES);
-        return pending;
-    }
-
-    private List<Reservation> loadActiveSinglesBetween(final Tutor tutor, final OffsetDateTime from,
-                                                       final OffsetDateTime to) {
-        final List<Reservation> singles = new ArrayList<>();
-        int page = 1;
-        PageDTO<Reservation> result;
-        do {
-            result = reservationService.findActiveByTutorBetween(
-                    tutor, from, to, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
-            singles.addAll(result.getItems());
-            page++;
-        } while (result.isHasNext() && page <= MAX_SCAN_PAGES);
-        return singles;
-    }
-
-    private List<Reservation> findConflicts(final RecurringReservation r, final List<Reservation> candidateSingles) {
-        final WeeklyTimeRange recurringRange = r.toWeeklyTimeRange();
-        return candidateSingles.stream()
-                .filter(res -> {
-                    final LocalDate date = res.getTimeStart().atZoneSameInstant(ZoneOffset.UTC).toLocalDate();
-                    if (date.isBefore(r.getFirstClassDate()) || !recurringRange.fallsOn(date)) {
-                        return false;
-                    }
-                    final OffsetDateTime start = recurringRange.startOn(date, ZoneOffset.UTC);
-                    final OffsetDateTime end = recurringRange.endOn(date, ZoneOffset.UTC);
-                    return res.getTimeStart().isBefore(end) && res.getTimeEnd().isAfter(start);
-                })
-                .collect(Collectors.toList());
+        return reservationService.findPendingRecurringConflicts(tutorUser, until);
     }
 
     @Transactional(readOnly = true)
     @Override
     public List<Reservation> getConflictingSingleReservations(final RecurringReservation r) {
-        final OffsetDateTime from = r.getFirstClassDate().atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
-        final List<Reservation> conflicts = new ArrayList<>();
-        int page = 1;
-        PageDTO<Reservation> active;
-        do {
-            active = reservationService.findActiveByTutorFrom(
-                    r.getTutor(), from, page, CalendarMonthDTO.CALENDAR_PAGE_SIZE);
-            conflicts.addAll(findConflicts(r, active.getItems()));
-            page++;
-        } while (active.isHasNext() && page <= MAX_SCAN_PAGES);
-        return conflicts;
+        return reservationService.findConflictingWithSeries(r);
     }
 
     @Override

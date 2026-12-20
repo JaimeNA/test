@@ -9,7 +9,9 @@ public enum TutorSortField {
 
     NEWEST(SortDirection.DESC),
     PRICE(SortDirection.ASC),
-    NAME(SortDirection.ASC);
+    NAME(SortDirection.ASC),
+    /** How many of the student's preferences the tutor meets (see TutorPreferencesDTO). */
+    AFFINITY(SortDirection.DESC);
 
     private final SortDirection defaultDirection;
 

@@ -15,6 +15,11 @@ public class ReviewReportSummaryDTO {
         this.lastReportedAt = lastReportedAt;
     }
 
+    /** Constructor used by JPQL constructor expressions where {@code COUNT(DISTINCT ...)} returns {@code Long}. */
+    public ReviewReportSummaryDTO(final long reviewId, final long reporterCount, final OffsetDateTime lastReportedAt) {
+        this(reviewId, Math.toIntExact(reporterCount), lastReportedAt);
+    }
+
     public long getReviewId() { return reviewId; }
     public int getReporterCount() { return reporterCount; }
     public OffsetDateTime getLastReportedAt() { return lastReportedAt; }
