@@ -1,0 +1,27 @@
+package ar.edu.itba.paw.webapp.representation;
+
+/**
+ * The media type of each representation, versioned: a resource declares it in
+ * {@code @Produces}/{@code @Consumes}, and another shape of the same resource
+ * (a summary for a listing) is another media type asked with {@code Accept}
+ * on the same URI, never another endpoint.
+ */
+public final class ApiMediaTypes {
+
+    /** A tutor's full profile: its page, and what a tutor edits. */
+    public static final String TUTOR = "application/vnd.parla.tutor.v1+json";
+
+    /** A tutor as a listing shows it: the search, favorites and the assistant. */
+    public static final String TUTOR_SUMMARY = "application/vnd.parla.tutor-summary.v1+json";
+
+    /** A block of a tutor's agenda on a concrete day, free or taken: what a student books. */
+    public static final String SLOT = "application/vnd.parla.slot.v1+json";
+
+    /** Every error of the API (RFC 7807). */
+    public static final String PROBLEM = "application/problem+json";
+    /** A JSON merge patch (RFC 7396): the fields it carries replace the resource's. */
+    public static final String MERGE_PATCH = "application/merge-patch+json";
+
+    private ApiMediaTypes() {
+    }
+}

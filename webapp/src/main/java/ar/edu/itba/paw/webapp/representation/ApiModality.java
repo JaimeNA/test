@@ -1,5 +1,9 @@
 package ar.edu.itba.paw.webapp.representation;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.stream.Collectors;
+
 import ar.edu.itba.paw.model.Modality;
 
 /**
@@ -28,5 +32,10 @@ public enum ApiModality {
             }
         }
         throw new IllegalArgumentException("Unmapped modality: " + modality);
+    }
+
+    /** The API names of these modalities, in the API's order. */
+    public static List<ApiModality> listOf(final Collection<Modality> modalities) {
+        return modalities.stream().map(ApiModality::of).sorted().collect(Collectors.toList());
     }
 }

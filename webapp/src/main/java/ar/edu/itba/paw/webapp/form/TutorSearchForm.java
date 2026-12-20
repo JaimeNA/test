@@ -17,6 +17,7 @@ import javax.ws.rs.QueryParam;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Modality;
 import ar.edu.itba.paw.model.ProficiencyLevel;
+import ar.edu.itba.paw.model.SortDirection;
 import ar.edu.itba.paw.model.TimeBand;
 import ar.edu.itba.paw.model.TutorCategory;
 import ar.edu.itba.paw.model.TutorSortField;
@@ -35,8 +36,13 @@ import ar.edu.itba.paw.webapp.representation.Weekdays;
  */
 public class TutorSearchForm {
 
-    /** Sorting names the field, as {@code sort=-lastReportedAt} does elsewhere in the API. */
-    private static final String SORT_FIELDS = "newest|price|name|affinity";
+    /**
+     * Sorting names the field, as {@code sort=-lastReportedAt} does elsewhere in
+     * the API. Each field has its natural order (newest first, cheapest first,
+     * A to Z, most affine first) and a leading {@code -} reverses it.
+     */
+    private static final String SORT_FIELDS = "-?(newest|price|name|affinity)";
+    private static final String REVERSE_PREFIX = "-";
     /** No tutor's hourly rate can exceed this (see the tutor form's hourlyRate). */
     private static final int PRICE_INTEGER_DIGITS = 8;
     private static final int PRICE_FRACTION_DIGITS = 2;
@@ -124,7 +130,23 @@ public class TutorSearchForm {
     }
 
     public TutorSortField getSortField() {
-        return sort == null ? TutorSortField.NEWEST : TutorSortField.valueOf(sort.toUpperCase(Locale.ROOT));
+        if (sort == null) {
+            return TutorSortField.NEWEST;
+        }
+        final String field = isReversed() ? sort.substring(REVERSE_PREFIX.length()) : sort;
+        return TutorSortField.valueOf(field.toUpperCase(Locale.ROOT));
+    }
+
+    public SortDirection getSortDirection() {
+        final SortDirection natural = getSortField().getDefaultDirection();
+        if (!isReversed()) {
+            return natural;
+        }
+        return natural == SortDirection.ASC ? SortDirection.DESC : SortDirection.ASC;
+    }
+
+    private boolean isReversed() {
+        return sort != null && sort.startsWith(REVERSE_PREFIX);
     }
 
     public int getPage() {
@@ -135,8 +157,17 @@ public class TutorSearchForm {
         return pageSize == null ? PageDTO.DEFAULT_PAGE_SIZE : pageSize;
     }
 
+    /** Read by the access rule: only that user may ask for their favorites. */
+    public Long getFavoritedBy() {
+        return favoritedBy;
+    }
+
+    /** Read by the access rule: only that user may ask for their suggestions. */
+    public Long getSuggestedFor() {
+        return suggestedFor;
+    }
+
     public TutorSearchCriteriaDTO toCriteria() {
-        final TutorSortField sortField = getSortField();
         return TutorSearchCriteriaDTO.builder()
                 .query(getQ())
                 .language(language)
@@ -151,8 +182,8 @@ public class TutorSearchForm {
                 .suggestedForUserId(suggestedFor)
                 .excludeUserId(excludeUser)
                 .preferences(toPreferences())
-                .sortField(sortField)
-                .sortDirection(sortField.getDefaultDirection())
+                .sortField(getSortField())
+                .sortDirection(getSortDirection())
                 .page(getPage())
                 .pageSize(getPageSize())
                 .build();

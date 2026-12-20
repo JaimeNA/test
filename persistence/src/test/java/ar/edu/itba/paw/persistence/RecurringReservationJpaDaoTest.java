@@ -784,4 +784,23 @@ class RecurringReservationJpaDaoTest {
         assertEquals(tutorId, result.getItems().get(0).getTutor().getId());
         assertEquals(studentId, result.getItems().get(0).getStudent().getUserId());
     }
+
+    @Test
+    void confirmSyncsTheManagedRecurringReservationWithTheConfirmedRow() {
+        // Arrange
+        final long id = insertRecurringReservation(
+                tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+        final RecurringReservation managed = em.find(RecurringReservation.class, id);
+
+        // Act
+        final int updated = recurringReservationDao.confirm(managed);
+
+        // Assert
+        assertEquals(1, updated);
+        assertEquals(ReservationState.CONFIRMED, managed.getState());
+        em.flush();
+        final String state = jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT state FROM recurring_reservations WHERE recurring_reservation_id = ?", String.class, id);
+        assertEquals(CONFIRMED, state);
+    }
 }

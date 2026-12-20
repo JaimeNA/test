@@ -2,16 +2,19 @@ package ar.edu.itba.paw.services;
 
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,6 +31,8 @@ import ar.edu.itba.paw.model.dto.CalendarMonthDTO;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.SlotDTO;
+import ar.edu.itba.paw.model.dto.ReservationUpdateDTO;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationRejection;
@@ -37,17 +42,18 @@ import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.WeeklyGrid;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
+import ar.edu.itba.paw.model.exceptions.InvalidReservationTransitionException;
 import ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
 import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
 import ar.edu.itba.paw.model.exceptions.ReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException;
+import ar.edu.itba.paw.model.exceptions.ReservationTooLongException;
 import ar.edu.itba.paw.model.exceptions.ReservationTooManyPendingRequestsException;
 import ar.edu.itba.paw.model.exceptions.ReservationRejectedException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
 import ar.edu.itba.paw.model.exceptions.TutorLanguageNotOfferedException;
-import ar.edu.itba.paw.model.exceptions.TutorNotFoundException;
 import ar.edu.itba.paw.persistence.ReservationDao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -187,7 +193,7 @@ class ReservationServiceImplTest {
 	}
 
     private Reservation book(final OffsetDateTime start, final OffsetDateTime end) {
-		when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+		when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(tutor());
 		lenient().when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(TUTOR_AVAILABILITY);
         return reservationService.createReservation(TUTOR_ID, student(), Language.EN, start, end);
     }
@@ -401,7 +407,7 @@ class ReservationServiceImplTest {
     void aTutorCannotBookAClassWithThemselves() {
         // Arrange
         givenBookingsPersist();
-		when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+		when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(tutor());
 
         // Act
         final ReservationRejectedException rejected = assertThrows(
@@ -411,22 +417,6 @@ class ReservationServiceImplTest {
 
         // Assert
         assertEquals(ReservationRejection.SELF_BOOKING, rejected.getRejection());
-    }
-
-    @Test
-    void aPausedTutorCannotBeBooked() {
-        // Arrange
-        givenBookingsPersist();
-        final Tutor paused = tutor(false);
-		when(tutorService.getPublishedById(paused.getId())).thenReturn(paused);
-
-        // Act
-        final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
-                () -> reservationService.createReservation(paused.getId(), student(), Language.EN,
-                        NEAR_MONDAY_MORNING, NEAR_MONDAY_MORNING.plusHours(1)));
-
-        // Assert
-        assertEquals(TUTOR_ID, thrown.getTutorId());
     }
 
     @Test
@@ -449,7 +439,7 @@ class ReservationServiceImplTest {
     void aLanguageTheTutorDoesNotTeachIsRefused() {
         // Arrange
         givenBookingsPersist();
-		when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(tutor());
+		when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(tutor());
 
         // Act
         final ReservationRejectedException rejected = assertThrows(
@@ -600,7 +590,7 @@ class ReservationServiceImplTest {
                 .build();
         final OffsetDateTime startAt = ZonedDateTime.of(tooSoonMonday, LocalTime.of(9, 0), TUTOR_ZONE).toOffsetDateTime();
 
-		when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(customTutor);
+		when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(customTutor);
 		lenient().when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(
 				Collections.singletonList(new WeeklyTimeRange(MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0))));
 
@@ -615,20 +605,112 @@ class ReservationServiceImplTest {
         assertEquals(TUTOR_ID, rejected.getTutorId());
     }
 
+    private static final List<WeeklyTimeRange> MONDAY_AGENDA_UNTIL_ONE_O_CLOCK = Collections.singletonList(
+            new WeeklyTimeRange(MONDAY, LocalTime.of(9, 0), LocalTime.of(13, 0)));
+
+    /** A tutor whose window is wide enough for NEAR_MONDAY; its agenda is MONDAY_AGENDA_UNTIL_ONE_O_CLOCK. */
+    private static Tutor tutorWithAWideBookingWindow() {
+        return Tutor.builder(TUTOR_ID)
+                .published(true)
+                .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, AppLocale.ES, TUTOR_ZONE,
+                        OffsetDateTime.now(), true))
+                .languages(Collections.singletonList(new TutorLanguage(
+                        1L, Tutor.builder(TUTOR_ID).published(true).build(), Language.EN, ProficiencyLevel.A1,
+                        ProficiencyLevel.C2, new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY)))
+                .minAdvanceDays(1)
+                .maxAdvanceDays(60)
+                .build();
+    }
+
+    @Test
+    void aSpanLongerThanTheMaximumDurationIsRefused() {
+        // Arrange
+        when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(tutorWithAWideBookingWindow());
+        when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(MONDAY_AGENDA_UNTIL_ONE_O_CLOCK);
+
+        // Act
+        final ReservationRejectedException rejected = assertThrows(
+                ReservationTooLongException.class,
+                () -> reservationService.createReservation(TUTOR_ID, student(), Language.EN,
+                        NEAR_MONDAY_MORNING, NEAR_MONDAY_MORNING.plusHours(3).plusMinutes(30)));
+
+        // Assert
+        assertEquals(ReservationRejection.MAX_DURATION_EXCEEDED, rejected.getRejection());
+        assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    @Test
+    void aSpanOfExactlyTheMaximumDurationIsAccepted() {
+        // Arrange
+        givenBookingsPersist();
+        when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(tutorWithAWideBookingWindow());
+        when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(MONDAY_AGENDA_UNTIL_ONE_O_CLOCK);
+        when(reservationDao.hasOverlappingReservation(any(Tutor.class), any(), any())).thenReturn(false);
+
+        // Act
+        final Reservation reservation = reservationService.createReservation(TUTOR_ID, student(), Language.EN,
+                NEAR_MONDAY_MORNING, NEAR_MONDAY_MORNING.plusHours(Reservation.MAX_DURATION_HOURS));
+
+        // Assert
+        assertEquals(RESERVATION_ID, reservation.getReservationId());
+    }
+
+    /**
+     * The window is read on the tutor's clock: the same instant written with an offset on the
+     * other side of the date line falls on another calendar day, and must not change the verdict.
+     */
+    @Test
+    void theBookingWindowIsReadOnTheTutorsClockNotTheRequestsOffset() {
+        // Arrange
+        final ZoneId tutorZone = ZoneId.of("Etc/GMT+12");
+        final ZoneId kiritimati = ZoneId.of("Pacific/Kiritimati");
+        final Tutor tutor = Tutor.builder(TUTOR_ID)
+                .published(true)
+                .user(new User(TUTOR_ID, TUTOR_EMAIL, null, "Bruno Díaz", null, AppLocale.ES, tutorZone,
+                        OffsetDateTime.now(), true))
+                .languages(Collections.singletonList(new TutorLanguage(
+                        1L, Tutor.builder(TUTOR_ID).published(true).build(), Language.EN, ProficiencyLevel.A1,
+                        ProficiencyLevel.C2, new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY)))
+                .minAdvanceDays(1)
+                .maxAdvanceDays(1)
+                .build();
+        final LocalDate tomorrowForTutor = LocalDate.now(tutorZone).plusDays(1);
+        final OffsetDateTime start = ZonedDateTime.of(tomorrowForTutor, LocalTime.of(10, 0), tutorZone)
+                .withZoneSameInstant(kiritimati).toOffsetDateTime();
+        givenBookingsPersist();
+        when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(tutor);
+        when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(Arrays.asList(
+                new WeeklyTimeRange((short) 0, LocalTime.of(9, 0), LocalTime.of(12, 0)),
+                new WeeklyTimeRange((short) 1, LocalTime.of(9, 0), LocalTime.of(12, 0)),
+                new WeeklyTimeRange((short) 2, LocalTime.of(9, 0), LocalTime.of(12, 0)),
+                new WeeklyTimeRange((short) 3, LocalTime.of(9, 0), LocalTime.of(12, 0)),
+                new WeeklyTimeRange((short) 4, LocalTime.of(9, 0), LocalTime.of(12, 0)),
+                new WeeklyTimeRange((short) 5, LocalTime.of(9, 0), LocalTime.of(12, 0)),
+                new WeeklyTimeRange((short) 6, LocalTime.of(9, 0), LocalTime.of(12, 0))));
+        when(reservationDao.hasOverlappingReservation(any(Tutor.class), any(), any())).thenReturn(false);
+
+        // Act
+        final Reservation reservation = reservationService.createReservation(TUTOR_ID, student(), Language.EN,
+                start, start.plusHours(1));
+
+        // Assert
+        assertEquals(RESERVATION_ID, reservation.getReservationId());
+    }
+
     private static Reservation reservation(final OffsetDateTime start, final OffsetDateTime end) {
         return new Reservation(1L, tutor(), student(), Language.EN, start, end, ReservationState.PENDING,
                 new BigDecimal("8000"), TutorLanguage.DEFAULT_CURRENCY, OffsetDateTime.now());
     }
 
     @Test
-    void cancelByTutorThrowsWhenTheClassAlreadyEnded() {
+    void cancelByTheTutorThrowsWhenTheClassAlreadyEnded() {
         // Arrange
         final Reservation past = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.CONFIRMED);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(past));
 
         // Act
         final ReservationAlreadyPastException thrown = assertThrows(ReservationAlreadyPastException.class,
-                () -> reservationService.cancelByTutor(RESERVATION_ID));
+                () -> reservationService.cancel(RESERVATION_ID, tutor().getUser()));
 
         // Assert
         assertEquals(RESERVATION_ID, thrown.getReservationId());
@@ -640,13 +722,13 @@ class ReservationServiceImplTest {
      * their list, whether or not its scheduled time has already passed.
      */
     @Test
-    void cancelByTutorSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed() {
+    void cancelByTheTutorSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed() {
         // Arrange
         final Reservation pastPending = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.PENDING);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pastPending));
 
         // Act
-        final Reservation cancelled = reservationService.cancelByTutor(RESERVATION_ID);
+        final Reservation cancelled = reservationService.cancel(RESERVATION_ID, tutor().getUser());
 
         // Assert
         assertEquals(RESERVATION_ID, cancelled.getReservationId());
@@ -680,46 +762,58 @@ class ReservationServiceImplTest {
     }
 
     @Test
-    void cancelByStudentThrowsWhenTheClassAlreadyEnded() {
+    void cancelByTheStudentThrowsWhenTheClassAlreadyEnded() {
         // Arrange
         final Reservation past = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.CONFIRMED);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(past));
 
         // Act
         final ReservationAlreadyPastException thrown = assertThrows(ReservationAlreadyPastException.class,
-                () -> reservationService.cancelByStudent(RESERVATION_ID));
+                () -> reservationService.cancel(RESERVATION_ID, student()));
 
         // Assert
         assertEquals(RESERVATION_ID, thrown.getReservationId());
     }
 
     /**
-     * Same reasoning as cancelByTutorSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed:
-     * classesList.tag shows the student's own cancel action on a PENDING row
-     * too (it only gates on time, not on state), so this guard has to be
-     * scoped the same way on the student's side.
+     * Same reasoning as cancelByTheTutorSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed:
+     * the student's own cancel action is offered on a PENDING row too (it only gates on time,
+     * not on state), so this guard has to be scoped the same way on the student's side.
      */
     @Test
-    void cancelByStudentSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed() {
+    void cancelByTheStudentSucceedsForAPendingRequestEvenIfItsTimeAlreadyPassed() {
         // Arrange
         final Reservation pastPending = reservationEnding(OffsetDateTime.now().minusMinutes(1), ReservationState.PENDING);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pastPending));
 
         // Act
-        final Reservation cancelled = reservationService.cancelByStudent(RESERVATION_ID);
+        final Reservation cancelled = reservationService.cancel(RESERVATION_ID, student());
 
         // Assert
         assertEquals(RESERVATION_ID, cancelled.getReservationId());
     }
 
     @Test
-    void cancelByTutorSucceedsForAConfirmedClassThatHasNotHappenedYet() {
+    void cancelByTheTutorSucceedsForAConfirmedClassThatHasNotHappenedYet() {
         // Arrange
         final Reservation future = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.CONFIRMED);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(future));
 
         // Act
-        final Reservation cancelled = reservationService.cancelByTutor(RESERVATION_ID);
+        final Reservation cancelled = reservationService.cancel(RESERVATION_ID, tutor().getUser());
+
+        // Assert
+        assertEquals(RESERVATION_ID, cancelled.getReservationId());
+    }
+
+    @Test
+    void cancelByTheStudentOfAConfirmedFutureClassSucceeds() {
+        // Arrange
+        final Reservation future = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.CONFIRMED);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(future));
+
+        // Act
+        final Reservation cancelled = reservationService.cancel(RESERVATION_ID, student());
 
         // Assert
         assertEquals(RESERVATION_ID, cancelled.getReservationId());
@@ -734,7 +828,7 @@ class ReservationServiceImplTest {
      * already gone.
      */
     @Test
-    void confirmReservationThrowsWhenTheRowIsNoLongerPendingAtConfirmTime() {
+    void updateThrowsWhenTheRowIsNoLongerPendingAtConfirmTime() {
         // Arrange
         final Reservation pending = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.PENDING);
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pending));
@@ -742,22 +836,211 @@ class ReservationServiceImplTest {
 
         // Act
         final ReservationNotFoundException thrown = assertThrows(ReservationNotFoundException.class,
-                () -> reservationService.confirmReservation(RESERVATION_ID));
+                () -> reservationService.update(RESERVATION_ID, ReservationUpdateDTO.of(ReservationState.CONFIRMED, false, null)));
 
         // Assert
         assertEquals(RESERVATION_ID, thrown.getReservationId());
     }
 
     @Test
-    void updateClassInfoThrowsWhenTheReservationDoesNotExist() {
+    void updateThrowsWhenTheReservationDoesNotExist() {
         // Arrange
         when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.empty());
 
         // Act
         final ReservationNotFoundException thrown = assertThrows(ReservationNotFoundException.class,
-                () -> reservationService.updateClassInfo(RESERVATION_ID, "https://meet.google.com/xyz-abcd-efg"));
+                () -> reservationService.update(RESERVATION_ID,
+                        ReservationUpdateDTO.of(null, true, "https://meet.google.com/xyz-abcd-efg")));
 
         // Assert
         assertEquals(RESERVATION_ID, thrown.getReservationId());
+    }
+
+    /**
+     * The first Monday of the default booking window (tomorrow to 30 days ahead), on the tutor's
+     * clock: it is always inside the first seven days of the window, and so is the next one inside
+     * the window.
+     */
+    private static final LocalDate SLOTS_MONDAY = LocalDate.now(TUTOR_ZONE).plusDays(1)
+            .with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
+
+    /** Monday 09:00 on the tutor's clock: block 18 of the grid's first row. */
+    private static final int NINE_O_CLOCK_BLOCK = 18;
+
+    private static OffsetDateTime onSlotsMonday(final int weeksLater, final int hour, final int minute) {
+        return ZonedDateTime.of(SLOTS_MONDAY.plusWeeks(weeksLater), LocalTime.of(hour, minute), TUTOR_ZONE)
+                .toOffsetDateTime();
+    }
+
+    /** The agenda (Monday 09:00-10:00 and 14:00-15:00) with nothing booked unless the test says so. */
+    private void givenAgendaWithoutClasses() {
+        when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(TUTOR_AVAILABILITY);
+        lenient().when(reservationDao.findActiveByTutorBetween(any(Tutor.class), any(), any()))
+                .thenReturn(Collections.emptyList());
+        lenient().when(recurringReservationService.getEffectiveRecurringBookedGrid(any(Tutor.class), any(), any()))
+                .thenReturn(new WeeklyGrid(TUTOR_ZONE, SLOTS_MONDAY));
+    }
+
+    private static List<Instant> startsOf(final List<SlotDTO> slots) {
+        return slots.stream().map(slot -> slot.getStart().toInstant()).collect(Collectors.toList());
+    }
+
+    private static List<Instant> instants(final OffsetDateTime... starts) {
+        return Arrays.stream(starts).map(OffsetDateTime::toInstant).collect(Collectors.toList());
+    }
+
+    /** Every 30' block of the agenda that day, in order, and all of them free. */
+    @Test
+    void theSlotsAreTheAgendasBlocksInOrder() {
+        // Arrange
+        givenAgendaWithoutClasses();
+
+        // Act
+        final List<SlotDTO> slots = reservationService.getSlots(tutor(), onSlotsMonday(0, 0, 0), onSlotsMonday(0, 23, 0));
+
+        // Assert
+        assertEquals(instants(onSlotsMonday(0, 9, 0), onSlotsMonday(0, 9, 30),
+                onSlotsMonday(0, 14, 0), onSlotsMonday(0, 14, 30)), startsOf(slots));
+        assertTrue(slots.stream().allMatch(SlotDTO::isAvailable));
+        assertEquals(onSlotsMonday(0, 9, 30).toInstant(), slots.get(0).getEnd().toInstant());
+    }
+
+    /**
+     * Seven days from a Monday at 09:30 end the next Monday at 09:30: that is an eighth date, and its
+     * 09:00 block is in the range. The 09:00 block of the first Monday is not.
+     */
+    @Test
+    void aRangeStartingMidDayReachesTheBlocksOfItsEighthDate() {
+        // Arrange
+        givenAgendaWithoutClasses();
+
+        // Act
+        final List<SlotDTO> slots = reservationService.getSlots(tutor(), onSlotsMonday(0, 9, 30), null);
+
+        // Assert
+        assertEquals(instants(onSlotsMonday(0, 9, 30), onSlotsMonday(0, 14, 0), onSlotsMonday(0, 14, 30),
+                onSlotsMonday(1, 9, 0)), startsOf(slots));
+    }
+
+    /** Without a range, the first seven days of the booking window: only one Monday fits. */
+    @Test
+    void withoutARangeTheSlotsAreTheFirstWeekOfTheBookingWindow() {
+        // Arrange
+        givenAgendaWithoutClasses();
+
+        // Act
+        final List<SlotDTO> slots = reservationService.getSlots(tutor(), null, null);
+
+        // Assert
+        assertEquals(instants(onSlotsMonday(0, 9, 0), onSlotsMonday(0, 9, 30),
+                onSlotsMonday(0, 14, 0), onSlotsMonday(0, 14, 30)), startsOf(slots));
+    }
+
+    /** The agenda goes on after the window closes (30 days ahead), but nothing there is offered. */
+    @Test
+    void nothingBeyondTheBookingWindowIsOffered() {
+        // Arrange
+        when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(TUTOR_AVAILABILITY);
+        final OffsetDateTime from = onSlotsMonday(10, 0, 0);
+
+        // Act
+        final List<SlotDTO> slots = reservationService.getSlots(tutor(), from, from.plusDays(1));
+
+        // Assert
+        assertTrue(slots.isEmpty());
+    }
+
+    @Test
+    void aBlockTakenByAClassIsOfferedAsUnavailable() {
+        // Arrange
+        givenAgendaWithoutClasses();
+        when(reservationDao.findActiveByTutorBetween(any(Tutor.class), any(), any()))
+                .thenReturn(List.of(reservation(onSlotsMonday(0, 9, 0), onSlotsMonday(0, 9, 30))));
+
+        // Act
+        final List<SlotDTO> slots = reservationService.getSlots(tutor(), onSlotsMonday(0, 0, 0), onSlotsMonday(0, 23, 0));
+
+        // Assert
+        assertEquals(List.of(false, true, true, true),
+                slots.stream().map(SlotDTO::isAvailable).collect(Collectors.toList()));
+    }
+
+    @Test
+    void aBlockTakenByAWeeklyClassIsOfferedAsUnavailable() {
+        // Arrange
+        givenAgendaWithoutClasses();
+        final WeeklyGrid recurring = new WeeklyGrid(TUTOR_ZONE, SLOTS_MONDAY);
+        recurring.getCells()[MONDAY][NINE_O_CLOCK_BLOCK] = true;
+        when(recurringReservationService.getEffectiveRecurringBookedGrid(any(Tutor.class), any(), any()))
+                .thenReturn(recurring);
+
+        // Act
+        final List<SlotDTO> slots = reservationService.getSlots(tutor(), onSlotsMonday(0, 0, 0), onSlotsMonday(0, 23, 0));
+
+        // Assert
+        assertEquals(List.of(false, true, true, true),
+                slots.stream().map(SlotDTO::isAvailable).collect(Collectors.toList()));
+    }
+
+    @Test
+    void updateReturnsTheStoredReservationAfterConfirming() {
+        // Arrange
+        final OffsetDateTime timeEnd = OffsetDateTime.now().plusHours(2);
+        final Reservation pending = reservationEnding(timeEnd, ReservationState.PENDING);
+        final Reservation confirmed = reservationEnding(timeEnd, ReservationState.CONFIRMED);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pending), Optional.of(confirmed));
+        when(reservationDao.confirm(pending)).thenReturn(1);
+
+        // Act
+        final Reservation result = reservationService.update(RESERVATION_ID,
+                ReservationUpdateDTO.of(ReservationState.CONFIRMED, false, null));
+
+        // Assert
+        assertEquals(RESERVATION_ID, result.getReservationId());
+        assertEquals(ReservationState.CONFIRMED, result.getState());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ReservationState.class, names = "CONFIRMED", mode = EnumSource.Mode.EXCLUDE)
+    void updateToAnyStatusOtherThanConfirmedIsRefused(final ReservationState target) {
+        // Arrange
+        final Reservation pending = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.PENDING);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(pending));
+
+        // Act
+        final InvalidReservationTransitionException thrown = assertThrows(InvalidReservationTransitionException.class,
+                () -> reservationService.update(RESERVATION_ID, ReservationUpdateDTO.of(target, false, null)));
+
+        // Assert
+        assertEquals(target, thrown.getTarget());
+        assertEquals(RESERVATION_ID, thrown.getId());
+    }
+
+    @Test
+    void updateConfirmingAPendingReservationThatAlreadyStartedIsRefused() {
+        // Arrange
+        final Reservation started = reservationEnding(OffsetDateTime.now().plusMinutes(59), ReservationState.PENDING);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(started));
+
+        // Act
+        final ReservationAlreadyPastException thrown = assertThrows(ReservationAlreadyPastException.class,
+                () -> reservationService.update(RESERVATION_ID, ReservationUpdateDTO.of(ReservationState.CONFIRMED, false, null)));
+
+        // Assert
+        assertEquals(RESERVATION_ID, thrown.getReservationId());
+    }
+
+    @Test
+    void updateConfirmingAnAlreadyConfirmedReservationIsANoOp() {
+        // Arrange
+        final Reservation confirmed = reservationEnding(OffsetDateTime.now().minusMinutes(30), ReservationState.CONFIRMED);
+        when(reservationDao.findById(RESERVATION_ID)).thenReturn(Optional.of(confirmed));
+
+        // Act
+        final Reservation result = reservationService.update(RESERVATION_ID,
+                ReservationUpdateDTO.of(ReservationState.CONFIRMED, false, null));
+
+        // Assert
+        assertEquals(RESERVATION_ID, result.getReservationId());
     }
 }

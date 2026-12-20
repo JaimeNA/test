@@ -12,6 +12,8 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.SlotDTO;
+import ar.edu.itba.paw.model.dto.ReservationUpdateDTO;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.Tutor;
@@ -33,6 +35,9 @@ public interface ReservationService {
      * declined (see {@link #createReservation}).
      */
     int MAX_PENDING_PER_STUDENT_TUTOR = 3;
+
+    /** The longest range {@link #getSlots} answers, so one request cannot ask for a whole year. */
+    int MAX_SLOT_RANGE_DAYS = Tutor.DAYS_PER_WEEK;
 
     /** How often the expiration sweep runs: every hour. */
     long EXPIRE_PENDING_SWEEP_FIXED_RATE_MS = 60 * 60 * 1000L;
@@ -90,6 +95,15 @@ public interface ReservationService {
      */
     BookingCalendarDTO getBookingCalendar(Tutor tutor, ZoneId zone, LocalDate requestedWeek);
 
+    /**
+     * The blocks of the tutor's agenda that start in {@code [from, to)} and fall inside their
+     * booking window, oldest first, each telling whether it can still be booked: what
+     * {@link #createReservation} accepts is a run of available blocks. The window is read on the
+     * tutor's clock, as the booking check reads it. Without {@code from} the range starts where
+     * the window does; without {@code to} it lasts {@link #MAX_SLOT_RANGE_DAYS} days.
+     */
+    List<SlotDTO> getSlots(Tutor tutor, OffsetDateTime from, OffsetDateTime to);
+
     PageDTO<Reservation> getByStudent(User student, int page, int pageSize);
 
     /** The reservations booked with the tutor behind {@code tutorUser}; empty for a user who is not a tutor. */
@@ -136,12 +150,13 @@ public interface ReservationService {
     Map<Long, List<Reservation>> findPendingRecurringConflicts(User tutorUser, OffsetDateTime until);
 
     /**
-     * Cancels (deletes) a reservation on behalf of the tutor, pending or
-     * confirmed. Notifies the student by email.
+     * Cancels (deletes) a reservation on behalf of {@code actor}: the student cancelling it, or the tutor
+     * declining it (pending) or cancelling it (confirmed). The other party is notified by email.
      *
-     * @throws ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException if the class already happened.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationNotFoundException if it does not exist.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException if a confirmed class already happened.
      */
-    Reservation cancelByTutor(long reservationId);
+    Reservation cancel(long reservationId, User actor);
 
     /**
      * Cancels (deletes) all these reservations on behalf of the tutor, as one operation: the rows go in
@@ -152,27 +167,18 @@ public interface ReservationService {
     List<Reservation> cancelAllByTutor(List<Reservation> reservations);
 
     /**
-     * Cancels (deletes) a reservation on behalf of the student, pending or
-     * confirmed. Notifies the tutor by email.
+     * Applies the requested changes to a reservation atomically: confirming it
+     * (which notifies the student by email, with the tutor's contact details,
+     * only the first time) and/or editing the tutor's class information.
      *
-     * @throws ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException if the class already happened.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationNotFoundException if it does not exist, or is no
+     *         longer pending when it gets confirmed (cancelled or expired meanwhile).
+     * @throws ar.edu.itba.paw.model.exceptions.InvalidReservationTransitionException if the requested status
+     *         is anything other than CONFIRMED.
+     * @throws ar.edu.itba.paw.model.exceptions.ReservationAlreadyPastException if a pending reservation that
+     *         already started is asked to be confirmed.
      */
-    Reservation cancelByStudent(long reservationId);
-
-    /**
-     * Confirms a pending reservation. Notifies the student by email, with the
-     * tutor's contact details, only the first time it is confirmed.
-     *
-     * @throws ar.edu.itba.paw.model.exceptions.ReservationNotFoundException if the reservation is no longer
-     *         pending (it was cancelled or expired meanwhile).
-     */
-    Reservation confirmReservation(long reservationId);
-
-    /**
-     * Updates the tutor-editable class information (address or meeting link)
-     * of a reservation.
-     */
-    Reservation updateClassInfo(long reservationId, String classInfo);
+    Reservation update(long reservationId, ReservationUpdateDTO changes);
 
     /** Whether the student has at least one CONFIRMED, already-ended class with this tutor. */
     boolean hasCompletedClassWith(long studentId, long tutorId);

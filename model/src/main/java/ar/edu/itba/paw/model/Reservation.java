@@ -28,10 +28,18 @@ public class Reservation {
     /** How long an unanswered PENDING request may sit before it is auto-expired. */
     public static final int PENDING_EXPIRATION_HOURS = 48;
 
+    /** The longest a single reservation may last. */
+    public static final int MAX_DURATION_HOURS = 3;
+
     /** Maximum character length for the tutor-editable class information (address or meeting link). */
     public static final int CLASS_INFO_MAX_LENGTH = 200;
 
     private static final long MINUTES_PER_HOUR = 60;
+
+    /** True when a span lasts longer than {@link #MAX_DURATION_HOURS}. */
+    public static boolean exceedsMaxDuration(final OffsetDateTime start, final OffsetDateTime end) {
+        return Duration.between(start, end).compareTo(Duration.ofHours(MAX_DURATION_HOURS)) > 0;
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -28,6 +28,7 @@ import org.springframework.security.web.authentication.www.BasicAuthenticationFi
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 
+import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.webapp.auth.ApiAuthenticationEntryPoint;
 import ar.edu.itba.paw.webapp.auth.ApiAccessDeniedHandler;
 import ar.edu.itba.paw.webapp.auth.PawUserDetailsService;
@@ -122,10 +123,11 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter {
                 .antMatchers(HttpMethod.GET, API_ROOT).permitAll()
                 // EXAMPLES: replace with one explicit rule per endpoint and verb of your contract.
                 .antMatchers(HttpMethod.POST, "/api/users").permitAll()
-                // Any logged-in account, including unverified ones, may read its own user.
-                // Ownership (self or admin) is enforced by @PreAuthorize on UserController.getById.
-                .antMatchers(HttpMethod.GET, "/api/users/*").authenticated()
-                .antMatchers(HttpMethod.GET, "/api/tutors", "/api/tutors/*").authenticated()
+                .antMatchers(HttpMethod.GET, "/api/tutors", "/api/tutors/*", "/api/tutors/*/slots").permitAll()
+                // A verified user's own profile; ownership is the resource's @PreAuthorize.
+                .antMatchers(HttpMethod.PUT, "/api/tutors/*").hasRole(Role.STUDENT.name())
+                .antMatchers(HttpMethod.PATCH, "/api/tutors/*").hasRole(Role.STUDENT.name())
+                .antMatchers(HttpMethod.DELETE, "/api/tutors/*").hasRole(Role.ADMIN.name())
                 // The default is closed: whatever no rule covers (including a trailing slash) is rejected.
                 .antMatchers(API_PATTERN).denyAll()
             // Enable CORS

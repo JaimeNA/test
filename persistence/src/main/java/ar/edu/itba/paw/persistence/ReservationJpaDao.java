@@ -36,7 +36,7 @@ import ar.edu.itba.paw.model.dto.PageDTO;
 
 /**
  * Persistence implementation for {@link Reservation} and {@link ClassRecord}.
- * Listings, counts, writes and pessimistic booking locks use pure JPQL; only
+ * Listings, counts and writes use pure JPQL; only
  * the recurring-vs-single UTC overlap checks use native SQL so date/time
  * arithmetic stays portable across PostgreSQL and HSQLDB ({@code sql.syntax_pgs=true}).
  */
@@ -207,13 +207,20 @@ public class ReservationJpaDao implements ReservationDao {
         // Bulk UPDATE, not em.find + save: the WHERE clause re-checks the
         // state itself, which a load-then-save cannot do atomically against
         // a concurrent cancel or the stale-PENDING sweep.
-        return em.createQuery(
+        final int updated = em.createQuery(
                 "UPDATE Reservation r SET r.state = :confirmed "
                 + "WHERE r.reservationId = :reservationId AND r.state = :pending")
                 .setParameter("confirmed", ReservationState.CONFIRMED)
                 .setParameter("pending", ReservationState.PENDING)
                 .setParameter("reservationId", reservation.getReservationId())
                 .executeUpdate();
+        // A bulk UPDATE bypasses the persistence context: without a refresh
+        // the managed instance keeps PENDING, and the next dirty flush of
+        // it (e.g. a class info change) writes PENDING back over the row.
+        if (updated == 1 && em.contains(reservation)) {
+            em.refresh(reservation);
+        }
+        return updated;
     }
 
     @Override
@@ -463,16 +470,6 @@ public class ReservationJpaDao implements ReservationDao {
     }
 
     @Override
-    public void lockForBooking(final Tutor tutor) {
-        // Tolerates an unknown tutor (no row to lock, no error): the service
-        // still throws TutorNotFoundException from its own lookup right after.
-        em.createQuery("SELECT t.id FROM Tutor t WHERE t.id = :tutorId", Long.class)
-                .setParameter("tutorId", tutor.getId())
-                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
-                .getResultList();
-    }
-
-    @Override
     public boolean hasOverlappingReservation(final Tutor tutor, final OffsetDateTime timeStart,
                                              final OffsetDateTime timeEnd) {
         final long count = em.createQuery(
@@ -497,7 +494,7 @@ public class ReservationJpaDao implements ReservationDao {
     public List<Reservation> findStalePending(final OffsetDateTime cutoff) {
         // 1: the ids, locked and without joins. A FOR UPDATE over a JOIN FETCH
         // would also lock tutor_profiles and users, in the opposite order to
-        // createReservation / lockForBooking, and block unrelated profile writes.
+        // the booking lock (TutorDao.findByIdForUpdate), and block unrelated profile writes.
         final List<Long> ids = em.createQuery(
                 "SELECT r.reservationId FROM Reservation r WHERE r.state = :pending AND r.createdAt < :cutoff "
                 + "ORDER BY r.reservationId", Long.class)

@@ -26,5 +26,8 @@ public enum ReservationRejection {
     BOOKING_WINDOW_EXCEEDED,
 
     /** The student already has as many unanswered PENDING requests with this tutor as allowed. */
-    TOO_MANY_PENDING_REQUESTS
+    TOO_MANY_PENDING_REQUESTS,
+
+    /** The span lasts longer than {@code Reservation.MAX_DURATION_HOURS}. */
+    MAX_DURATION_EXCEEDED
 }

@@ -24,6 +24,10 @@ public class PawPermissionEvaluator implements PermissionEvaluator {
     private static final String RESERVATION = "reservation";
     private static final String RECURRING_RESERVATION = "recurringReservation";
     private static final String NOTIFICATION = "notification";
+    private static final String USER = "user";
+    private static final String TUTOR_PROFILE = "tutorProfile";
+    private static final String AS_SELF = "self";
+    private static final String AS_OWNER = "owner";
     private static final String AS_RECIPIENT = "recipient";
     private static final String AS_STUDENT = "student";
     private static final String AS_TUTOR = "tutor";
@@ -63,6 +67,11 @@ public class PawPermissionEvaluator implements PermissionEvaluator {
                 return hasReservationPermission(id, principalId, String.valueOf(permission));
             case RECURRING_RESERVATION:
                 return hasRecurringReservationPermission(id, principalId, String.valueOf(permission));
+            case USER:
+                return AS_SELF.equals(String.valueOf(permission)) && id == principalId;
+            case TUTOR_PROFILE:
+                // A tutor profile's id is its user's id.
+                return AS_OWNER.equals(String.valueOf(permission)) && id == principalId;
             case NOTIFICATION:
                 return AS_RECIPIENT.equals(String.valueOf(permission))
                         && notificationService.getById(id).getRecipient().getUserId() == principalId;

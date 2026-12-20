@@ -20,7 +20,7 @@ public class ApiAccessDeniedHandler implements AccessDeniedHandler {
                        AccessDeniedException accessDeniedException) throws IOException {
 
         // TODO: Complete
-        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         response.setContentType(MediaType.APPLICATION_JSON);
         response.getWriter().write(String.format("{\n \"message\": \"%s\"\n}", accessDeniedException.getMessage()));
     }
