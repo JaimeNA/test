@@ -108,6 +108,14 @@ public class User {
     @OneToMany(mappedBy = "student", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     private List<StudentLanguage> languages = new ArrayList<>();
 
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "favorite_tutors",
+            joinColumns = @JoinColumn(name = "student_id"),
+            inverseJoinColumns = @JoinColumn(name = "tutor_id")
+    )
+    private Set<Tutor> favoriteTutors = new HashSet<>();
+
     protected User() {
         // For Hibernate.
     }
@@ -255,6 +263,14 @@ public class User {
         for (final StudentLanguage language : newLanguages) {
             this.languages.add(new StudentLanguage(this, language.getLanguage(), language.getLevel(), language.getGoal()));
         }
+    }
+
+    public void addFavoriteTutor(final Tutor tutor) {
+        this.favoriteTutors.add(tutor);
+    }
+
+    public void removeFavoriteTutor(final Tutor tutor) {
+        this.favoriteTutors.remove(tutor);
     }
 
     // The changes below are for UserDao only: on a managed instance Hibernate

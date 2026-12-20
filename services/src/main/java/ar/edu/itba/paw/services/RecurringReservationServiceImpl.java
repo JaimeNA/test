@@ -145,15 +145,15 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     }
 
     /** The weekly slot has to be inside the agenda the tutor published, read on the tutor's wall clock. */
-    private static void requireWithinAvailability(final Tutor tutor, final OffsetDateTime timeStart,
-                                                  final OffsetDateTime timeEnd) {
+    private void requireWithinAvailability(final Tutor tutor, final OffsetDateTime timeStart,
+                                           final OffsetDateTime timeEnd) {
         final ZonedDateTime startInTutorZone = timeStart.atZoneSameInstant(tutor.getTimezone());
         final ZonedDateTime endInTutorZone = timeEnd.atZoneSameInstant(tutor.getTimezone());
         final short weekdayTutor = (short) (startInTutorZone.getDayOfWeek().getValue() - 1);
         final LocalTime slotStartTutor = startInTutorZone.toLocalTime();
         final LocalTime slotEndTutor = WeeklyTimeRange.endTimeOf(startInTutorZone, endInTutorZone);
 
-        final boolean covered = tutor.getAvailability().stream().anyMatch(rule ->
+        final boolean covered = tutorService.getCurrentAvailability(tutor.getId()).stream().anyMatch(rule ->
                 rule.getWeekday() == weekdayTutor &&
                 !slotStartTutor.isBefore(rule.getTimeStart()) &&
                 !slotEndTutor.isAfter(rule.getTimeEnd()));

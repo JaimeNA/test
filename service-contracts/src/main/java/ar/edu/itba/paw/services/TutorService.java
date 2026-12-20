@@ -1,6 +1,8 @@
 package ar.edu.itba.paw.services;
 
 
+import java.util.List;
+
 import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
@@ -10,6 +12,7 @@ import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.User;
+import ar.edu.itba.paw.model.WeeklyTimeRange;
 
 public interface TutorService {
 
@@ -83,7 +86,7 @@ public interface TutorService {
     PageDTO<TutorMatchDTO> search(TutorSearchCriteriaDTO criteria);
 
     /**
-     * The published profile with that id, with its languages and availability.
+     * The published profile with that id, with its user and languages.
      *
      * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
      *                                                                 if there is
@@ -95,13 +98,16 @@ public interface TutorService {
 
     /**
      * The profile with that id whether it is published or paused, with its
-     * languages, availability and rating: for what keeps working while the
-     * publication is paused (editing it, the classes already requested).
+     * languages: for what keeps working while the publication is paused
+     * (editing it, the classes already requested).
      *
      * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
      *         if there is no tutor profile with that id.
      */
     Tutor getById(long tutorId);
+
+    /** The tutor's active weekly availability slots as of today, ordered by weekday and start time. */
+    List<WeeklyTimeRange> getCurrentAvailability(long tutorId);
 
     /**
      * The profile as the viewer may see it: a published one to anyone, a

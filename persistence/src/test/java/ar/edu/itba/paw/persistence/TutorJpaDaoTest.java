@@ -73,6 +73,8 @@ class TutorJpaDaoTest {
     private static final String BRUNO_EMAIL = "bruno@example.com";
     private static final short MONDAY = 0;
     private static final short TUESDAY = 1;
+    private static final short WEDNESDAY = 2;
+    private static final short FRIDAY = 4;
     private static final OffsetDateTime JANUARY = OffsetDateTime.of(2026, 1, 1, 10, 0, 0, 0, ZoneOffset.UTC);
     private static final OffsetDateTime FEBRUARY = OffsetDateTime.of(2026, 2, 1, 10, 0, 0, 0, ZoneOffset.UTC);
     private static final OffsetDateTime MARCH = OffsetDateTime.of(2026, 3, 1, 10, 0, 0, 0, ZoneOffset.UTC);
@@ -1106,12 +1108,11 @@ class TutorJpaDaoTest {
     // ---- findPublishedById -----------------------------------------------
 
     @Test
-    void findPublishedByIdLoadsUserLanguagesAndAvailability() {
+    void findPublishedByIdLoadsUserAndLanguages() {
         // Arrange
         final long carla = insertUser(CARLA_EMAIL, "Carla Diaz");
         insertProfile(carla, null, "Clases de conversacion", true, Modality.PRESENCIAL, PALERMO.getId(), JANUARY);
         insertLanguage(carla, "en", "B1", "C2", "9000");
-        insertAvailability(carla, MONDAY, "08:00:00", "11:00:00");
 
         // Act
         final Optional<Tutor> found = tutorDao.findPublishedById(carla);
@@ -1125,9 +1126,6 @@ class TutorJpaDaoTest {
         assertEquals("Palermo", tutor.getNeighborhood().getName());
         assertEquals(1, tutor.getLanguages().size());
         assertEquals(Language.EN, tutor.getLanguages().get(0).getLanguage());
-        assertEquals(Collections.singletonList(
-                new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(11, 0))),
-                tutor.getAvailability());
     }
 
     /**
@@ -1169,10 +1167,9 @@ class TutorJpaDaoTest {
     // ---- findById / updatePublished: pausing a publication ----------------
 
     @Test
-    void findByIdReturnsAPausedProfileWithItsLanguagesAndAvailability() {
+    void findByIdReturnsAPausedProfileWithItsLanguages() {
         // Arrange
         final long paused = tutorWith(CARLA_EMAIL, "Carla Diaz", false, Modality.VIRTUAL, "en");
-        insertAvailability(paused, MONDAY, "08:00:00", "11:00:00");
 
         // Act
         final Optional<Tutor> found = tutorDao.findById(paused);
@@ -1181,9 +1178,26 @@ class TutorJpaDaoTest {
         final Tutor tutor = found.orElseThrow(AssertionError::new);
         assertFalse(tutor.isPublished());
         assertEquals(Language.EN, tutor.getLanguages().get(0).getLanguage());
-        assertEquals(Collections.singletonList(
-                new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(11, 0))),
-                tutor.getAvailability());
+    }
+
+    @Test
+    void findCurrentAvailabilityReturnsActiveSlotsOrderedByWeekdayAndStart() {
+        // Arrange
+        final long carla = tutorWith(CARLA_EMAIL, "Carla Diaz", true, Modality.VIRTUAL, "en");
+        insertAvailability(carla, WEDNESDAY, "10:00:00", "12:00:00");
+        insertAvailability(carla, MONDAY, "14:00:00", "16:00:00");
+        insertAvailability(carla, MONDAY, "08:00:00", "11:00:00");
+        insertExpiredAvailability(carla, FRIDAY, "09:00:00", "12:00:00");
+
+        // Act
+        final List<WeeklyTimeRange> availability = tutorDao.findCurrentAvailability(carla);
+
+        // Assert
+        assertEquals(List.of(
+                new WeeklyTimeRange(MONDAY, LocalTime.of(8, 0), LocalTime.of(11, 0)),
+                new WeeklyTimeRange(MONDAY, LocalTime.of(14, 0), LocalTime.of(16, 0)),
+                new WeeklyTimeRange(WEDNESDAY, LocalTime.of(10, 0), LocalTime.of(12, 0))),
+                availability);
     }
 
     @Test

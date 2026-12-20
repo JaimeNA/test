@@ -72,12 +72,14 @@ public class TutorJpaDao implements TutorDao {
      */
     private static final String EXPIRE_AVAILABILITY =
             "UPDATE AvailabilityRule a SET a.validUntil = CURRENT_DATE "
-            + "WHERE a.tutorId = :tutorId AND a.validUntil IS NULL";
+            + "WHERE a.tutor.id = :tutorId AND a.validUntil IS NULL";
 
-    private static final String SELECT_AVAILABILITY =
-            "SELECT a.* FROM availability_rules a"
-            + " WHERE a.tutor_id = :tutorId AND" + CURRENT_AVAILABILITY
-            + " ORDER BY a.weekday, a.time_start";
+    private static final String CURRENT_AVAILABILITY_JPQL =
+            "SELECT a FROM AvailabilityRule a"
+            + " WHERE a.tutor.id = :tutorId"
+            + " AND a.validFrom <= CURRENT_DATE"
+            + " AND (a.validUntil IS NULL OR a.validUntil > CURRENT_DATE)"
+            + " ORDER BY a.weekday, a.timeStart";
 
     private static final String FROM_TUTOR_JOINS =
             " FROM tutor_profiles p"
@@ -120,8 +122,8 @@ public class TutorJpaDao implements TutorDao {
             + " WHERE t.id IN :ids";
 
     /** The certificates waiting for review: shared by the page of ids and the count. */
-    private static final String PENDING_CERTIFICATES =
-            " FROM tutor_languages WHERE certificate_id IS NOT NULL AND certificate_verified = FALSE";
+    private static final String PENDING_CERTIFICATES_JPQL =
+            " FROM TutorLanguage l WHERE l.certificateId IS NOT NULL AND l.certificateVerified = false";
 
     @PersistenceContext
     private EntityManager em;
@@ -162,8 +164,9 @@ public class TutorJpaDao implements TutorDao {
 
     @Override
     public void createAvailability(final long tutorId, final List<WeeklyTimeRange> ranges) {
+        final Tutor tutor = em.getReference(Tutor.class, tutorId);
         for (final WeeklyTimeRange range : ranges) {
-            em.persist(new AvailabilityRule(tutorId, range));
+            em.persist(new AvailabilityRule(tutor, range));
         }
     }
 
@@ -216,14 +219,11 @@ public class TutorJpaDao implements TutorDao {
         final int totalItems = countPendingCertificates();
 
         // 1 + 1 queries: the language ids of the page first...
-        final List<?> rows = em.createNativeQuery("SELECT tutor_language_id" + PENDING_CERTIFICATES
-                + " ORDER BY certificate_id, tutor_language_id")
+        final List<Long> ids = em.createQuery(
+                "SELECT l.id" + PENDING_CERTIFICATES_JPQL + " ORDER BY l.certificateId, l.id", Long.class)
                 .setFirstResult((page - 1) * pageSize)
                 .setMaxResults(pageSize)
                 .getResultList();
-        final List<Long> ids = rows.stream()
-                .map(id -> ((Number) id).longValue())
-                .collect(Collectors.toList());
         if (ids.isEmpty()) {
             return new PageDTO<>(Collections.emptyList(), page, pageSize, totalItems);
         }
@@ -250,8 +250,9 @@ public class TutorJpaDao implements TutorDao {
 
     @Override
     public int countPendingCertificates() {
-        return ((Number) em.createNativeQuery("SELECT COUNT(*)" + PENDING_CERTIFICATES)
-                .getSingleResult()).intValue();
+        return em.createQuery("SELECT COUNT(l)" + PENDING_CERTIFICATES_JPQL, Long.class)
+                .getSingleResult()
+                .intValue();
     }
 
     @Override
@@ -337,14 +338,12 @@ public class TutorJpaDao implements TutorDao {
 
     @Override
     public Optional<Tutor> findPublishedById(final long tutorId) {
-        return findProfile(tutorId)
-                .filter(Tutor::isPublished)
-                .map(this::withCurrentAvailability);
+        return findProfile(tutorId).filter(Tutor::isPublished);
     }
 
     @Override
     public Optional<Tutor> findById(final long tutorId) {
-        return findProfile(tutorId).map(this::withCurrentAvailability);
+        return findProfile(tutorId);
     }
 
     /** One row by its primary key: checking it is published needs no query of its own. */
@@ -352,57 +351,53 @@ public class TutorJpaDao implements TutorDao {
         return findByIdsInOrder(Collections.singletonList(tutorId)).stream().findFirst();
     }
 
-    private Tutor withCurrentAvailability(final Tutor tutor) {
-        return tutor.toBuilder().availability(currentAvailability(tutor.getId())).build();
-    }
-
-    /** On the managed instance: what the service holds is a detached copy (see findById). */
     @Override
     public void updatePublished(final Tutor tutor, final boolean published) {
-        managed(tutor.getId()).ifPresent(managed -> managed.changePublished(published));
+        if (em.contains(tutor)) {
+            tutor.changePublished(published);
+        } else {
+            managed(tutor.getId()).ifPresent(managed -> managed.changePublished(published));
+        }
     }
 
-    /** The tutor's weekly schedule as of today: the tutor page renders it. */
-    @SuppressWarnings("unchecked")
-    private List<WeeklyTimeRange> currentAvailability(final long tutorId) {
-        final List<AvailabilityRule> rules = em.createNativeQuery(SELECT_AVAILABILITY, AvailabilityRule.class)
+    /** The tutor's weekly schedule as of today: the tutor page and booking checks read it here. */
+    @Override
+    public List<WeeklyTimeRange> findCurrentAvailability(final long tutorId) {
+        final List<AvailabilityRule> rules = em.createQuery(CURRENT_AVAILABILITY_JPQL, AvailabilityRule.class)
                 .setParameter("tutorId", tutorId)
                 .getResultList();
         return rules.stream().map(AvailabilityRule::toRange).collect(Collectors.toList());
     }
 
-    /**
-     * The CAST and the FROM are for HSQLDB (tests), which cannot type a bare
-     * bound parameter in a SELECT list nor run a SELECT without FROM;
-     * Postgres accepts both forms.
-     */
     @Override
     public void addFavorite(final User student, final Tutor tutor) {
-        em.createNativeQuery("INSERT INTO favorite_tutors (student_id, tutor_id)"
-                + " SELECT CAST(:studentId AS BIGINT), CAST(:tutorId AS BIGINT) FROM (VALUES (0)) AS dummy (x)"
-                + " WHERE NOT EXISTS (SELECT 1 FROM favorite_tutors f"
-                + " WHERE f.student_id = :studentId AND f.tutor_id = :tutorId)")
-                .setParameter("studentId", student.getUserId())
-                .setParameter("tutorId", tutor.getId())
-                .executeUpdate();
+        final User managedStudent = em.find(User.class, student.getUserId());
+        if (managedStudent == null) {
+            return;
+        }
+        managedStudent.addFavoriteTutor(em.getReference(Tutor.class, tutor.getId()));
+        em.flush();
     }
 
     @Override
     public void removeFavorite(final User student, final Tutor tutor) {
-        em.createNativeQuery("DELETE FROM favorite_tutors WHERE student_id = :studentId AND tutor_id = :tutorId")
-                .setParameter("studentId", student.getUserId())
-                .setParameter("tutorId", tutor.getId())
-                .executeUpdate();
+        final User managedStudent = em.find(User.class, student.getUserId());
+        if (managedStudent == null) {
+            return;
+        }
+        managedStudent.removeFavoriteTutor(em.getReference(Tutor.class, tutor.getId()));
+        em.flush();
     }
 
     @Override
     public boolean isFavorite(final User student, final Tutor tutor) {
-        final Number count = (Number) em.createNativeQuery("SELECT COUNT(*) FROM favorite_tutors"
-                + " WHERE student_id = :studentId AND tutor_id = :tutorId")
+        final Long count = em.createQuery(
+                "SELECT COUNT(t) FROM User u JOIN u.favoriteTutors t"
+                        + " WHERE u.userId = :studentId AND t.id = :tutorId", Long.class)
                 .setParameter("studentId", student.getUserId())
                 .setParameter("tutorId", tutor.getId())
                 .getSingleResult();
-        return count.intValue() > 0;
+        return count > 0;
     }
 
     @Override

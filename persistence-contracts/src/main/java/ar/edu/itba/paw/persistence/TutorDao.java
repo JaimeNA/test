@@ -122,7 +122,7 @@ public interface TutorDao {
     /** How many tutors match the criteria, ignoring page and order. */
     int count(TutorSearchCriteriaDTO criteria);
 
-    /** The published profile with that id, with its user, languages, categories and availability. */
+    /** The published profile with that id, with its user and languages. */
     Optional<Tutor> findPublishedById(long tutorId);
 
     /**
@@ -130,6 +130,9 @@ public interface TutorDao {
      * {@link #findPublishedById}.
      */
     Optional<Tutor> findById(long tutorId);
+
+    /** The tutor's active weekly availability slots as of today, ordered by weekday and start time. */
+    List<WeeklyTimeRange> findCurrentAvailability(long tutorId);
 
     /** Pauses ({@code false}) or resumes ({@code true}) the tutor's publication. */
     void updatePublished(Tutor tutor, boolean published);

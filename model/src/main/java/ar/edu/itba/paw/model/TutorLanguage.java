@@ -8,9 +8,12 @@ import javax.persistence.Convert;
 import javax.persistence.Entity;
 import javax.persistence.EnumType;
 import javax.persistence.Enumerated;
+import javax.persistence.FetchType;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
+import javax.persistence.JoinColumn;
+import javax.persistence.ManyToOne;
 import javax.persistence.Table;
 
 import ar.edu.itba.paw.model.converter.LanguageCodeConverter;
@@ -32,8 +35,9 @@ public class TutorLanguage {
     @Column(name = "tutor_language_id")
     private long id;
 
-    @Column(name = "tutor_id", nullable = false)
-    private long tutorId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "tutor_id", nullable = false)
+    private Tutor tutor;
 
     @Convert(converter = LanguageCodeConverter.class)
     @Column(name = "language_code", length = 8, nullable = false)
@@ -65,11 +69,11 @@ public class TutorLanguage {
         // For Hibernate.
     }
 
-    public TutorLanguage(final long id, final long tutorId, final Language language,
+    public TutorLanguage(final long id, final Tutor tutor, final Language language,
                          final ProficiencyLevel minLevel, final ProficiencyLevel maxLevel,
                          final BigDecimal hourlyRate, final String currency) {
         this.id = id;
-        this.tutorId = tutorId;
+        this.tutor = tutor;
         this.language = language;
         this.minLevel = minLevel;
         this.maxLevel = maxLevel;
@@ -77,24 +81,25 @@ public class TutorLanguage {
         this.currency = currency;
     }
 
-    public TutorLanguage(final long id, final long tutorId, final Language language,
+    public TutorLanguage(final long id, final Tutor tutor, final Language language,
                          final ProficiencyLevel minLevel, final ProficiencyLevel maxLevel,
                          final BigDecimal hourlyRate, final String currency,
                          final Long certificateId, final boolean certificateVerified) {
-        this(id, tutorId, language, minLevel, maxLevel, hourlyRate, currency);
+        this(id, tutor, language, minLevel, maxLevel, hourlyRate, currency);
         this.certificateId = certificateId;
         this.certificateVerified = certificateVerified;
     }
 
     /** A language the tutor starts offering, before it is stored. */
-    TutorLanguage(final long tutorId, final LanguageOffer offer, final BigDecimal hourlyRate, final String currency) {
-        this.tutorId = tutorId;
+    TutorLanguage(final Tutor tutor, final LanguageOffer offer, final BigDecimal hourlyRate, final String currency) {
+        this.tutor = tutor;
         this.language = offer.getLanguage();
         update(offer, hourlyRate, currency);
     }
 
     public long getId() { return id; }
-    public long getTutorId() { return tutorId; }
+    public Tutor getTutor() { return tutor; }
+    public long getTutorId() { return tutor == null ? 0L : tutor.getId(); }
     public Language getLanguage() { return language; }
     public ProficiencyLevel getMinLevel() { return minLevel; }
     public ProficiencyLevel getMaxLevel() { return maxLevel; }
@@ -154,6 +159,6 @@ public class TutorLanguage {
 
     @Override
     public String toString() {
-        return "TutorLanguage{id=" + id + ", tutorId=" + tutorId + ", language=" + language + "}";
+        return "TutorLanguage{id=" + id + ", tutorId=" + getTutorId() + ", language=" + language + "}";
     }
 }

@@ -318,9 +318,10 @@ public class ReservationServiceImpl implements ReservationService {
         return false;
     }
 
-    private boolean isWeekBookable(final Tutor tutor, final ZoneId zone, final LocalDate weekMonday,
+    private boolean isWeekBookable(final Tutor tutor, final List<WeeklyTimeRange> currentAvailability,
+                                   final ZoneId zone, final LocalDate weekMonday,
                                    final LocalDate minBookingDate, final LocalDate maxBookingDate) {
-        final WeeklyGrid availability = tutor.agendaFor(zone, weekMonday, minBookingDate, maxBookingDate);
+        final WeeklyGrid availability = tutor.agendaFor(currentAvailability, zone, weekMonday, minBookingDate, maxBookingDate);
         if (!hasAnyAvailableSlot(availability)) {
             return false;
         }
@@ -336,12 +337,14 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional(readOnly = true)
     @Override
     public BookingCalendarDTO getBookingCalendar(final Tutor tutor, final ZoneId zone, final LocalDate requestedWeek) {
+        final List<WeeklyTimeRange> currentAvailability = tutorService.getCurrentAvailability(tutor.getId());
         final LocalDate today = LocalDate.now(zone);
         final LocalDate minBookingDate = today.plusDays(tutor.getMinAdvanceDays());
         final LocalDate maxBookingDate = today.plusDays(tutor.getMaxAdvanceDays());
         final LocalDate firstValidWeekMonday = mondayOf(minBookingDate);
         final LocalDate lastValidWeekMonday = mondayOf(maxBookingDate);
-        final Predicate<LocalDate> bookable = week -> isWeekBookable(tutor, zone, week, minBookingDate, maxBookingDate);
+        final Predicate<LocalDate> bookable = week ->
+                isWeekBookable(tutor, currentAvailability, zone, week, minBookingDate, maxBookingDate);
 
         final LocalDate selectedWeekMonday;
         if (requestedWeek != null) {
@@ -357,7 +360,8 @@ public class ReservationServiceImpl implements ReservationService {
         final LocalDate nextWeekMonday =
                 findBookableWeek(selectedWeekMonday.plusWeeks(1), 1, lastValidWeekMonday, bookable);
 
-        final WeeklyGrid availability = tutor.agendaFor(zone, selectedWeekMonday, minBookingDate, maxBookingDate);
+        final WeeklyGrid availability =
+                tutor.agendaFor(currentAvailability, zone, selectedWeekMonday, minBookingDate, maxBookingDate);
         final WeeklyGrid singleBooked = getBookedGrid(tutor, zone, selectedWeekMonday);
         final WeeklyGrid recurringBooked = recurringReservationService.getRecurringBookedGrid(tutor, zone, selectedWeekMonday);
         final WeeklyGrid effectiveRecurringBooked =
@@ -554,7 +558,7 @@ public class ReservationServiceImpl implements ReservationService {
      * when it is not aligned to the 30' grid, or when it leaves the day it starts
      * on; ending at midnight of the next day is the one exception.
      */
-    private static boolean coversSpan(final Tutor tutor, final OffsetDateTime start, final OffsetDateTime end) {
+    private boolean coversSpan(final Tutor tutor, final OffsetDateTime start, final OffsetDateTime end) {
         if (start == null || end == null || !end.isAfter(start)) {
             return false;
         }
@@ -572,7 +576,7 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         final int weekday = from.getDayOfWeek().getValue() - 1;
-        return tutor.getAvailability().stream().anyMatch(range ->
+        return tutorService.getCurrentAvailability(tutor.getId()).stream().anyMatch(range ->
                 range.getWeekday() == weekday
                         && WeeklyTimeRange.minutesOf(range.getTimeStart()) <= fromMinutes
                         && toMinutes <= WeeklyTimeRange.minutesOf(range.getTimeEnd()));
