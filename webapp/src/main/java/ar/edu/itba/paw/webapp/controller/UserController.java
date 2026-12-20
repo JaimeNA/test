@@ -21,6 +21,7 @@ import javax.ws.rs.core.Response.Status;
 import javax.ws.rs.core.SecurityContext;
 import javax.ws.rs.core.UriInfo;
  
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
  
@@ -35,8 +36,10 @@ public class UserController {
     @Autowired
     private UserService us;
  
+    // FIXME: If tutor data has a user, then we need the user to be public
     @GET
     @Path("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasPermission(#id, 'user', 'self')")
     public Response getById(@PathParam("id") final long id) {
         final Optional<User> user = us.findById(id);
         if (user.isPresent()) {

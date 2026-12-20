@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { InvalidCredentialsError } from '../api/client'
+import { InvalidCredentialsError } from '../api/Client'
 import { useAuth } from '../auth/AuthContext'
 import Footer from '../components/Footer'
 import Navbar from '../components/Navbar'

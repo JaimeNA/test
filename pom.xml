@@ -37,6 +37,7 @@
     <jersey.version>2.43</jersey.version>
     <frontend.plugin.version>1.12.1</frontend.plugin.version>
     <io.jwt.version>0.11.2</io.jwt.version>
+    <fasterxml.jackson.version>2.18.3</fasterxml.jackson.version>
   </properties>
 
   <dependencyManagement>
@@ -286,6 +287,12 @@
         <version>${io.jwt.version}</version>
         <scope>runtime</scope>
       </dependency>
+      <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-databind</artifactId>
+        <version>${fasterxml.jackson.version}</version>
+        <scope>runtime</scope>
+     </dependency>
 
       <!-- Project modules -->
       <dependency>

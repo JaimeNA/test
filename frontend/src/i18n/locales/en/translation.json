@@ -39,5 +39,25 @@
   "login.noAccount": "No account yet?",
   "login.registerLink": "Register",
   "login.required.email": "Enter your email.",
-  "login.required.password": "Enter your password."
+  "login.required.password": "Enter your password.",
+
+  "verify.pageTitle": "Verify your email · Parla",
+  "verify.eyebrow": "Account verification",
+  "verify.verifying.heading": "Verifying your email…",
+  "verify.verifying.text": "Hold on, this only takes a moment.",
+  "verify.success.heading": "Email verified",
+  "verify.success.text": "Your account is ready and you are now logged in.",
+  "verify.success.cta": "Continue",
+  "verify.invalid.heading": "This link is not valid",
+  "verify.invalid.text": "The code is wrong, has expired or was already used. Log in and we will send you a new email.",
+  "verify.invalid.cta": "Go to log in",
+  "verify.error.heading": "We could not verify your email",
+  "verify.error.text": "Something went wrong on our side. Please try again.",
+  "verify.error.cta": "Try again",
+  "pending.pageTitle": "Check your email · Parla",
+  "pending.eyebrow": "Almost there",
+  "pending.heading": "Verify your email",
+  "pending.text": "We sent you an email with a link to verify your account. Open it to start using Parla.",
+  "pending.resend": "Did not get it? Log in again and we will send you a new one.",
+  "pending.loginBtn": "Back to log in"
 }
