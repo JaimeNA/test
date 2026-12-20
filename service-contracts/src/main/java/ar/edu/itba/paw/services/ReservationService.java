@@ -12,6 +12,7 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.SlotDTO;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.Tutor;
@@ -33,6 +34,9 @@ public interface ReservationService {
      * declined (see {@link #createReservation}).
      */
     int MAX_PENDING_PER_STUDENT_TUTOR = 3;
+
+    /** The longest range {@link #getSlots} answers, so one request cannot ask for a whole year. */
+    int MAX_SLOT_RANGE_DAYS = Tutor.DAYS_PER_WEEK;
 
     /** How often the expiration sweep runs: every hour. */
     long EXPIRE_PENDING_SWEEP_FIXED_RATE_MS = 60 * 60 * 1000L;
@@ -89,6 +93,15 @@ public interface ReservationService {
      * to see, with its rating (see {@link TutorService#getVisibleById}).
      */
     BookingCalendarDTO getBookingCalendar(Tutor tutor, ZoneId zone, LocalDate requestedWeek);
+
+    /**
+     * The blocks of the tutor's agenda that start in {@code [from, to)} and fall inside their
+     * booking window, oldest first, each telling whether it can still be booked: what
+     * {@link #createReservation} accepts is a run of available blocks. The window is read on the
+     * tutor's clock, as the booking check reads it. Without {@code from} the range starts where
+     * the window does; without {@code to} it lasts {@link #MAX_SLOT_RANGE_DAYS} days.
+     */
+    List<SlotDTO> getSlots(Tutor tutor, OffsetDateTime from, OffsetDateTime to);
 
     PageDTO<Reservation> getByStudent(User student, int page, int pageSize);
 

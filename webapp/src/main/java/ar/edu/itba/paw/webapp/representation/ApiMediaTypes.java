@@ -14,6 +14,9 @@ public final class ApiMediaTypes {
     /** A tutor as a listing shows it: the search, favorites and the assistant. */
     public static final String TUTOR_SUMMARY = "application/vnd.parla.tutor-summary.v1+json";
 
+    /** A block of a tutor's agenda on a concrete day, free or taken: what a student books. */
+    public static final String SLOT = "application/vnd.parla.slot.v1+json";
+
     /** Every error of the API (RFC 7807). */
     public static final String PROBLEM = "application/problem+json";
     /** A JSON merge patch (RFC 7396): the fields it carries replace the resource's. */
