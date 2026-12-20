@@ -789,12 +789,19 @@ public class RecurringReservationServiceImplTest {
                 ZonedDateTime.of(firstClassDateUtc.plusWeeks(1), TIME_START_UTC, ZoneOffset.UTC).toOffsetDateTime(),
                 ZonedDateTime.of(firstClassDateUtc.plusWeeks(1), TIME_END_UTC, ZoneOffset.UTC).toOffsetDateTime(),
                 ReservationState.PENDING, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
-        when(recurringReservationDao.findById(100L)).thenReturn(Optional.of(confirmed));
+        when(recurringReservationDao.findById(100L))
+                .thenReturn(Optional.of(pending), Optional.of(confirmed));
+        when(reservationService.findActiveByTutorFrom(
+                any(Tutor.class), any(), eq(1), eq(CalendarMonthDTO.CALENDAR_PAGE_SIZE)))
+                .thenReturn(new PageDTO<>(List.of(first, second), 1, CalendarMonthDTO.CALENDAR_PAGE_SIZE, 2));
+        when(reservationService.cancelAllByTutor(List.of(first, second))).thenReturn(List.of(first, second));
+        when(recurringReservationDao.confirm(pending)).thenReturn(1);
 
         // Act
         final RecurringReservation result = recurringReservationService.update(100L, ReservationUpdateDTO.of(ReservationState.CONFIRMED, false, null));
 
         // Assert
+        assertEquals(100L, result.getRecurringReservationId());
         assertEquals(ReservationState.CONFIRMED, result.getState());
     }
 
