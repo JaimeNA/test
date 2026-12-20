@@ -37,6 +37,7 @@ import ar.edu.itba.paw.model.Neighborhood;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.ProficiencyLevel;
 import ar.edu.itba.paw.model.dto.RatingSummaryDTO;
+import ar.edu.itba.paw.model.dto.SavedDTO;
 import ar.edu.itba.paw.model.Role;
 import ar.edu.itba.paw.model.StudentLanguage;
 import ar.edu.itba.paw.model.Tutor;
@@ -48,7 +49,6 @@ import ar.edu.itba.paw.model.dto.TutorPreferencesDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.User;
-import ar.edu.itba.paw.model.exceptions.AlreadyTutorException;
 import ar.edu.itba.paw.model.exceptions.CertificateChangedException;
 import ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException;
 import ar.edu.itba.paw.model.exceptions.CertificateNotFoundException;
@@ -181,7 +181,7 @@ class TutorServiceImplTest {
     }
 
     @Test
-    void publishResolvesTheChosenNeighborhoodAndPassesItToTheDao() {
+    void saveCreatingResolvesTheChosenNeighborhoodAndPassesItToTheDao() {
         // Arrange
         final Tutor created = publishedTutor();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
@@ -190,20 +190,20 @@ class TutorServiceImplTest {
                 .thenReturn(created);
 
         // Act
-        final Tutor published = tutorService.publish(USER_ID, presencialPublication(PALERMO.getId()));
+        final Tutor published = tutorService.save(USER_ID, presencialPublication(PALERMO.getId())).getValue();
 
         // Assert
         assertEquals(created, published);
     }
 
     @Test
-    void publishThrowsWhenTheChosenNeighborhoodIsNotInTheCatalog() {
+    void saveCreatingThrowsWhenTheChosenNeighborhoodIsNotInTheCatalog() {
         // Arrange
         when(neighborhoodService.findById(UNKNOWN_NEIGHBORHOOD_ID)).thenReturn(Optional.empty());
 
         // Act
         final NeighborhoodNotFoundException thrown = assertThrows(NeighborhoodNotFoundException.class,
-                () -> tutorService.publish(USER_ID, presencialPublication(UNKNOWN_NEIGHBORHOOD_ID)));
+                () -> tutorService.save(USER_ID, presencialPublication(UNKNOWN_NEIGHBORHOOD_ID)));
 
         // Assert
         assertEquals(UNKNOWN_NEIGHBORHOOD_ID, thrown.getNeighborhoodId());
@@ -216,7 +216,7 @@ class TutorServiceImplTest {
      * on the exact photo: under STRICT_STUBS an unused stub fails the test.
      */
     @Test
-    void publishStoresTheUploadedPhotoOnTheAccountAndCreatesTheProfileForTheUpdatedUser() {
+    void saveCreatingStoresTheUploadedPhotoOnTheAccountAndCreatesTheProfileForTheUpdatedUser() {
         // Arrange
         final Tutor created = publishedTutor();
         final FileContentDTO photo = new FileContentDTO(new byte[] { 1, 2, 3 }, "image/png");
@@ -227,7 +227,7 @@ class TutorServiceImplTest {
                 .thenReturn(created);
 
         // Act
-        final Tutor published = tutorService.publish(USER_ID, publicationWithPhoto(photo));
+        final Tutor published = tutorService.save(USER_ID, publicationWithPhoto(photo)).getValue();
 
         // Assert
         assertEquals(created, published);
@@ -238,7 +238,7 @@ class TutorServiceImplTest {
      * would return null and fail below.
      */
     @Test
-    void publishLeavesTheAccountsPhotoAloneWhenNoneIsUploaded() {
+    void saveCreatingLeavesTheAccountsPhotoAloneWhenNoneIsUploaded() {
         // Arrange
         final Tutor created = publishedTutor();
         final User user = userWithPhoto();
@@ -247,7 +247,7 @@ class TutorServiceImplTest {
                 .thenReturn(created);
 
         // Act
-        final Tutor published = tutorService.publish(USER_ID, publication());
+        final Tutor published = tutorService.save(USER_ID, publication()).getValue();
 
         // Assert
         assertEquals(created, published);
@@ -258,7 +258,7 @@ class TutorServiceImplTest {
      * stubbed).
      */
     @Test
-    void publishIgnoresTheNeighborhoodForAVirtualOnlyTutor() {
+    void saveCreatingIgnoresTheNeighborhoodForAVirtualOnlyTutor() {
         // Arrange
         final Tutor created = publishedTutor();
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
@@ -266,62 +266,64 @@ class TutorServiceImplTest {
                 .thenReturn(created);
 
         // Act
-        final Tutor published = tutorService.publish(USER_ID,
-                basePublication().neighborhoodId(PALERMO.getId()).build());
+        final Tutor published = tutorService.save(USER_ID,
+                basePublication().neighborhoodId(PALERMO.getId()).build()).getValue();
 
         // Assert
         assertEquals(created, published);
     }
 
     @Test
-    void publishThrowsWhenTheUserDoesNotExist() {
+    void saveCreatingThrowsWhenTheUserDoesNotExist() {
         // Arrange
         when(userService.assignRole(USER_ID, Role.TUTOR)).thenThrow(new UserNotFoundException(USER_ID));
 
         // Act
         final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
-                () -> tutorService.publish(USER_ID, publication()));
+                () -> tutorService.save(USER_ID, publication()));
 
         // Assert
         assertEquals(USER_ID, thrown.getUserId().longValue());
     }
 
     /**
-     * Regression: tutor_profiles.tutor_id is the user's own id (no surrogate),
-     * so publishing twice used to reach the DAO and crash with a
-     * DuplicateKeyException instead of a domain error the webapp can map.
-     * userService is never stubbed: the AlreadyTutor check runs first, so no
-     * role is ever assigned.
+     * A new profile is a draft: createProfile is stubbed only for
+     * published = false, so creating it published would not get the profile back.
      */
     @Test
-    void publishThrowsWhenTheUserAlreadyHasATutorProfile() {
+    void saveCreatesADraftWhenTheUserHasNoProfile() {
         // Arrange
-        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(publishedTutor()));
+        final Tutor created = pausedTutor();
+        when(userService.assignRole(USER_ID, Role.TUTOR)).thenReturn(user());
+        when(tutorDao.createProfile(any(), any(), any(), eq(false), anyShort(), any(), any(), anyInt(), anyInt()))
+                .thenReturn(created);
 
         // Act
-        final AlreadyTutorException thrown = assertThrows(AlreadyTutorException.class,
-                () -> tutorService.publish(USER_ID, publication()));
+        final SavedDTO<Tutor> saved = tutorService.save(USER_ID, publication());
 
         // Assert
-        assertEquals(USER_ID, thrown.getUserId());
+        assertTrue(saved.isCreated());
+        assertEquals(created, saved.getValue());
     }
 
     /**
-     * Regression: the check only looked for a published profile, so a tutor
-     * who paused theirs could publish again and hit the primary key of
-     * tutor_profiles instead of the domain error.
+     * Regression of the old publish: tutor_profiles.tutor_id is the user's own
+     * id (no surrogate), so saving again must replace the profile, paused or
+     * not, instead of reaching the primary key. assignRole is not stubbed: a
+     * replaced profile grants no role.
      */
     @Test
-    void publishThrowsWhenTheUserHasAPausedTutorProfile() {
+    void saveReplacesThePausedProfileTheUserAlreadyHas() {
         // Arrange
-        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(pausedTutor()));
+        final Tutor paused = pausedTutor();
+        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(paused));
 
         // Act
-        final AlreadyTutorException thrown = assertThrows(AlreadyTutorException.class,
-                () -> tutorService.publish(USER_ID, publication()));
+        final SavedDTO<Tutor> saved = tutorService.save(USER_ID, publication());
 
         // Assert
-        assertEquals(USER_ID, thrown.getUserId());
+        assertFalse(saved.isCreated());
+        assertEquals(paused, saved.getValue());
     }
 
     /**
@@ -332,7 +334,7 @@ class TutorServiceImplTest {
      * check runs before assignRole, so no role is ever assigned.
      */
     @Test
-    void publishThrowsWhenALanguageIsRepeated() {
+    void saveCreatingThrowsWhenALanguageIsRepeated() {
         // Arrange
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.empty());
         final TutorPublicationDTO repeated = basePublication()
@@ -343,17 +345,17 @@ class TutorServiceImplTest {
 
         // Act
         final DuplicateTutorLanguageException thrown = assertThrows(DuplicateTutorLanguageException.class,
-                () -> tutorService.publish(USER_ID, repeated));
+                () -> tutorService.save(USER_ID, repeated));
 
         // Assert
         assertEquals(Language.EN, thrown.getLanguage());
     }
 
     /**
-     * publish's return value carries the account's full role set, TUTOR included.
+     * The created profile's user carries the account's full role set, TUTOR included.
      */
     @Test
-    void publishReturnsATutorWhoseUserHoldsTheTutorRole() {
+    void saveCreatingReturnsATutorWhoseUserHoldsTheTutorRole() {
         // Arrange
         final User withTutorRole = new User(USER_ID, EMAIL, null, NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE,
                 OffsetDateTime.now(), null, null, Set.of(Role.STUDENT, Role.TUTOR), true, NotificationPreferences.allEnabled());
@@ -363,7 +365,7 @@ class TutorServiceImplTest {
                 .thenReturn(created);
 
         // Act
-        final Tutor published = tutorService.publish(USER_ID, publication());
+        final Tutor published = tutorService.save(USER_ID, publication()).getValue();
 
         // Assert
         assertEquals(Set.of(Role.STUDENT, Role.TUTOR), published.getUser().getRoles());
@@ -671,13 +673,13 @@ class TutorServiceImplTest {
 
     /** Editing does not depend on being visible: a paused tutor still edits their profile. */
     @Test
-    void updateProfileUpdatesAPausedProfile() {
+    void saveReplacingUpdatesAPausedProfile() {
         // Arrange
         final Tutor paused = pausedTutor();
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(paused));
 
         // Act
-        final Tutor updated = tutorService.updateProfile(USER_ID, publication());
+        final Tutor updated = tutorService.save(USER_ID, publication()).getValue();
 
         // Assert
         assertEquals(paused, updated);
@@ -685,13 +687,13 @@ class TutorServiceImplTest {
     }
 
     @Test
-    void updateProfileReturnsTheReloadedProfile() {
+    void saveReplacingReturnsTheReloadedProfile() {
         // Arrange
         final Tutor existing = publishedTutor();
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(existing));
 
         // Act
-        final Tutor updated = tutorService.updateProfile(USER_ID, publication());
+        final Tutor updated = tutorService.save(USER_ID, publication()).getValue();
 
         // Assert
         assertEquals(existing, updated);
@@ -703,7 +705,7 @@ class TutorServiceImplTest {
      * STRICT_STUBS an unused stub fails the test.
      */
     @Test
-    void updateProfileStoresTheNewPhotoOnTheAccountWhenOneIsGiven() {
+    void saveReplacingStoresTheNewPhotoOnTheAccountWhenOneIsGiven() {
         // Arrange
         final Tutor existing = publishedTutor();
         final FileContentDTO photo = new FileContentDTO(new byte[] { 1, 2, 3 }, "image/png");
@@ -711,44 +713,31 @@ class TutorServiceImplTest {
         when(userService.updateProfilePhoto(USER_ID, photo)).thenReturn(userWithPhoto());
 
         // Act
-        final Tutor updated = tutorService.updateProfile(USER_ID, publicationWithPhoto(photo));
+        final Tutor updated = tutorService.save(USER_ID, publicationWithPhoto(photo)).getValue();
 
         // Assert
         assertEquals(existing, updated);
     }
 
     @Test
-    void updateProfileThrowsWhenThereIsNoProfileWithThatId() {
-        // Arrange
-        when(tutorDao.findById(USER_ID)).thenReturn(Optional.empty());
-
-        // Act
-        final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
-                () -> tutorService.updateProfile(USER_ID, publication()));
-
-        // Assert
-        assertEquals(USER_ID, thrown.getTutorId());
-    }
-
-    @Test
-    void updateProfileThrowsWhenTheChosenNeighborhoodIsNotInTheCatalog() {
+    void saveReplacingThrowsWhenTheChosenNeighborhoodIsNotInTheCatalog() {
         // Arrange
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(publishedTutor()));
         when(neighborhoodService.findById(UNKNOWN_NEIGHBORHOOD_ID)).thenReturn(Optional.empty());
 
         // Act
         final NeighborhoodNotFoundException thrown = assertThrows(NeighborhoodNotFoundException.class,
-                () -> tutorService.updateProfile(USER_ID, presencialPublication(UNKNOWN_NEIGHBORHOOD_ID)));
+                () -> tutorService.save(USER_ID, presencialPublication(UNKNOWN_NEIGHBORHOOD_ID)));
 
         // Assert
         assertEquals(UNKNOWN_NEIGHBORHOOD_ID, thrown.getNeighborhoodId());
     }
 
     /**
-     * Same regression as publishThrowsWhenALanguageIsRepeated, for the edit path.
+     * Same regression as saveCreatingThrowsWhenALanguageIsRepeated, for a replaced profile.
      */
     @Test
-    void updateProfileThrowsWhenALanguageIsRepeated() {
+    void saveReplacingThrowsWhenALanguageIsRepeated() {
         // Arrange
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(publishedTutor()));
         final TutorPublicationDTO repeated = basePublication()
@@ -759,7 +748,7 @@ class TutorServiceImplTest {
 
         // Act
         final DuplicateTutorLanguageException thrown = assertThrows(DuplicateTutorLanguageException.class,
-                () -> tutorService.updateProfile(USER_ID, repeated));
+                () -> tutorService.save(USER_ID, repeated));
 
         // Assert
         assertEquals(Language.EN, thrown.getLanguage());
@@ -775,7 +764,7 @@ class TutorServiceImplTest {
 
     @ParameterizedTest
     @ValueSource(ints = { 0, 1, TutorCategory.MAX_PER_TUTOR })
-    void publishAcceptsUpToTheMaximumNumberOfCategories(final int chosen) {
+    void saveCreatingAcceptsUpToTheMaximumNumberOfCategories(final int chosen) {
         // Arrange
         final Tutor created = publishedTutor();
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.empty());
@@ -785,7 +774,7 @@ class TutorServiceImplTest {
         final TutorPublicationDTO publication = basePublication().categories(firstCategories(chosen)).build();
 
         // Act
-        final Tutor published = tutorService.publish(USER_ID, publication);
+        final Tutor published = tutorService.save(USER_ID, publication).getValue();
 
         // Assert
         assertEquals(created, published);
@@ -793,14 +782,14 @@ class TutorServiceImplTest {
 
     @ParameterizedTest
     @ValueSource(ints = { TutorCategory.MAX_PER_TUTOR + 1, 15 })
-    void publishThrowsWhenMoreThanTheMaximumCategoriesAreChosen(final int chosen) {
+    void saveCreatingThrowsWhenMoreThanTheMaximumCategoriesAreChosen(final int chosen) {
         // Arrange
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.empty());
         final TutorPublicationDTO tooMany = basePublication().categories(firstCategories(chosen)).build();
 
         // Act
         final TooManyCategoriesException thrown = assertThrows(TooManyCategoriesException.class,
-                () -> tutorService.publish(USER_ID, tooMany));
+                () -> tutorService.save(USER_ID, tooMany));
 
         // Assert
         assertEquals(chosen, thrown.getChosen());
@@ -810,14 +799,14 @@ class TutorServiceImplTest {
     /** Same regression as publishThrowsWhenMoreThanTheMaximumCategoriesAreChosen, for the edit path. */
     @ParameterizedTest
     @ValueSource(ints = { TutorCategory.MAX_PER_TUTOR + 1, 15 })
-    void updateProfileThrowsWhenMoreThanTheMaximumCategoriesAreChosen(final int chosen) {
+    void saveReplacingThrowsWhenMoreThanTheMaximumCategoriesAreChosen(final int chosen) {
         // Arrange
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(publishedTutor()));
         final TutorPublicationDTO tooMany = basePublication().categories(firstCategories(chosen)).build();
 
         // Act
         final TooManyCategoriesException thrown = assertThrows(TooManyCategoriesException.class,
-                () -> tutorService.updateProfile(USER_ID, tooMany));
+                () -> tutorService.save(USER_ID, tooMany));
 
         // Assert
         assertEquals(chosen, thrown.getChosen());
@@ -827,7 +816,7 @@ class TutorServiceImplTest {
     // ---- certificates ---------------------------------------------------
 
     @Test
-    void publishThrowsWhenACertificateComesForALanguageThePublicationDoesNotOffer() {
+    void saveCreatingThrowsWhenACertificateComesForALanguageThePublicationDoesNotOffer() {
         // Arrange
         final TutorPublicationDTO publication = basePublication()
                 .certificates(Map.of(Language.FR, PDF))
@@ -835,7 +824,7 @@ class TutorServiceImplTest {
 
         // Act
         final CertificateLanguageNotOfferedException thrown = assertThrows(
-                CertificateLanguageNotOfferedException.class, () -> tutorService.publish(USER_ID, publication));
+                CertificateLanguageNotOfferedException.class, () -> tutorService.save(USER_ID, publication));
 
         // Assert
         assertEquals(Language.FR, thrown.getLanguage());
@@ -843,7 +832,7 @@ class TutorServiceImplTest {
 
     /** The tutor taught French before, but this publication drops it: no certificate can land on it. */
     @Test
-    void updateProfileThrowsWhenACertificateComesForALanguageThePublicationDoesNotOffer() {
+    void saveReplacingThrowsWhenACertificateComesForALanguageThePublicationDoesNotOffer() {
         // Arrange
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(tutorTeachingEnglish(null)));
         final TutorPublicationDTO publication = basePublication()
@@ -853,20 +842,20 @@ class TutorServiceImplTest {
         // Act
         final CertificateLanguageNotOfferedException thrown = assertThrows(
                 CertificateLanguageNotOfferedException.class,
-                () -> tutorService.updateProfile(USER_ID, publication));
+                () -> tutorService.save(USER_ID, publication));
 
         // Assert
         assertEquals(Language.FR, thrown.getLanguage());
     }
 
     @Test
-    void publishThrowsWhenMinAdvanceDaysIsLessThanOne() {
+    void saveCreatingThrowsWhenMinAdvanceDaysIsLessThanOne() {
         // Arrange
         final TutorPublicationDTO publication = basePublication().minAdvanceDays(0).build();
 
         // Act
         final InvalidAdvanceDaysException thrown = assertThrows(InvalidAdvanceDaysException.class,
-                () -> tutorService.publish(USER_ID, publication));
+                () -> tutorService.save(USER_ID, publication));
 
         // Assert
         assertEquals(0, thrown.getMinAdvanceDays());
@@ -874,13 +863,13 @@ class TutorServiceImplTest {
     }
 
     @Test
-    void publishThrowsWhenMinAdvanceDaysIsGreaterThanThirty() {
+    void saveCreatingThrowsWhenMinAdvanceDaysIsGreaterThanThirty() {
         // Arrange
         final TutorPublicationDTO publication = basePublication().minAdvanceDays(31).maxAdvanceDays(40).build();
 
         // Act
         final InvalidAdvanceDaysException thrown = assertThrows(InvalidAdvanceDaysException.class,
-                () -> tutorService.publish(USER_ID, publication));
+                () -> tutorService.save(USER_ID, publication));
 
         // Assert
         assertEquals(31, thrown.getMinAdvanceDays());
@@ -888,13 +877,13 @@ class TutorServiceImplTest {
     }
 
     @Test
-    void publishThrowsWhenMaxAdvanceDaysIsGreaterThanThreeHundredSixtyFive() {
+    void saveCreatingThrowsWhenMaxAdvanceDaysIsGreaterThanThreeHundredSixtyFive() {
         // Arrange
         final TutorPublicationDTO publication = basePublication().minAdvanceDays(1).maxAdvanceDays(366).build();
 
         // Act
         final InvalidAdvanceDaysException thrown = assertThrows(InvalidAdvanceDaysException.class,
-                () -> tutorService.publish(USER_ID, publication));
+                () -> tutorService.save(USER_ID, publication));
 
         // Assert
         assertEquals(1, thrown.getMinAdvanceDays());
@@ -902,13 +891,13 @@ class TutorServiceImplTest {
     }
 
     @Test
-    void publishThrowsWhenMinAdvanceDaysIsGreaterThanMaxAdvanceDays() {
+    void saveCreatingThrowsWhenMinAdvanceDaysIsGreaterThanMaxAdvanceDays() {
         // Arrange
         final TutorPublicationDTO publication = basePublication().minAdvanceDays(20).maxAdvanceDays(10).build();
 
         // Act
         final InvalidAdvanceDaysException thrown = assertThrows(InvalidAdvanceDaysException.class,
-                () -> tutorService.publish(USER_ID, publication));
+                () -> tutorService.save(USER_ID, publication));
 
         // Assert
         assertEquals(20, thrown.getMinAdvanceDays());
@@ -916,7 +905,7 @@ class TutorServiceImplTest {
     }
 
     @Test
-    void updateProfileThrowsWhenMinAdvanceDaysIsGreaterThanMaxAdvanceDays() {
+    void saveReplacingThrowsWhenMinAdvanceDaysIsGreaterThanMaxAdvanceDays() {
         // Arrange
         final Tutor current = publishedTutor();
         when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(current));
@@ -924,7 +913,7 @@ class TutorServiceImplTest {
 
         // Act
         final InvalidAdvanceDaysException thrown = assertThrows(InvalidAdvanceDaysException.class,
-                () -> tutorService.updateProfile(USER_ID, publication));
+                () -> tutorService.save(USER_ID, publication));
 
         // Assert
         assertEquals(25, thrown.getMinAdvanceDays());

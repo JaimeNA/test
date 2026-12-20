@@ -7,6 +7,7 @@ import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.dto.PendingCertificateDTO;
+import ar.edu.itba.paw.model.dto.SavedDTO;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorPublicationDTO;
@@ -17,63 +18,39 @@ import ar.edu.itba.paw.model.WeeklyTimeRange;
 public interface TutorService {
 
     /**
-     * Publishes a tutor profile for the authenticated user: grants
-     * ROLE_TUTOR, stores the photo if one came, and creates the profile with
-     * its languages (with the certificates that came) and weekly availability. All in a single transaction: the
-     * profile ends up complete, or not created at all.
+     * Creates or replaces the tutor profile of the user with that id (a
+     * profile's id is its user's id), in a single transaction.
+     * <p>
+     * Without a profile, it creates one as a draft (not published), with its
+     * languages, certificates and weekly availability, and grants the user
+     * ROLE_TUTOR. With one, published or paused, it replaces presentation,
+     * modalities, neighborhood, languages and prices, availability, photo and
+     * certificates, and keeps whether it is published. A new certificate
+     * replaces the stored one of its language, the removed ones and those of the
+     * languages no longer offered are deleted, and the others are kept. A
+     * photo, if one came, becomes the account's; without one the account keeps
+     * its own.
+     * </p>
+     * <p>
+     * Ownership (that the principal is that user) is not checked here: the
+     * security configuration already guarantees it.
+     * </p>
      *
+     * @return the profile, and whether it was created.
      * @throws ar.edu.itba.paw.model.exceptions.UserNotFoundException
-     *                                                                          if
-     *                                                                          there
-     *                                                                          is
-     *                                                                          no
-     *                                                                          user
-     *                                                                          with
-     *                                                                          that
-     *                                                                          id.
+     *         if there is no user with that id.
      * @throws ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException
-     *                                                                          if
-     *                                                                          the
-     *                                                                          tutor
-     *                                                                          is
-     *                                                                          in-person
-     *                                                                          and
-     *                                                                          the
-     *                                                                          chosen
-     *                                                                          neighborhood
-     *                                                                          is
-     *                                                                          not
-     *                                                                          in
-     *                                                                          the
-     *                                                                          catalog.
+     *         if the tutor is in-person and the chosen neighborhood is not in the catalog.
      * @throws ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException
-     *                                                                          if
-     *                                                                          the
-     *                                                                          same
-     *                                                                          language
-     *                                                                          appears
-     *                                                                          more
-     *                                                                          than
-     *                                                                          once
-     *                                                                          in
-     *                                                                          the
-     *                                                                          publication.
+     *         if the same language appears more than once.
      * @throws ar.edu.itba.paw.model.exceptions.TooManyCategoriesException
-     *                                                                          if
-     *                                                                          the
-     *                                                                          publication
-     *                                                                          chooses
-     *                                                                          more
-     *                                                                          categories
-     *                                                                          than
-     *                                                                          {@code
-     *                                                                          TutorCategory.MAX_PER_TUTOR}.
+     *         if it chooses more categories than {@code TutorCategory.MAX_PER_TUTOR}.
      * @throws ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException
-     *         if a certificate came for a language the publication does not offer.
+     *         if a certificate came for a language it does not offer.
      * @throws ar.edu.itba.paw.model.exceptions.InvalidAdvanceDaysException
      *         if minimum or maximum advance notice days are out of bounds or min > max.
      */
-    Tutor publish(long userId, TutorPublicationDTO publication);
+    SavedDTO<Tutor> save(long tutorId, TutorPublicationDTO publication);
 
     /**
      * Page of published tutors matching the criteria, with their rating.
@@ -138,75 +115,6 @@ public interface TutorService {
      *         if there is no tutor profile with that id.
      */
     void resumePublication(long tutorId);
-
-    /**
-     * Replaces presentation, modalities, neighborhood, languages+prices,
-     * availability, photo and certificates of a tutor profile (published or paused),
-     * in a single transaction. A new certificate replaces the stored one of its
-     * language, the removed ones and those of the languages no longer offered
-     * are deleted, and the others are kept. The photo: if {@code publication} does not carry a new
-     * one, the profile keeps the one it already had.
-     *
-     * <p>
-     * Ownership (that the principal owns {@code tutorId}) is not checked
-     * here: the security configuration already guarantees it (AGENTS.md,
-     * "the service does not re-check what the security configuration already
-     * guarantees").
-     * </p>
-     *
-     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
-     *                                                                          if
-     *                                                                          there
-     *                                                                          is
-     *                                                                          no
-     *                                                                          published
-     *                                                                          tutor
-     *                                                                          with
-     *                                                                          that
-     *                                                                          id.
-     * @throws ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException
-     *                                                                          if
-     *                                                                          the
-     *                                                                          tutor
-     *                                                                          is
-     *                                                                          in-person
-     *                                                                          and
-     *                                                                          the
-     *                                                                          chosen
-     *                                                                          neighborhood
-     *                                                                          is
-     *                                                                          not
-     *                                                                          in
-     *                                                                          the
-     *                                                                          catalog.
-     * @throws ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException
-     *                                                                          if
-     *                                                                          the
-     *                                                                          same
-     *                                                                          language
-     *                                                                          appears
-     *                                                                          more
-     *                                                                          than
-     *                                                                          once
-     *                                                                          in
-     *                                                                          the
-     *                                                                          publication.
-     * @throws ar.edu.itba.paw.model.exceptions.TooManyCategoriesException
-     *                                                                          if
-     *                                                                          the
-     *                                                                          publication
-     *                                                                          chooses
-     *                                                                          more
-     *                                                                          categories
-     *                                                                          than
-     *                                                                          {@code
-     *                                                                          TutorCategory.MAX_PER_TUTOR}.
-     * @throws ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException
-     *         if a certificate came for a language the publication does not offer.
-     * @throws ar.edu.itba.paw.model.exceptions.InvalidAdvanceDaysException
-     *         if minimum or maximum advance notice days are out of bounds or min > max.
-     */
-    Tutor updateProfile(long tutorId, TutorPublicationDTO publication);
 
     /**
      * The certificate the tutor uploaded for that language. Visible as the

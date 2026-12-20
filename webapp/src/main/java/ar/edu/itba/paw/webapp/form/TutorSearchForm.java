@@ -157,6 +157,16 @@ public class TutorSearchForm {
         return pageSize == null ? PageDTO.DEFAULT_PAGE_SIZE : pageSize;
     }
 
+    /** Read by the access rule: only that user may ask for their favorites. */
+    public Long getFavoritedBy() {
+        return favoritedBy;
+    }
+
+    /** Read by the access rule: only that user may ask for their suggestions. */
+    public Long getSuggestedFor() {
+        return suggestedFor;
+    }
+
     public TutorSearchCriteriaDTO toCriteria() {
         return TutorSearchCriteriaDTO.builder()
                 .query(getQ())
