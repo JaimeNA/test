@@ -110,17 +110,19 @@ public class RecurringReservationServiceImplTest {
     private Tutor mockTutor;
     private User mockStudent;
 
+    private static final List<WeeklyTimeRange> TUTOR_AVAILABILITY = Arrays.asList(
+            new WeeklyTimeRange((short) 1, LocalTime.of(9, 0), LocalTime.of(12, 0)),
+            new WeeklyTimeRange((short) 2, LocalTime.of(14, 0), LocalTime.of(18, 0)));
+
     @BeforeEach
     void setUp() {
+        final Tutor tutorRef = Tutor.builder(TUTOR_ID).published(true).build();
         mockTutor = Tutor.builder(TUTOR_ID)
                 .published(true)
                 .user(new User(TUTOR_ID, "tutor@test.com", "hash", "Tutor Test", null, AppLocale.ES, ZONE, OffsetDateTime.now(), true))
                 .languages(Collections.singletonList(new TutorLanguage(
-                        10L, TUTOR_ID, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
+                        10L, tutorRef, Language.EN, ProficiencyLevel.A1, ProficiencyLevel.C2,
                         new BigDecimal("5000"), "ARS")))
-                .availability(Arrays.asList(
-                        new WeeklyTimeRange((short) 1, LocalTime.of(9, 0), LocalTime.of(12, 0)),
-                        new WeeklyTimeRange((short) 2, LocalTime.of(14, 0), LocalTime.of(18, 0))))
                 .build();
 		mockStudent = new User(STUDENT_ID, STUDENT_EMAIL, null, STUDENT_NAME, null, AppLocale.ES, ZONE,
                 OffsetDateTime.now(), true);
@@ -131,6 +133,7 @@ public class RecurringReservationServiceImplTest {
         // Arrange
         when(recurringReservationDao.countPendingByTutorAndStudent(any(Tutor.class), any(User.class))).thenReturn(0);
         when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(mockTutor);
+        when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(TUTOR_AVAILABILITY);
         when(recurringReservationDao.hasOverlappingReservation(mockTutor, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC)).thenReturn(false);
 
         final LocalDate firstClassDate = LocalDate.now().plusDays(2);
@@ -155,6 +158,7 @@ public class RecurringReservationServiceImplTest {
         // Arrange: student in Madrid books slot that corresponds to Tuesday 10:00-11:00 in Buenos Aires
         when(recurringReservationDao.countPendingByTutorAndStudent(any(Tutor.class), any(User.class))).thenReturn(0);
         when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(mockTutor);
+        when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(TUTOR_AVAILABILITY);
         when(recurringReservationDao.hasOverlappingReservation(mockTutor, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC)).thenReturn(false);
 
         final LocalDate firstClassDate = LocalDate.now().plusDays(2);
@@ -195,7 +199,7 @@ public class RecurringReservationServiceImplTest {
     @Test
     void bookRecurringClassWithAPausedTutorThrowsNotFound() {
         // Arrange
-        final Tutor paused = mockTutor.toBuilder().published(false).build();
+        final Tutor paused = Tutor.builder(TUTOR_ID).published(false).user(mockTutor.getUser()).build();
         when(tutorService.getPublishedById(paused.getId())).thenReturn(paused);
 
         // Act
@@ -227,6 +231,7 @@ public class RecurringReservationServiceImplTest {
     void bookRecurringClassOutsideAvailabilityThrowsException() {
         // Arrange
         when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(mockTutor);
+        when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(TUTOR_AVAILABILITY);
 
         // Act
         final ReservationOutsideAvailabilityException rejected = assertThrows(ReservationOutsideAvailabilityException.class, () ->
@@ -242,6 +247,7 @@ public class RecurringReservationServiceImplTest {
     void bookRecurringClassTooManyPendingThrowsException() {
         // Arrange
         when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(mockTutor);
+        when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(TUTOR_AVAILABILITY);
         when(recurringReservationDao.countPendingByTutorAndStudent(any(Tutor.class), any(User.class))).thenReturn(3);
 
         // Act
@@ -259,6 +265,7 @@ public class RecurringReservationServiceImplTest {
         // Arrange
         when(recurringReservationDao.countPendingByTutorAndStudent(any(Tutor.class), any(User.class))).thenReturn(0);
         when(tutorService.getPublishedById(TUTOR_ID)).thenReturn(mockTutor);
+        when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(TUTOR_AVAILABILITY);
         when(recurringReservationDao.hasOverlappingReservation(mockTutor, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC)).thenReturn(true);
 
         // Act
