@@ -16,6 +16,7 @@ import javax.ws.rs.core.Response;
 import javax.ws.rs.core.UriInfo;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.model.Tutor;
@@ -23,6 +24,7 @@ import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.services.ReviewService;
 import ar.edu.itba.paw.services.TutorService;
+import ar.edu.itba.paw.webapp.auth.CurrentUser;
 import ar.edu.itba.paw.webapp.form.TutorSearchForm;
 import ar.edu.itba.paw.webapp.representation.ApiMediaTypes;
 import ar.edu.itba.paw.webapp.representation.ApiPaths;
@@ -36,21 +38,24 @@ public class TutorController {
 
     private final TutorService tutorService;
     private final ReviewService reviewService;
+    private final CurrentUser currentUser;
 
     @Autowired
-    public TutorController(final TutorService tutorService, final ReviewService reviewService) {
+    public TutorController(final TutorService tutorService, final ReviewService reviewService,
+                           final CurrentUser currentUser) {
         this.tutorService = tutorService;
         this.reviewService = reviewService;
+        this.currentUser = currentUser;
     }
 
     /**
      * The search: filters, favorites, suggestions and, sorted by affinity, the
      * search assistant. A page past the last one is an empty list.
      */
-    // TODO(auth): favoritedBy and suggestedFor are a user's own lists: only that user may ask for them,
-    // with @PreAuthorize once the JWT principal exists.
     @GET
     @Produces(ApiMediaTypes.TUTOR_SUMMARY)
+    @PreAuthorize("(#form.favoritedBy == null or hasPermission(#form.favoritedBy, 'user', 'self'))"
+            + " and (#form.suggestedFor == null or hasPermission(#form.suggestedFor, 'user', 'self'))")
     public Response search(@Valid @BeanParam final TutorSearchForm form, @Context final UriInfo uriInfo) {
         final PageDTO<TutorMatchDTO> page = tutorService.search(form.toCriteria());
         final List<TutorSummaryRepresentation> tutors = page.getItems().stream()
@@ -60,12 +65,12 @@ public class TutorController {
                 .build();
     }
 
-    // TODO(auth): pass the authenticated user (null is a visitor) so the tutor and the admins see a paused profile.
+    /** A paused profile is visible only to its tutor and to the admins. */
     @GET
     @Path("{id}")
     @Produces(ApiMediaTypes.TUTOR)
     public Response getById(@PathParam("id") final long id, @Context final UriInfo uriInfo) {
-        final Tutor tutor = tutorService.getVisibleById(id, null);
+        final Tutor tutor = tutorService.getVisibleById(id, currentUser.get().orElse(null));
         return Response.ok(TutorRepresentation.of(uriInfo, tutor,
                 tutorService.getCurrentAvailability(id), reviewService.getSummary(id))).build();
     }
