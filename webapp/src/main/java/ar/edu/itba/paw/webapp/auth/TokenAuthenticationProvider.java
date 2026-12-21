@@ -37,7 +37,7 @@ public class TokenAuthenticationProvider implements AuthenticationProvider {
                 .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
 
         if (token.getType() == TokenType.VERIFICATION) {
-            userService.verify(code);                     // Verifies user and deletes the token
+            userService.verify(token.getToken());                     // Verifies user and deletes the token
         } else {
             tokenService.delete(token.getTokenId());      // RESET_PASSWORD token, can only be used once
         }
