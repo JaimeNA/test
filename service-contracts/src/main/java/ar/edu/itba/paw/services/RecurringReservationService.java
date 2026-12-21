@@ -14,6 +14,7 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.RecurringReservationSearchCriteriaDTO;
 import ar.edu.itba.paw.model.dto.ReservationUpdateDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.WeeklyGrid;
@@ -33,6 +34,12 @@ public interface RecurringReservationService {
     );
 
     RecurringReservation getById(long recurringReservationId);
+
+    /**
+     * A page of the weekly classes matching {@code criteria}, the latest first class first. Who may
+     * list what (their own classes, or any for an admin) is decided before this is called.
+     */
+    PageDTO<RecurringReservation> search(RecurringReservationSearchCriteriaDTO criteria, int page, int pageSize);
 
     /** The active recurring reservations of a tutor projected onto the seven days starting on firstDay. */
     WeeklyGrid getRecurringBookedGrid(Tutor tutor, ZoneId zone, LocalDate firstDay);

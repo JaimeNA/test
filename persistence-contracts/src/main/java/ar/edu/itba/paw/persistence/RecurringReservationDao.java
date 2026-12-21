@@ -12,6 +12,7 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.RecurringReservationSearchCriteriaDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
 
 public interface RecurringReservationDao {
@@ -29,6 +30,13 @@ public interface RecurringReservationDao {
     );
 
     Optional<RecurringReservation> findById(long recurringReservationId);
+
+    /**
+     * A page of the weekly classes matching {@code criteria}, the latest first class first (by date,
+     * then time, then id, all newest first), with tutor, tutor's user and student loaded. The total
+     * counts with the same filters.
+     */
+    PageDTO<RecurringReservation> search(RecurringReservationSearchCriteriaDTO criteria, int page, int pageSize);
 
     /** A page of the PENDING or CONFIRMED recurring reservations for a tutor, ordered by weekday, start time and id. */
     PageDTO<RecurringReservation> findActiveByTutor(Tutor tutor, int page, int pageSize);
