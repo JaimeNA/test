@@ -82,6 +82,9 @@ public class PawPermissionEvaluator implements PermissionEvaluator {
     private boolean hasRecurringReservationPermission(final long recurringReservationId, final long principalId,
                                                       final String permission) {
         final ar.edu.itba.paw.model.RecurringReservation reservation = recurringReservationService.getById(recurringReservationId);
+        if (AS_PARTICIPANT.equals(permission)) {
+            return reservation.getStudent().getUserId() == principalId || reservation.getTutor().getId() == principalId;
+        }
         if (AS_STUDENT.equals(permission)) {
             return reservation.getStudent().getUserId() == principalId;
         }

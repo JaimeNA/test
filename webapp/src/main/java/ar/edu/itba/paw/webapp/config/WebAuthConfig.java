@@ -132,6 +132,8 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter {
                 .antMatchers(HttpMethod.GET, "/api/reservations").hasAnyRole(Role.STUDENT.name(), Role.ADMIN.name())
                 .antMatchers(HttpMethod.GET, "/api/reservations/*").hasRole(Role.STUDENT.name())
                 .antMatchers(HttpMethod.POST, "/api/reservations").hasRole(Role.STUDENT.name())
+                .antMatchers(HttpMethod.GET, "/api/recurring-reservations/*").hasRole(Role.STUDENT.name())
+                .antMatchers(HttpMethod.POST, "/api/recurring-reservations").hasRole(Role.STUDENT.name())
                 // The default is closed: whatever no rule covers (including a trailing slash) is rejected.
                 .antMatchers(API_PATTERN).denyAll()
             // Enable CORS
