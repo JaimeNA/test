@@ -9,6 +9,7 @@ package ar.edu.itba.paw.webapp.representation;
 public final class ApiMediaTypes {
 
     /** A tutor's full profile: its page, and what a tutor edits. */
+    public static final String ROOT = "application/vnd.parla.root.v1+json";
     public static final String TUTOR = "application/vnd.parla.tutor.v1+json";
 
     /** A tutor as a listing shows it: the search, favorites and the assistant. */
