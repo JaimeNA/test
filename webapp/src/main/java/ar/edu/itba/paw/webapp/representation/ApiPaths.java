@@ -8,6 +8,8 @@ package ar.edu.itba.paw.webapp.representation;
 public final class ApiPaths {
 
     public static final String TUTORS = "tutors";
+    public static final String USERS = "users";
+    public static final String RESERVATIONS = "reservations";
     /** A tutor's bookable times: {@code /tutors/{id}/slots}. */
     public static final String SLOTS = "slots";
     public static final String IMAGES = "images";

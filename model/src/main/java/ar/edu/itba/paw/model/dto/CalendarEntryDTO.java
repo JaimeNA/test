@@ -76,8 +76,6 @@ public class CalendarEntryDTO {
 
     /** When an unanswered single request expires; null otherwise (weekly series are never swept). */
     public OffsetDateTime getExpiresAt() {
-        return !isRecurring() && reservation.getState() == ReservationState.PENDING
-                ? reservation.getCreatedAt().plusHours(Reservation.PENDING_EXPIRATION_HOURS)
-                : null;
+        return isRecurring() ? null : reservation.getExpiresAt();
     }
 }

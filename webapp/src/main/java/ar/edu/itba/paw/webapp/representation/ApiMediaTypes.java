@@ -17,6 +17,9 @@ public final class ApiMediaTypes {
     /** A block of a tutor's agenda on a concrete day, free or taken: what a student books. */
     public static final String SLOT = "application/vnd.parla.slot.v1+json";
 
+    /** A single class between a student and a tutor. */
+    public static final String RESERVATION = "application/vnd.parla.reservation.v1+json";
+
     /** Every error of the API (RFC 7807). */
     public static final String PROBLEM = "application/problem+json";
     /** A JSON merge patch (RFC 7396): the fields it carries replace the resource's. */

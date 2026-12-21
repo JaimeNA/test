@@ -28,8 +28,9 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.UserDTO;
 import ar.edu.itba.paw.services.UserService;
+import ar.edu.itba.paw.webapp.representation.ApiPaths;
  
-@Path("users")
+@Path(ApiPaths.USERS)
 @Component
 public class UserController {
  

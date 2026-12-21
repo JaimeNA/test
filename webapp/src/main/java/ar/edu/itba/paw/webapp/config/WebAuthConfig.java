@@ -128,6 +128,9 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter {
                 .antMatchers(HttpMethod.PUT, "/api/tutors/*").hasRole(Role.STUDENT.name())
                 .antMatchers(HttpMethod.PATCH, "/api/tutors/*").hasRole(Role.STUDENT.name())
                 .antMatchers(HttpMethod.DELETE, "/api/tutors/*").hasRole(Role.ADMIN.name())
+                // Reservations: a verified user's own classes; which ones is the resource's @PreAuthorize.
+                .antMatchers(HttpMethod.GET, "/api/reservations/*").hasRole(Role.STUDENT.name())
+                .antMatchers(HttpMethod.POST, "/api/reservations").hasRole(Role.STUDENT.name())
                 // The default is closed: whatever no rule covers (including a trailing slash) is rejected.
                 .antMatchers(API_PATTERN).denyAll()
             // Enable CORS

@@ -29,6 +29,7 @@ public class PawPermissionEvaluator implements PermissionEvaluator {
     private static final String AS_RECIPIENT = "recipient";
     private static final String AS_STUDENT = "student";
     private static final String AS_TUTOR = "tutor";
+    private static final String AS_PARTICIPANT = "participant";
 
     private final ReservationService reservationService;
     private final ar.edu.itba.paw.services.RecurringReservationService recurringReservationService;
@@ -93,6 +94,9 @@ public class PawPermissionEvaluator implements PermissionEvaluator {
     private boolean hasReservationPermission(final long reservationId, final long principalId,
                                               final String permission) {
         final Reservation reservation = reservationService.getById(reservationId);
+        if (AS_PARTICIPANT.equals(permission)) {
+            return reservation.getStudent().getUserId() == principalId || reservation.getTutor().getId() == principalId;
+        }
         if (AS_STUDENT.equals(permission)) {
             return reservation.getStudent().getUserId() == principalId;
         }
