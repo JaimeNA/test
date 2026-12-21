@@ -30,6 +30,8 @@ import ar.edu.itba.paw.model.dto.TutorMatchDTO;
 import ar.edu.itba.paw.model.dto.TutorSearchCriteriaDTO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The favorites of {@link TutorJpaDao}. Setup and verification go through raw
@@ -58,9 +60,10 @@ class TutorJpaDaoFavoritesTest {
         final long tutorId = insertTutor("tutor@example.com", true, JANUARY);
 
         // Act
-        tutorDao.addFavorite(user(studentId), tutor(tutorId));
+        final boolean added = tutorDao.addFavorite(user(studentId), tutor(tutorId));
 
         // Assert
+        assertTrue(added);
         assertEquals(1, favoriteRows(studentId, tutorId));
     }
 
@@ -72,9 +75,10 @@ class TutorJpaDaoFavoritesTest {
         insertFavorite(studentId, tutorId);
 
         // Act
-        tutorDao.addFavorite(user(studentId), tutor(tutorId));
+        final boolean added = tutorDao.addFavorite(user(studentId), tutor(tutorId));
 
         // Assert
+        assertFalse(added);
         assertEquals(1, favoriteRows(studentId, tutorId));
     }
 

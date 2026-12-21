@@ -144,18 +144,28 @@ public interface TutorService {
      * Marks the tutor as one of the student's favorites. Idempotent: marking
      * an already favorite tutor changes nothing.
      *
+     * @return whether it was marked now (false if it already was a favorite).
+     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
+     *         if there is no tutor profile with that id.
      * @throws ar.edu.itba.paw.model.exceptions.SelfFavoriteException
      *         if the student is the tutor.
      * @throws ar.edu.itba.paw.model.exceptions.FavoriteAlreadyExistsException
      *         if a concurrent request marked it first.
      */
-    void addFavorite(User student, long tutorId);
+    boolean addFavorite(User student, long tutorId);
 
     /** The tutor stops being one of the student's favorites; a no-op if it was not. */
     void removeFavorite(User student, long tutorId);
 
-    /** Whether the student marked the tutor as favorite. */
-    boolean isFavorite(User student, Tutor tutor);
+    /**
+     * The tutor, as one of the student's favorites.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
+     *         if there is no tutor profile with that id.
+     * @throws ar.edu.itba.paw.model.exceptions.FavoriteNotFoundException
+     *         if the student did not mark it as favorite.
+     */
+    Tutor getFavorite(User student, long tutorId);
 
     /**
      * Admin removal of a tutor profile, in one transaction: its classes still to come, single and

@@ -42,6 +42,7 @@ import ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException;
 import ar.edu.itba.paw.model.exceptions.CertificateNotFoundException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.FavoriteAlreadyExistsException;
+import ar.edu.itba.paw.model.exceptions.FavoriteNotFoundException;
 import ar.edu.itba.paw.model.exceptions.InvalidAdvanceDaysException;
 import ar.edu.itba.paw.model.exceptions.SelfFavoriteException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
@@ -444,7 +445,7 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional
     @Override
-    public void addFavorite(final User student, final long tutorId) {
+    public boolean addFavorite(final User student, final long tutorId) {
 
         final Tutor tutor = tutorDao.findById(tutorId)
             .orElseThrow(() -> new TutorNotFoundException(tutorId));
@@ -452,12 +453,16 @@ public class TutorServiceImpl implements TutorService {
         if (tutor.getId() == student.getUserId()) {
             throw new SelfFavoriteException(tutor.getId());
         }
+        final boolean added;
         try {
-            tutorDao.addFavorite(student, tutor);
+            added = tutorDao.addFavorite(student, tutor);
         } catch (final DuplicateKeyException e) {
             throw new FavoriteAlreadyExistsException(tutor.getId(), student.getUserId());
         }
-        LOGGER.info("Tutor favorited: studentId={}, tutorId={}", student.getUserId(), tutor.getId());
+        if (added) {
+            LOGGER.info("Tutor favorited: studentId={}, tutorId={}", student.getUserId(), tutor.getId());
+        }
+        return added;
     }
 
     @Transactional
@@ -485,8 +490,12 @@ public class TutorServiceImpl implements TutorService {
 
     @Transactional(readOnly = true)
     @Override
-    public boolean isFavorite(final User student, final Tutor tutor) {
-        return tutorDao.isFavorite(student, tutor);
+    public Tutor getFavorite(final User student, final long tutorId) {
+        final Tutor tutor = requireProfile(tutorId);
+        if (!tutorDao.isFavorite(student, tutor)) {
+            throw new FavoriteNotFoundException(student.getUserId(), tutorId);
+        }
+        return tutor;
     }
 
     @Transactional(readOnly = true)

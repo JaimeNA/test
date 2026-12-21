@@ -375,13 +375,14 @@ public class TutorJpaDao implements TutorDao {
     }
 
     @Override
-    public void addFavorite(final User student, final Tutor tutor) {
+    public boolean addFavorite(final User student, final Tutor tutor) {
         final User managedStudent = em.find(User.class, student.getUserId());
         if (managedStudent == null) {
-            return;
+            return false;
         }
-        managedStudent.addFavoriteTutor(em.getReference(Tutor.class, tutor.getId()));
+        final boolean added = managedStudent.addFavoriteTutor(em.getReference(Tutor.class, tutor.getId()));
         em.flush();
+        return added;
     }
 
     @Override
