@@ -94,6 +94,12 @@
       <param-name>jersey.config.servlet.filter.contextPath</param-name>
       <param-value>/api</param-value>
     </init-param>
+    <!-- An error status without a body is set, not sent: with sendError the container would answer
+         it with an error page (HTML), and an API error is always JSON. -->
+    <init-param>
+      <param-name>jersey.config.server.response.setStatusOverSendError</param-name>
+      <param-value>true</param-value>
+    </init-param>
     <!-- Bean Validation registers itself when it is on the classpath; multipart has to be named. -->
     <init-param>
       <param-name>jersey.config.server.provider.classnames</param-name>
