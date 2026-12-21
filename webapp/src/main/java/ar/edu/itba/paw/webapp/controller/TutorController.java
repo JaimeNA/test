@@ -150,7 +150,7 @@ public class TutorController {
                 tutorService.getCurrentAvailability(tutor.getId()), reviewService.getSummary(tutor.getId()));
     }
 
-    // TODO(tutors): soft delete with its rules (see the tutors REST plan); admin only (WebAuthConfig).
+    /** Removes a tutor profile and cancels its classes to come (admin only: WebAuthConfig). */
     @DELETE
     @Path("{id}")
     public Response deleteById(@PathParam("id") final long id) {

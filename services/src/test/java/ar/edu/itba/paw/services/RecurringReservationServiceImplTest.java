@@ -435,6 +435,24 @@ public class RecurringReservationServiceImplTest {
     }
 
     @Test
+    void cancelAllOfTutorCancelsEveryWeeklyClassOfTheTutor() {
+        // Arrange
+        final RecurringReservation pending = new RecurringReservation(
+                100L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC,
+                A_TUESDAY, ReservationState.PENDING, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
+        final RecurringReservation confirmed = new RecurringReservation(
+                101L, mockTutor, mockStudent, Language.EN, TUESDAY_UTC, TIME_END_UTC, TIME_END_UTC.plusHours(1),
+                A_TUESDAY, ReservationState.CONFIRMED, new BigDecimal("5000"), "ARS", OffsetDateTime.now());
+        when(recurringReservationDao.findActiveByTutor(mockTutor)).thenReturn(List.of(pending, confirmed));
+
+        // Act
+        final List<RecurringReservation> cancelled = recurringReservationService.cancelAllOfTutor(mockTutor);
+
+        // Assert
+        assertEquals(List.of(pending, confirmed), cancelled);
+    }
+
+    @Test
     void getConflictingSingleReservationsDelegatesToReservationService() {
         // Arrange
         final LocalDate firstClassDateUtc = LocalDate.of(2026, 11, 3);

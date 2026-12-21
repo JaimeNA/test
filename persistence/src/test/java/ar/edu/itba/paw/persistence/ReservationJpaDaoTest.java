@@ -572,6 +572,25 @@ class ReservationJpaDaoTest {
     }
 
     @Test
+    void deleteAllByTutorRemovesEveryReservationOfTheTutorAndNoOther() {
+        // Arrange
+        final long otherTutorId = insertUser("other.tutor@example.com", "Carla Gomez");
+        insertTutorProfile(otherTutorId);
+        final long pending = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        final long confirmed = insertReservation(tutorId, studentId, utc(12, 0), utc(13, 0), CONFIRMED);
+        final long otherTutors = insertReservation(otherTutorId, studentId, utc(14, 0), utc(15, 0), PENDING);
+
+        // Act
+        final int deleted = reservationDao.deleteAllByTutor(tutor);
+
+        // Assert
+        assertEquals(2, deleted);
+        assertEquals(0, countReservations(pending));
+        assertEquals(0, countReservations(confirmed));
+        assertEquals(1, countReservations(otherTutors));
+    }
+
+    @Test
     void findByTutorIsEmptyForAUserWhoIsNotATutor() {
         // Arrange
         insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);

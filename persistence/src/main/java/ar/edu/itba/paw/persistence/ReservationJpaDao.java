@@ -266,6 +266,13 @@ public class ReservationJpaDao implements ReservationDao {
                 .executeUpdate();
     }
 
+    @Override
+    public int deleteAllByTutor(final Tutor tutor) {
+        return em.createQuery("DELETE FROM Reservation r WHERE r.tutor.id = :tutorId")
+                .setParameter("tutorId", tutor.getId())
+                .executeUpdate();
+    }
+
     private static List<Long> idsOf(final Collection<Reservation> reservations) {
         return reservations.stream().map(Reservation::getReservationId).collect(Collectors.toList());
     }

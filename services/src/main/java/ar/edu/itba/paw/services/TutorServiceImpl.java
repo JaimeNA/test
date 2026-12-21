@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -74,7 +75,13 @@ public class TutorServiceImpl implements TutorService {
     private final ReviewService reviewService;
     private final CertificateService certificateService;
     private final EmailService emailService;
+    private final ReservationService reservationService;
+    private final RecurringReservationService recurringReservationService;
 
+    /**
+     * Both reservation services depend on this one (to book a tutor), so they
+     * come {@code @Lazy}: deleting a tutor is the only thing that needs them.
+     */
     @Autowired
     public TutorServiceImpl(final TutorDao tutorDao,
             final UserService userService,
@@ -83,7 +90,9 @@ public class TutorServiceImpl implements TutorService {
             final LanguageNameMatcher languageNameMatcher,
             final ReviewService reviewService,
             final CertificateService certificateService,
-            final EmailService emailService) {
+            final EmailService emailService,
+            @Lazy final ReservationService reservationService,
+            @Lazy final RecurringReservationService recurringReservationService) {
         this.tutorDao = tutorDao;
         this.userService = userService;
         this.roleService = roleService;
@@ -92,6 +101,8 @@ public class TutorServiceImpl implements TutorService {
         this.reviewService = reviewService;
         this.certificateService = certificateService;
         this.emailService = emailService;
+        this.reservationService = reservationService;
+        this.recurringReservationService = recurringReservationService;
     }
 
     @Transactional
@@ -462,13 +473,14 @@ public class TutorServiceImpl implements TutorService {
     
     @Transactional
     @Override
-    public void delete(long tutorId) {
-        if (!tutorDao.delete(tutorId)) {
-            throw new TutorNotFoundException(tutorId); 
-        }
-
-        // Remove the TUTOR role from the user
+    public void delete(final long tutorId) {
+        final Tutor tutor = requireProfile(tutorId);
+        // No class may keep pointing to the profile: those to come are cancelled, and their students told.
+        final int cancelled = reservationService.removeAllOfTutor(tutor).size()
+                + recurringReservationService.cancelAllOfTutor(tutor).size();
+        tutorDao.delete(tutorId);
         roleService.remove(tutorId, Role.TUTOR);
+        LOGGER.info("Tutor deleted: tutorId={}, classesCancelled={}", tutorId, cancelled);
     }
 
     @Transactional(readOnly = true)

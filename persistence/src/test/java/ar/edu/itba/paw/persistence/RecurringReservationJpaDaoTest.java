@@ -442,6 +442,28 @@ class RecurringReservationJpaDaoTest {
     }
 
     @Test
+    void deleteAllByTutorRemovesEveryWeeklyClassOfTheTutorAndNoOther() {
+        // Arrange
+        final long otherTutorId = insertUser("other.tutor@example.com", "Carla Gomez");
+        insertTutorProfile(otherTutorId);
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(12, 0), LocalTime.of(13, 0), CONFIRMED);
+        final long otherTutors = insertRecurringReservation(otherTutorId, studentId, MONDAY,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+
+        // Act
+        final int deleted = recurringReservationDao.deleteAllByTutor(tutor);
+
+        // Assert
+        assertEquals(2, deleted);
+        assertEquals(0, jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM recurring_reservations WHERE tutor_id = ?", Integer.class, tutorId));
+        assertEquals(1, jdbcTemplate.getJdbcOperations().queryForObject(
+                "SELECT COUNT(*) FROM recurring_reservations WHERE recurring_reservation_id = ?",
+                Integer.class, otherTutors));
+    }
+
+    @Test
     void findActiveByUserReturnsBothRolesWhenRoleIsNull() {
         // Arrange
         insertTutorProfile(studentId);

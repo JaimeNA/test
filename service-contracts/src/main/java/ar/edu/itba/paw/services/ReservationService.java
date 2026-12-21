@@ -174,6 +174,16 @@ public interface ReservationService {
     List<Reservation> cancelAllByTutor(List<Reservation> reservations);
 
     /**
+     * What deleting the tutor does to their classes, in the caller's transaction: the ones still to
+     * happen are cancelled as {@link #cancelAllByTutor} does (each student gets their mail and
+     * notification), and the rest are deleted too, since none may point to a profile that is gone.
+     * A class that happened is still recorded apart, so its student can keep reviewing it.
+     *
+     * @return the cancelled upcoming reservations.
+     */
+    List<Reservation> removeAllOfTutor(Tutor tutor);
+
+    /**
      * Applies the requested changes to a reservation atomically: confirming it
      * (which notifies the student by email, with the tutor's contact details,
      * only the first time) and/or editing the tutor's class information.

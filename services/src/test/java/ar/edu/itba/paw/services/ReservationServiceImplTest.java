@@ -761,6 +761,22 @@ class ReservationServiceImplTest {
         assertEquals(RESERVATION_ID, thrown.getReservationId());
     }
 
+    /** A deleted tutor's confirmed class still to come is cancelled, not refused as an already past one. */
+    @Test
+    void removeAllOfTutorCancelsTheClassesStillToCome() {
+        // Arrange
+        final Reservation pending = reservationEnding(OffsetDateTime.now().plusHours(2), ReservationState.PENDING);
+        final Reservation confirmed = reservationEnding(OffsetDateTime.now().plusDays(3), ReservationState.CONFIRMED);
+        when(reservationDao.findActiveByTutorBetween(eq(tutor()), any(OffsetDateTime.class), eq(null)))
+                .thenReturn(List.of(pending, confirmed));
+
+        // Act
+        final List<Reservation> cancelled = reservationService.removeAllOfTutor(tutor());
+
+        // Assert
+        assertEquals(List.of(pending, confirmed), cancelled);
+    }
+
     @Test
     void cancelByTheStudentThrowsWhenTheClassAlreadyEnded() {
         // Arrange

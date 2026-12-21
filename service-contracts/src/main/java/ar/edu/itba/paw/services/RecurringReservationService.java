@@ -103,5 +103,13 @@ public interface RecurringReservationService {
      */
     RecurringReservation cancel(long recurringReservationId, User actor);
 
+    /**
+     * What deleting the tutor does to their weekly classes, in the caller's transaction: every one is
+     * cancelled on behalf of the tutor, as {@link #cancel} does, in one statement.
+     *
+     * @return the cancelled weekly classes.
+     */
+    List<RecurringReservation> cancelAllOfTutor(Tutor tutor);
+
     int notifyNextDayReservations();
 }

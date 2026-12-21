@@ -90,4 +90,7 @@ public interface RecurringReservationDao {
 
     /** Deletes a recurring reservation. */
     void delete(RecurringReservation recurringReservation);
+
+    /** Deletes every recurring reservation of the tutor in one statement; returns how many. */
+    int deleteAllByTutor(Tutor tutor);
 }

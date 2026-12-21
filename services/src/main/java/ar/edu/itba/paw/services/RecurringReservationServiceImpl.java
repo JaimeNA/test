@@ -326,6 +326,21 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         return r;
     }
 
+    @Transactional
+    @Override
+    public List<RecurringReservation> cancelAllOfTutor(final Tutor tutor) {
+        final List<RecurringReservation> series = recurringReservationDao.findActiveByTutor(tutor);
+        // Before the delete: the type (declined vs cancelled) depends on the state it has now.
+        series.forEach(notificationService::notifyReservationCancelledByTutor);
+        recurringReservationDao.deleteAllByTutor(tutor);
+        LOGGER.info("Recurring reservations of tutor cancelled: tutorId={}, count={}", tutor.getId(), series.size());
+
+        series.stream()
+                .filter(r -> r.getStudent().wantsNotification(NotificationCategory.CANCELLATIONS))
+                .forEach(r -> emailService.sendReservationCancelledStudentEmail(r.getStudent(), tutor.getUser(), r));
+        return series;
+    }
+
     @Scheduled(cron = Tutor.NOTIFICATION_SCHEDULE, zone = "UTC")
     @Transactional
     @Override
