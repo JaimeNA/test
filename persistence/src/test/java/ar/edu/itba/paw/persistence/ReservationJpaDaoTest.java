@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import javax.persistence.PersistenceUnitUtil;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,7 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.ReservationSearchCriteriaDTO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -1145,5 +1147,148 @@ class ReservationJpaDaoTest {
         final String state = jdbcTemplate.getJdbcOperations().queryForObject(
                 "SELECT state FROM reservations WHERE reservation_id = ?", String.class, reservationId);
         assertEquals(CONFIRMED, state);
+    }
+
+    @Test
+    void searchByStudentReturnsOnlyThatStudentsReservations() {
+        // Arrange
+        final long otherStudentId = insertUser("other-student@example.com", "Other Student");
+        final long own = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, otherStudentId, utc(14, 0), utc(15, 0), PENDING);
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.search(
+                new ReservationSearchCriteriaDTO(studentId, null, null), 1, 10);
+
+        // Assert
+        assertEquals(List.of(own), idsOf(page));
+    }
+
+    @Test
+    void searchByTutorReturnsOnlyThatTutorsReservations() {
+        // Arrange
+        final long otherTutorId = insertUser("other-tutor@example.com", "Other Tutor");
+        insertTutorProfile(otherTutorId);
+        final long own = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(otherTutorId, studentId, utc(14, 0), utc(15, 0), PENDING);
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.search(
+                new ReservationSearchCriteriaDTO(null, tutorId, null), 1, 10);
+
+        // Assert
+        assertEquals(List.of(own), idsOf(page));
+    }
+
+    @Test
+    void searchFiltersByState() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        final long confirmed = insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), CONFIRMED);
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.search(
+                new ReservationSearchCriteriaDTO(studentId, null, ReservationState.CONFIRMED), 1, 10);
+
+        // Assert
+        assertEquals(List.of(confirmed), idsOf(page));
+    }
+
+    @Test
+    void searchWithoutFiltersReturnsEveryReservation() {
+        // Arrange
+        final long otherStudentId = insertUser("other-student@example.com", "Other Student");
+        final long first = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        final long second = insertReservation(tutorId, otherStudentId, utc(14, 0), utc(15, 0), CONFIRMED);
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.search(
+                new ReservationSearchCriteriaDTO(null, null, null), 1, 10);
+
+        // Assert
+        assertEquals(List.of(second, first), idsOf(page));
+    }
+
+    @Test
+    void searchCountsTheTotalWithTheSameFiltersAsThePage() {
+        // Arrange
+        final long otherStudentId = insertUser("other-student@example.com", "Other Student");
+        insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(12, 0), utc(13, 0), CONFIRMED);
+        insertReservation(tutorId, otherStudentId, utc(14, 0), utc(15, 0), PENDING);
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.search(
+                new ReservationSearchCriteriaDTO(studentId, null, ReservationState.PENDING), 1, 1);
+
+        // Assert
+        assertEquals(2, page.getTotalItems());
+        assertEquals(1, page.getItems().size());
+    }
+
+    @Test
+    void searchPageTwoSkipsTheNewestReservation() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), PENDING);
+        final long middle = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING); // newest, page 1
+
+        // Act
+        final PageDTO<Reservation> page2 = reservationDao.search(
+                new ReservationSearchCriteriaDTO(studentId, null, null), 2, 1);
+
+        // Assert
+        assertEquals(List.of(middle), idsOf(page2));
+    }
+
+    @Test
+    void searchBreaksTimeStartTiesByIdDescending() {
+        // Arrange
+        final long lowerId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        final long higherId = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.search(
+                new ReservationSearchCriteriaDTO(studentId, null, null), 1, 10);
+
+        // Assert
+        assertEquals(List.of(higherId, lowerId), idsOf(page));
+    }
+
+    @Test
+    void searchLoadsTheTutorWithItsUserAndTheStudent() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+        em.clear();
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.search(
+                new ReservationSearchCriteriaDTO(studentId, null, null), 1, 10);
+
+        // Assert
+        final Reservation reservation = page.getItems().get(0);
+        final PersistenceUnitUtil util = em.getEntityManagerFactory().getPersistenceUnitUtil();
+        assertTrue(util.isLoaded(reservation, "tutor"));
+        assertTrue(util.isLoaded(reservation.getTutor(), "user"));
+        assertTrue(util.isLoaded(reservation, "student"));
+    }
+
+    @Test
+    void searchPageWhoseOffsetOverflowsAnIntIsEmpty() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.search(
+                new ReservationSearchCriteriaDTO(studentId, null, null), Integer.MAX_VALUE, 10);
+
+        // Assert
+        assertTrue(page.getItems().isEmpty());
+        assertEquals(1, page.getTotalItems());
+    }
+
+    private static List<Long> idsOf(final PageDTO<Reservation> page) {
+        return page.getItems().stream().map(Reservation::getReservationId).collect(Collectors.toList());
     }
 }

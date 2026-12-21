@@ -1,7 +1,11 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
 import javax.validation.Valid;
 import javax.validation.constraints.NotNull;
+import javax.ws.rs.BeanParam;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.GET;
 import javax.ws.rs.POST;
@@ -11,6 +15,7 @@ import javax.ws.rs.Produces;
 import javax.ws.rs.core.CacheControl;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.core.EntityTag;
+import javax.ws.rs.core.GenericEntity;
 import javax.ws.rs.core.HttpHeaders;
 import javax.ws.rs.core.Request;
 import javax.ws.rs.core.Response;
@@ -21,9 +26,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 import ar.edu.itba.paw.model.Reservation;
+import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.services.ReservationService;
 import ar.edu.itba.paw.webapp.auth.CurrentUser;
 import ar.edu.itba.paw.webapp.form.ReservationForm;
+import ar.edu.itba.paw.webapp.form.ReservationSearchForm;
 import ar.edu.itba.paw.webapp.representation.ApiMediaTypes;
 import ar.edu.itba.paw.webapp.representation.ApiPaths;
 import ar.edu.itba.paw.webapp.representation.ReservationRepresentation;
@@ -52,6 +59,25 @@ public class ReservationController {
                 form.startInstant(), form.endInstant());
         return Response.created(ReservationRepresentation.self(uriInfo, reservation))
                 .entity(ReservationRepresentation.of(uriInfo, reservation)).build();
+    }
+
+    /**
+     * A user's classes, as student ({@code ?student=}) or as tutor ({@code ?tutor=}), newest first.
+     * Only one's own; an admin may list anyone's, or every class without filters.
+     */
+    @GET
+    @Produces(ApiMediaTypes.RESERVATION)
+    @PreAuthorize("hasRole('ADMIN') or ((#form.student != null or #form.tutor != null)"
+            + " and (#form.student == null or hasPermission(#form.student, 'user', 'self'))"
+            + " and (#form.tutor == null or hasPermission(#form.tutor, 'user', 'self')))")
+    public Response search(@Valid @BeanParam final ReservationSearchForm form, @Context final UriInfo uriInfo) {
+        final PageDTO<Reservation> page =
+                reservationService.search(form.toCriteria(), form.getPage(), form.getPageSize());
+        final List<ReservationRepresentation> reservations = page.getItems().stream()
+                .map(reservation -> ReservationRepresentation.of(uriInfo, reservation))
+                .collect(Collectors.toList());
+        return Pagination.ok(uriInfo, page,
+                new GenericEntity<List<ReservationRepresentation>>(reservations) { }).build();
     }
 
     /** A class, visible only to its student and its tutor. */

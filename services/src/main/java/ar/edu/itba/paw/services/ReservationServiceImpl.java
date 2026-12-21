@@ -26,6 +26,7 @@ import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationCategory;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.ReservationSearchCriteriaDTO;
 import ar.edu.itba.paw.model.dto.SlotDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.dto.ReservationUpdateDTO;
@@ -455,6 +456,13 @@ public class ReservationServiceImpl implements ReservationService {
                 }
             }
         }
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public PageDTO<Reservation> search(final ReservationSearchCriteriaDTO criteria, final int page,
+                                       final int pageSize) {
+        return reservationDao.search(criteria, page, pageSize);
     }
 
     @Transactional(readOnly = true)

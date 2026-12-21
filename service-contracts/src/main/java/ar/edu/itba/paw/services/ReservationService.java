@@ -12,6 +12,7 @@ import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.BookingCalendarDTO;
 import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.ReservationSearchCriteriaDTO;
 import ar.edu.itba.paw.model.dto.SlotDTO;
 import ar.edu.itba.paw.model.dto.ReservationUpdateDTO;
 import ar.edu.itba.paw.model.Reservation;
@@ -103,6 +104,12 @@ public interface ReservationService {
      * the window does; without {@code to} it lasts {@link #MAX_SLOT_RANGE_DAYS} days.
      */
     List<SlotDTO> getSlots(Tutor tutor, OffsetDateTime from, OffsetDateTime to);
+
+    /**
+     * A page of the reservations matching {@code criteria}, newest start first. Who may list what
+     * (their own classes, or any for an admin) is decided before this is called.
+     */
+    PageDTO<Reservation> search(ReservationSearchCriteriaDTO criteria, int page, int pageSize);
 
     PageDTO<Reservation> getByStudent(User student, int page, int pageSize);
 
