@@ -16,6 +16,8 @@ public final class ApiPaths {
     public static final String IMAGES = "images";
     public static final String CERTIFICATES = "certificates";
     public static final String REVIEWS = "reviews";
+    /** A student's favorite tutor, one per pair: {@code /favorites/{studentId},{tutorId}}. */
+    public static final String FAVORITES = "favorites";
 
     public static final String LANGUAGES = "languages";
     public static final String LEVELS = "levels";

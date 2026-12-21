@@ -144,8 +144,12 @@ public interface TutorDao {
     /** Pauses ({@code false}) or resumes ({@code true}) the tutor's publication. */
     void updatePublished(Tutor tutor, boolean published);
 
-    /** Stores the favorite; idempotent: the pair already stored is left as it is. */
-    void addFavorite(User student, Tutor tutor);
+    /**
+     * Stores the favorite; idempotent: the pair already stored is left as it is.
+     *
+     * @return whether it was stored now (false if it already was).
+     */
+    boolean addFavorite(User student, Tutor tutor);
 
     /** Deletes the favorite; a pair that was not stored changes nothing. */
     void removeFavorite(User student, Tutor tutor);

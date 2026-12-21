@@ -269,8 +269,9 @@ public class User {
         }
     }
 
-    public void addFavoriteTutor(final Tutor tutor) {
-        this.favoriteTutors.add(tutor);
+    /** Whether the tutor was not among the favorites yet. */
+    public boolean addFavoriteTutor(final Tutor tutor) {
+        return this.favoriteTutors.add(tutor);
     }
 
     public void removeFavoriteTutor(final Tutor tutor) {

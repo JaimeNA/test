@@ -54,6 +54,7 @@ import ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException;
 import ar.edu.itba.paw.model.exceptions.CertificateNotFoundException;
 import ar.edu.itba.paw.model.exceptions.DuplicateTutorLanguageException;
 import ar.edu.itba.paw.model.exceptions.FavoriteAlreadyExistsException;
+import ar.edu.itba.paw.model.exceptions.FavoriteNotFoundException;
 import ar.edu.itba.paw.model.exceptions.InvalidAdvanceDaysException;
 import ar.edu.itba.paw.model.exceptions.SelfFavoriteException;
 import ar.edu.itba.paw.model.exceptions.NeighborhoodNotFoundException;
@@ -1071,6 +1072,23 @@ class TutorServiceImplTest {
 
         // Assert
         assertEquals(USER_ID, thrown.getTutorId());
+    }
+
+    @Test
+    void getFavoriteThrowsWhenTheStudentDidNotMarkTheTutor() {
+        // Arrange
+        final User student = user();
+        final Tutor tutor = Tutor.builder(USER_ID + 1).published(true).build();
+        when(tutorDao.findById(USER_ID + 1)).thenReturn(Optional.of(tutor));
+        when(tutorDao.isFavorite(student, tutor)).thenReturn(false);
+
+        // Act
+        final FavoriteNotFoundException thrown = assertThrows(FavoriteNotFoundException.class,
+                () -> tutorService.getFavorite(student, USER_ID + 1));
+
+        // Assert
+        assertEquals(USER_ID, thrown.getStudentId());
+        assertEquals(USER_ID + 1, thrown.getTutorId());
     }
 
     @Test

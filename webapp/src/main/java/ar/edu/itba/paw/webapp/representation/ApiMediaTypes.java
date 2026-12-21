@@ -23,6 +23,9 @@ public final class ApiMediaTypes {
     /** A weekly class: the same slot every week, from its first class on. */
     public static final String RECURRING_RESERVATION = "application/vnd.parla.recurring-reservation.v1+json";
 
+    /** That a student marked a tutor as favorite. */
+    public static final String FAVORITE = "application/vnd.parla.favorite.v1+json";
+
     /** Every error of the API (RFC 7807). */
     public static final String PROBLEM = "application/problem+json";
     /** A JSON merge patch (RFC 7396): the fields it carries replace the resource's. */
