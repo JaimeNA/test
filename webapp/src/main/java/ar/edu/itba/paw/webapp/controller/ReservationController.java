@@ -1,6 +1,10 @@
 package ar.edu.itba.paw.webapp.controller;
 
+import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
+import javax.ws.rs.Consumes;
 import javax.ws.rs.GET;
+import javax.ws.rs.POST;
 import javax.ws.rs.Path;
 import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
@@ -16,7 +20,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
+import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.services.ReservationService;
+import ar.edu.itba.paw.webapp.auth.CurrentUser;
+import ar.edu.itba.paw.webapp.form.ReservationForm;
 import ar.edu.itba.paw.webapp.representation.ApiMediaTypes;
 import ar.edu.itba.paw.webapp.representation.ApiPaths;
 import ar.edu.itba.paw.webapp.representation.ReservationRepresentation;
@@ -26,10 +33,25 @@ import ar.edu.itba.paw.webapp.representation.ReservationRepresentation;
 public class ReservationController {
 
     private final ReservationService reservationService;
+    private final CurrentUser currentUser;
 
     @Autowired
-    public ReservationController(final ReservationService reservationService) {
+    public ReservationController(final ReservationService reservationService, final CurrentUser currentUser) {
         this.reservationService = reservationService;
+        this.currentUser = currentUser;
+    }
+
+    /** A request for a class: the caller is the student, and the tutor confirms it later. */
+    @POST
+    @Consumes(ApiMediaTypes.RESERVATION)
+    @Produces(ApiMediaTypes.RESERVATION)
+    public Response create(@Valid @NotNull final ReservationForm form, @Context final UriInfo uriInfo) {
+        // The security rule for this verb requires a signed-in student.
+        final Reservation reservation = reservationService.createReservation(form.tutorId(),
+                currentUser.get().orElseThrow(IllegalStateException::new), form.getLanguage(),
+                form.startInstant(), form.endInstant());
+        return Response.created(ReservationRepresentation.self(uriInfo, reservation))
+                .entity(ReservationRepresentation.of(uriInfo, reservation)).build();
     }
 
     /** A class, visible only to its student and its tutor. */
