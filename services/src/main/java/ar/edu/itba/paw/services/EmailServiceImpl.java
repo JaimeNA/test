@@ -266,7 +266,7 @@ public class EmailServiceImpl implements EmailService {
     @Override
     public void sendChangePasswordEmail(User user, String resetToken) {
 
-        String resetUrl = tokenLink("/reset-password", resetToken);
+        String resetUrl = tokenLink("/reset-password", user.getEmail(), resetToken);
 
         final Context thymeleafContext = new Context(localeOf(user));
         thymeleafContext.setVariable("recipientName", user.getName());
@@ -284,7 +284,7 @@ public class EmailServiceImpl implements EmailService {
     @Override
     public void sendVerificationEmail(User user, String resetToken) {
 
-        String resetUrl = tokenLink("/verify-email", resetToken);
+        String resetUrl = tokenLink("/verify-email", user.getEmail(), resetToken);
 
         final Context thymeleafContext = new Context(localeOf(user));
         thymeleafContext.setVariable("recipientName", user.getName());
@@ -323,8 +323,8 @@ public class EmailServiceImpl implements EmailService {
      * app.base-url may or may not end in "/": appended as is, a trailing one
      * makes "//verify-email", which Spring Security's firewall rejects with a 500.
      */
-    private String tokenLink(final String path, final String token) {
-        return appLink(path) + "?token=" + token;
+    private String tokenLink(final String path, final String email, final String token) {
+        return appLink(path) + "?email=" + email + "&token=" + token;
     }
  
     /** Absolute link to a page of the app, tolerant of a trailing "/" in app.base-url. */

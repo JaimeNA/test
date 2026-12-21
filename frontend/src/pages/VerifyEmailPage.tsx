@@ -9,11 +9,13 @@ type Status = 'verifying' | 'success' | 'invalid' | 'error'
 
 export default function VerifyEmailPage() {
   const { t, i18n } = useTranslation()
-  const { loginWithToken } = useAuth()
+  const { login } = useAuth()
   const [params] = useSearchParams()
 
-  const code = params.get('token')
-  const hasParams = !!code
+  // Adjust these two names to whatever the mail template puts in the link.
+  const email = params.get('email')
+  const code = params.get('code') ?? params.get('token')
+  const hasParams = !!email && !!code
 
   const [status, setStatus] = useState<Status>(hasParams ? 'verifying' : 'invalid')
   const [attempt, setAttempt] = useState(0)
@@ -26,14 +28,15 @@ export default function VerifyEmailPage() {
   }, [t, i18n.resolvedLanguage])
 
   useEffect(() => {
-    if (!code || started.current) return
+    if (!email || !code || started.current) return
     started.current = true
-    
-    loginWithToken(code, false).then(
+    // Basic email:code. Authenticating with the code is what verifies the account,
+    // and the response carries the token pair. No "remember me": session storage.
+    login(email, code, false).then(
       () => setStatus('success'),
       (err: unknown) => setStatus(err instanceof InvalidCredentialsError ? 'invalid' : 'error'),
     )
-  }, [code, loginWithToken, attempt])
+  }, [email, code, login, attempt])
 
   function retry() {
     started.current = false

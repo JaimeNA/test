@@ -117,23 +117,6 @@ export async function login(username: string, password: string, remember = true)
   }
 }
 
-export async function loginWithToken(code: string, remember = false) {
-  const res = await fetch(LOGIN_PATH, {
-    headers: { Authorization: `Basic ${code}` },
-  })
-  if (res.status === 401 || res.status === 403) {
-    throw new InvalidCredentialsError()
-  }
-  // Drop any previous session first so the new pair lands in the store the user chose.
-  clearTokens()
-  if (!storeTokensFrom(res, remember ? localStorage : sessionStorage)) {
-    throw new Error(
-      `The server answered ${res.status} but did not return ${ACCESS_HEADER} / ${REFRESH_HEADER}. ` +
-        'If the API is on another origin, it must expose these headers (Access-Control-Expose-Headers).',
-    )
-  }
-}
-
 export function logout(): void {
   clearTokens()
 }

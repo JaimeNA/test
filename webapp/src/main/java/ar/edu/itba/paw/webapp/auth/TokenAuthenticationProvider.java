@@ -27,9 +27,13 @@ public class TokenAuthenticationProvider implements AuthenticationProvider {
 
     @Override
     public Authentication authenticate(final Authentication authentication) {
-        final String tokenString = String.valueOf(authentication.getCredentials());
+        final String code = String.valueOf(authentication.getCredentials());
 
-        final Token token = tokenService.findByToken(tokenString)
+        final User user = userService.findByEmail(authentication.getName())
+                .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
+
+        final Token token = tokenService.findByToken(code)
+                .filter(t -> t.getUserId() == user.getUserId())
                 .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
 
         if (token.getType() == TokenType.VERIFICATION) {
@@ -38,10 +42,8 @@ public class TokenAuthenticationProvider implements AuthenticationProvider {
             tokenService.delete(token.getTokenId());      // RESET_PASSWORD token, can only be used once
         }
 
-        final String userEmail = token.getUser().getEmail();
-
         final PawUserDetails details =
-                (PawUserDetails) userDetailsService.loadUserByUsername(userEmail);
+                (PawUserDetails) userDetailsService.loadUserByUsername(authentication.getName());
         return new UsernamePasswordAuthenticationToken(details, null, details.getAuthorities());
     }
 

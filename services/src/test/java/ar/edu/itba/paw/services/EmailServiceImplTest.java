@@ -276,7 +276,7 @@ class EmailServiceImplTest {
         // Assert
         final String html = htmlBody();
         assertTrue(html.contains("botón"));
-        assertTrue(html.contains("href=\"http://localhost:8000/reset-password?token=tok-123\""));
+        assertTrue(html.contains("href=\"http://localhost:8000/reset-password?email=student@test.com&amp;token=tok-123\""));
     }
 
     @Test
@@ -288,7 +288,7 @@ class EmailServiceImplTest {
         emailService.sendVerificationEmail(user, "ver-456");
 
         // Assert
-        assertTrue(htmlBody().contains("href=\"http://localhost:8000/verify-email?token=ver-456\""));
+        assertTrue(htmlBody().contains("href=\"http://localhost:8000/verify-email?email=student@test.com&amp;token=ver-456\""));
     }
 
     @Test

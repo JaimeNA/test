@@ -4,7 +4,6 @@ import {
   decodeJwt,
   getTokens,
   login as apiLogin,
-  loginWithToken,
   logout as apiLogout,
   type JwtClaims,
 } from '../api/Client'
@@ -28,7 +27,6 @@ interface AuthContextValue {
   /** profile.enabled once loaded, null while unknown. */
   isVerified: boolean | null
   login: (email: string, password: string, remember: boolean) => Promise<void>
-  loginWithToken: (token: string, remember: boolean) => Promise<void>
   logout: () => void
 }
 
@@ -94,10 +92,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profileLoading: self !== undefined && profile === null && !profileFailed,
       isVerified: profile ? profile.enabled : null,
       login,
-      loginWithToken,
       logout,
     }),
-    [user, self, profile, profileFailed, login, loginWithToken, logout],
+    [user, self, profile, profileFailed, login, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
