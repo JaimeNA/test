@@ -3,6 +3,7 @@ package ar.edu.itba.paw.persistence;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -23,6 +24,7 @@ import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.RecurringReservationSearchCriteriaDTO;
 
 @Repository
 public class RecurringReservationJpaDao implements RecurringReservationDao {
@@ -51,6 +53,60 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
     @Override
     public Optional<RecurringReservation> findById(final long recurringReservationId) {
         return Optional.ofNullable(em.find(RecurringReservation.class, recurringReservationId));
+    }
+
+    @Override
+    public PageDTO<RecurringReservation> search(final RecurringReservationSearchCriteriaDTO criteria,
+                                                final int page, final int pageSize) {
+        final String where = searchWhereClause(criteria);
+        final Long total = bindSearchParams(
+                em.createQuery("SELECT COUNT(r) FROM RecurringReservation r" + where, Long.class), criteria)
+                .getSingleResult();
+
+        // The page comes from the request: an offset past an int is past the last page, not an overflow.
+        final long offset = (long) (page - 1) * pageSize;
+        if (offset >= total) {
+            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
+        }
+        final List<Long> ids = bindSearchParams(
+                em.createQuery("SELECT r.recurringReservationId FROM RecurringReservation r" + where
+                        + " ORDER BY r.firstClassDate DESC, r.timeStart DESC, r.recurringReservationId DESC",
+                        Long.class), criteria)
+                .setFirstResult((int) offset)
+                .setMaxResults(pageSize)
+                .getResultList();
+        // Rows deleted since the count leave an empty page, and an empty IN is not valid JPQL.
+        return new PageDTO<>(ids.isEmpty() ? List.of() : loadWithPeopleByIds(ids), page, pageSize,
+                total.intValue());
+    }
+
+    /** The one WHERE of both the count and the page, so they can never filter differently. */
+    private static String searchWhereClause(final RecurringReservationSearchCriteriaDTO criteria) {
+        final List<String> clauses = new ArrayList<>();
+        if (criteria.getStudentId() != null) {
+            clauses.add("r.student.userId = :studentId");
+        }
+        if (criteria.getTutorId() != null) {
+            clauses.add("r.tutor.id = :tutorId");
+        }
+        if (criteria.getState() != null) {
+            clauses.add("r.state = :state");
+        }
+        return clauses.isEmpty() ? "" : " WHERE " + String.join(" AND ", clauses);
+    }
+
+    private static <T> TypedQuery<T> bindSearchParams(final TypedQuery<T> query,
+                                                      final RecurringReservationSearchCriteriaDTO criteria) {
+        if (criteria.getStudentId() != null) {
+            query.setParameter("studentId", criteria.getStudentId());
+        }
+        if (criteria.getTutorId() != null) {
+            query.setParameter("tutorId", criteria.getTutorId());
+        }
+        if (criteria.getState() != null) {
+            query.setParameter("state", criteria.getState());
+        }
+        return query;
     }
 
     @Override

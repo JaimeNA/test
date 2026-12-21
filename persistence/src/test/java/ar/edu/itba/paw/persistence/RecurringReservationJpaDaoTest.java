@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import javax.persistence.PersistenceUnitUtil;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,7 @@ import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.TutorLanguage;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.RecurringReservationSearchCriteriaDTO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -665,6 +667,166 @@ class RecurringReservationJpaDaoTest {
         // Assert
         assertEquals(List.of(matching),
                 result.stream().map(RecurringReservation::getRecurringReservationId).toList());
+    }
+
+    @Test
+    void searchByStudentReturnsOnlyThatStudentsSeries() {
+        // Arrange
+        final long otherStudentId = insertUser("other-student@example.com", "Other Student");
+        final long own = insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+        insertRecurringReservation(tutorId, otherStudentId, TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+
+        // Act
+        final PageDTO<RecurringReservation> page = recurringReservationDao.search(
+                new RecurringReservationSearchCriteriaDTO(studentId, null, null), 1, 10);
+
+        // Assert
+        assertEquals(List.of(own), ids(page));
+    }
+
+    @Test
+    void searchByTutorReturnsOnlyThatTutorsSeries() {
+        // Arrange
+        final long otherTutorId = insertUser("other-tutor@example.com", "Other Tutor");
+        insertTutorProfile(otherTutorId);
+        final long own = insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+        insertRecurringReservation(otherTutorId, studentId, TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+
+        // Act
+        final PageDTO<RecurringReservation> page = recurringReservationDao.search(
+                new RecurringReservationSearchCriteriaDTO(null, tutorId, null), 1, 10);
+
+        // Assert
+        assertEquals(List.of(own), ids(page));
+    }
+
+    @Test
+    void searchFiltersByState() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+        final long confirmed = insertRecurringReservation(tutorId, studentId, TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), CONFIRMED);
+
+        // Act
+        final PageDTO<RecurringReservation> page = recurringReservationDao.search(
+                new RecurringReservationSearchCriteriaDTO(studentId, null, ReservationState.CONFIRMED), 1, 10);
+
+        // Assert
+        assertEquals(List.of(confirmed), ids(page));
+    }
+
+    @Test
+    void searchWithoutFiltersReturnsEverySeries() {
+        // Arrange
+        final long otherStudentId = insertUser("other-student@example.com", "Other Student");
+        final long older = insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0),
+                LocalTime.of(11, 0), LocalDate.of(2026, 10, 26), PENDING);
+        final long newer = insertRecurringReservation(tutorId, otherStudentId, TUESDAY, LocalTime.of(10, 0),
+                LocalTime.of(11, 0), LocalDate.of(2026, 11, 3), CONFIRMED);
+
+        // Act
+        final PageDTO<RecurringReservation> page = recurringReservationDao.search(
+                new RecurringReservationSearchCriteriaDTO(null, null, null), 1, 10);
+
+        // Assert
+        assertEquals(List.of(newer, older), ids(page));
+    }
+
+    @Test
+    void searchCountsTheTotalWithTheSameFiltersAsThePage() {
+        // Arrange
+        final long otherStudentId = insertUser("other-student@example.com", "Other Student");
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(8, 0), LocalTime.of(9, 0), PENDING);
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(12, 0), LocalTime.of(13, 0), CONFIRMED);
+        insertRecurringReservation(tutorId, otherStudentId, MONDAY, LocalTime.of(14, 0), LocalTime.of(15, 0), PENDING);
+
+        // Act
+        final PageDTO<RecurringReservation> page = recurringReservationDao.search(
+                new RecurringReservationSearchCriteriaDTO(studentId, null, ReservationState.PENDING), 1, 1);
+
+        // Assert
+        assertEquals(2, page.getTotalItems());
+        assertEquals(1, page.getItems().size());
+    }
+
+    @Test
+    void searchOrdersByTheFirstClassNewestFirstThenByTime() {
+        // Arrange
+        final LocalDate day = LocalDate.of(2026, 11, 2);
+        final long earlyLastWeek = insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(20, 0),
+                LocalTime.of(21, 0), day.minusWeeks(1), PENDING);
+        final long morning = insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(8, 0),
+                LocalTime.of(9, 0), day, PENDING);
+        final long evening = insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(18, 0),
+                LocalTime.of(19, 0), day, PENDING);
+
+        // Act
+        final PageDTO<RecurringReservation> page = recurringReservationDao.search(
+                new RecurringReservationSearchCriteriaDTO(studentId, null, null), 1, 10);
+
+        // Assert
+        assertEquals(List.of(evening, morning, earlyLastWeek), ids(page));
+    }
+
+    @Test
+    void searchBreaksTiesByIdDescending() {
+        // Arrange
+        final long lowerId = insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+        final long higherId = insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+
+        // Act
+        final PageDTO<RecurringReservation> page = recurringReservationDao.search(
+                new RecurringReservationSearchCriteriaDTO(studentId, null, null), 1, 10);
+
+        // Assert
+        assertEquals(List.of(higherId, lowerId), ids(page));
+    }
+
+    @Test
+    void searchPageTwoSkipsTheNewestSeries() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(8, 0), LocalTime.of(9, 0), PENDING);
+        final long middle = insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(14, 0), LocalTime.of(15, 0), PENDING);
+
+        // Act
+        final PageDTO<RecurringReservation> page2 = recurringReservationDao.search(
+                new RecurringReservationSearchCriteriaDTO(studentId, null, null), 2, 1);
+
+        // Assert
+        assertEquals(List.of(middle), ids(page2));
+    }
+
+    @Test
+    void searchPageWhoseOffsetOverflowsAnIntIsEmpty() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+
+        // Act
+        final PageDTO<RecurringReservation> page = recurringReservationDao.search(
+                new RecurringReservationSearchCriteriaDTO(studentId, null, null), Integer.MAX_VALUE, 50);
+
+        // Assert
+        assertTrue(page.getItems().isEmpty());
+        assertEquals(1, page.getTotalItems());
+    }
+
+    @Test
+    void searchLoadsTheTutorWithItsUserAndTheStudent() {
+        // Arrange
+        insertRecurringReservation(tutorId, studentId, MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), PENDING);
+        em.clear();
+
+        // Act
+        final PageDTO<RecurringReservation> page = recurringReservationDao.search(
+                new RecurringReservationSearchCriteriaDTO(studentId, null, null), 1, 10);
+
+        // Assert
+        final RecurringReservation series = page.getItems().get(0);
+        final PersistenceUnitUtil util = em.getEntityManagerFactory().getPersistenceUnitUtil();
+        assertTrue(util.isLoaded(series, "tutor"));
+        assertTrue(util.isLoaded(series.getTutor(), "user"));
+        assertTrue(util.isLoaded(series, "student"));
     }
 
     private static List<Long> ids(final PageDTO<RecurringReservation> page) {

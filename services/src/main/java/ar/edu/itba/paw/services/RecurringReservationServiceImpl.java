@@ -22,6 +22,7 @@ import ar.edu.itba.paw.model.Language;
 import ar.edu.itba.paw.model.NotificationCategory;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.RecurringReservationSearchCriteriaDTO;
 import ar.edu.itba.paw.model.dto.ReservationUpdateDTO;
 import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.ReservationState;
@@ -172,6 +173,13 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
     public RecurringReservation getById(final long recurringReservationId) {
         return recurringReservationDao.findById(recurringReservationId)
                 .orElseThrow(() -> new RecurringReservationNotFoundException(recurringReservationId));
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public PageDTO<RecurringReservation> search(final RecurringReservationSearchCriteriaDTO criteria,
+                                                final int page, final int pageSize) {
+        return recurringReservationDao.search(criteria, page, pageSize);
     }
 
     @Transactional(readOnly = true)
