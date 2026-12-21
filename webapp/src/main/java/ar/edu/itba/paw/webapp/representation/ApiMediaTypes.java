@@ -20,6 +20,9 @@ public final class ApiMediaTypes {
     /** A single class between a student and a tutor. */
     public static final String RESERVATION = "application/vnd.parla.reservation.v1+json";
 
+    /** A weekly class: the same slot every week, from its first class on. */
+    public static final String RECURRING_RESERVATION = "application/vnd.parla.recurring-reservation.v1+json";
+
     /** Every error of the API (RFC 7807). */
     public static final String PROBLEM = "application/problem+json";
     /** A JSON merge patch (RFC 7396): the fields it carries replace the resource's. */

@@ -2,13 +2,7 @@ package ar.edu.itba.paw.webapp.representation;
 
 import java.math.BigDecimal;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
-import java.util.HexFormat;
 import java.util.Objects;
 
 import javax.ws.rs.core.EntityTag;
@@ -49,10 +43,10 @@ public class ReservationRepresentation {
         final ReservationRepresentation representation = new ReservationRepresentation();
         representation.id = reservation.getReservationId();
         representation.state = reservation.getState();
-        representation.start = formatInstant(reservation.getTimeStart());
-        representation.end = formatInstant(reservation.getTimeEnd());
+        representation.start = Representations.instant(reservation.getTimeStart());
+        representation.end = Representations.instant(reservation.getTimeEnd());
         final OffsetDateTime expiresAt = reservation.getExpiresAt();
-        representation.expiresAt = formatInstant(expiresAt);
+        representation.expiresAt = Representations.instant(expiresAt);
         representation.language = reservation.getLanguage();
         representation.price = reservation.getPrice();
         representation.totalPrice = reservation.getTotalPrice();
@@ -70,29 +64,9 @@ public class ReservationRepresentation {
                 .path(String.valueOf(reservation.getReservationId())).build();
     }
 
-    /**
-     * Renders an instant in UTC, so one instant always gives one string, whether it came from a
-     * POST (with the client's offset) or from the database (with the JVM's zone). Showing it in
-     * the user's zone is the SPA's job. Null stays null.
-     */
-    private static String formatInstant(final OffsetDateTime instant) {
-        return instant == null ? null
-                : DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(instant.toInstant().atOffset(ZoneOffset.UTC));
-    }
-
-    /**
-     * A strong tag over what changes after the class is booked: its state and its class info.
-     * A digest, not {@code Objects.hash}: the hash of an enum changes with each JVM start, and
-     * 32 bits can collide into a stale 304.
-     */
+    /** A strong tag over what changes after the class is booked: its state and its class info. */
     public EntityTag entityTag() {
-        try {
-            final byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest((state.name() + '\0' + Objects.toString(classInfo, "")).getBytes(StandardCharsets.UTF_8));
-            return new EntityTag(HexFormat.of().formatHex(digest));
-        } catch (final NoSuchAlgorithmException e) {
-            throw new IllegalStateException("Every JVM implements SHA-256", e);
-        }
+        return Representations.strongTag(state.name(), Objects.toString(classInfo, ""));
     }
 
     public long getId() { return id; }
