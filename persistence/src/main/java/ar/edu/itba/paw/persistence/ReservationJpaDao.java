@@ -92,10 +92,15 @@ public class ReservationJpaDao implements ReservationDao {
                 em.createQuery("SELECT COUNT(r) FROM Reservation r" + where, Long.class), criteria)
                 .getSingleResult();
 
+        // The page comes from the request: an offset past an int is past the last page, not an overflow.
+        final long offset = (long) (page - 1) * pageSize;
+        if (offset >= total) {
+            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
+        }
         final List<Long> ids = bindSearchParams(
                 em.createQuery("SELECT r.reservationId FROM Reservation r" + where
                         + " ORDER BY r.timeStart DESC, r.reservationId DESC", Long.class), criteria)
-                .setFirstResult((page - 1) * pageSize)
+                .setFirstResult((int) offset)
                 .setMaxResults(pageSize)
                 .getResultList();
 

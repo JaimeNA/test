@@ -1274,6 +1274,20 @@ class ReservationJpaDaoTest {
         assertTrue(util.isLoaded(reservation, "student"));
     }
 
+    @Test
+    void searchPageWhoseOffsetOverflowsAnIntIsEmpty() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.search(
+                new ReservationSearchCriteriaDTO(studentId, null, null), Integer.MAX_VALUE, 10);
+
+        // Assert
+        assertTrue(page.getItems().isEmpty());
+        assertEquals(1, page.getTotalItems());
+    }
+
     private static List<Long> idsOf(final PageDTO<Reservation> page) {
         return page.getItems().stream().map(Reservation::getReservationId).collect(Collectors.toList());
     }
