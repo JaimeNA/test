@@ -25,6 +25,10 @@ public final class ApiMediaTypes {
 
     /** That a student marked a tutor as favorite. */
     public static final String FAVORITE = "application/vnd.parla.favorite.v1+json";
+    /** An entry of a fixed catalog: languages, levels, categories, modalities. */
+    public static final String CATALOG_ITEM = "application/vnd.parla.catalog-item.v1+json";
+    public static final String TIME_BAND = "application/vnd.parla.time-band.v1+json";
+    public static final String NEIGHBORHOOD = "application/vnd.parla.neighborhood.v1+json";
 
     /** Every error of the API (RFC 7807). */
     public static final String PROBLEM = "application/problem+json";

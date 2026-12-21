@@ -135,6 +135,9 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter {
                 .antMatchers(HttpMethod.GET, "/api/recurring-reservations").hasAnyRole(Role.STUDENT.name(), Role.ADMIN.name())
                 .antMatchers(HttpMethod.GET, "/api/recurring-reservations/*").hasRole(Role.STUDENT.name())
                 .antMatchers(HttpMethod.POST, "/api/recurring-reservations").hasRole(Role.STUDENT.name())
+                // Catalogs: public.
+                .antMatchers(HttpMethod.GET, "/api/languages", "/api/levels", "/api/categories",
+                        "/api/modalities", "/api/time-bands", "/api/neighborhoods", "/api/neighborhoods/*").permitAll()
                 // Images: public to read; any verified user may upload one (a profile photo).
                 .antMatchers(HttpMethod.GET, "/api/images/*").permitAll()
                 .antMatchers(HttpMethod.POST, "/api/images").hasRole(Role.STUDENT.name())
