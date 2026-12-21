@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.services.NotificationService;
 import ar.edu.itba.paw.services.ReservationService;
+import ar.edu.itba.paw.services.TutorService;
 
 /**
  * Centralizes ownership checks used from {@code @PreAuthorize} rules, so
@@ -24,6 +25,7 @@ public class PawPermissionEvaluator implements PermissionEvaluator {
     private static final String NOTIFICATION = "notification";
     private static final String USER = "user";
     private static final String TUTOR_PROFILE = "tutorProfile";
+    private static final String CERTIFICATE = "certificate";
     private static final String AS_SELF = "self";
     private static final String AS_OWNER = "owner";
     private static final String AS_RECIPIENT = "recipient";
@@ -34,16 +36,19 @@ public class PawPermissionEvaluator implements PermissionEvaluator {
     private final ReservationService reservationService;
     private final ar.edu.itba.paw.services.RecurringReservationService recurringReservationService;
     private final NotificationService notificationService;
+    private final TutorService tutorService;
 
     @Autowired
     public PawPermissionEvaluator(
             final ReservationService reservationService,
             final ar.edu.itba.paw.services.RecurringReservationService recurringReservationService,
-            final NotificationService notificationService
+            final NotificationService notificationService,
+            final TutorService tutorService
     ) {
         this.reservationService = reservationService;
         this.recurringReservationService = recurringReservationService;
         this.notificationService = notificationService;
+        this.tutorService = tutorService;
     }
 
     @Override
@@ -71,6 +76,10 @@ public class PawPermissionEvaluator implements PermissionEvaluator {
             case TUTOR_PROFILE:
                 // A tutor profile's id is its user's id.
                 return AS_OWNER.equals(String.valueOf(permission)) && id == principalId;
+            case CERTIFICATE:
+                // The tutor whose language the certificate backs.
+                return AS_OWNER.equals(String.valueOf(permission))
+                        && tutorService.getCertifiedLanguage(id).getTutorId() == principalId;
             case NOTIFICATION:
                 return AS_RECIPIENT.equals(String.valueOf(permission))
                         && notificationService.getById(id).getRecipient().getUserId() == principalId;

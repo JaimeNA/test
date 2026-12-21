@@ -138,6 +138,11 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter {
                 // Catalogs: public.
                 .antMatchers(HttpMethod.GET, "/api/languages", "/api/levels", "/api/categories",
                         "/api/modalities", "/api/time-bands", "/api/neighborhoods", "/api/neighborhoods/*").permitAll()
+                // Certificates: visible as their tutor's profile is; a tutor uploads their own; the tutor
+                // or an admin removes one (which one is the resource's @PreAuthorize).
+                .antMatchers(HttpMethod.GET, "/api/certificates/*").permitAll()
+                .antMatchers(HttpMethod.POST, "/api/certificates").hasRole(Role.TUTOR.name())
+                .antMatchers(HttpMethod.DELETE, "/api/certificates/*").hasAnyRole(Role.TUTOR.name(), Role.ADMIN.name())
                 // Images: public to read; any verified user may upload one (a profile photo).
                 .antMatchers(HttpMethod.GET, "/api/images/*").permitAll()
                 .antMatchers(HttpMethod.POST, "/api/images").hasRole(Role.STUDENT.name())

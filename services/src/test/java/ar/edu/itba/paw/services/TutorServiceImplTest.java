@@ -164,6 +164,7 @@ class TutorServiceImplTest {
     }
 
     private static final long CERTIFICATE_ID = 55L;
+    private static final long OTHER_CERTIFICATE_ID = 56L;
     private static final FileContentDTO PDF = new FileContentDTO(new byte[] { 0x25, 0x50, 0x44, 0x46, 0x2D },
             "application/pdf");
 
@@ -665,8 +666,7 @@ class TutorServiceImplTest {
                 () -> review(verify, REVIEWED_CERTIFICATE_ID));
 
         // Assert
-        assertEquals(USER_ID, thrown.getTutorId());
-        assertEquals(Language.EN, thrown.getLanguage());
+        assertEquals(REVIEWED_CERTIFICATE_ID, thrown.getCertificateId());
     }
 
     @ParameterizedTest
@@ -973,88 +973,141 @@ class TutorServiceImplTest {
         assertEquals(15, thrown.getMaxAdvanceDays());
     }
 
-    @Test
-    void getCertificateReturnsTheCertificateOfThatLanguage() {
-        // Arrange
-        final Certificate certificate = new Certificate(CERTIFICATE_ID, PDF.getBytes(), PDF.getContentType());
-        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(tutorTeachingEnglish(CERTIFICATE_ID)));
-        when(certificateService.findById(CERTIFICATE_ID)).thenReturn(Optional.of(certificate));
-
-        // Act
-        final Certificate found = tutorService.getCertificate(USER_ID, Language.EN, null);
-
-        // Assert
-        assertEquals(certificate, found);
+    private static TutorLanguage englishOf(final Tutor tutor) {
+        return tutor.findLanguage(Language.EN).orElseThrow(IllegalStateException::new);
     }
 
     @Test
-    void getCertificateThrowsWhenThereIsNoTutorWithThatId() {
+    void uploadCertificateReturnsTheStoredCertificate() {
         // Arrange
-        when(tutorDao.findById(USER_ID)).thenReturn(Optional.empty());
+        final Tutor tutor = tutorTeachingEnglish(CERTIFICATE_ID);
+        final Certificate stored = new Certificate(OTHER_CERTIFICATE_ID, PDF.getBytes(), PDF.getContentType());
+        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(tutor));
+        when(tutorDao.findLanguageByIdForUpdate(englishOf(tutor).getId())).thenReturn(Optional.of(englishOf(tutor)));
+        when(certificateService.store(PDF)).thenReturn(stored);
 
         // Act
-        final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
-                () -> tutorService.getCertificate(USER_ID, Language.EN, null));
+        final Certificate uploaded = tutorService.uploadCertificate(USER_ID, Language.EN, PDF);
 
         // Assert
-        assertEquals(USER_ID, thrown.getTutorId());
-    }
-
-    /** A paused tutor still opens their own certificates from the profile form. */
-    @Test
-    void getCertificateReturnsAPausedTutorsCertificateToThatTutor() {
-        // Arrange
-        final Certificate certificate = new Certificate(CERTIFICATE_ID, PDF.getBytes(), PDF.getContentType());
-        final Tutor paused = tutorTeachingEnglish(false, CERTIFICATE_ID);
-        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(paused));
-        when(certificateService.findById(CERTIFICATE_ID)).thenReturn(Optional.of(certificate));
-
-        // Act
-        final Certificate found = tutorService.getCertificate(USER_ID, Language.EN, viewer(USER_ID, true));
-
-        // Assert
-        assertEquals(certificate, found);
+        assertEquals(stored, uploaded);
     }
 
     @Test
-    void getCertificateThrowsForAPausedTutorSeenByAnotherUser() {
+    void uploadCertificateThrowsWhenTheTutorDoesNotOfferThatLanguage() {
         // Arrange
-        final Tutor paused = tutorTeachingEnglish(false, CERTIFICATE_ID);
-        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(paused));
+        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(tutorTeachingEnglish(null)));
 
         // Act
-        final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
-                () -> tutorService.getCertificate(USER_ID, Language.EN, viewer(OTHER_USER_ID, true)));
-
-        // Assert
-        assertEquals(USER_ID, thrown.getTutorId());
-    }
-
-    @Test
-    void getCertificateThrowsWhenTheTutorDoesNotTeachThatLanguage() {
-        // Arrange
-        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(tutorTeachingEnglish(CERTIFICATE_ID)));
-
-        // Act
-        final CertificateNotFoundException thrown = assertThrows(CertificateNotFoundException.class,
-                () -> tutorService.getCertificate(USER_ID, Language.FR, null));
+        final CertificateLanguageNotOfferedException thrown = assertThrows(CertificateLanguageNotOfferedException.class,
+                () -> tutorService.uploadCertificate(USER_ID, Language.FR, PDF));
 
         // Assert
         assertEquals(Language.FR, thrown.getLanguage());
     }
 
     @Test
-    void getCertificateThrowsWhenTheLanguageHasNoCertificate() {
+    void uploadCertificateThrowsWhenThereIsNoProfileWithThatId() {
         // Arrange
-        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(tutorTeachingEnglish(null)));
+        when(tutorDao.findById(USER_ID)).thenReturn(Optional.empty());
 
         // Act
-        final CertificateNotFoundException thrown = assertThrows(CertificateNotFoundException.class,
-                () -> tutorService.getCertificate(USER_ID, Language.EN, null));
+        final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
+                () -> tutorService.uploadCertificate(USER_ID, Language.EN, PDF));
 
         // Assert
         assertEquals(USER_ID, thrown.getTutorId());
-        assertEquals(Language.EN, thrown.getLanguage());
+    }
+
+    @Test
+    void getCertificateReturnsTheCertificateOfAPublishedTutor() {
+        // Arrange
+        final Tutor tutor = tutorTeachingEnglish(CERTIFICATE_ID);
+        final Certificate certificate = new Certificate(CERTIFICATE_ID, PDF.getBytes(), PDF.getContentType());
+        when(tutorDao.findLanguageByCertificateId(CERTIFICATE_ID)).thenReturn(Optional.of(englishOf(tutor)));
+        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(tutor));
+        when(certificateService.findById(CERTIFICATE_ID)).thenReturn(Optional.of(certificate));
+
+        // Act
+        final Certificate found = tutorService.getCertificate(CERTIFICATE_ID, null);
+
+        // Assert
+        assertEquals(certificate, found);
+    }
+
+    /** A paused tutor still opens their own certificates from the profile form. */
+    @Test
+    void getCertificateReturnsAPausedTutorsCertificateToThatTutor() {
+        // Arrange
+        final Tutor paused = tutorTeachingEnglish(false, CERTIFICATE_ID);
+        final Certificate certificate = new Certificate(CERTIFICATE_ID, PDF.getBytes(), PDF.getContentType());
+        when(tutorDao.findLanguageByCertificateId(CERTIFICATE_ID)).thenReturn(Optional.of(englishOf(paused)));
+        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(paused));
+        when(certificateService.findById(CERTIFICATE_ID)).thenReturn(Optional.of(certificate));
+
+        // Act
+        final Certificate found = tutorService.getCertificate(CERTIFICATE_ID, viewer(USER_ID, true));
+
+        // Assert
+        assertEquals(certificate, found);
+    }
+
+    @Test
+    void getCertificateHidesAPausedTutorsCertificateFromAnotherUser() {
+        // Arrange
+        final Tutor paused = tutorTeachingEnglish(false, CERTIFICATE_ID);
+        when(tutorDao.findLanguageByCertificateId(CERTIFICATE_ID)).thenReturn(Optional.of(englishOf(paused)));
+        when(tutorDao.findById(USER_ID)).thenReturn(Optional.of(paused));
+
+        // Act
+        final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
+                () -> tutorService.getCertificate(CERTIFICATE_ID, viewer(OTHER_USER_ID, true)));
+
+        // Assert
+        assertEquals(USER_ID, thrown.getTutorId());
+    }
+
+    @Test
+    void getCertificateThrowsWhenNoLanguageHoldsIt() {
+        // Arrange
+        when(tutorDao.findLanguageByCertificateId(CERTIFICATE_ID)).thenReturn(Optional.empty());
+
+        // Act
+        final CertificateNotFoundException thrown = assertThrows(CertificateNotFoundException.class,
+                () -> tutorService.getCertificate(CERTIFICATE_ID, null));
+
+        // Assert
+        assertEquals(CERTIFICATE_ID, thrown.getCertificateId());
+    }
+
+    @Test
+    void deleteCertificateThrowsWhenNoLanguageHoldsIt() {
+        // Arrange
+        when(tutorDao.findLanguageByCertificateId(CERTIFICATE_ID)).thenReturn(Optional.empty());
+
+        // Act
+        final CertificateNotFoundException thrown = assertThrows(CertificateNotFoundException.class,
+                () -> tutorService.deleteCertificate(CERTIFICATE_ID, viewer(USER_ID, true)));
+
+        // Assert
+        assertEquals(CERTIFICATE_ID, thrown.getCertificateId());
+    }
+
+    /** The tutor replaced it between finding its language and locking it: the new one stays. */
+    @Test
+    void deleteCertificateThrowsWhenTheTutorReplacedItMeanwhile() {
+        // Arrange
+        final TutorLanguage found = englishOf(tutorTeachingEnglish(CERTIFICATE_ID));
+        final TutorLanguage locked = englishOf(tutorTeachingEnglish(OTHER_CERTIFICATE_ID));
+        when(tutorDao.findLanguageByCertificateId(CERTIFICATE_ID)).thenReturn(Optional.of(found));
+        when(tutorDao.findLanguageByIdForUpdate(found.getId())).thenReturn(Optional.of(locked));
+
+        // Act
+        final CertificateChangedException thrown = assertThrows(CertificateChangedException.class,
+                () -> tutorService.deleteCertificate(CERTIFICATE_ID, viewer(OTHER_USER_ID, true, Role.ADMIN)));
+
+        // Assert
+        assertEquals(found.getId(), thrown.getTutorLanguageId());
     }
 
     // ---- addFavorite -----------------------------------------------------

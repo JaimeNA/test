@@ -77,6 +77,9 @@ public interface TutorDao {
      */
     void replaceCertificate(TutorLanguage language, Certificate certificate);
 
+    /** The offered language that certificate backs, if it backs one. */
+    Optional<TutorLanguage> findLanguageByCertificateId(long certificateId);
+
     /** The language stays offered, without a certificate. */
     void removeCertificate(TutorLanguage language);
 
