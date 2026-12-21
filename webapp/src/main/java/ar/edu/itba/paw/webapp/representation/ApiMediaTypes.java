@@ -25,6 +25,10 @@ public final class ApiMediaTypes {
     /** A JSON merge patch (RFC 7396): the fields it carries replace the resource's. */
     public static final String MERGE_PATCH = "application/merge-patch+json";
 
+    /** A users's email. Used for the reset password flow */
+    public static final String USER_FORGOT_PASSWORD = "application/vnd.parla.user-forgot-password.v1+json";
+    public static final String USER_RESET_PASSWORD = "application/vnd.parla.user-reset-password.v1+json";
+
     private ApiMediaTypes() {
     }
 }

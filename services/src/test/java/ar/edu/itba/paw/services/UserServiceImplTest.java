@@ -322,20 +322,6 @@ class UserServiceImplTest {
         assertEquals(Language.EN, thrown.getLanguage());
     }
 
-    @Test
-    void changePasswordThrowsWhenTheCurrentPasswordDoesNotMatch() {
-        // Arrange
-        when(userDao.findById(USER_ID)).thenReturn(Optional.of(persistedUser()));
-        when(passwordEncoder.matches("wrong-raw", HASHED_PASSWORD)).thenReturn(false);
-
-        // Act
-        final IncorrectPasswordException thrown = assertThrows(IncorrectPasswordException.class,
-                () -> userService.changePassword(USER_ID, "wrong-raw", "new-raw"));
-
-        // Assert
-        assertEquals(USER_ID, thrown.getUserId());
-    }
-
     /** Encodes the new password and returns the managed user without a second lookup. */
     @Test
     void changePasswordEncodesTheNewPasswordAndReturnsTheManagedUser() {
@@ -343,11 +329,10 @@ class UserServiceImplTest {
         final User current = persistedUser();
         final String newHash = "new-hash";
         when(userDao.findById(USER_ID)).thenReturn(Optional.of(current));
-        when(passwordEncoder.matches("current-raw", HASHED_PASSWORD)).thenReturn(true);
         when(passwordEncoder.encode("new-raw")).thenReturn(newHash);
 
         // Act
-        final User updated = userService.changePassword(USER_ID, "current-raw", "new-raw");
+        final User updated = userService.changePassword(USER_ID, "new-raw");
 
         // Assert
         assertEquals(current, updated);
@@ -360,7 +345,7 @@ class UserServiceImplTest {
 
         // Act
         final UserNotFoundException thrown = assertThrows(UserNotFoundException.class,
-                () -> userService.changePassword(USER_ID, "current-raw", "new-raw"));
+                () -> userService.changePassword(USER_ID, "new-raw"));
 
         // Assert
         assertEquals(USER_ID, thrown.getUserId().longValue());
