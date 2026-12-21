@@ -474,7 +474,8 @@ public class TutorServiceImpl implements TutorService {
         certificateService.deleteAll(List.of(certificateId));
         final boolean rejected = actor.getUserId() != current.getTutorId();
         if (rejected) {
-            emailService.sendCertificateRejectedEmail(current.getTutor().getUser(), current.getLanguage());
+            emailService.sendCertificateRejectedEmail(requireProfile(current.getTutorId()).getUser(),
+                    current.getLanguage());
         }
         LOGGER.info("Certificate deleted: tutorLanguageId={}, certificateId={}, byUserId={}, rejected={}",
                 current.getId(), certificateId, actor.getUserId(), rejected);

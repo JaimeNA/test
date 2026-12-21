@@ -218,7 +218,14 @@ public class TutorJpaDao implements TutorDao {
 
     @Override
     public Optional<TutorLanguage> findLanguageByIdForUpdate(final long tutorLanguageId) {
-        return Optional.ofNullable(em.find(TutorLanguage.class, tutorLanguageId, LockModeType.PESSIMISTIC_WRITE));
+        final TutorLanguage language = em.find(TutorLanguage.class, tutorLanguageId);
+        if (language == null) {
+            return Optional.empty();
+        }
+        // A find with a lock on a language this session already loaded only locks the row: its
+        // state would be the one read before the lock. Refreshing rereads it once locked.
+        em.refresh(language, LockModeType.PESSIMISTIC_WRITE);
+        return Optional.of(language);
     }
 
     @Override

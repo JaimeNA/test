@@ -163,6 +163,25 @@ class TutorJpaDaoCertificatesTest {
         assertEquals(languageId, language.get().getId());
     }
 
+    /** Already loaded before the lock (as when the service found it first): the lock rereads it. */
+    @Test
+    void findLanguageByIdForUpdateRereadsALanguageAlreadyLoaded() {
+        // Arrange
+        final long tutor = insertTutor("ana@example.com", "Ana Perez", true);
+        final long languageId = insertLanguage(tutor, "en", insertCertificate(), false);
+        em.find(TutorLanguage.class, languageId);
+        final long replacement = insertCertificate();
+        jdbcTemplate.getJdbcOperations().update(
+                "UPDATE tutor_languages SET certificate_id = ? WHERE tutor_language_id = ?", replacement, languageId);
+
+        // Act
+        final Optional<TutorLanguage> language = tutorDao.findLanguageByIdForUpdate(languageId);
+
+        // Assert
+        assertTrue(language.isPresent());
+        assertEquals(replacement, language.get().getCertificateId());
+    }
+
     @Test
     void findLanguageByCertificateIdReturnsTheLanguageItBacks() {
         // Arrange
