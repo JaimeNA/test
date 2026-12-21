@@ -62,8 +62,9 @@ public class ReservationController {
     }
 
     /**
-     * A user's classes, as student ({@code ?student=}) or as tutor ({@code ?tutor=}), newest first.
-     * Only one's own; an admin may list anyone's, or every class without filters.
+     * A user's classes, as student ({@code ?student=}) or as tutor ({@code ?tutor=}), newest first,
+     * optionally those starting in {@code [from, to)} (a month of the calendar). Only one's own; an
+     * admin may list anyone's, or every class without filters.
      */
     @GET
     @Produces(ApiMediaTypes.RESERVATION)

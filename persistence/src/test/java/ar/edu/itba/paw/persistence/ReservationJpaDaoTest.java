@@ -1158,7 +1158,7 @@ class ReservationJpaDaoTest {
 
         // Act
         final PageDTO<Reservation> page = reservationDao.search(
-                new ReservationSearchCriteriaDTO(studentId, null, null), 1, 10);
+                new ReservationSearchCriteriaDTO(studentId, null, null, null, null), 1, 10);
 
         // Assert
         assertEquals(List.of(own), idsOf(page));
@@ -1174,7 +1174,7 @@ class ReservationJpaDaoTest {
 
         // Act
         final PageDTO<Reservation> page = reservationDao.search(
-                new ReservationSearchCriteriaDTO(null, tutorId, null), 1, 10);
+                new ReservationSearchCriteriaDTO(null, tutorId, null, null, null), 1, 10);
 
         // Assert
         assertEquals(List.of(own), idsOf(page));
@@ -1188,7 +1188,7 @@ class ReservationJpaDaoTest {
 
         // Act
         final PageDTO<Reservation> page = reservationDao.search(
-                new ReservationSearchCriteriaDTO(studentId, null, ReservationState.CONFIRMED), 1, 10);
+                new ReservationSearchCriteriaDTO(studentId, null, ReservationState.CONFIRMED, null, null), 1, 10);
 
         // Assert
         assertEquals(List.of(confirmed), idsOf(page));
@@ -1203,7 +1203,7 @@ class ReservationJpaDaoTest {
 
         // Act
         final PageDTO<Reservation> page = reservationDao.search(
-                new ReservationSearchCriteriaDTO(null, null, null), 1, 10);
+                new ReservationSearchCriteriaDTO(null, null, null, null, null), 1, 10);
 
         // Assert
         assertEquals(List.of(second, first), idsOf(page));
@@ -1220,7 +1220,7 @@ class ReservationJpaDaoTest {
 
         // Act
         final PageDTO<Reservation> page = reservationDao.search(
-                new ReservationSearchCriteriaDTO(studentId, null, ReservationState.PENDING), 1, 1);
+                new ReservationSearchCriteriaDTO(studentId, null, ReservationState.PENDING, null, null), 1, 1);
 
         // Assert
         assertEquals(2, page.getTotalItems());
@@ -1236,7 +1236,7 @@ class ReservationJpaDaoTest {
 
         // Act
         final PageDTO<Reservation> page2 = reservationDao.search(
-                new ReservationSearchCriteriaDTO(studentId, null, null), 2, 1);
+                new ReservationSearchCriteriaDTO(studentId, null, null, null, null), 2, 1);
 
         // Assert
         assertEquals(List.of(middle), idsOf(page2));
@@ -1250,7 +1250,7 @@ class ReservationJpaDaoTest {
 
         // Act
         final PageDTO<Reservation> page = reservationDao.search(
-                new ReservationSearchCriteriaDTO(studentId, null, null), 1, 10);
+                new ReservationSearchCriteriaDTO(studentId, null, null, null, null), 1, 10);
 
         // Assert
         assertEquals(List.of(higherId, lowerId), idsOf(page));
@@ -1264,7 +1264,7 @@ class ReservationJpaDaoTest {
 
         // Act
         final PageDTO<Reservation> page = reservationDao.search(
-                new ReservationSearchCriteriaDTO(studentId, null, null), 1, 10);
+                new ReservationSearchCriteriaDTO(studentId, null, null, null, null), 1, 10);
 
         // Assert
         final Reservation reservation = page.getItems().get(0);
@@ -1281,11 +1281,55 @@ class ReservationJpaDaoTest {
 
         // Act
         final PageDTO<Reservation> page = reservationDao.search(
-                new ReservationSearchCriteriaDTO(studentId, null, null), Integer.MAX_VALUE, 10);
+                new ReservationSearchCriteriaDTO(studentId, null, null, null, null), Integer.MAX_VALUE, 10);
 
         // Assert
         assertTrue(page.getItems().isEmpty());
         assertEquals(1, page.getTotalItems());
+    }
+
+    @Test
+    void searchFromIncludesAClassStartingExactlyAtFrom() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), PENDING);
+        final long atFrom = insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.search(
+                new ReservationSearchCriteriaDTO(studentId, null, null, utc(10, 0), null), 1, 10);
+
+        // Assert
+        assertEquals(List.of(atFrom), idsOf(page));
+    }
+
+    @Test
+    void searchToLeavesOutAClassStartingExactlyAtTo() {
+        // Arrange
+        final long before = insertReservation(tutorId, studentId, utc(8, 0), utc(9, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(10, 0), utc(11, 0), PENDING);
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.search(
+                new ReservationSearchCriteriaDTO(studentId, null, null, null, utc(10, 0)), 1, 10);
+
+        // Assert
+        assertEquals(List.of(before), idsOf(page));
+    }
+
+    @Test
+    void searchRangeCountsOnlyTheClassesStartingInside() {
+        // Arrange
+        insertReservation(tutorId, studentId, utc(7, 0), utc(8, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(9, 0), utc(10, 0), PENDING);
+        insertReservation(tutorId, studentId, utc(11, 0), utc(12, 0), CONFIRMED);
+        insertReservation(tutorId, studentId, utc(14, 0), utc(15, 0), PENDING);
+
+        // Act
+        final PageDTO<Reservation> page = reservationDao.search(
+                new ReservationSearchCriteriaDTO(studentId, null, null, utc(9, 0), utc(14, 0)), 1, 1);
+
+        // Assert
+        assertEquals(2, page.getTotalItems());
     }
 
     private static List<Long> idsOf(final PageDTO<Reservation> page) {

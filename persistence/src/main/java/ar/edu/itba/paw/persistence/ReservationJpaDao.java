@@ -122,6 +122,12 @@ public class ReservationJpaDao implements ReservationDao {
         if (criteria.getState() != null) {
             clauses.add("r.state = :state");
         }
+        if (criteria.getFrom() != null) {
+            clauses.add("r.timeStart >= :from");
+        }
+        if (criteria.getTo() != null) {
+            clauses.add("r.timeStart < :to");
+        }
         return clauses.isEmpty() ? "" : " WHERE " + String.join(" AND ", clauses);
     }
 
@@ -135,6 +141,12 @@ public class ReservationJpaDao implements ReservationDao {
         }
         if (criteria.getState() != null) {
             query.setParameter("state", criteria.getState());
+        }
+        if (criteria.getFrom() != null) {
+            query.setParameter("from", criteria.getFrom());
+        }
+        if (criteria.getTo() != null) {
+            query.setParameter("to", criteria.getTo());
         }
         return query;
     }
