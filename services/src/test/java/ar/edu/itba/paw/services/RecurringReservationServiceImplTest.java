@@ -40,6 +40,8 @@ import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.exceptions.InvalidReservationTransitionException;
 import ar.edu.itba.paw.model.exceptions.RecurringReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
+import ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException;
+import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
 import ar.edu.itba.paw.model.exceptions.ReservationTooLongException;
@@ -53,6 +55,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -69,7 +72,9 @@ public class RecurringReservationServiceImplTest {
     private static final LocalTime TIME_END = LocalTime.of(11, 0);
     private static final ZoneId ZONE = ZoneId.of("America/Argentina/Buenos_Aires");
     private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
-    private static final LocalDate A_TUESDAY = LocalDate.of(2026, 10, 27);
+    /** A Tuesday inside the default booking window (from tomorrow to 30 days ahead), on the tutor's clock. */
+    private static final LocalDate A_TUESDAY = LocalDate.now(ZONE).plusDays(2)
+            .with(TemporalAdjusters.nextOrSame(DayOfWeek.TUESDAY));
     private static final OffsetDateTime TIME_START_INSTANT =
             ZonedDateTime.of(A_TUESDAY, TIME_START, ZONE).toOffsetDateTime();
     private static final OffsetDateTime TIME_END_INSTANT =
@@ -80,7 +85,7 @@ public class RecurringReservationServiceImplTest {
             TIME_END_INSTANT.atZoneSameInstant(ZoneOffset.UTC).toLocalTime();
     private static final short TUESDAY_UTC =
             (short) (TIME_START_INSTANT.atZoneSameInstant(ZoneOffset.UTC).getDayOfWeek().getValue() - 1);
-    private static final LocalDate A_FRIDAY = LocalDate.of(2026, 10, 30);
+    private static final LocalDate A_FRIDAY = A_TUESDAY.plusDays(3);
     private static final OffsetDateTime FRIDAY_START_INSTANT =
             ZonedDateTime.of(A_FRIDAY, TIME_START, ZONE).toOffsetDateTime();
     private static final OffsetDateTime FRIDAY_END_INSTANT =
@@ -336,6 +341,67 @@ public class RecurringReservationServiceImplTest {
         // Assert
         assertEquals(ReservationRejection.CONFLICT, rejected.getRejection());
         assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    @Test
+    void bookRecurringClassStartingInThePastIsRefused() {
+        // Arrange
+        when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(mockTutor);
+        final LocalDate aPastTuesday = A_TUESDAY.minusWeeks(52);
+        final OffsetDateTime start = ZonedDateTime.of(aPastTuesday, TIME_START, ZONE).toOffsetDateTime();
+        final OffsetDateTime end = ZonedDateTime.of(aPastTuesday, TIME_END, ZONE).toOffsetDateTime();
+
+        // Act
+        final ReservationInThePastException rejected = assertThrows(ReservationInThePastException.class, () ->
+                recurringReservationService.bookRecurringClass(TUTOR_ID, mockStudent, Language.EN, start, end));
+
+        // Assert
+        assertEquals(TUTOR_ID, rejected.getTutorId());
+    }
+
+    @Test
+    void bookRecurringClassWhoseFirstClassIsPastTheBookingWindowIsRefused() {
+        // Arrange
+        when(recurringReservationDao.countPendingByTutorAndStudent(any(Tutor.class), any(User.class))).thenReturn(0);
+        when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(mockTutor);
+        when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(TUTOR_AVAILABILITY);
+        when(recurringReservationDao.hasOverlappingReservation(any(), anyShort(), any(), any())).thenReturn(false);
+        final LocalDate tooFar = A_TUESDAY.plusWeeks(6);
+        final OffsetDateTime start = ZonedDateTime.of(tooFar, TIME_START, ZONE).toOffsetDateTime();
+        final OffsetDateTime end = ZonedDateTime.of(tooFar, TIME_END, ZONE).toOffsetDateTime();
+
+        // Act
+        final ReservationOutsideBookingWindowException rejected = assertThrows(
+                ReservationOutsideBookingWindowException.class, () ->
+                        recurringReservationService.bookRecurringClass(TUTOR_ID, mockStudent, Language.EN, start, end));
+
+        // Assert
+        assertEquals(ReservationRejection.BOOKING_WINDOW_EXCEEDED, rejected.getRejection());
+    }
+
+    @Test
+    void bookRecurringClassStartsTheSeriesOnTheRequestedClass() {
+        // Arrange
+        when(recurringReservationDao.countPendingByTutorAndStudent(any(Tutor.class), any(User.class))).thenReturn(0);
+        when(tutorService.getPublishedByIdForBooking(TUTOR_ID)).thenReturn(mockTutor);
+        when(tutorService.getCurrentAvailability(TUTOR_ID)).thenReturn(TUTOR_AVAILABILITY);
+        when(recurringReservationDao.hasOverlappingReservation(any(), anyShort(), any(), any())).thenReturn(false);
+        final LocalDate laterTuesday = A_TUESDAY.plusWeeks(2);
+        final OffsetDateTime start = ZonedDateTime.of(laterTuesday, TIME_START, ZONE).toOffsetDateTime();
+        final OffsetDateTime end = ZonedDateTime.of(laterTuesday, TIME_END, ZONE).toOffsetDateTime();
+        final LocalDate requestedDateUtc = start.atZoneSameInstant(ZoneOffset.UTC).toLocalDate();
+        final RecurringReservation created = new RecurringReservation(100L, mockTutor, mockStudent, Language.EN,
+                TUESDAY_UTC, TIME_START_UTC, TIME_END_UTC, requestedDateUtc, ReservationState.PENDING,
+                new BigDecimal("5000"), "ARS", OffsetDateTime.now());
+        when(recurringReservationDao.create(any(), any(), any(), anyShort(), any(), any(), eq(requestedDateUtc),
+                any(), anyString())).thenReturn(created);
+
+        // Act
+        final RecurringReservation result = recurringReservationService.bookRecurringClass(
+                TUTOR_ID, mockStudent, Language.EN, start, end);
+
+        // Assert
+        assertEquals(requestedDateUtc, result.getFirstClassDate());
     }
 
     @Test

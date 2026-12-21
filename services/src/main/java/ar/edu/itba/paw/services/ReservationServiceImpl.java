@@ -180,25 +180,9 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         // Nothing outside the tutor's allowed advance days window may be booked.
-        final LocalDate today = LocalDate.now(tutor.getTimezone());
-        final LocalDate classDate = timeStart.atZoneSameInstant(tutor.getTimezone()).toLocalDate();
-        if (classDate.isBefore(firstBookableDate(tutor, today)) || classDate.isAfter(lastBookableDate(tutor, today))) {
+        if (!tutor.isInsideBookingWindow(timeStart)) {
             throw new ReservationOutsideBookingWindowException(tutor.getId());
         }
-    }
-
-    /**
-     * The booking window opens on this date. Like the agenda, its dates are read on the tutor's
-     * clock: on the server's or the student's, the same class would fall on another date depending on
-     * who asks, and the slots on offer would not be the ones a booking accepts.
-     */
-    private static LocalDate firstBookableDate(final Tutor tutor, final LocalDate today) {
-        return today.plusDays(tutor.getMinAdvanceDays());
-    }
-
-    /** The booking window closes after this date; see {@link #firstBookableDate}. */
-    private static LocalDate lastBookableDate(final Tutor tutor, final LocalDate today) {
-        return today.plusDays(tutor.getMaxAdvanceDays());
     }
 
     private boolean overlapsWeeklyReservation(final Tutor tutor, final OffsetDateTime timeStart,
@@ -416,8 +400,8 @@ public class ReservationServiceImpl implements ReservationService {
     public List<SlotDTO> getSlots(final Tutor tutor, final OffsetDateTime from, final OffsetDateTime to) {
         final ZoneId zone = tutor.getTimezone();
         final LocalDate today = LocalDate.now(zone);
-        final LocalDate firstBookable = firstBookableDate(tutor, today);
-        final LocalDate lastBookable = lastBookableDate(tutor, today);
+        final LocalDate firstBookable = tutor.firstBookableDate(today);
+        final LocalDate lastBookable = tutor.lastBookableDate(today);
         final OffsetDateTime start = from != null ? from : firstBookable.atStartOfDay(zone).toOffsetDateTime();
         final OffsetDateTime end = to != null ? to : start.plusDays(MAX_SLOT_RANGE_DAYS);
 

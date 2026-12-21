@@ -180,6 +180,29 @@ public class Tutor {
         return maxAdvanceDays;
     }
 
+    /**
+     * The booking window opens on this date. Like the agenda, its dates are read on the tutor's
+     * clock ({@code today} is today in the tutor's zone): on the server's or the student's, the same
+     * class would fall on another date depending on who asks, and the slots on offer would not be
+     * the ones a booking accepts.
+     */
+    public LocalDate firstBookableDate(final LocalDate today) {
+        return today.plusDays(minAdvanceDays);
+    }
+
+    /** The booking window closes after this date; see {@link #firstBookableDate}. */
+    public LocalDate lastBookableDate(final LocalDate today) {
+        return today.plusDays(maxAdvanceDays);
+    }
+
+    /** Whether a class that starts at {@code start} falls inside the booking window, read on the tutor's clock. */
+    public boolean isInsideBookingWindow(final OffsetDateTime start) {
+        final ZoneId zone = getTimezone();
+        final LocalDate today = LocalDate.now(zone);
+        final LocalDate classDate = start.atZoneSameInstant(zone).toLocalDate();
+        return !classDate.isBefore(firstBookableDate(today)) && !classDate.isAfter(lastBookableDate(today));
+    }
+
     public Set<Modality> getModalities() {
         return Collections.unmodifiableSet(modalities);
     }

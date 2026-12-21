@@ -34,6 +34,8 @@ import ar.edu.itba.paw.model.WeeklyTimeRange;
 import ar.edu.itba.paw.model.exceptions.InvalidReservationTransitionException;
 import ar.edu.itba.paw.model.exceptions.RecurringReservationNotFoundException;
 import ar.edu.itba.paw.model.exceptions.ReservationConflictException;
+import ar.edu.itba.paw.model.exceptions.ReservationOutsideBookingWindowException;
+import ar.edu.itba.paw.model.exceptions.ReservationInThePastException;
 import ar.edu.itba.paw.model.exceptions.ReservationOutsideAvailabilityException;
 import ar.edu.itba.paw.model.exceptions.ReservationSelfBookingException;
 import ar.edu.itba.paw.model.exceptions.ReservationTooLongException;
@@ -105,6 +107,10 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
         if (tutor.getUser().equals(student)) {
             throw new ReservationSelfBookingException(tutor.getId());
         }
+        // The instants are those of the first class: the series starts there, so it cannot be gone.
+        if (timeStart.isBefore(OffsetDateTime.now())) {
+            throw new ReservationInThePastException(tutor.getId());
+        }
 
         final TutorLanguage offer = tutor.findLanguage(language)
                 .orElseThrow(() -> new TutorLanguageNotOfferedException(tutor.getId(), language));
@@ -125,7 +131,11 @@ public class RecurringReservationServiceImpl implements RecurringReservationServ
             throw new ReservationConflictException(tutor.getId());
         }
 
-        final LocalDate firstClassDateUtc = calculateFirstClassDate(weekdayUtc, tutor.getMinAdvanceDays(), ZoneOffset.UTC);
+        // The first class has to be bookable on its own: inside the window, like a single class.
+        if (!tutor.isInsideBookingWindow(timeStart)) {
+            throw new ReservationOutsideBookingWindowException(tutor.getId());
+        }
+        final LocalDate firstClassDateUtc = startInUtc.toLocalDate();
 
         final RecurringReservation recurringReservation = recurringReservationDao.create(tutor, student, language,
                 weekdayUtc, slotStartUtc, slotEndUtc, firstClassDateUtc, offer.getHourlyRate(), offer.getCurrency());
