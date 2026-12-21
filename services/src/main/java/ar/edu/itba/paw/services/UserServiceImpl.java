@@ -181,33 +181,12 @@ public class UserServiceImpl implements UserService {
 
     @Transactional
     @Override
-    public User changePassword(final long userId, final String currentPassword, final String newPassword) {
+    public User changePassword(long userId, String password) {
         final User user = userDao.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
-        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
-            throw new IncorrectPasswordException(userId);
-        }
-        userDao.updatePassword(user, passwordEncoder.encode(newPassword));
+        userDao.updatePassword(user, passwordEncoder.encode(password));
         LOGGER.info("Password changed: userId={}", userId);
         return user;
     }
-
-    @Transactional
-    @Override
-    public User changePasswordBytToken(String token, String newPassword) {
-        final Token passwordToken = tokenService.findByToken(token)
-            .orElseThrow(() -> new InvalidPasswordTokenException(token));
-
-        final User user = passwordToken.getUser();
-
-        userDao.updatePassword(user, passwordEncoder.encode(newPassword));
-        LOGGER.info("Password changed: userId={}", user.getUserId());
-
-        // Token is one time use only
-        tokenService.delete(passwordToken.getTokenId());
-
-        return user;
-    }
-
 
 	@Override
     public boolean isPasswordEmpty(User usr) {

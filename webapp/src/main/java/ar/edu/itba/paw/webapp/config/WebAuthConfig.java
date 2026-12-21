@@ -125,7 +125,7 @@ public class WebAuthConfig extends WebSecurityConfigurerAdapter {
                 .antMatchers(HttpMethod.POST, "/api/users").permitAll()
                 .antMatchers(HttpMethod.GET, "/api/users/*", "/api/tutors", "/api/tutors/*", "/api/tutors/*/slots").permitAll()
                 // A verified user's own profile; ownership is the resource's @PreAuthorize.
-                .antMatchers(HttpMethod.PUT, "/api/tutors/*").hasRole(Role.STUDENT.name())
+                .antMatchers(HttpMethod.PUT, "/api/users/*", "/api/tutors/*").hasRole(Role.STUDENT.name())
                 .antMatchers(HttpMethod.PATCH, "/api/tutors/*").hasRole(Role.STUDENT.name())
                 .antMatchers(HttpMethod.DELETE, "/api/tutors/*").hasRole(Role.ADMIN.name())
                 // Reservations: a verified user's own classes; which ones is the resource's @PreAuthorize.
