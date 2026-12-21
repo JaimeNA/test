@@ -5,6 +5,8 @@ import java.util.List;
 
 import ar.edu.itba.paw.model.Certificate;
 import ar.edu.itba.paw.model.Language;
+import ar.edu.itba.paw.model.TutorLanguage;
+import ar.edu.itba.paw.model.dto.FileContentDTO;
 import ar.edu.itba.paw.model.dto.PageDTO;
 import ar.edu.itba.paw.model.dto.PendingCertificateDTO;
 import ar.edu.itba.paw.model.dto.SavedDTO;
@@ -129,16 +131,46 @@ public interface TutorService {
     void resumePublication(long tutorId);
 
     /**
-     * The certificate the tutor uploaded for that language. Visible as the
-     * profile is (see {@link #getVisibleById}): the tutor still reaches their
-     * own while the publication is paused.
+     * Stores a certificate for a language the tutor offers, in place of the one it had, which is
+     * deleted. The new one is unverified until an admin reviews it.
      *
+     * @return the certificate stored, with its id.
+     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
+     *         if there is no profile with that id.
+     * @throws ar.edu.itba.paw.model.exceptions.CertificateLanguageNotOfferedException
+     *         if the tutor does not offer that language.
+     */
+    Certificate uploadCertificate(long tutorId, Language language, FileContentDTO content);
+
+    /**
+     * A certificate a tutor uploaded. Visible as the profile is (see {@link #getVisibleById}):
+     * the tutor still reaches their own while the publication is paused.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.CertificateNotFoundException
+     *         if no offered language holds it.
      * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
      *         if the profile is not visible to the viewer.
-     * @throws ar.edu.itba.paw.model.exceptions.CertificateNotFoundException
-     *         if the tutor does not teach that language or has no certificate for it.
      */
-    Certificate getCertificate(long tutorId, Language language, User viewer);
+    Certificate getCertificate(long certificateId, User viewer);
+
+    /**
+     * The offered language a certificate backs, which says whose it is.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.CertificateNotFoundException
+     *         if no offered language holds it.
+     */
+    TutorLanguage getCertifiedLanguage(long certificateId);
+
+    /**
+     * Removes a certificate: its language stays offered, without one. When someone other than
+     * the tutor removes it (an admin rejecting it), the tutor is told by mail.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.CertificateNotFoundException
+     *         if no offered language holds it.
+     * @throws ar.edu.itba.paw.model.exceptions.CertificateChangedException
+     *         if the tutor replaced it while it was being removed.
+     */
+    void deleteCertificate(long certificateId, User actor);
 
     /**
      * Marks the tutor as one of the student's favorites. Idempotent: marking

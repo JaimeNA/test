@@ -432,15 +432,52 @@ public class TutorServiceImpl implements TutorService {
         }
     }
 
+    @Transactional
+    @Override
+    public Certificate uploadCertificate(final long tutorId, final Language language, final FileContentDTO content) {
+        final TutorLanguage offered = requireProfile(tutorId).findLanguage(language)
+                .orElseThrow(() -> new CertificateLanguageNotOfferedException(language));
+        // Locked: two uploads at once would both delete the same previous file and orphan one of theirs.
+        final TutorLanguage current = tutorDao.findLanguageByIdForUpdate(offered.getId())
+                .orElseThrow(() -> new CertificateLanguageNotOfferedException(language));
+        final Long previousId = current.getCertificateId();
+        final Certificate stored = certificateService.store(content);
+        tutorDao.replaceCertificate(current, stored);
+        if (previousId != null) {
+            certificateService.deleteAll(List.of(previousId));
+        }
+        LOGGER.info("Certificate uploaded: tutorId={}, language={}, certificateId={}, replacedCertificateId={}",
+                tutorId, language, stored.getCertificateId(), previousId);
+        return stored;
+    }
+
     @Transactional(readOnly = true)
     @Override
-    public Certificate getCertificate(final long tutorId, final Language language, final User viewer) {
-        final Tutor tutor = requireVisible(tutorId, viewer);
-        final TutorLanguage certified = tutor.findLanguage(language)
-                .filter(TutorLanguage::hasCertificate)
-                .orElseThrow(() -> new CertificateNotFoundException(tutorId, language));
-        return certificateService.findById(certified.getCertificateId())
-                .orElseThrow(() -> new CertificateNotFoundException(tutorId, language));
+    public Certificate getCertificate(final long certificateId, final User viewer) {
+        requireVisible(getCertifiedLanguage(certificateId).getTutorId(), viewer);
+        return certificateService.findById(certificateId)
+                .orElseThrow(() -> new CertificateNotFoundException(certificateId));
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public TutorLanguage getCertifiedLanguage(final long certificateId) {
+        return tutorDao.findLanguageByCertificateId(certificateId)
+                .orElseThrow(() -> new CertificateNotFoundException(certificateId));
+    }
+
+    @Transactional
+    @Override
+    public void deleteCertificate(final long certificateId, final User actor) {
+        final TutorLanguage current = lockReviewedCertificate(getCertifiedLanguage(certificateId).getId(), certificateId);
+        tutorDao.removeCertificate(current);
+        certificateService.deleteAll(List.of(certificateId));
+        final boolean rejected = actor.getUserId() != current.getTutorId();
+        if (rejected) {
+            emailService.sendCertificateRejectedEmail(current.getTutor().getUser(), current.getLanguage());
+        }
+        LOGGER.info("Certificate deleted: tutorLanguageId={}, certificateId={}, byUserId={}, rejected={}",
+                current.getId(), certificateId, actor.getUserId(), rejected);
     }
 
     @Transactional
@@ -540,7 +577,7 @@ public class TutorServiceImpl implements TutorService {
         final TutorLanguage current = tutorDao.findLanguageByIdForUpdate(tutorLanguageId)
                 .orElseThrow(() -> new TutorLanguageNotFoundException(tutorLanguageId));
         if (!current.hasCertificate()) {
-            throw new CertificateNotFoundException(current.getTutorId(), current.getLanguage());
+            throw new CertificateNotFoundException(reviewedCertificateId);
         }
         if (current.getCertificateId() != reviewedCertificateId) {
             throw new CertificateChangedException(current.getId());

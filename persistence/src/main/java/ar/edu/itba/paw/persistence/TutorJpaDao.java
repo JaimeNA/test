@@ -198,6 +198,15 @@ public class TutorJpaDao implements TutorDao {
     }
 
     @Override
+    public Optional<TutorLanguage> findLanguageByCertificateId(final long certificateId) {
+        return em.createQuery("FROM TutorLanguage l WHERE l.certificate.certificateId = :certificateId",
+                        TutorLanguage.class)
+                .setParameter("certificateId", certificateId)
+                .getResultStream()
+                .findFirst();
+    }
+
+    @Override
     public void removeCertificate(final TutorLanguage language) {
         language.removeCertificate();
     }
