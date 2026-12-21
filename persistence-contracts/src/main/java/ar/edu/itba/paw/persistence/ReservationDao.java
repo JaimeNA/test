@@ -52,6 +52,9 @@ public interface ReservationDao {
     /** Deletes all these reservations in one statement. */
     void deleteAll(Collection<Reservation> reservations);
 
+    /** Deletes every reservation of the tutor in one statement; returns how many. */
+    int deleteAllByTutor(Tutor tutor);
+
     /**
      * Confirms a PENDING reservation. Guarded on {@code state = 'PENDING'} in
      * the WHERE clause, not just the id: a concurrent cancel or the stale-

@@ -572,6 +572,19 @@ class TutorServiceImplTest {
         assertEquals(USER_ID, thrown.getTutorId());
     }
 
+    @Test
+    void deleteThrowsWhenThereIsNoProfileWithThatId() {
+        // Arrange
+        when(tutorDao.findById(USER_ID)).thenReturn(Optional.empty());
+
+        // Act
+        final TutorNotFoundException thrown = assertThrows(TutorNotFoundException.class,
+                () -> tutorService.delete(USER_ID));
+
+        // Assert
+        assertEquals(USER_ID, thrown.getTutorId());
+    }
+
     private static User viewer(final long id, final boolean enabled, final Role... roles) {
         return new User(id, EMAIL, null, NAME, null, AppLocale.ES, User.DEFAULT_TIMEZONE, OffsetDateTime.now(),
                 null, null, roles.length == 0 ? EnumSet.noneOf(Role.class) : EnumSet.copyOf(Arrays.asList(roles)),

@@ -567,6 +567,17 @@ public class ReservationServiceImpl implements ReservationService {
         return reservations;
     }
 
+    @Transactional
+    @Override
+    public List<Reservation> removeAllOfTutor(final Tutor tutor) {
+        final List<Reservation> upcoming =
+                cancelAllByTutor(reservationDao.findActiveByTutorBetween(tutor, OffsetDateTime.now(), null));
+        final int past = reservationDao.deleteAllByTutor(tutor);
+        LOGGER.info("Reservations of tutor removed: tutorId={}, upcomingCancelled={}, pastDeleted={}",
+                tutor.getId(), upcoming.size(), past);
+        return upcoming;
+    }
+
     private Reservation cancelByStudent(final Reservation reservation) {
         if (reservation.getState() == ReservationState.CONFIRMED) {
             requireNotAlreadyPast(reservation);

@@ -418,4 +418,11 @@ public class RecurringReservationJpaDao implements RecurringReservationDao {
                 .setParameter("recurringReservationId", recurringReservation.getRecurringReservationId())
                 .executeUpdate();
     }
+
+    @Override
+    public int deleteAllByTutor(final Tutor tutor) {
+        return em.createQuery("DELETE FROM RecurringReservation r WHERE r.tutor.id = :tutorId")
+                .setParameter("tutorId", tutor.getId())
+                .executeUpdate();
+    }
 }

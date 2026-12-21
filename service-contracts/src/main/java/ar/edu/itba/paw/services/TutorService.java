@@ -157,6 +157,15 @@ public interface TutorService {
     /** Whether the student marked the tutor as favorite. */
     boolean isFavorite(User student, Tutor tutor);
 
+    /**
+     * Admin removal of a tutor profile, in one transaction: its classes still to come, single and
+     * weekly, are cancelled (each student gets their mail and notification) and the past ones deleted,
+     * the profile goes with its languages, reviews and favorites, and the user stops being a tutor.
+     * The account itself stays. Who may call it is decided by the security configuration.
+     *
+     * @throws ar.edu.itba.paw.model.exceptions.TutorNotFoundException
+     *         if there is no tutor profile with that id.
+     */
     void delete(long tutorId);
 
     /** Certificates waiting for review, with their tutor. */
