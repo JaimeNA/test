@@ -14,6 +14,7 @@ import ar.edu.itba.paw.model.RecurringReservation;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.ReservationSearchCriteriaDTO;
 import ar.edu.itba.paw.model.Reservation;
 import ar.edu.itba.paw.model.ReservationState;
 
@@ -30,6 +31,12 @@ public interface ReservationDao {
 
     Optional<Reservation> findById(long reservationId);
 
+
+    /**
+     * A page of the reservations matching {@code criteria}, newest start first (ties by id, newest
+     * first), with tutor, tutor's user and student loaded. The total counts with the same filters.
+     */
+    PageDTO<Reservation> search(ReservationSearchCriteriaDTO criteria, int page, int pageSize);
 
     PageDTO<Reservation> findByStudent(User student, int page, int pageSize);
 

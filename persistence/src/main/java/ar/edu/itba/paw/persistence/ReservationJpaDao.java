@@ -33,6 +33,7 @@ import ar.edu.itba.paw.model.ReservationState;
 import ar.edu.itba.paw.model.Tutor;
 import ar.edu.itba.paw.model.User;
 import ar.edu.itba.paw.model.dto.PageDTO;
+import ar.edu.itba.paw.model.dto.ReservationSearchCriteriaDTO;
 
 /**
  * Persistence implementation for {@link Reservation} and {@link ClassRecord}.
@@ -81,6 +82,56 @@ public class ReservationJpaDao implements ReservationDao {
     @Override
     public Optional<Reservation> findById(final long reservationId) {
         return Optional.ofNullable(em.find(Reservation.class, reservationId));
+    }
+
+    @Override
+    public PageDTO<Reservation> search(final ReservationSearchCriteriaDTO criteria, final int page,
+                                       final int pageSize) {
+        final String where = searchWhereClause(criteria);
+        final Long total = bindSearchParams(
+                em.createQuery("SELECT COUNT(r) FROM Reservation r" + where, Long.class), criteria)
+                .getSingleResult();
+
+        final List<Long> ids = bindSearchParams(
+                em.createQuery("SELECT r.reservationId FROM Reservation r" + where
+                        + " ORDER BY r.timeStart DESC, r.reservationId DESC", Long.class), criteria)
+                .setFirstResult((page - 1) * pageSize)
+                .setMaxResults(pageSize)
+                .getResultList();
+
+        if (ids.isEmpty()) {
+            return new PageDTO<>(List.of(), page, pageSize, total.intValue());
+        }
+        return new PageDTO<>(loadWithPeopleByIds(ids), page, pageSize, total.intValue());
+    }
+
+    /** The one WHERE of both the count and the page, so they can never filter differently. */
+    private static String searchWhereClause(final ReservationSearchCriteriaDTO criteria) {
+        final List<String> clauses = new ArrayList<>();
+        if (criteria.getStudentId() != null) {
+            clauses.add("r.student.userId = :studentId");
+        }
+        if (criteria.getTutorId() != null) {
+            clauses.add("r.tutor.id = :tutorId");
+        }
+        if (criteria.getState() != null) {
+            clauses.add("r.state = :state");
+        }
+        return clauses.isEmpty() ? "" : " WHERE " + String.join(" AND ", clauses);
+    }
+
+    private static <T> TypedQuery<T> bindSearchParams(final TypedQuery<T> query,
+                                                      final ReservationSearchCriteriaDTO criteria) {
+        if (criteria.getStudentId() != null) {
+            query.setParameter("studentId", criteria.getStudentId());
+        }
+        if (criteria.getTutorId() != null) {
+            query.setParameter("tutorId", criteria.getTutorId());
+        }
+        if (criteria.getState() != null) {
+            query.setParameter("state", criteria.getState());
+        }
+        return query;
     }
 
     @Override
