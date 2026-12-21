@@ -214,6 +214,11 @@ public class Reservation {
         this.classInfo = classInfo;
     }
 
+    /** When an unanswered request expires; null once it is confirmed. */
+    public OffsetDateTime getExpiresAt() {
+        return state == ReservationState.PENDING ? createdAt.plusHours(PENDING_EXPIRATION_HOURS) : null;
+    }
+
     public OffsetDateTime getCreatedAt() {
         return createdAt;
     }
